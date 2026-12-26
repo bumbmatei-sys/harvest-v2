@@ -1,5 +1,6 @@
 /** Harvest-owned: a course on a computer, as drawn in docs/design/reference/courses: the builder's rows and drawers on the left, the learner's view beside them, and a lesson between the two when one is open. No kit code; composed from the shared builder parts, image slot and preview card (notes in docs/ui-sources.md). */
 "use client";
+import { ShownName } from "./shown-name";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -60,7 +61,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const { input: fileInput, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh), [library, setLibrary] = useState(false), [fileOpen, setFileOpen] = useState<string | null>(null), format = useFormatter();
   const chosen = form.fileIds.flatMap((id) => props.files.find((file) => file.id === id) ?? []);
   const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
-  const fileRows = chosen.map((file) => ({ id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime) }));
+  const fileRows = chosen.map((file) => ({ id: file.id, label: form.fileTitles[file.id]?.trim() || file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime) }));
   const moveFile = (id: string, by: number) => { const at = form.fileIds.indexOf(id); set("fileIds", move(form.fileIds, at, at + by)); };
   const sections = useCatalogSections({ ...props, preview: null });
   const byId = (id: string) => sections.find((section) => section.id === id);
@@ -221,6 +222,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     <PhoneSheet open={fileOpen !== null} onOpenChange={(next) => { if (!next) setFileOpen(null); }}>
       {fileOpen && <PhoneSheetContent fit title={chosen.find((file) => file.id === fileOpen)?.name ?? b("files")} closeLabel={app("phoneBack")} className="overflow-y-auto">
         {editable && <div className="flex flex-col gap-2">
+          <ShownName id={fileOpen} form={form} set={set} label={b("shownName")} own={chosen.find((file) => file.id === fileOpen)?.name ?? ""} />
           <Button type="button" variant="outline" className="min-h-11" onClick={() => { pick(fileOpen); setFileOpen(null); }}><Upload aria-hidden="true" />{b("replace")}</Button>
           <Button type="button" variant="outline" className="min-h-11 text-destructive" onClick={() => { set("fileIds", form.fileIds.filter((id) => id !== fileOpen)); setFileOpen(null); }}><Trash2 aria-hidden="true" />{b("removeFile")}</Button>
         </div>}

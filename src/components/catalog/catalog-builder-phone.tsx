@@ -1,5 +1,6 @@
 /** Harvest-owned: a course or a digital product on a phone, in the shared page builder (builder-phone.tsx): cover, title, short text, lessons or files as rows, the rest in drawers. No kit code; notes in docs/ui-sources.md. */
 "use client";
+import { ShownName } from "./shown-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowRight, Ellipsis, ExternalLink, Eye, ImagePlus, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
@@ -209,7 +210,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
   const { input, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh);
   const { lessonWord, rows: lessonRows, structureOf, addOne, moveBy, toggle, remove } = useCatalogLessons(props);
   const rows = course ? lessonRows : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
-    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
+    id: file.id, label: form.fileTitles[file.id]?.trim() || file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
   }));
   const problems = props.problems;
 
@@ -245,6 +246,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         onOpen: course ? props.onOpenLesson : undefined,
         fields: (id) => course ? <Open id={id} onOpen={props.onOpenLesson} /> : <>
           <p className="text-sm break-all">{byId.get(id)?.name}</p>
+          {editable && <ShownName id={id} form={form} set={set} label={b("shownName")} own={byId.get(id)?.name ?? ""} />}
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,
         onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },

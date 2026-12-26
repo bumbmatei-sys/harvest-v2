@@ -81,7 +81,7 @@ const course = z.object({ ...fields, kind: z.literal("course"), labels: labels.o
 const draft = z.discriminatedUnion("kind", [
   course,
   z.object({ ...fields, kind: z.literal("download"), fileIds: z.array(uuid).max(20)
-    .refine((ids) => new Set(ids).size === ids.length).default([]) }).strict(),
+    .refine((ids) => new Set(ids).size === ids.length).default([]), fileTitles: z.record(uuid, z.string().trim().max(120)).default({}) }).strict(),
 ]);
 // `live`: the owner's deliberate "Save changes" to a published item; drafts need no flag.
 const edit = z.object({ version, draft, live: z.boolean().optional() }).strict();
@@ -208,12 +208,12 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
       .where(and(eq(catalogSections.tenantId, scope), eq(catalogSections.itemId, id))).orderBy(asc(catalogSections.position));
     const [named] = await tx.select({ level: catalogItems.levelLabel, section: catalogItems.sectionLabel, lesson: catalogItems.lessonLabel })
       .from(catalogItems).where(itemScope(scope, id));
-    const downloads = await tx.select({ id: catalogFiles.fileId }).from(catalogFiles)
+    const downloads = await tx.select({ id: catalogFiles.fileId, title: catalogFiles.title }).from(catalogFiles)
       .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).orderBy(asc(catalogFiles.position));
     // The communities that show this item on their shelf (a link confers no access). Authors only, like the lessons.
     const shelves = await tx.select({ id: communityProductLinks.communityId }).from(communityProductLinks)
       .where(and(eq(communityProductLinks.tenantId, scope), eq(communityProductLinks.itemId, id))).orderBy(asc(communityProductLinks.communityId));
-    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), communityIds: shelves.map((link) => link.id) };
+    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), fileTitles: Object.fromEntries(downloads.flatMap((file) => file.title ? [[file.id, file.title]] : [])), communityIds: shelves.map((link) => link.id) };
   });
 }
 async function writeDraft(tx: Transaction, item: Item, input: Draft) {
@@ -280,7 +280,7 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
     }
     await tx.delete(catalogFiles).where(and(eq(catalogFiles.tenantId, item.tenantId), eq(catalogFiles.itemId, item.id)));
     if (input.fileIds.length) await tx.insert(catalogFiles).values(input.fileIds.map((fileId, position) =>
-      ({ fileId, position, tenantId: item.tenantId, itemId: item.id })));
+      ({ fileId, position, title: input.fileTitles[fileId] ?? "", tenantId: item.tenantId, itemId: item.id })));
   }
 }
 async function requireCatalogAssets(tx: Transaction, tenant: string, ids: string[], image = false) {
