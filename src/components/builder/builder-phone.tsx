@@ -1,5 +1,6 @@
 /** Harvest-owned: the phone builder every editor shares (page, course, article…). It knows nothing about what is built: rows, what can be added, sections and Publish come in as props. No kit code; composed from the shared phone drawer, header curve, joined header buttons, colour tiles and the installed shadcn parts (notes in docs/ui-sources.md). */
 "use client";
+import { SignInAgainArea } from "@/components/sign-in-again";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -195,7 +196,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-tablet-screen="editor">
     <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
-    {alerts}
+    <SignInAgainArea>{alerts}</SignInAgainArea>
     <div className="contents" onClickCapture={remember}>{header(setSection)}</div>
 
     {!readOnly && <section aria-labelledby="builder-rows" className="flex flex-col gap-2">
@@ -236,7 +237,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
       {current && <PhoneSheetContent fit title={current.label} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-drawer="">
-        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}>{drawerNotice}{rows.fields(current.id)}</div></PhoneSheetContent>}
+        <div className={cn("flex shrink-0 flex-col gap-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]", builderFields)}><SignInAgainArea>{drawerNotice}</SignInAgainArea>{rows.fields(current.id)}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(chosen)} onOpenChange={(open) => { if (!open) setMenuFor(null); }}>
@@ -278,7 +279,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     <PhoneSheet open={Boolean(panel)} onOpenChange={(open) => { if (!open) setSection(null); }}>
       {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id} onCloseAutoFocus={refocus}>
-        <div className={cn("flex flex-col gap-4", builderFields)}>{drawerNotice}{panel.body}</div></PhoneSheetContent>}
+        <div className={cn("flex flex-col gap-4", builderFields)}><SignInAgainArea>{drawerNotice}</SignInAgainArea>{panel.body}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={publish.open} onOpenChange={publish.onOpenChange}>

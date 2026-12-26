@@ -18,7 +18,7 @@ export function StaffHideDialog({ id, title, reasonLabel, cancelLabel, hideLabel
     if (problem) setError(problem);
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+    <DialogContent data-discard-guard="" className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
       <DialogHeader><DialogTitle className="break-words">{title}</DialogTitle></DialogHeader>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <Field><FieldLabel htmlFor={id}>{reasonLabel}</FieldLabel>

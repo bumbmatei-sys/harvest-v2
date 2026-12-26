@@ -1,6 +1,7 @@
 /** Harvest-owned composition of the shared builder header and autosave, phone drawer, colour tiles, dnd-kit (already used by the builder) and installed shadcn parts (drawings approved 23 Dec 2026, U03-15). No new kit code. */
 "use client";
 import { DayTimeField } from "@/components/day-time-field";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -309,7 +310,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("delete")}</button>
         </div>}
         {panel === "event" && <div className="flex flex-col">
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <SignInAgainLine>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</SignInAgainLine>
           {link.event && <button type="button" className={phoneSheetOption} onClick={() => void chooseEvent(null)}><X aria-hidden="true" />{t("noEvent")}</button>}
           {link.choices.map((choice) => <button key={choice.id} type="button" className={phoneSheetOption} aria-pressed={link.event?.id === choice.id} onClick={() => void chooseEvent(choice.id)}>
             {link.event?.id === choice.id ? <Check aria-hidden="true" /> : <CalendarDays aria-hidden="true" />}<span className="min-w-0 truncate">{t("eventChoice", { title: choice.title, day: time.day(choice.startsAt) })}</span></button>)}
@@ -321,7 +322,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
           <Button type="submit" data-round="" className={builderMainButton} disabled={!details.title.trim()}>{t("done")}</Button>
         </form>}
         {panel === "order" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); if (orderName.trim()) void saveOrder(); }}>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <SignInAgainLine>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</SignInAgainLine>
           <Label className="flex flex-col items-stretch gap-2">{t("orderName")}<Input value={orderName} maxLength={120} onChange={(event) => setOrderName(event.target.value)} /></Label>
           <Button type="submit" data-round="" className={builderMainButton} disabled={!orderName.trim()}>{t("saveAsOrder")}</Button>
         </form>}

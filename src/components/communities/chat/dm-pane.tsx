@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-content.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { LeaveGuard } from "@/components/leave-guard";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -183,6 +184,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
       : <ChatComposer members={[]} mentionable={false} label={edit ? t("edit") : t("message")} draft={composerDraft} busy={busy} blocked={!online}
         mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
         onChange={next => { if (edit) setEdit({ ...edit, draft: next }); else setDraft(next); }} />}
+    <LeaveGuard dirty={Boolean(edit && edit.draft.text !== (edit.message.body ?? ""))} />
     <ConfirmDialog open={!!confirm} onOpenChange={open => { if (!open) setConfirm(undefined); }} tone="destructive"
       title={t("deleteMessage")} description={t("deleteDescription")} cancelLabel={t("cancel")} confirmLabel={t("deleteMessage")}
       onConfirm={async () => { if (confirm && !await mutate(confirm, "delete")) return t("actionFailed"); }} />

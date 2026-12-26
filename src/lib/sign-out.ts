@@ -4,16 +4,18 @@ import { deleteCheckInDevice, waitingCheckInCount } from "@/lib/event-checkin/id
 import { deleteOfflineFiles } from "@/lib/offline-files";
 import { deleteBibleDeviceData } from "@/lib/bible/device-store";
 import { forgetNotices } from "@/lib/notice-cache";
-import { forgetRemembered } from "@/lib/scroll-memory";
-import { noteDraftKey } from "@/lib/note-draft";
-import { firstRunKey } from "@/lib/first-run-storage";
 import { forgetAllDrafts } from "@/lib/quick-drafts";
-import { forgetUnsavedWork } from "@/lib/sign-out-keys";
+import { forgetStored } from "@/lib/sign-out-keys";
 
 /** Asks whether to sign out while `count` check-ins are still on this device; true signs out. Registered by SignOutConfirmHost (root layout). */
 export type SignOutQuestion = (count: number) => Promise<boolean>;
 let question: SignOutQuestion | null = null;
 export function registerSignOutQuestion(ask: SignOutQuestion | null) { question = ask; }
+
+/** Everything this device holds for the person who was signed in: at sign-out, and when the account is deleted. */
+export async function forgetThisDevice() {
+  await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetAllDrafts(); forgetNotices(); forgetStored();
+}
 
 /**
  * The one sign-out for every screen. When check-ins are still waiting to send it first asks (founder decision, 10 Dec 2026:
@@ -30,8 +32,7 @@ export async function signOut<R extends { error: unknown } = Awaited<ReturnType<
   const ask = options.ask === undefined ? question : options.ask;
   if (waiting > 0 && ask && !(await ask(waiting))) return null;
   let result: R;
-  const forget = async () => { await deleteCheckInDevice(); await deleteOfflineFiles(); deleteBibleDeviceData(); forgetAllDrafts(); forgetNotices(); try { forgetUnsavedWork(window.localStorage); } catch { /* no window or blocked storage */ } try { window.sessionStorage.removeItem(noteDraftKey); window.sessionStorage.removeItem(firstRunKey); } catch { /* no window or blocked storage */ } forgetRemembered(typeof window === "undefined" ? undefined : window.sessionStorage); try { forgetRemembered(typeof window === "undefined" ? undefined : window.localStorage); } catch { /* blocked storage */ } };
-  try { result = await end(); } catch (error) { if (options.force) await forget(); throw error; }
-  if (!result.error || options.force) await forget();
+  try { result = await end(); } catch (error) { if (options.force) await forgetThisDevice(); throw error; }
+  if (!result.error || options.force) await forgetThisDevice();
   return result;
 }

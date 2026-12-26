@@ -1,5 +1,5 @@
 "use client";
-import { pageHeaders } from "@/lib/session-held";
+import { heldFetch, pageHeaders } from "@/lib/session-held";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
@@ -30,7 +30,7 @@ export function useAccountProfile() {
     const controller = new AbortController();
     void (async () => {
       try {
-        const response = await fetch("/api/account/profile", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/account/profile", { cache: "no-store", headers: pageHeaders(), signal: controller.signal });
         if (controller.signal.aborted) return;
         if (!response.ok) { setState({ status: "error" }); return; }
         const profile = await response.json() as AccountProfile;
@@ -52,8 +52,8 @@ export function useAccountProfile() {
     if (!body.name) body.name = base.current!.name;
     const order = ++made.current, pending = unanswered.current.slice(-20);
     unanswered.current.push(body);
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
-    if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
+    const { response, leave } = await heldFetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
+    if (leave) { router.replace("/sign-in?personal=1"); return true; }
     if (order < answered.current) return true;
     if (!response.ok) {
       // Refused: this one is certainly not stored.

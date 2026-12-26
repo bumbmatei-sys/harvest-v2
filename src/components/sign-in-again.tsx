@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -14,10 +14,20 @@ import { RESEND_SECONDS } from "@/lib/first-run";
 import { backAgain, hostSignInAgain, isSamePerson, setPagePerson, signInAgain, signInNeeded, watchSignInNeeded, whoIsSignedIn } from "@/lib/session-held";
 import "@/components/sign-in/sign-in-steps.css";
 
+// Set where a shell already shows the line for everything inside it, so it is said once.
+const SaidAbove = createContext(false);
+
+/** A shell's place for the line, above its content: the screens inside keep their own error back while it shows. */
+export function SignInAgainArea({ children }: { children?: React.ReactNode }) {
+  return <><SignInAgainLine /><SaidAbove.Provider value>{children}</SaidAbove.Provider></>;
+}
+
 /** While a save waits for a sign-in, this line stands where the screen's own error would, with the way back. Otherwise the screen's own shows. */
 export function SignInAgainLine({ children }: { children?: React.ReactNode }) {
   const t = useTranslations("SignInAgain"), needed = useSyncExternalStore(watchSignInNeeded, signInNeeded, () => false);
+  const saidAbove = useContext(SaidAbove);
   if (!needed) return children ?? null;
+  if (saidAbove) return null;
   return <Alert variant="destructive" role="alert" data-sign-in-line=""><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t("line")}
     <Button type="button" variant="outline" className="min-h-11 text-foreground" onClick={() => void signInAgain()}>{t("signIn")}</Button></AlertDescription></Alert>;
 }

@@ -13,6 +13,9 @@ import { slashItems } from "@/components/docs/editor/slash-items";
 import { PinButton } from "@/components/personal/pin-button";
 import { reserveKeepalive } from "@/lib/keepalive";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { heldFetch, pageHeaders } from "@/lib/session-held";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { noteDraftKey } from "@/lib/note-draft";
 import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
@@ -51,7 +54,8 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
   const write = useCallback(async (fields: Record<string, unknown>) => {
     const body = JSON.stringify(fields), release = reserveKeepalive(body);
     try {
-      return await fetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body, keepalive: !!release, signal: AbortSignal.timeout(answerWithin) });
+      // The note saves by itself, so a lost session only shows the line. It carries the page's person: nobody else's notes ever receive it.
+      return (await heldFetch("/api/account/notes", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body, keepalive: !!release, signal: AbortSignal.timeout(answerWithin) }, true)).response;
     } catch { return null; } finally { release?.(); }
   }, []);
   const take = useCallback(() => { if (read.current) { data.current.body = docToNote(read.current(), data.current.body); read.current = null; } }, []);
@@ -63,7 +67,7 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     let row: (Fields & { id: string; version: number }) | undefined;
     if (response?.ok) row = await response.json();
     else if (response?.status === 409 && now.id) {
-      const list = await fetch("/api/account/notes", { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(answerWithin) });
+      const list = await fetch("/api/account/notes", { headers: { Accept: "application/json", ...pageHeaders() }, signal: AbortSignal.timeout(answerWithin) });
       if (!list.ok) return "failed";
       row = ((await list.json()) as { notes: (Fields & { id: string; version: number })[] }).notes.find((item) => item.id === now.id);
       if (!row || !(matches(row, fields) || (unconfirmed.current && matches(row, unconfirmed.current)))) return "stale";
@@ -112,6 +116,7 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     // Typing without a pause is still saved every few seconds.
     longest.current ??= window.setTimeout(() => void flush(), 4000);
   }, [flush]);
+  useSignedInAgain(() => { if (dirty.current) void flush(); });
   // Until the screen is live, the server's title field takes no typing: it would land in front of the old title.
   const [ready, setReady] = useState(false);
   useEffect(() => { const start = window.setTimeout(() => setReady(true)); return () => window.clearTimeout(start); }, []);
@@ -190,6 +195,7 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
   const set = (change: { pinned?: boolean; folderId?: string | null }) => { Object.assign(data.current, change); if (change.pinned !== undefined) setPinned(change.pinned); if (change.folderId !== undefined) setFolderId(change.folderId); changed(); setMore(false); };
 
   return <div className="flex h-[calc(100dvh-env(safe-area-inset-bottom))] min-h-0 flex-col max-lg:-mx-4 lg:h-full lg:[&_[data-docs-toolbar-bar]]:mx-3 lg:[&_[data-docs-toolbar-bar]]:rounded-xl lg:[&_[data-docs-toolbar-bar]]:border lg:[&_[data-docs-toolbar-bar]]:shadow-soft" data-note-editor="">
+    <SignInAgainLine />
     <div className="flex items-center gap-2 px-3 pt-2 lg:pt-0">
       <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full lg:hidden" aria-label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
       <p role="status" className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground lg:text-end" data-note-status={status}>{noFiles ? t("status.noFiles") : status === "idle" ? "" : t(`status.${status}`)}</p>
