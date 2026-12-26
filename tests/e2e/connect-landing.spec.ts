@@ -112,7 +112,9 @@ test("landing editor: private draft, shared preview, keyboard ordering, publishi
     expect((await page.request.post(`${api}/links/${link.id}/actions`, { headers: { origin }, data: { action: "disable" } })).status()).toBe(200);
     for (const path of [`/c/${link.publicCode}`, `/s/${link.shortCode}`]) { await guest.goto(path); await expect(guest.getByRole("heading", { name: "This page isn’t available.", exact: true })).toBeVisible(); }
     // Preview is authenticated, draft-aware and cannot submit.
-    await page.goto(`${root}/${link.id}/preview`); await expect(page.getByRole("heading", { name: "Next private revision", exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "Send my choices", exact: true })).toBeDisabled();
+    await page.goto(`${root}/${link.id}/preview`); await expect(page.getByRole("heading", { name: "Next private revision", exact: true })).toBeVisible();
+    // On a phone too: the visitor's heading is drawn, not only read aloud.
+    await page.setViewportSize({ width: 390, height: 844 }); expect((await page.getByRole("heading", { name: "Next private revision", exact: true }).boundingBox())!.height).toBeGreaterThan(20); await expect(page.getByRole("button", { name: "Send my choices", exact: true })).toBeDisabled();
   } finally { await guestContext.close(); }
   await writeFile(`${evidence}/metrics.json`, JSON.stringify(metrics, null, 2));
 });
