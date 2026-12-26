@@ -37,7 +37,7 @@ import { useRequest } from "@/hooks/use-request";
 import { Images } from "lucide-react";
 import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
-import { AlbumFileInput, AlbumPanel, AlbumScreen } from "@/components/blog/album-panel";
+import { AlbumFileInput, AlbumPanel, AlbumScreen, UnsavedCaptions } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
 import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
@@ -47,8 +47,8 @@ import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
 
 type Step = "write" | "settings";
 const steps: Step[] = ["write", "settings"];
-type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report"; showProject: boolean };
-const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind, showProject: post.showProject });
+type Fields = { title: string; slug: string; excerpt: string; seoTitle: string; seoDescription: string; coverFileId: string | null; shareFileId: string | null; harvestPage: boolean; kind: "article" | "report"; showProject: boolean; reactions: boolean };
+const fieldsOf = (post: BlogOwnerPost): Fields => ({ title: post.title, slug: post.slug, excerpt: post.excerpt ?? "", seoTitle: post.seoTitle ?? "", seoDescription: post.seoDescription ?? "", coverFileId: post.coverFileId, shareFileId: post.shareFileId, harvestPage: post.harvestPage, kind: post.kind, showProject: post.showProject, reactions: post.reactions });
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
@@ -102,7 +102,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
-      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, ...(content ? { body: content } : {}) } });
+      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
     setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
@@ -153,6 +153,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
     <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
+    <UnsavedCaptions state={album} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-12.5rem)] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>

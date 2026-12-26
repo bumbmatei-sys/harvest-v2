@@ -5303,6 +5303,8 @@ export const blogPosts = pgTable("blog_posts", {
   shareFileId: uuid("share_file_id").references(() => files.id, { onDelete: "set null" }),
   seoTitle: text("seo_title"),
   seoDescription: text("seo_description"),
+  /** Readers may give the article a heart; the writer can switch it off in Publish. */
+  reactions: boolean("reactions").notNull().default(true),
   harvestPage: boolean("harvest_page").notNull().default(true),
   // The trip project a mission report was written from; the project can go, the article stays (0390 empties only this column).
   /** "Mission report" is what the writer chose, not what is attached: an ordinary article may name a project or carry photos. */
@@ -6743,3 +6745,13 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+/** 0412: one heart per person and article; tap again to take it back. No comments anywhere. */
+export const blogHearts = pgTable("blog_hearts", {
+  tenantId: uuid("tenant_id").notNull(),
+  postId: uuid("post_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.postId, t.userId] }),
+  foreignKey({ name: "blog_hearts_post_fk", columns: [t.tenantId, t.postId], foreignColumns: [blogPosts.tenantId, blogPosts.id] }).onDelete("cascade"),
+  index("blog_hearts_user_idx").on(t.userId)]);

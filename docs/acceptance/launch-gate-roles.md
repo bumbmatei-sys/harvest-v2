@@ -7,6 +7,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 | Explicit API methods | 991 |
 | Role matrix | 871 |
 | Not covered by ministry roles | 120 |
+| Explicit API methods | 987 |
+| Role matrix | 871 |
+| Not covered by ministry roles | 116 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -329,6 +332,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/profile` | GET, PATCH | GET, PATCH |
+| `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | — |
 | `/api/public/churches` | GET | — |
 | `/api/public/churches/[tenantId]` | GET | — |
 | `/api/public/churches/map` | POST | — |
@@ -886,6 +890,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/giving/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/reading-plans/[planId]/decision` | POST | Platform staff and platform-scoped authorization |
+| `/api/public/blog/[handle]/[slug]/heart` | PUT, DELETE | Any signed-in reader's own heart on a published article; no ministry role applies. [Integration cases](../../tests/integration/blog-hearts.test.ts) |
 | `/api/public/churches` | GET | Public publication or intake contract |
 | `/api/public/churches/[tenantId]` | GET | Public publication or intake contract |
 | `/api/public/churches/map` | POST | Public publication or intake contract |

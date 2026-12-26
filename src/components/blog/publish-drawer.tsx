@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarX, ChevronRight, Clock, ExternalLink, Globe, Mail, Share, Undo2, type LucideIcon } from "lucide-react";
+import { CalendarX, ChevronRight, Clock, ExternalLink, Globe, Mail, Share, Undo2, type LucideIcon, Heart } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ export type PublishDrawerProps = {
   /** What still keeps the article from going out, as sentences. */ missing: string[]; blocked: boolean;
   /** Photos in the article's album, said with the names question. */ photos?: number;
   /** Saves pending editor changes and the "On your blog" choice; null when it failed (the editor shows why). */
-  save: (goesOut: boolean, patch?: { harvestPage: boolean }) => Promise<BlogOwnerPost | null>;
+  save: (goesOut: boolean, patch?: { harvestPage: boolean; reactions: boolean }) => Promise<BlogOwnerPost | null>;
   onPost: (post: BlogOwnerPost) => void; error: string; onFail: (result: { error: string; details?: Record<string, string | number> }) => void;
 };
 
@@ -70,7 +70,7 @@ function Body({ photos = 0, tenantId, post, timeZone, handle, dirty, missing, bl
   const published = post.status === "published";
   const [when, setWhen] = useState<"now" | "later">(post.status === "scheduled" ? "later" : "now"), [picking, setPicking] = useState(false);
   const [slot, setSlot] = useState(() => post.publishAt ? scheduleInputValue(post.publishAt, timeZone) : defaultSlot(timeZone));
-  const [onBlog, setOnBlog] = useState(post.harvestPage);
+  const [onBlog, setOnBlog] = useState(post.harvestPage), [hearts, setHearts] = useState(post.reactions);
   const [extras, setExtras] = useState<Record<Extra, boolean>>({ social: post.status === "draft", newsletter: false });
   const [choices, setChoices] = useState<Record<string, Partial<Choice>>>({});
   const [data, setData] = useState<ExternalBlogOptions | null | "off">(null), [made, setMade] = useState<Made | null>(null), [round, setRound] = useState(0);
@@ -130,7 +130,7 @@ function Body({ photos = 0, tenantId, post, timeZone, handle, dirty, missing, bl
     // Decided now: saving changes the version the copies are compared with.
     const sends = destinations.map((destination) => ({ destination, operation: pushOf(destination), timing: timing(destination) })).filter((send) => send.operation);
     setBusy(true);
-    let current = await save(!published, { harvestPage: onBlog });
+    let current = await save(!published, { harvestPage: onBlog, reactions: hearts });
     if (!current) { setBusy(false); return; }
     const unchanged = current.status === "scheduled" && goingOut === "schedule" && current.publishAt !== null && scheduleInputValue(current.publishAt, timeZone) === slot;
     if (goingOut && !unchanged) {
@@ -220,6 +220,7 @@ function Body({ photos = 0, tenantId, post, timeZone, handle, dirty, missing, bl
         </div>}
       </Row>
       <Row icon={Globe} tone="blue" title={p("onBlog")} end={<Switch checked={onBlog} disabled={busy} onCheckedChange={setOnBlog} aria-label={p("onBlog")} className={tap} />} />
+      <Row icon={Heart} tone="violet" title={p("reactions")} detail={p("reactionsHint")} end={<Switch checked={hearts} disabled={busy} onCheckedChange={setHearts} aria-label={p("reactions")} className={tap} />} />
     </Rows>
 
     {data !== null && <Rows data-blog-external="">

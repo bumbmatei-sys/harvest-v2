@@ -104,6 +104,11 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await side.getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored()).length).toBe(8);
 
+  // The handle lies over the middle of a small photo: a click on it chooses the photo too.
+  await side.getByRole("button", { name: "Move photo 3" }).click();
+  await expect(side.getByRole("button", { name: "Photo 3", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await side.getByRole("button", { name: "Photo 1", exact: true }).click({ position: { x: 60, y: 60 } });
+
   // The writer may turn the report back into an article, and into a report again.
   const kind = async () => ((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}`)).json()) as { post: { kind: string } }).post.kind;
   expect(await kind()).toBe("report");
@@ -125,6 +130,17 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await page.keyboard.press("Escape");
   await expect(screen).toBeHidden();
   await expect.poll(async () => (await stored())[0].caption).toBe("Typed, then closed");
+  // The connection fails just as the screen closes: the words are kept and offered again.
+  const album = `**/api/workspaces/${tenant}/blog/posts/${article}/album`;
+  await page.route(album, (route) => route.abort());
+  await page.locator("[data-album-block]").click();
+  await screen.getByRole("textbox", { name: "Caption for photo 1" }).fill("Written where there is no signal");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-album-unsaved]")).toBeVisible();
+  await page.unroute(album);
+  await page.locator("[data-album-unsaved]").getByRole("button", { name: "Try again" }).click();
+  await expect.poll(async () => (await stored())[0].caption).toBe("Written where there is no signal");
+  await expect(page.locator("[data-album-unsaved]")).toBeHidden();
   await page.locator("[data-album-block]").click();
   await look(page, "album-phone");
   await screen.getByRole("button", { name: "Done" }).click();
@@ -181,6 +197,37 @@ test("write a mission report with an album, publish it and read it", async ({ pa
   await visitor.goto(`/blog/${handle}`);
   await expect(visitor.locator("[data-bio-article]").first()).toContainText("Mission report, 8 photos");
   await look(visitor, "articles-phone");
+
+  // Hearts: signed out, a tap asks to sign in; signed in, one heart, taken back by tapping again.
+  await visitor.goto(`/blog/${handle}/${post.slug}`);
+  const heart = visitor.locator("[data-blog-heart] button").first();
+  await expect(heart).toHaveText("");
+  await heart.click();
+  await expect(visitor.locator("[data-blog-signin]")).toContainText("Your heart is counted once.");
+  await look(visitor, "heart-signin-phone");
+  await visitor.getByRole("button", { name: "Not now" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/blog/${handle}/${post.slug}`);
+  const mine = page.locator("[data-blog-heart] button").first();
+  await expect(mine).toHaveAttribute("aria-pressed", "false");
+  await mine.click();
+  await expect(mine).toHaveText("1");
+  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await look(page, "heart-phone");
+  await mine.click();
+  await expect(mine).toHaveText("");
+  await mine.click();
+  await expect(mine).toHaveText("1");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Staff switch them off in Publish.
+  await page.goto(`/workspaces/${tenant}/blog/${article}`);
+  const again = await openPublishDrawer(page);
+  await again.getByRole("switch", { name: "Reactions" }).click();
+  await look(page, "reactions-desktop");
+  await again.locator("[data-publish-main]").click();
+  await expect(page.locator("[data-publish-drawer]")).toHaveCount(0);
+  await visitor.reload();
+  await expect(visitor.locator("[data-blog-heart]")).toHaveCount(0);
 
   // Taking the article back closes its photos.
   const picture = `/blog/${handle}/images/${((await (await page.request.get(`/api/workspaces/${tenant}/blog/posts/${article}/album`)).json()) as { photos: { fileId: string }[] }).photos[0].fileId}`;
