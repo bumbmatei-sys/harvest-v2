@@ -20,7 +20,7 @@ export function TeamJoinScreen({ invite }: { invite: string }) {
     <FollowSystemTheme />
     <header className="flex items-center justify-center gap-2 py-6 text-base font-semibold lg:justify-start"><HarvestLogo className="size-6" />{t("brand")}</header>
     <main id="main-content" className="mx-auto flex w-full max-w-[440px] flex-1 flex-col items-center justify-center gap-3 pb-16 text-center">
-      <Illustration name="emptyPeople" />
+      <Illustration name="teamCheck" size="lg" />
       <h1 className="mt-4 text-2xl font-bold tracking-tight">{t("joinTitle")}</h1>
       <p className="max-w-xs text-base text-muted-foreground lg:max-w-none">{t("joinBody")}</p>
       {failed && <p role="alert" className="text-sm font-medium text-destructive">{t("joinFailed")}</p>}

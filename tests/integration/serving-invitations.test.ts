@@ -453,6 +453,15 @@ it("gives an accepted invitation the role on a project's team, and names the pro
   expect((await listCampaignTeam(f.db, owner, tenant, project)).people).toEqual([]);
 });
 
+it("takes no new people into a team of an archived project", async () => {
+  await f.admin.query("delete from rate_limits where key like 'serving-invitation%'");
+  const projectId = (await createCampaign(f.db, owner, tenant, { name: "Synthetic closed project", type: "conference" }, randomUUID())).id;
+  await inviteToServe(f.db, owner, tenant, { newTeam: { projectId, name: "Closing crew" }, email: "serve-closed-a@example.invalid" }, sender);
+  const roleId = (await f.admin.query("select id from volunteer_roles where tenant_id=$1 and campaign_id=$2", [tenant, projectId])).rows[0].id as string;
+  await f.admin.query("update campaigns set archived_at=now() where tenant_id=$1 and id=$2", [tenant, projectId]);
+  await expect(inviteToServe(f.db, owner, tenant, { roleId, email: "serve-closed-b@example.invalid" }, sender)).rejects.toMatchObject(missing);
+});
+
 it("never picks a project's archived team: the next first invitation makes a live one", async () => {
   const projectId = (await createCampaign(f.db, owner, tenant, { name: "Synthetic archived team project", type: "conference" }, randomUUID())).id;
   const first = (name: string, email: string) => inviteToServe(f.db, owner, tenant, { newTeam: { projectId, name }, email }, sender);

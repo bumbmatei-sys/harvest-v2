@@ -122,8 +122,13 @@ it("resolves decline requests, queues data-only reminders and hides archived rol
   for (let i = 0; i < 2; i++) await run(admin, { action: "reminder", slotId: shift.id, dueAt });
   const reminders = await volunteerNotifications(f.db, otherMember, tenant);
   expect(reminders.items?.filter(notice => notice.kind === "volunteer_reminder")).toHaveLength(1);
+  const bellReminders = async () => (await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Decline shift");
+  expect(await bellReminders()).toHaveLength(1);
   const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  // Declined, so the reminder stops showing, waiting for an answer or approved.
+  expect(await bellReminders()).toEqual([]);
   await run(owner, { action: "approve", requestId: decline.id });
+  expect(await bellReminders()).toEqual([]);
   expect((await roster(admin)).slots.find(row => row.id === shift.id)).toMatchObject({ filled: 0 });
   expect((await volunteerNotifications(f.db, otherMember, tenant)).items).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: "volunteer_changed", slotId: shift.id }),
@@ -372,4 +377,15 @@ it("the roster function itself answers nothing about a ministry the caller is no
   const answer = async (user: string) => (await callAs<{ result: { outcome: string } }>(f.db, { user, ministry: tenant }, counts))[0].result.outcome;
   expect(await answer(owner)).toBe("ok");
   expect(await answer(outsider)).toBe("missing");
+});
+
+it("shows the reminder of someone assigned again after saying no", async () => {
+  const team = await run(admin, { action: "role", name: "Synthetic again team" });
+  const shift = await slot("Again shift", { roleId: team.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  const decline = await run(otherMember, { action: "decline", slotId: shift.id });
+  await run(owner, { action: "approve", requestId: decline.id });
+  await run(admin, { action: "assign", slotId: shift.id, userId: otherMember });
+  expect(await run(admin, { action: "reminder", slotId: shift.id, dueAt: `${day}T09:00:00Z` })).toMatchObject({ sent: true });
+  expect((await ministryFeed(f.db, otherMember, tenant)).items.filter((item) => item.kind === "volunteer_reminder" && item.subject === "Again shift")).toHaveLength(1);
 });

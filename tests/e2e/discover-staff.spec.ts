@@ -65,7 +65,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   // Neutral 404: signed out, and a signed-in person who is not staff.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } }), anon = await visitor.newPage();
   expect((await anon.goto("/platform/discover"))?.status()).toBe(404);
-  await expect(anon.getByRole("heading", { name: "Discover review" })).toHaveCount(0);
+  await expect(anon.getByRole("heading", { name: "Listings" })).toHaveCount(0);
   const plain = await person(browser);
   expect((await plain.page.goto("/platform/discover"))?.status()).toBe(404);
   expect((await plain.page.request.get("/api/platform/discover/queue")).status()).toBe(404);
@@ -78,7 +78,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await admin.grantStaff(reviewer.email, "admin");
   const r = reviewer.page;
   await r.goto("/platform/discover");
-  await expect(r.getByRole("heading", { name: "Discover review", level: 1 })).toBeVisible();
+  await expect(r.getByRole("heading", { name: "Listings", level: 1 })).toBeVisible();
   await expect(r.getByText("Signed in as admin")).toBeVisible();
   await expect(r.getByRole("tab", { name: /Pending/ })).toContainText("3");
   await expect(r.getByRole("table", { name: "Listings to review" }).getByRole("row", { name: /Spammy Course/ })).toContainText("In review");

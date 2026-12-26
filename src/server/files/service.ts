@@ -3,7 +3,7 @@ import { pdfPageCount } from "../pdf-page-count";
 import { checkCapacity } from "../plans";
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, ilike, ne, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { files } from "../../db/schema";
@@ -14,12 +14,14 @@ import { withTenant } from "../tenancy";
 import { likePattern } from "../crm-filters";
 import { InvalidStoredFile, type ImageMime, type StorageAdapter } from "../storage/adapter";
 import { workerSettings } from "../worker-settings";
+import { fileScanOn, holdForScan } from "./scan-gate";
 import { noOpScanner, type FileScanner } from "./scanner";
 
 type StoredFile = typeof files.$inferSelect;
 function present(file: StoredFile) {
   return { id: file.id, name: file.name, mime: file.mime, size: file.size, status: file.status,
     visibility: file.visibility, createdAt: file.createdAt,
+    checking: file.status === "uploaded" && fileScanOn(),
     publicUrl: file.visibility === "public" && file.status === "ready" ? publicFilePath(file.tenantId, file.id) : null,
   };
 }
@@ -40,7 +42,9 @@ export function listFiles(db: Database, userId: string, workspaceHint: string, {
       && !can(access, "office:files") && !(catalog && can(access, "catalog:manage"))) throw new AccessError(404, message("Errors.fileNotFound"));
     const scope = name !== undefined ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready"), ilike(files.name, likePattern(name)))
       : catalog ? and(eq(files.tenantId, tenantId), eq(files.socialUpload, false), eq(files.status, "ready")) : and(eq(files.tenantId, tenantId), ne(files.status, "sample"));
-    const rows = await tx.select().from(files).where(scope).orderBy(desc(files.createdAt)).limit(name !== undefined ? limit : 100);
+    // With the virus check on, a file not released is its uploader's and the owners' to see.
+    const seen = fileScanOn() && role !== "owner" && role !== "admin" ? and(scope, or(eq(files.status, "ready"), eq(files.ownerId, userId))) : scope;
+    const rows = await tx.select().from(files).where(seen).orderBy(desc(files.createdAt)).limit(name !== undefined ? limit : 100);
     return rows.map((file) => ({ ...present(file), canConfirm: file.ownerId === userId }));
   });
 }
@@ -91,12 +95,19 @@ export async function confirmUpload(db: Database, storage: StorageAdapter, userI
     const pages = body ? pdfPageCount(new Uint8Array(await new Response(body).arrayBuffer())) : 0;
     pageCount = pages >= 1 && pages <= 100_000 ? pages : null;
   }
+  // With the virus check on, the check alone releases or blocks: the row is only read again here (and keeps the page count it just learnt).
+  const held = fileScanOn() ? await withTenant(db, userId, workspaceHint, "workspace:read", async (tx, tenantId, role) => {
+    requireWriter(role);
+    const [file] = await tx.update(files).set({ pageCount, updatedAt: new Date() }).where(and(eq(files.id, fileId), eq(files.tenantId, tenantId), eq(files.ownerId, userId), eq(files.status, "uploaded"))).returning();
+    return file;
+  }) : undefined;
+  if (held) await holdForScan(db, userId, held);
   return withTenant(db, userId, workspaceHint, "workspace:read", async (tx, tenantId, role) => {
     requireWriter(role);
     const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId))).for("update");
     if (!file || file.socialUpload) throw new AccessError(404, message("Errors.fileNotFound"));
     if (file.ownerId !== userId) throw new AccessError(403, message("Errors.onlyTheUploaderCanConfirmThisFile"));
-    if (file.status !== "uploaded") return present(file);
+    if (file.status !== "uploaded" || fileScanOn()) return present(file);
     const verdict = await scanner.scan({ key: file.key, size: file.size, mime: file.mime, checksum: file.checksum });
     const status = verdict === "clean" || (verdict === "skipped" && file.visibility === "private" && !requirePrivateScan) ? "ready" : "quarantined";
     const [processed] = await tx.update(files).set({ status, pageCount, updatedAt: new Date() }).where(eq(files.id, fileId)).returning();

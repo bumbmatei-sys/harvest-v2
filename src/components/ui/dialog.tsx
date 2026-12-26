@@ -1,4 +1,5 @@
 "use client"
+import { keepForToast } from "@/components/ui/keep-for-toast"
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
@@ -59,6 +60,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -75,6 +77,7 @@ function DialogContent({
           className
         )}
         {...props}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event) }}
       >
         {children}
         {showCloseButton && (

@@ -76,6 +76,11 @@ describe("kind of person", () => {
     expect(file.slice(1).map((line) => line[column])).toEqual(["Donor", "Donor"]);
   });
 
+  it("reads the import's words back in the list's own order", async () => {
+    const { rows } = await f.admin.query("select public.crm_import_kinds('donor; visitor, Member') as kinds, public.crm_import_kinds('friend') as unknown");
+    expect(rows[0]).toEqual({ kinds: ["member", "visitor", "donor"], unknown: null });
+  });
+
   it("imports the column, fills only an empty one, and takes it back on rollback", async () => {
     const labelled = await person("Labelled Before", { email: "labelled@example.invalid", kinds: ["visitor"] });
     const bare = await person("Bare Before", { email: "bare@example.invalid" });

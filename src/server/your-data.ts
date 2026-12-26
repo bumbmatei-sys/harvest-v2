@@ -3,6 +3,7 @@ import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { referralSubjectExport } from "./church-referrals";
 import { listSubjectResponses, type SubjectResponse } from "./connect-subject-rights";
+import { openPrayerEnvelope, type ContactEnvelope } from "./contact-envelope";
 import { readAccountPhoto } from "./account-photo";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
@@ -13,7 +14,8 @@ export const EXPORT_LINK_SECONDS = 3600;
 const connectPages = 25;
 
 type ExportFile = { id: string; name: string; key?: string | null; [field: string]: unknown };
-type ExportData = Record<string, unknown> & { files: ExportFile[] };
+type ExportPrayer = { id: string; eventId: string; envelope: ContactEnvelope; [field: string]: unknown };
+type ExportData = Record<string, unknown> & { files: ExportFile[]; livePrayers: ExportPrayer[] };
 type Outcome = { outcome: "ok"; data: ExportData; truncated: string[] } | { outcome: "limited"; retryAfter: number } | { outcome: "not_found" };
 
 /** Connect responses the person claimed, with the purposes they agreed to. Unavailable while Connect intake is off; the export says so instead of failing. */
@@ -33,6 +35,13 @@ async function connectResponses(db: Database, userId: string): Promise<SubjectRe
   }
   return items;
 }
+
+/** The person's own live-stream prayer requests, opened for them. One that cannot be opened here says so with a null text; the export still works. */
+const livePrayers = (rows: ExportPrayer[]) => Promise.all(rows.map(async ({ envelope, ...row }) => {
+  let text: unknown = null;
+  try { text = await openPrayerEnvelope(envelope, row.eventId, row.id); } catch { /* no key here, or an altered envelope: text stays null */ }
+  return { ...row, text };
+}));
 
 /**
  * "Download my data": everything Harvest holds about the signed-in person as a user, as one JSON document. Rate limited in the database (3 per
@@ -55,7 +64,7 @@ export async function exportMyData(db: Database, storage: StorageAdapter | null,
   });
   return {
     format: "harvest-your-data", version: 1, generatedAt: now.toISOString(),
-    ...result.data, files, photo,
+    ...result.data, files, photo, livePrayers: await livePrayers(result.data.livePrayers),
     consents: {
       connectResponses: await connectResponses(db, userId),
       churchReferrals: await referralSubjectExport(db, userId),

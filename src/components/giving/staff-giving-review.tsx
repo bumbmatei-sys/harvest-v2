@@ -2,7 +2,7 @@
 import { bioPath } from "@/lib/link-in-bio";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
+import { Check, Eye, EyeOff, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
 import type { StaffGivingReport } from "@/server/platform/giving";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -72,7 +72,7 @@ export function StaffGivingReview({ role, initialOpen }: { role: StaffRole; init
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
         toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}
         error={<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
-        empty={<EmptyState icon={Flag} size="compact" title={t(`empty.${status}`)} />} />}
+        empty={<EmptyState illustration={status === "open" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${status}`)} />} />}
     {hiding && <StaffHideDialog id="giving-hide-reason" title={t("hideTitle", { name: hiding.ministry })} reasonLabel={t("hideReason")} cancelLabel={t("cancel")} hideLabel={t("hide")} onClose={() => setHiding(null)} onHide={async (reason) => { const problem = await act(`/api/platform/giving/ministries/${hiding.tenantId}/standing`, { hidden: true, reason }, t("hiddenDone")); if (!problem) setHiding(null); return problem; }} />}
     <ConfirmDialog tone="neutral" open={restoring !== null} onOpenChange={(open) => { if (!open) setRestoring(null); }} title={t("restoreTitle")} description={restoring ? t("restoreBody", { name: restoring.ministry }) : undefined}
       cancelLabel={t("cancel")} confirmLabel={t("restore")} onConfirm={async () => { if (!restoring) return; const problem = await act(`/api/platform/giving/ministries/${restoring.tenantId}/standing`, { hidden: false }, t("restoredDone")); if (problem) return problem; setRestoring(null); }} />

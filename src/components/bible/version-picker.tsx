@@ -49,7 +49,8 @@ export function VersionPicker() {
   const current = params.get("v") ?? "KJV", ref = parseChapterKey(params.get("ref")) ?? DEFAULT_CHAPTER;
   const group = groups?.find((item) => item.code === params.get("lang")) ?? groups?.find((item) => item.versions.some((version) => version.code === current)) ?? groups?.[0];
   async function choose(code: string) {
-    await client.personal.saveSettings({ version: code });
+    // The address carries the version, so a device that will not keep it still opens it.
+    await client.personal.saveSettings({ version: code }).catch(() => undefined);
     router.push(readerHref(code, ref));
   }
   return <div className="mx-auto w-full max-w-2xl" data-version-picker="">

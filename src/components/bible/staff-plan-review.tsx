@@ -2,7 +2,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ShieldCheck, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { QueuedReadingPlan } from "@/server/reading-plans";
 import { request, type RequestResult } from "@/hooks/use-request";
 import { formatReference } from "@/lib/bible/reference";
@@ -56,7 +56,7 @@ export function StaffPlanReview({ decides }: { decides: boolean }) {
       tabs={{ label: t("tabsLabel"), value: tab, onValueChange: (value) => { setTab(value as Tab); setBanner(""); }, items: (["pending", "published"] as const).map((value) => ({ value, label: t(`tabs.${value}`) })) }}
       toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh()}>{t("refresh")}</Button> }}
       error={<Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void refresh()}>{t("retry")}</Button></AlertDescription></Alert>}
-      empty={<EmptyState icon={ShieldCheck} size="compact" title={t(`empty.${tab}`)} />} />
+      empty={<EmptyState illustration={tab === "pending" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${tab}`)} />} />
     {tab === "published" && (page > 1 || lists?.next) ? <div className="flex gap-2">
       <Button type="button" variant="outline" size="responsive" disabled={page === 1 || load === "loading"} onClick={() => setPage(page - 1)}>{t("previous")}</Button>
       <Button type="button" variant="outline" size="responsive" disabled={!lists?.next || load === "loading"} onClick={() => setPage(page + 1)}>{t("next")}</Button>

@@ -2,7 +2,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Flag, ShieldCheck, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { QueueItem } from "@/server/discover/platform";
 import { request, type RequestResult } from "@/hooks/use-request";
 import type { DiscoverType } from "@/lib/discover-taxonomy";
@@ -91,7 +91,7 @@ export function StaffReview({ role }: { role: Role }) {
       tabs={{ label: t("staff.tabsLabel"), value: tab, onValueChange: (value) => { setTab(value as Tab); setBanner(""); }, items: (["pending", "approved", "rejected", "suspended", "reports"] as const).map((value) => ({ value, label: t(`staff.tabs.${value}`), count: count(lists?.[value].length) })) }}
       toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh()}>{t("staff.refresh")}</Button> }}
       error={<Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("staff.loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void refresh()}>{t("staff.retry")}</Button></AlertDescription></Alert>}
-      empty={<EmptyState icon={tab === "reports" ? Flag : ShieldCheck} size="compact" title={t(`staff.empty.${tab}`)} />} />
+      empty={<EmptyState illustration={tab === "reports" || tab === "pending" ? "helpAllWell" : "emptyList"} size="compact" title={t(`staff.empty.${tab}`)} />} />
     {rows.length >= pageSize && <p className="text-sm text-muted-foreground">{t("staff.limitNote", { count: pageSize })}</p>}
     <Sheet open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">

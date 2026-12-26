@@ -9,6 +9,7 @@ import { ArrowDownIcon, BellIcon, ConnectIcon, PeopleIcon, SettingsIcon, type Ap
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
+import { useClosingMinistries } from "@/components/ministry-closing/closing-ministries";
 import { ministryHref, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
@@ -94,7 +95,7 @@ const optionClass = cn(phoneSheetOption, "h-auto min-h-[56px] py-2");
 
 /** The person's ministries, the current one checked, then "Start a ministry" for someone who owns none; with the list's loading and failed states. */
 function MinistryRows({ ministries, selected, failed = false, onRetry, onClose }: { ministries: readonly SwitcherMinistry[] | null; selected?: string; failed?: boolean; onRetry?: () => void; onClose: () => void }) {
-  const t = useTranslations("ComponentsAppShell");
+  const t = useTranslations("ComponentsAppShell"), closing = useClosingMinistries();
   const roleDetail = (item: SwitcherMinistry) => { const key = switcherRoleKey(item.role); const role = key ? t(`roles.${key}`) : item.role; return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) }); };
   if (ministries === null) return failed
     ? <div className="flex flex-col items-start gap-2 py-3"><p role="alert" className="text-sm text-destructive">{t("ministriesFailed")}</p><Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t("ministriesRetry")}</Button></div>
@@ -103,7 +104,10 @@ function MinistryRows({ ministries, selected, failed = false, onRetry, onClose }
     {ministries.map((item) => <Link key={item.tenantId} href={ministryHref(item.tenantId)} onClick={onClose} aria-current={item.tenantId === selected ? "true" : undefined} className={optionClass}>
       <Row icon={<MinistryMark logoUrl={item.logoUrl} />} title={item.name} detail={roleDetail(item)} end={item.tenantId === selected ? <Check aria-hidden="true" className="size-5 text-[var(--hv-count)]" /> : undefined} />
     </Link>)}
-    {ministries.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
+    {closing.map((item) => <Link key={item.tenantId} href={item.href} onClick={onClose} className={optionClass} data-closing-row="">
+      <Row icon={<MinistryMark />} title={item.name} detail={item.detail} />
+    </Link>)}
+    {ministries.length === 0 && closing.length === 0 && <p role="status" className="py-3 text-sm text-[var(--hv-count)]">{t("noMinistries")}</p>}
     {/* One owned ministry per account (17 Dec 2026): an owner is not offered another one. */}
     {!ownsMinistry(ministries) && <Link href="/workspaces/new" onClick={onClose} className={optionClass}><Row icon={<span aria-hidden="true" className={logoTile}><Plus className="size-4" /></span>} title={t("phoneStartMinistry")} detail={t(ministries.length ? "phoneStartMinistryDetail" : "phoneStartFirstMinistryDetail")} /></Link>}
   </>;

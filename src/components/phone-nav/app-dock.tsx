@@ -64,7 +64,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     if (!expanded) return;
     const inerted: HTMLElement[] = [];
     for (let el: HTMLElement | null = root.current; el && el !== document.body; el = el.parentElement)
-      for (const sibling of el.parentElement?.children ?? []) if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert && !sibling.hasAttribute("data-app-shade")) { sibling.inert = true; inerted.push(sibling); }
+      for (const sibling of el.parentElement?.children ?? []) if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert && !sibling.hasAttribute("data-app-shade") && !sibling.matches("section[aria-live]")) { sibling.inert = true; inerted.push(sibling); }
     const toolsButton = tools.current;
     edit.current?.focus();
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); setSession(null); } };

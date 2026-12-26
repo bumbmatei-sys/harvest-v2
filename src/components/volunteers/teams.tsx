@@ -53,7 +53,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
     startDate: volunteer.startDate, endDate: stopDate(volunteer.startDate, today), note: volunteer.note });
   const archive = (item: RosterRole) => act({ action: "role", id: item.id, name: item.name, description: item.description, department: item.department, archived: !item.archived });
 
-  if (!roles.length) return <EmptyState icon={UsersRound} title={t("teams.empty")} size="compact" action={onCreate ? <Button onClick={onCreate}>{t("newRole")}</Button> : undefined} />;
+  if (!roles.length) return <EmptyState icon={UsersRound} title={t("teams.empty")} size="compact" action={onCreate ? <Button data-round="" className="h-11 rounded-full px-6" onClick={onCreate}>{t("newRole")}</Button> : undefined} />;
 
   const menu = role && editable ? <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={t("teams.actions", { name: role.name })}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>

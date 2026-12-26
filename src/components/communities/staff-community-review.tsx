@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Check, Eye, EyeOff, Flag, MoreHorizontal, X } from "lucide-react";
+import { Check, Eye, EyeOff, MoreHorizontal, X } from "lucide-react";
 import { request } from "@/hooks/use-request";
 import type { StaffCommunityReport } from "@/server/community-takedown";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -79,7 +79,7 @@ export function StaffCommunityReview({ role, initialOpen }: { role: StaffRole; i
         tabs={{ label: t("tabsLabel"), value: status, onValueChange: (value) => { setStatus(value as Status); setBanner(""); }, items: statuses.map((value) => ({ value, label: t(`tabs.${value}`), ...(value === "open" ? { count: openCount } : {}) })) }}
         toolbar={{ actions: <Button type="button" variant="outline" size="responsive" disabled={load === "loading"} onClick={() => void refresh(status)}>{t("refresh")}</Button> }}
         error={<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
-        empty={<EmptyState icon={Flag} size="compact" title={t(`empty.${status}`)} />} />}
+        empty={<EmptyState illustration={status === "open" ? "helpAllWell" : "emptyList"} size="compact" title={t(`empty.${status}`)} />} />}
     {hiding && <StaffHideDialog id="community-hide-reason" title={t(`hideTitle.${hiding.targetType}`, { name: name(hiding) })} reasonLabel={t("hideReason")} cancelLabel={t("cancel")}
       hideLabel={t(`hide.${hiding.targetType}`)} onClose={() => setHiding(null)} onHide={async (reason) => { const problem = await takedown(hiding, true, reason); if (!problem) setHiding(null); return problem; }} />}
     <ConfirmDialog tone="neutral" open={restoring !== null} onOpenChange={(open) => { if (!open) setRestoring(null); }} title={t("restoreTitle")} description={restoring ? t(`restoreBody.${restoring.targetType}`, { name: name(restoring) }) : undefined}

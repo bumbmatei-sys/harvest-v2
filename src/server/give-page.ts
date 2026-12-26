@@ -11,6 +11,7 @@ import { givingReportSchema, publicGivingMethods, type GivingPublicMethod } from
 import { message, type MessageKey } from "../i18n/messages";
 import { communityUploadReleased } from "./community-files";
 import { inspectCommunityUpload } from "./files/community-upload-verification";
+import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { givePageEnabled } from "./give-page-mode";
 import { AccessError } from "./permissions";
@@ -175,7 +176,8 @@ export async function confirmGiveCoverUpload(db: Database, user: string, scope: 
   });
   let file = await read();
   if (file.status === "pending") file = await move(await inspectCommunityUpload(storage(), file));
-  if (file.status === "uploaded") {
+  if (file.status === "uploaded" && await holdForScan(db, user, file)) file = await read();
+  else if (file.status === "uploaded") {
     const verdict = await scanner.scan({ key: file.key, mime: file.mime, size: file.size, checksum: file.checksum });
     if (verdict !== "skipped" || screensOpen(env)) file = await move(communityUploadReleased(verdict, env) ? "ready" : "quarantined");
   }

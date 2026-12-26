@@ -64,6 +64,10 @@ test("a team member sets up an authenticator app, sees the recovery codes once a
   await page.goto("/platform/check?next=https://example.invalid");
   await page.getByRole("button", { name: "Use an authenticator app" }).click();
   const secret = (await page.locator("[data-setup-key]").textContent())!;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("[data-setup-qr] svg")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-setup-qr]")).toBeHidden();
   await look(page, "app");
   const otp = createOTP(fromBase32(secret), { digits: 6, period: 30 }), step = () => Math.floor(Date.now() / 30_000);
   await page.getByLabel("6-digit code").fill(await otp.hotp(step() - 1));
@@ -73,7 +77,7 @@ test("a team member sets up an authenticator app, sees the recovery codes once a
   await look(page, "codes");
   await page.getByRole("button", { name: "I saved them" }).click();
   // Only a Harvest team address is followed.
-  await expect(page).toHaveURL(/\/platform$/);
+  await expect(page).toHaveURL(/\/platform\/[a-z-]+$/);
   await admin.q("select set_config('app.platform_staff', 'on', false)");
   await admin.q("delete from platform_second_checks where user_id = $1", [user]);
   await page.goto("/platform");
@@ -85,7 +89,7 @@ test("a team member sets up an authenticator app, sees the recovery codes once a
   await expect(page.getByRole("alert").filter({ hasText: "didn’t work" })).toBeVisible();
   await page.getByLabel("6-digit code").fill(await otp.hotp(step()));
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/platform$/);
+  await expect(page).toHaveURL(/\/platform\/[a-z-]+$/);
   await admin.end();
 });
 

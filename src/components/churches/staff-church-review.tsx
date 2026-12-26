@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyState } from "@/components/empty-state";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -41,7 +42,7 @@ export function StaffChurchReview() {
     <ChipRow label={t("title")} labelHidden className="mx-0 px-0" chips={states.map((value) => ({ id: value, label: t(`states.${value}`), active: state === value, onSelect: () => { if (value === state) return; setItems(null); setError(""); setState(value); } }))} />
     <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        {items?.length === 0 && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
+        {items?.length === 0 && <EmptyState illustration={state === "pending" || state === "reported" ? "helpAllWell" : "emptyList"} size="compact" title={t("empty")} />}
         <ul className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(28rem,1fr))]">{items?.map((item) => <li key={item.ministryId}><Card className="h-full py-4" data-staff-church={item.ministryId}><CardContent className="space-y-3 px-4">
           <div className="flex flex-wrap items-center gap-2"><h2 className="min-w-0 flex-1 text-base font-semibold break-words">{item.name}</h2>
             {item.changed && <Badge data-staff-church-changed="">{t("changed")}</Badge>}

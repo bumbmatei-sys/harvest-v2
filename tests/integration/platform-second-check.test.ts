@@ -39,11 +39,13 @@ afterAll(async () => { await f?.close(); });
 
 it("every staff function asks for the second check", async () => {
   // The ops functions (no application grant), the role lookups and the second check itself are the only others.
-  const own = ["platform_staff_reset", "platform_owners_lock", "platform_keep_an_owner", "platform_reset_member", "platform_team_accept", "platform_staff_grant", "platform_staff_revoke", "platform_staff_role", "platform_staff_me", "platform_staff_log", "platform_staff_forget"];
+  // The Help staff functions reach the gate through their scope helpers, which are listed here by name.
+  const own = ["help_staff_open_scope", "help_staff_list_scope", "platform_staff_reset", "platform_owners_lock", "platform_keep_an_owner", "platform_reset_member", "platform_team_accept", "platform_staff_grant", "platform_staff_revoke", "platform_staff_role", "platform_staff_me", "platform_staff_log", "platform_staff_forget"];
   const { rows } = await q(`select p.proname, p.prosrc, has_function_privilege('harvest_app', p.oid, 'execute') app from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and p.prosecdef and p.proname like 'platform\\_%'`);
-  const missing = rows.filter(r => !own.includes(r.proname) && !/^platform_(check|challenge|session)/.test(r.proname) && !/platform_staff_(require|passed)\(/.test(r.prosrc) && !["platform_staff_require", "platform_staff_passed"].includes(r.proname));
+    where p.pronamespace = 'public'::regnamespace and p.prosecdef and (p.proname like 'platform\\_%' or p.proname like 'help\\_staff\\_%')`);
+  const missing = rows.filter(r => !own.includes(r.proname) && !/^platform_(check|challenge|session)/.test(r.proname) && !/(platform_staff_(require|passed)|help_staff_(open|list)_scope)\(/.test(r.prosrc) && !["platform_staff_require", "platform_staff_passed"].includes(r.proname));
   expect(missing.map(r => r.proname)).toEqual([]);
+  for (const helper of ["help_staff_open_scope", "help_staff_list_scope"]) expect(rows.find(r => r.proname === helper)?.prosrc).toContain("platform_staff_require(");
   expect(rows.length).toBeGreaterThan(30);
   expect(rows.filter(r => ["platform_staff_grant", "platform_staff_revoke", "platform_check_mark", "platform_check_may_change", "platform_check_actor", "platform_staff_require"].includes(r.proname)).map(r => r.app)).toEqual(Array(6).fill(false));
 });

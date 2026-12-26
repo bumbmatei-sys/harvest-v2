@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteers, workspaceMembers } from "../db/schema";
+import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteerRequests, volunteers, workspaceMembers } from "../db/schema";
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
 import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
@@ -42,7 +42,9 @@ function rosterNotices(db: Database, user: string, workspace: string) {
       .leftJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds]),
         // A reminder for a shift since called off says nothing true any more.
-        or(ne(crmNotifications.kind, "volunteer_reminder"), isNull(volunteerSlots.cancelledAt))))
+        // Nor does one the person has since declined. A reminder sent after a decline (assigned again) does: an old decline says nothing about it.
+        or(ne(crmNotifications.kind, "volunteer_reminder"), and(isNull(volunteerSlots.cancelledAt), sql`not exists (select 1 from ${volunteerRequests} r where r.tenant_id = ${crmNotifications.tenantId}
+          and r.slot_id = ${crmNotifications.volunteerSlotId} and r.user_id = ${user} and r.kind = 'decline' and r.state in ('pending', 'approved') and r.created_at >= ${crmNotifications.createdAt})`))))
       .orderBy(desc(crmNotifications.createdAt), desc(crmNotifications.id)).limit(50);
     return rows.filter((row) => row.shift !== null || row.team !== null);
   });
@@ -94,7 +96,7 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   if (ownership.length) await markOwnershipNotifications(db, user, tenant, ownership);
   const docs = uuids(of("doc"));
   if (docs.length) await markDocNotices(db, user, tenant, { ids: docs.slice(0, 50) });
-  const eventIds = uuids(of("event"));
+  const eventIds = uuids([...of("event"), ...of("file")]);
   if (eventIds.length) await readEventNotices(db, user, eventIds);
   for (const id of uuids(of("social"))) await markApprovalNoticeRead(db, user, tenant, id, socialRouteDeps());
   for (const id of uuids(of("referral"))) await referralNotices(db, user, tenant, id);
