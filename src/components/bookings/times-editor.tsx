@@ -1,6 +1,6 @@
 /** Harvest-owned composition: the stock Switch, Input and NativeSelect in soft rows, the shared PhoneDrawer for a day's hours and for days off. Drawn after docs/design/reference/booking (times). */
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Ban, CalendarCheck, CalendarDays, Plus, Trash2 } from "lucide-react";
 
@@ -14,7 +14,7 @@ import { Card, Lines, Row, Tile, bookingCard, rowBody, rowLine } from "@/compone
 import { useRequest } from "@/hooks/use-request";
 import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
-import { chosenZone, dayPrint, zoneCity } from "@/lib/booking-ui";
+import { chosenZone, dayPrint, hourSpan, zoneCity } from "@/lib/booking-ui";
 import { cn } from "@/lib/utils";
 import type { BookingOverview, DaysOff, MemberSettings, WeeklyHours } from "@/lib/booking";
 
@@ -22,7 +22,7 @@ const settingsOf = (me: BookingOverview["me"]): MemberSettings => ({ offered: me
   videoProvider: me.videoProvider, videoLink: me.videoLink, waitingRoomSeen: me.waitingRoomSeen });
 const label = "px-1 text-sm font-medium text-muted-foreground";
 
-export function TimesEditor({ tenantId, overview, onChanged }: { tenantId: string; overview: BookingOverview; onChanged: (next: BookingOverview) => void }) {
+export function TimesEditor({ tenantId, overview, onChanged, heading }: { tenantId: string; overview: BookingOverview; onChanged: (next: BookingOverview) => void; /** A title on the zone's line, the zone then at the end (computer). */ heading?: ReactNode }) {
   const t = useTranslations("Booking.times"), request = useRequest(), format = useFormatter(), base = `/api/workspaces/${tenantId}/booking`;
   const [editing, setEditing] = useState<number | null>(null), [ranges, setRanges] = useState<{ from: string; to: string }[]>([]);
   const [adding, setAdding] = useState(false), [off, setOff] = useState({ from: "", to: "", label: "" }), [busy, setBusy] = useState(false), [shown, setShown] = useState<DaysOff | null>(null);
@@ -61,17 +61,19 @@ export function TimesEditor({ tenantId, overview, onChanged }: { tenantId: strin
     <li className={rowLine}><div className={rowBody}><Tile icon={icon} tone={tone} /><label htmlFor={id} className="min-w-0 flex-1"><Lines title={title} line={line} /></label><Switch id={id} checked={checked} disabled={busy} onCheckedChange={change} /></div></li>;
   return <div className="space-y-5" data-booking-times="">
     <section className="space-y-2" aria-label={t("chooseZone")}>
-      <NativeSelect aria-label={t("chooseZone")} className="h-11 max-w-full border-0 bg-transparent px-1 text-sm font-medium text-muted-foreground shadow-none dark:bg-transparent" value={zone} disabled={busy} onChange={(event) => void save({ timeZone: event.target.value })} data-booking-zone="">
+      <div className={cn("flex items-center gap-3", heading ? "justify-between" : undefined)}>{heading}
+        <NativeSelect aria-label={t("chooseZone")} className="h-11 max-w-full border-0 bg-transparent px-1 text-sm font-medium text-muted-foreground shadow-none dark:bg-transparent" value={zone} disabled={busy} onChange={(event) => void save({ timeZone: event.target.value })} data-booking-zone="">
         {(zones.includes(zone) ? zones : [zone, ...zones]).map((id) => <NativeSelectOption key={id} value={id}>{t("zoneTime", { city: zoneCity(id) })}</NativeSelectOption>)}
       </NativeSelect>
+      </div>
       <Card>
         {me.hours.map((entries, index) => {
           const name = t(`days.${index}`);
           return <li key={index} className={rowLine} data-booking-day={index}><div className={cn(rowBody, "min-h-[62px]")}>
             <span className="flex-1 font-semibold">{name}</span>
             <button type="button" disabled={!entries.length} onClick={() => { setRanges(entries); setEditing(index); }} aria-label={t("edit", { day: name })}
-              className="flex min-h-11 flex-col items-end justify-center rounded-md text-end text-[15px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground">
-              {entries.length ? entries.map((range) => <span key={range.from} className="tabular-nums">{t("range", { from: clock(range.from), to: clock(range.to) })}</span>) : <span>{t("notFree")}</span>}
+              className="flex min-h-11 flex-col items-end justify-center rounded-md text-end text-sm whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:text-muted-foreground">
+              {entries.length ? entries.map((range) => <span key={range.from} className="tabular-nums">{t("range", hourSpan(clock(range.from), clock(range.to)))}</span>) : <span>{t("notFree")}</span>}
             </button>
             <Switch aria-label={name} checked={entries.length > 0} disabled={busy} onCheckedChange={(on) => void turn(index, on)} />
           </div></li>;

@@ -71,7 +71,7 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   await page.locator("[data-booking-save-off]").click();
   await expect(page.getByText("Christmas", { exact: true })).toBeVisible();
   const free = [{ from: "09:00", to: "12:00" }, { from: "14:00", to: "16:30" }];
-  expect((await page.request.put(`${api}/me`, { headers, data: { offered: true, timeZone: zone, hours: [[], free, free, free, [], [], []], hideBusy: true, videoProvider: "google_meet", videoLink: "https://meet.example.org/abc-defg-hij", waitingRoomSeen: true }, timeout: 120_000 })).status()).toBe(200);
+  expect((await page.request.put(`${api}/me`, { headers, data: { offered: true, timeZone: zone, hours: [[], free, free, free, [], [], []], hideBusy: true, videoProvider: "google_meet", videoLink: "https://meet.google.com/abc-defg-hij", waitingRoomSeen: true }, timeout: 120_000 })).status()).toBe(200);
   await open(page, `${base}?tab=times`);
   await check(page, "times");
 
@@ -86,7 +86,7 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   await page.getByRole("textbox", { name: "Address" }).fill("Grace Church, 12 Garden Street");
   await page.locator("[data-booking-save]").click();
   await expect(page).toHaveURL(new RegExp(`${base}\\?tab=meetings$`), { timeout: 90_000 });
-  await expect(page.locator("[data-booking-kind]")).toContainText("30 minutes, at the church");
+  await expect(page.locator("[data-booking-kind]")).toContainText("30 minutes, in person");
   const shared = { address: "", directions: "", breakMinutes: 15, noticeHours: 24, maxPerDay: 4, emailBooked: true, emailDayBefore: true, emailHourBefore: true, active: true };
   const kinds: string[] = [];
   for (const kind of [{ name: "A phone call", minutes: 15, place: "phone" }, { name: "Before your baptism", minutes: 45, place: "video" }]) kinds.push((await (await page.request.post(`${api}/kinds`, { headers, data: { ...shared, ...kind }, timeout: 120_000 })).json()).id);
@@ -129,7 +129,7 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   // Open one, move it, cancel it.
   await page.locator("[data-booking]", { hasText: "Maya Reed" }).getByRole("button").click();
   const drawer = page.locator("[data-booking-drawer]");
-  await expect(drawer).toContainText("Talk and pray, at the church");
+  await expect(drawer).toContainText("Talk and pray, in person");
   await check(page, "one");
   await drawer.locator("[data-booking-move]").click();
   await expect(drawer.locator("[data-slot-times] button").first()).toBeVisible({ timeout: 90_000 });
@@ -139,6 +139,7 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   await expect(page.getByText("Meeting moved.")).toBeVisible();
   await page.locator("[data-booking]", { hasText: "Tom Wells" }).getByRole("button").click();
   await drawer.locator("[data-booking-cancel]").click();
+  await expect(page.getByRole("alertdialog")).toContainText("Harvest doesn't send emails yet, so let Tom know yourself.");
   await check(page, "cancel");
   await page.getByRole("button", { name: "Cancel the meeting" }).click();
   await expect(page.locator("[data-booking]")).toHaveCount(3);
@@ -154,6 +155,10 @@ test("a member sets their times, makes meetings and sees who booked", async ({ p
   await page.getByRole("radio", { name: "30 min" }).last().click();
   await expect(page.locator('[data-booking-rule="breakMinutes"]')).toContainText("30 min");
   await open(page, `${base}/meetings/${kinds[1]}`);
+  await expect(page.getByRole("radio", { name: "Google Meet" })).toBeChecked();
+  await page.getByLabel("Your meeting link").fill("https://rooms.example.org/call");
+  await expect(page.getByRole("radio", { name: "Another link" })).toBeChecked();
+  await page.getByLabel("Your meeting link").fill("https://meet.google.com/abc-defg-hij");
   await check(page, "vkind");
   await page.getByLabel("Your meeting link").fill("http://not-safe.example");
   await page.locator("[data-booking-save]").click();

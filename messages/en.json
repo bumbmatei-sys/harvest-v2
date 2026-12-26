@@ -21114,12 +21114,12 @@
       "meetings": "No meetings yet"
     },
     "places": {
-      "in_person": "At the church",
+      "in_person": "In person",
       "phone": "Phone",
       "video": "Video"
     },
     "kindLine": {
-      "in_person": "{minutes} minutes, at the church",
+      "in_person": "{minutes} minutes, in person",
       "phone": "{minutes} minutes",
       "video": "{minutes} minutes, by video"
     },
@@ -21137,10 +21137,12 @@
       "moved": "Meeting moved.",
       "cancelled": "Meeting cancelled.",
       "cancelQuestion": "Cancel this meeting?",
-      "cancelBody": "The person is told by email once sending is on.",
+      "cancelBody": "{name} gets an email about it.",
       "cancelConfirm": "Cancel the meeting",
       "keep": "Keep it",
-      "needsHost": "The person who had this meeting left. Move or cancel it."
+      "needsHost": "The person who had this meeting left. Move or cancel it.",
+      "hours": "{from} to {to}",
+      "cancelBodyOff": "Harvest doesn't send emails yet, so let {name} know yourself."
     },
     "kind": {
       "newTitle": "New meeting",
@@ -21228,6 +21230,6 @@
     "emptyHint": "Share your link so people can pick a time.",
     "filter": "Which bookings",
     "back": "Back",
-    "atPlace": "at the church"
+    "atPlace": "in person"
   }
 }
