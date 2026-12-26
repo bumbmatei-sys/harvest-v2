@@ -56,7 +56,7 @@ export function HelpKnownIssues({ onReport }: { onReport: () => void }) {
       <Button type="button" className="h-12 w-full max-w-xs rounded-full" onClick={onReport}>{t("report")}</Button></div>}
     {open.length > 0 && <section className="space-y-2"><h3 className="px-1 text-sm text-muted-foreground">{t("states.working")}</h3>
       {open.map((issue) => <article key={issue.id} className={`space-y-2 p-4 ${helpCard}`} data-help-issue="">
-        <p className="inline-flex rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">{t("since", { day: day(issue.since) })}</p>
+        <p className="inline-flex rounded-full bg-[var(--initials-orange-bg)] px-2.5 py-1 text-[13px] font-medium text-[var(--initials-orange)]">{t("since", { day: day(issue.since) })}</p>
         <h4 className="text-lg font-semibold">{issue.title}</h4>{issue.body && <p className="text-sm text-muted-foreground">{issue.body}</p>}
         <Button type="button" variant={issue.mine ? "outline" : "secondary"} aria-pressed={issue.mine} className="h-12 w-full rounded-full" disabled={busy === issue.id} onClick={() => void meToo(issue)}>
           {issue.mine && <Check aria-hidden="true" />}{t("meToo")}</Button>

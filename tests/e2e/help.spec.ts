@@ -82,8 +82,8 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await content(page).locator("[data-help-report]").click();
   const view = page.locator("[data-help-view]");
   await expect(view.locator("[data-help-answer]")).toContainText("a smaller picture works", { timeout: 120_000 });
-  await expect(view.locator("img")).toHaveCount(1);
-  await expect.poll(() => view.locator("img").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(view.locator("img[src*=\"/api/help/pictures/\"]")).toHaveCount(1);
+  await expect.poll(() => view.locator("img[src*=\"/api/help/pictures/\"]").evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await view.getByRole("textbox", { name: "Write a message" }).fill("Thank you, it works with a smaller one.");
   await view.getByRole("button", { name: "Send" }).click();
   await expect(view.getByText("Thank you, it works with a smaller one.")).toBeVisible();

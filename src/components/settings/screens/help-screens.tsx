@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { BookOpen, Bell, Flag, Gift, Church, CircleHelp, FileText, Info, Lightbulb, List, Mail, MessageSquareWarning, SlidersHorizontal, Sparkles, TriangleAlert, UserRound } from "lucide-react";
+import { BookOpen, Bell, Flag, Gift, Church, CircleHelp, FileText, Lightbulb, List, Mail, MessageSquareWarning, SlidersHorizontal, Sparkles, TriangleAlert, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HelpFaq } from "@/components/account/help-faq";
 import { SettingsList } from "@/components/settings/settings-list";
@@ -41,7 +41,6 @@ export function HelpScreens({ screen, item = null, ministry, supportEmail, help,
   </div>;
   const legal = [
     { id: "legal", kind: "open" as const, icon: FileText, label: t("legal"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/legal") },
-    { id: "about", kind: "open" as const, icon: Info, label: t("about"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/about") },
   ];
   const support = supportEmail ? [{ id: "contactSupport", kind: "link" as const, icon: Mail, label: root("soonRows.contactSupport"), value: supportEmail, href: `mailto:${supportEmail}` }] : soon(Mail, ["contactSupport"]);
   const first = [
@@ -57,7 +56,7 @@ export function HelpScreens({ screen, item = null, ministry, supportEmail, help,
     <SettingsList groups={[{ id: "get-help", label: t("getHelp"), rows: [...first, ...support] },
       { id: "tell-us", label: h("tellUs"), rows: [
         { id: "reportProblem", kind: "open", icon: Flag, leading: <Tile icon={Flag} tone="red" />, label: h("report"), onSelect: () => onOpen("help/report") },
-        { id: "idea", kind: "open", icon: Lightbulb, leading: <Tile icon={Lightbulb} tone="orange" />, label: h("idea"), onSelect: () => onOpen("help/idea") },
+        { id: "idea", kind: "open", icon: Lightbulb, leading: <Tile icon={Lightbulb} tone="gold" />, label: h("idea"), onSelect: () => onOpen("help/idea") },
         { id: "reports", kind: "open", icon: List, leading: <Tile icon={List} tone="violet" />, label: h("yourReports"), value: updates > 0 ? h("updates", { count: updates }) : undefined, onSelect: () => onOpen("help/reports") },
       ] },
       { id: "harvest", label: "Harvest", rows: [

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 /** "Thank you, we have it", and what happens next. */
 export function HelpSentScreen({ onReports, onDone }: { onReports: () => void; onDone: () => void }) {
   const t = useTranslations("Help");
-  return <div className="mx-auto flex max-w-sm flex-col items-center gap-3 py-6 text-center" data-help-sent="">
+  return <div className="mx-auto flex min-h-full max-w-sm flex-col items-center justify-center gap-3 py-6 text-center" data-help-sent="">
     <Illustration name="helpSent" size="lg" />
     <h3 className="text-2xl font-semibold">{t("thanks")}</h3>
     <p className="text-muted-foreground">{t("thanksBody")}</p>

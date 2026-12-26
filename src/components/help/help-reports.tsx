@@ -2,7 +2,8 @@
 /* eslint-disable @next/next/no-img-element -- the person's own pictures, served per request and never optimised */
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowUp, Flag, Lightbulb, Wheat } from "lucide-react";
+import { ArrowUp, Flag, Lightbulb } from "lucide-react";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -64,7 +65,7 @@ export function HelpReportView({ id }: { id: string }) {
         {picture.removed ? <span className="block rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">{t("removed")}</span>
           : <img src={`/api/help/pictures/${picture.id}`} alt={t("picture", { position: index + 1 })} className="h-28 w-20 rounded-xl object-cover" />}</li>)}</ul>}
       {report.messages.map((message) => message.fromHarvest
-        ? <div key={message.id} className="flex items-end gap-2" data-help-answer=""><Wheat aria-hidden="true" className="size-5 shrink-0 text-[var(--hv-tile-orange)]" />
+        ? <div key={message.id} className="flex items-end gap-2" data-help-answer=""><HarvestLogo className="size-6 shrink-0 text-foreground" />
             <Bubble variant="outline"><BubbleContent className="whitespace-pre-wrap"><span className="sr-only">{t("fromHarvest")} </span>{message.removed ? t("removed") : message.text}</BubbleContent></Bubble></div>
         : <Bubble key={message.id} align="end"><BubbleContent className="whitespace-pre-wrap">{message.removed ? t("removed") : message.text}</BubbleContent></Bubble>)}
     </div>
