@@ -20,7 +20,7 @@ import { emailColors } from "@/lib/email/email-theme-registry";
 import { useAppDark } from "@/hooks/use-app-dark";
 import { safeHref } from "@/lib/rich-text";
 import { clip, maxLength } from "@/lib/email/limits";
-import { caretToEnd, drawPills, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
+import { caretToEnd, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
@@ -165,8 +165,9 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       if (target.closest("a")) event.preventDefault();
       if (latest.current.chosen && target.closest("[data-canvas-picture]") && !target.closest("[data-edit]")) latest.current.onPicture(latest.current.block.id);
     };
-    element.addEventListener("input", typed); element.addEventListener("click", tapped);
-    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); };
+    const moved = () => leavePill(element);
+    element.addEventListener("input", typed); element.addEventListener("click", tapped); document.addEventListener("selectionchange", moved);
+    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); document.removeEventListener("selectionchange", moved); };
   }, []);
   return <div ref={node} data-drawn="" />;
 }

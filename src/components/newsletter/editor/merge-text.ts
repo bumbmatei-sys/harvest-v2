@@ -54,6 +54,17 @@ export function writeText(element: Element, value: string, names: Record<Tag, st
   drawPills(element);
 }
 
+/** A tag is one fixed thing: a cursor put inside its pill (by a tap or an arrow) could not type there, so it goes just past it. */
+export function leavePill(root: Element) {
+  const selection = window.getSelection(), at = selection?.anchorNode;
+  if (!selection?.isCollapsed || !at || !root.contains(at)) return;
+  const pill = (at instanceof Element ? at : at.parentElement)?.closest("[data-tag]");
+  if (!pill || !root.contains(pill)) return;
+  if (pill.nextSibling?.nodeType !== Node.TEXT_NODE) pill.after(nowhere);
+  const next = pill.nextSibling!;
+  selection.collapse(next, next.nodeValue!.startsWith(nowhere) ? 1 : 0);
+}
+
 export function caretToEnd(element: HTMLElement) {
   element.focus({ preventScroll: true });
   const range = document.createRange(), selection = window.getSelection();
