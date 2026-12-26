@@ -11005,7 +11005,13 @@
       "on": "Counting link clicks",
       "off": "Not counting link clicks"
     },
-    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours."
+    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours.",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "The mailing address you typed has not been saved.",
+      "stay": "Stay",
+      "leave": "Leave"
+    }
   },
   "NewsletterAnalytics": {
     "pageTitle": "Analytics",
