@@ -21,10 +21,10 @@ export function LanguageRegionScreen() {
   const { profile } = state;
   return <div className="max-w-xl" data-settings-screen="account/language">
     <FieldCard title={t("language")}>
-      <CardField label={t("appLanguage")}>{(id) => <NativeSelect id={id} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
+      <CardField label={t("appLanguage")}>{(id) => <><NativeSelect id={id} aria-describedby={`${id}-note`} value={profile.locale ?? "auto"} onChange={(event) => change({ locale: event.target.value === "auto" ? null : event.target.value }, true)}>
         <NativeSelectOption value="auto">{t("automatic")}</NativeSelectOption>
         {preferredLanguages.map((code) => <NativeSelectOption key={code} value={code}>{languages(`languages.${code}`)}</NativeSelectOption>)}
-      </NativeSelect>}</CardField>
+      </NativeSelect><p id={`${id}-note`} className="text-xs text-muted-foreground">{languages("englishOnly")}</p></>}</CardField>
     </FieldCard>
     <FieldCard title={t("regional")}>
       <CardField label={t("timeZone")}>{(id) => <NativeSelect id={id} value={profile.timeZone ?? ""} onChange={(event) => change({ timeZone: event.target.value || null }, true)}>
