@@ -150,6 +150,6 @@ test("resend cooldown keeps the code usable and change email resets the step", a
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeEnabled();
   // Asking again at once is refused by the server, and the email stays.
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Please wait before requesting another code");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Too many codes for this email. Try again in");
   await expect(page.getByLabel("Email address")).toHaveValue(email);
 });

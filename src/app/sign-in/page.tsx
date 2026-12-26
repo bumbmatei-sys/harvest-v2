@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
-import { SignInSteps } from "@/components/sign-in/sign-in-steps";
+import { SignInSteps, useSignInLimit } from "@/components/sign-in/sign-in-steps";
 import { RESEND_SECONDS } from "@/lib/first-run";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { isSafeSignInReturn, signInDestination } from "@/lib/sign-in-destination";
@@ -20,7 +20,7 @@ function cameFrom(): Record<string, string> {
 const serverFailed = (error: { status?: number }) => !error.status || error.status >= 500;
 export default function SignIn() {
   const t = useTranslations("AppSignInPage");
-  const hydrated = useHydrated();
+  const hydrated = useHydrated(), limit = useSignInLimit();
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState(false);
@@ -48,7 +48,7 @@ export default function SignIn() {
     setBusy(true); setError(""); setCodeInvalid(false); setRetry(null);
     try {
       const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in", fetchOptions: { headers: cameFrom() } });
-      if (result.error) { setError(requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
+      if (result.error) { setError(limit(result.error) ?? requestError(result.error, { text: t("couldNotSendYourCode") })); if (serverFailed(result.error)) setRetry("send"); }
       else { setSent(true); setOtp(""); setResendAt(Date.now() + RESEND_SECONDS * 1000); }
     } catch { setError(t("couldNotConnectPleaseTryAgain")); setRetry("send"); }
     finally { setBusy(false); }
@@ -63,7 +63,10 @@ export default function SignIn() {
       const result = await authClient.signIn.emailOtp({ email, otp: code, fetchOptions: { headers: cameFrom() } });
       if (!guard.isCurrent(ticket)) return;
       // A failure of the server says nothing about the code.
-      if (result.error && serverFailed(result.error)) { setError(t("couldNotConnectPleaseTryAgain")); setRetry("check"); }
+      // Refused for now says nothing about the code either.
+      const refused = result.error && limit(result.error);
+      if (refused) setError(refused);
+      else if (result.error && serverFailed(result.error)) { setError(t("couldNotConnectPleaseTryAgain")); setRetry("check"); }
       else if (result.error) { setError(requestError(result.error, { text: t("checkYourCodeAndTryAgain") })); setCodeInvalid(true); }
       else {
         signedIn = true;
