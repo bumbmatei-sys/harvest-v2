@@ -63,9 +63,11 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(2);
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Drafts" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("link", { name: "Planning" }).click();
-  await expect(page).toHaveURL(/status=planning/);
-  await expect(cards).toHaveCount(2);
+  // One entry: Drafts holds the unfinished ones and the projects still in Planning.
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Planning" })).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("link", { name: "Drafts" }).click();
+  await expect(page).toHaveURL(/\/campaigns\/drafts$/);
+  await expect(page.locator("[data-planning-project]")).toHaveCount(2);
   // Archived: an archived project leaves the main list and appears under its own chip (the page's own URL state), marked "Archived".
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();

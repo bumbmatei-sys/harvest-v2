@@ -11408,7 +11408,6 @@
     "you": "You",
     "aMember": "A ministry member",
     "updated": "Updated {when}",
-    "stepProgress": "Step {step} of {total}",
     "draftBack": "All drafts",
     "stepsLabel": "Project setup",
     "typeLabel": "Project setup",
@@ -11448,7 +11447,7 @@
       "review": "Review & Create"
     },
     "questions": {
-      "type": "What type of project are you organizing?",
+      "type": "What are you planning?",
       "basics": "Tell us about your project.",
       "place": "Where and when will your project take place?",
       "leaders": "Who will organize this project?",
@@ -11459,43 +11458,35 @@
     },
     "types": {
       "evangelistic_crusade": {
-        "label": "Evangelistic Crusade",
-        "description": "Large-scale evangelism, church partnerships, volunteers, fundraising, counseling, and follow-up."
+        "label": "Evangelistic crusade"
       },
       "mission_trip": {
-        "label": "Mission Trip",
-        "description": "Mission teams, travel, accommodation, fundraising, field activities, and logistics."
+        "label": "Mission trip"
       },
       "conference": {
-        "label": "Conference",
-        "description": "Speakers, sessions, registration, venues, and event management."
+        "label": "Conference"
       },
       "local_outreach": {
-        "label": "Local Outreach",
-        "description": "Street evangelism, smaller outreach events, volunteer coordination, and follow-up."
+        "label": "Local outreach"
       },
       "fundraiser": {
-        "label": "Fundraiser",
-        "description": "A goal, a budget, the people who help and the story you share."
+        "label": "Fundraiser"
       },
       "church_planting": {
-        "label": "Church Planting",
-        "description": "A new congregation: partners, outreach, teams, giving and follow-up."
+        "label": "Church planting"
       },
       "course_launch": {
-        "label": "Course Launch",
-        "description": "Preparing and announcing a course, registration and the first learners."
+        "label": "Course launch"
       },
       "custom_project": {
-        "label": "Custom Project",
-        "description": "A blank project with customizable features."
+        "label": "Custom project"
       }
     },
-    "changeType": "Changing the type loads that type’s template again.",
+    "changeType": "A new type brings its own tasks, tools and team. What you wrote stays.",
     "basics": {
       "name": "Project Name",
-      "description": "Project Description (optional)",
-      "mission": "Project Goal or Mission (optional)"
+      "description": "The story",
+      "mission": "In one sentence"
     },
     "place": {
       "structure": "Project Structure",
@@ -11505,12 +11496,17 @@
         "online_hybrid": "Online / Hybrid"
       },
       "country": "Country",
-      "cityRegion": "City / Region",
-      "startDate": "Project Start Date",
-      "endDate": "Project End Date",
-      "timeZone": "Time Zone",
+      "cityRegion": "City or region",
+      "startDate": "Starts",
+      "endDate": "Ends",
+      "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
-      "useMine": "Use my time zone"
+      "countryPlaceholder": "Choose a country",
+      "segments": {
+        "single": "One place",
+        "multi": "Several",
+        "online_hybrid": "Online"
+      }
     },
     "problems": {
       "REQUIRED": "Required",
@@ -11545,19 +11541,19 @@
       "nothingPublished": "Nothing is published yet."
     },
     "departments": {
-      "campaign_leadership": "Project Leadership",
-      "church_mobilization": "Church Mobilization",
-      "evangelistic_outreach": "Evangelistic Outreach",
-      "prayer_intercession": "Prayer & Intercession",
-      "marketing_media": "Marketing & Media",
-      "logistics_equipment": "Logistics & Equipment",
-      "finance_fundraising": "Finance & Fundraising",
+      "campaign_leadership": "Project leadership",
+      "church_mobilization": "Church mobilization",
+      "evangelistic_outreach": "Evangelistic outreach",
+      "prayer_intercession": "Prayer & intercession",
+      "marketing_media": "Marketing & media",
+      "logistics_equipment": "Logistics & equipment",
+      "finance_fundraising": "Finance & fundraising",
       "volunteers": "Volunteers",
       "counseling": "Counseling",
-      "discipleship_follow_up": "Discipleship & Follow-Up",
-      "worship_production": "Worship & Production",
-      "security_medical": "Security & Medical",
-      "transportation_hospitality": "Transportation & Hospitality"
+      "discipleship_follow_up": "Discipleship & follow-up",
+      "worship_production": "Worship & production",
+      "security_medical": "Security & medical",
+      "transportation_hospitality": "Transportation & hospitality"
     },
     "modules": {
       "tasks_boards": "Tasks",
@@ -11580,24 +11576,16 @@
       "ai_copilot": "AI copilot"
     },
     "teams": {
-      "owner": "Project Owner",
-      "you": "You",
+      "owner": "Project owner",
       "departments": "Departments",
       "include": "Include {name}",
-      "leader": "Department leader",
-      "members": "Team members",
       "roleLeader": "Leader",
       "roleMember": "Team member",
-      "none": "No one yet",
-      "invite": "Invite",
-      "inviteTo": "Invite to {name}",
-      "inviteDescription": "Choose a ministry member or enter an email address.",
       "role": "Role",
       "member": "Ministry member",
       "pickMember": "Choose a member",
       "email": "Email address",
       "send": "Invite",
-      "cancel": "Cancel",
       "recorded": "Invitations are recorded; nothing is sent yet.",
       "state": {
         "pending": "Pending",
@@ -11605,26 +11593,31 @@
         "expired": "Expired",
         "revoked": "Withdrawn"
       },
-      "expires": "Expires {date}",
       "withdraw": "Withdraw",
       "withdrawLabel": "Withdraw the invitation for {name}",
-      "invited": "Invitation recorded.",
-      "withdrawn": "Invitation withdrawn.",
       "oneTarget": "Choose a member or enter an email address, not both.",
       "needTarget": "Choose a member or enter an email address.",
       "invalidEmail": "Enter a valid email address.",
       "exists": "This person is already invited to or placed in that department.",
-      "invalidTarget": "This person cannot be invited here. Choose a member who can edit projects, or use an email address."
+      "invalidTarget": "This person cannot be invited here. Choose a member who can edit projects, or use an email address.",
+      "leadsProject": "Leads this project",
+      "invitedPerson": "Invited",
+      "chooseLeader": "Choose a leader",
+      "chooseLeaderFor": "Choose a leader for {name}",
+      "changeLeader": "Change the leader of {name}",
+      "showMore": "Show {count} more",
+      "pendingUntil": "Pending until {date}",
+      "namelessMember": "Member without a name"
     },
     "tools": {
-      "recommended": "Recommended",
-      "toggle": "Enable {name}"
+      "toggle": "Enable {name}",
+      "more": "More tools",
+      "goodFor": "{type, select, evangelistic_crusade {Good for an evangelistic crusade} mission_trip {Good for a mission trip} conference {Good for a conference} local_outreach {Good for a local outreach} fundraiser {Good for a fundraiser} church_planting {Good for church planting} course_launch {Good for a course launch} other {Good for this project}}"
     },
     "review": {
       "edit": "Edit",
       "editLabel": "Edit {step}",
-      "goTo": "Go to {step}",
-      "blockedTitle": "Finish is blocked until these are fixed",
+      "blockedTitle": "Add these before you create the project",
       "notSet": "Not set",
       "dates": "Dates",
       "owner": "Project Owner",
@@ -11673,40 +11666,71 @@
       }
     },
     "connect": {
-      "groupLabel": "How participants connect",
+      "groupLabel": "Giving and sign-up",
       "toggle": "Enable {name}",
+      "raise": "Raise money",
+      "goalWord": "Goal",
+      "lines": {
+        "raise": "A goal people can follow",
+        "registration": "People join from your page",
+        "qrResponse": "Scan to answer on the spot",
+        "followUp": "A task for every new person",
+        "accountInvites": "People get a free account",
+        "communityDiscovery": "Your community can be found",
+        "churchReferrals": "Send people to a local church"
+      },
       "options": {
-        "registration": "Public Project Registration",
-        "qrResponse": "Evangelistic Response Form",
-        "accountInvites": "Free Harvest Account Invitations",
-        "communityDiscovery": "Community Discovery",
-        "followUp": "Discipleship Follow-Up",
-        "churchReferrals": "Church Referrals"
+        "registration": "Sign-up form",
+        "qrResponse": "QR card",
+        "accountInvites": "Account invitations",
+        "communityDiscovery": "Community discovery",
+        "followUp": "Follow-up",
+        "churchReferrals": "Church referrals"
       },
       "reasons": {
-        "NEEDS_REGISTRATION_OR_RESPONSE": "Turn on registration or the response form first.",
-        "NEEDS_ACCOUNT_INVITES": "Turn on account invitations first."
-      },
-      "needsRegistrationTool": "Needs Registration forms in Project Features.",
-      "needsQrTool": "Needs QR forms in Project Features.",
-      "toolsMissing": "Some of these need a tool that is off in Project Features.",
-      "goToTools": "Go to Project Features",
-      "nothingPublished": "Nothing is published or sent yet."
+        "NEEDS_REGISTRATION_OR_RESPONSE": "Needs the sign-up form or QR card",
+        "NEEDS_ACCOUNT_INVITES": "Needs account invitations"
+      }
     },
     "budget": {
-      "currency": "Preferred Currency",
-      "estimated": "Estimated Total Budget",
-      "fundraising": "Enable Project Fundraising",
-      "goal": "Fundraising Goal (optional)",
-      "online": "Allow Online Donations",
-      "yes": "Yes",
-      "no": "No",
-      "needsFundraising": "Turn on project fundraising first.",
-      "amountProblem": "Enter a plain number with up to {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
-      "toolMissing": "Fundraising needs Fundraising turned on in Project Features.",
-      "goToTools": "Go to Project Features",
-      "nothingCollected": "Nothing is collected and no payment provider is contacted."
-    }
+      "currency": "Currency",
+      "estimated": "What it will cost",
+      "goal": "Goal",
+      "amountProblem": "Enter a plain number with up to {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}."
+    },
+    "page": {
+      "draftSaved": "Draft, saved",
+      "type": "Type",
+      "about": "About",
+      "whereWhen": "Where and when",
+      "team": "Team",
+      "tools": "Tools",
+      "starters": "Starter tasks",
+      "budget": "Budget",
+      "fundraising": "Giving and sign-up",
+      "add": "Add",
+      "on": "On",
+      "departments": "{count, plural, one {# department} other {# departments}}",
+      "change": "Change",
+      "cover": "Cover",
+      "more": "More",
+      "create": "Create project",
+      "done": "Done",
+      "planning": "What are you planning?",
+      "teamNames": "{names}",
+      "teamAndMore": "{names} and {count} to choose",
+      "teamToChoose": "{count} to choose",
+      "toolsLine": "{names} and more",
+      "startersLine": "Ready to use on day one",
+      "budgetLine": "What it will cost",
+      "givingLine": "Goal, form and QR card",
+      "useTasks": "Use {count, plural, one {# task} other {# tasks}}",
+      "noTasks": "Start without tasks",
+      "needsAttention": "Needs attention",
+      "wrongValue": "{field}: {problem}"
+    },
+    "moreNamed": "More actions: {name}",
+    "somethingElse": "Something else"
   },
   "Builder": {
     "back": "Back",
