@@ -129,8 +129,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     </div>
     <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
-  // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
-  if (base && !(kind === "download" && !paid)) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  // In the ministry app a course and a free product are the same pages as at their public address, below. A priced product keeps the landing,
+  // where the title block leads (founder, 6 Dec 2026).
+  if (base && kind === "download" && paid) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
   if (kind === "course") {
     const cp = await getTranslations("CoursePage");
