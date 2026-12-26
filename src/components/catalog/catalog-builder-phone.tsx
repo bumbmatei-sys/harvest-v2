@@ -63,7 +63,7 @@ export type CatalogBuilderProps = {
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
   settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
   onSave: () => void; onPublish: () => void; onUnpublish: () => void; onArchive: () => void;
-  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
+  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
   /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
@@ -165,7 +165,7 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
     ...(course && !props.readerOnly ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
     // Shown once, as the row under the title.
     { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
-    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales }] : []),
+    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales, dirty: props.salesUnsaved }] : []),
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
     ...(props.nextCourse ? [{ id: "next", title: b("nextCourse"), icon: ArrowRight, tone: "teal" as PhoneTone, body: props.nextCourse }] : []),

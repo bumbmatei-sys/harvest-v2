@@ -1361,7 +1361,8 @@
     "communityFull": "This community is full right now",
     "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
     "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again.",
-    "peopleHaveThisFile": "People already have this file."
+    "peopleHaveThisFile": "People already have this file.",
+    "eventCancelled": "This event was cancelled."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -16211,7 +16212,7 @@
   },
   "Ledger": {
     "anonymous": "Anonymous",
-      "refundOf": "Refund \u00b7 {name}",
+    "refundOf": "Refund · {name}",
     "recordGift": "Record gift",
     "byProject": "By project",
     "newProject": "New project",
@@ -21899,5 +21900,9 @@
     "joinFailed": "This invitation can’t be used with this account.",
     "needsLink": "Ask an owner for a new setup link.",
     "qrLabel": "QR code to scan with your authenticator app"
+  },
+  "NoLongerHere": {
+    "title": "You are no longer in {name}.",
+    "home": "Go to your Home"
   }
 }

@@ -198,7 +198,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     </div></div>
 
     <PhoneSheet open={Boolean(drawer) || panel === "author" || panel === "details"} onOpenChange={(next) => { if (!next) setPanel(null); }}>
-      {panel && <PhoneSheetContent fit title={(drawer ?? byId("details"))?.title ?? b("details")} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", panel === "sales" && "lg:max-w-2xl!")} data-builder-panel={panel}>
+      {panel && <PhoneSheetContent fit title={(drawer ?? byId("details"))?.title ?? b("details")} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", panel === "sales" && "lg:max-w-2xl!")} data-builder-panel={panel} dirty={(panel === "sales" && props.salesUnsaved) || undefined}>
         <div className={cn("flex flex-col gap-4", builderFields)}>{(drawer ?? byId(panel))?.body}</div></PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={previewing} onOpenChange={setPreviewing}>
