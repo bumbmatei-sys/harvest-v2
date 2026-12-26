@@ -18,6 +18,9 @@ export interface WorkerBindings extends QaSignInBindings, SiteAddressEnvironment
   FILE_GRANT_SECRET?: string;
   CONTACT_KEK_V1?: string;
   CONTACT_KEK_V2?: string;
+  /** Harvest staff second check (platform/staff-crypto.ts). Without it the check cannot be set up or passed. */
+  HARVEST_STAFF_CHECK_KEY_V1?: string;
+  HARVEST_STAFF_CHECK_KEY_V2?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   /** Where replies go; unset means the sender. */
@@ -94,6 +97,7 @@ export function readWorkerSettings(env: WorkerBindings) {
     stage, addresses, origin: addresses.app, qaPreviewToken, authSecret: BETTER_AUTH_SECRET, grantSecret: FILE_GRANT_SECRET,
     hyperdrive: APP_HYPERDRIVE, databaseName: env.APP_DATABASE_NAME, bucket: FILES, mail, stagingRealSignInMail,
     contactKeys: stage === "production" ? {} : { CONTACT_KEK_V1: env.CONTACT_KEK_V1, CONTACT_KEK_V2: env.CONTACT_KEK_V2 },
+    staffCheckKeys: { HARVEST_STAFF_CHECK_KEY_V1: env.HARVEST_STAFF_CHECK_KEY_V1, HARVEST_STAFF_CHECK_KEY_V2: env.HARVEST_STAFF_CHECK_KEY_V2 },
     // Hard-off in production until the Gate 5 activation (security review, recovery rehearsal) is approved.
     crmContactKeys: (stage === "production" ? {} : Object.fromEntries(crmKeyNames.map((name) => [name, env[name]]))) as CrmKeyEnvironment,
     features: { HARVEST_ENV: stage, NODE_ENV: stage === "production" ? "production" : "development", HARVEST_COMMUNITIES: env.HARVEST_COMMUNITIES,

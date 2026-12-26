@@ -6,7 +6,7 @@ import { staffRole } from "./staff";
 import { asStaff, staffAreaBody, staffAreaResponse, staffInvalid, staffNotFound } from "./staff-area";
 import { roleAllows } from "../../lib/staff-roles";
 
-// Harvest staff review of Ways to give reports (CW-10): the same platform_staff role and fresh-sign-in rule as Discover review. Reviewers and admins list and
+// Harvest staff review of Ways to give reports (CW-10): the same platform_staff role and second check as Discover review. Reviewers and admins list and
 // resolve reports; admins only hide or restore a ministry's public giving details at once. Every database function re-checks the active staff role and writes a staff audit row.
 const notFound = staffNotFound, invalid = staffInvalid, staff = asStaff;
 
@@ -42,7 +42,7 @@ export async function staffGivingStanding(db: Database, user: string, tenant: st
   return { hidden: body.data.hidden };
 }
 
-/** Staff route wrapper: off with the public pages (reports are about them, giving on or off), origin on writes, a session, a sign-in within 15 minutes and an active staff role; anyone else gets a neutral 404. */
-export const givingStaffResponse = (request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>, now = () => new Date()) =>
-  staffAreaResponse(linkInBioEnabled, request, write, run, now);
+/** Staff route wrapper: off with the public pages (reports are about them, giving on or off), origin on writes, a session, a passed second check and an active staff role; anyone else gets a neutral 404. */
+export const givingStaffResponse = (request: Request, write: boolean, run: (db: Database, user: string) => Promise<unknown>) =>
+  staffAreaResponse(linkInBioEnabled, request, write, run);
 export const givingStaffBody = staffAreaBody;

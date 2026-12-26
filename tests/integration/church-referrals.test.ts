@@ -36,6 +36,7 @@ import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 import { callAs } from "../helpers/definer-call";
+import { passSecondCheck } from "../staff-check";
 
 const sender = "referral-sender", receiver = "referral-receiver", admin = "referral-recipient-admin";
 const liaison = "referral-liaison", colleague = "referral-colleague", member = "referral-member";
@@ -72,6 +73,7 @@ beforeAll(async () => {
         [upgradeLink, upgradeSending, upgradeReceiving, preMigrationSender, preMigrationReceiver]);
     },
   });
+  await passSecondCheck(f.admin);
   vi.stubEnv("DATABASE_URL", f.appURL);
   vi.stubEnv("BETTER_AUTH_URL", "https://app.example.invalid");
   vi.stubEnv("HARVEST_CHURCH_REFERRALS", "synthetic");
@@ -84,7 +86,7 @@ beforeAll(async () => {
     id, name: id, email: `${id}@example.invalid`, emailVerified: id !== unverified,
   })));
   await f.admin.query("select public.platform_staff_grant($1, 'admin', 'synthetic-ops')", [staff]);
-  await f.admin.query("select public.platform_staff_grant($1, 'reviewer', 'synthetic-ops')", [reviewer]);
+  await f.admin.query("select public.platform_staff_grant($1, 'helper', 'synthetic-ops')", [reviewer]);
 }, 120_000);
 
 afterAll(async () => {

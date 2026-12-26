@@ -120,6 +120,9 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   const staff = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await staff.connect();
   await staff.query("insert into platform_staff(user_id, role, granted_by) values ($1, 'admin', 'test')", [sender]);
+  // Their session counts as having passed the second check; setting it up is harvest-team.spec.ts.
+  await staff.query("select set_config('app.platform_staff', 'on', false)");
+  await staff.query("insert into platform_second_checks(session_id, user_id, method) select id, user_id, 'setup' from sessions where user_id = $1", [sender]);
   await staff.end();
   // More reports, so the list is as in the drawing: an idea, someone who is stuck, something small.
   const more = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
@@ -184,14 +187,13 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await look(page, "staff-issues");
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "staff-issues");
-  await page.getByRole("button", { name: "Open the menu" }).click();
-  await expect(page.getByRole("link", { name: "Problems and ideas" })).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByRole("link", { name: /Problems and ideas/ })).toBeVisible({ timeout: 180_000 });
   await look(page, "staff-menu");
   // The other staff pages stand beside the same menu, as they were.
-  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/platform/communities");
-  await expect(page.getByRole("navigation", { name: "Harvest staff pages" }).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
+  await expect(page.getByRole("navigation", { name: "Harvest team pages" }).getByRole("link", { name: "Reports", exact: true })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
   await look(page, "staff-other");
 });
 

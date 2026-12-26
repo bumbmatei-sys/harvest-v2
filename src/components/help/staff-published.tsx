@@ -65,7 +65,7 @@ export function StaffPublished({ kind, publish }: { kind: "issue" | "news"; publ
     <StaffTitle title={label} action={publish && <Button type="button" className="min-h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background hover:bg-foreground/90" aria-label={t("add", { list: label })} onClick={() => setDraft(newDraft(kind))}>{t("addShort")}</Button>} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!items ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
-      : items.length === 0 ? <div className={helpCard}><EmptyState illustration="helpAllWell" title={t("nothing")} headingLevel={2} /></div>
+      : items.length === 0 ? <EmptyState illustration="helpAllWell" title={t("nothing")} headingLevel={2} />
       : <ul className={`m-0 list-none divide-y px-3.5 py-0 ${helpCard}`}>{items.map((item) => {
         const row = <>
           <Tile icon={kind === "issue" ? Flag : Megaphone} tone={kind === "issue" ? "red" : "gold"} className="size-[42px]" />

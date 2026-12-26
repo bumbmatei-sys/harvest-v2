@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { SignInAgain } from "@/components/platform/sign-in-again";
 import { StaffPageFrame } from "@/components/platform/staff-page-frame";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { getDb } from "@/db/client";
 import { reportedStepIds } from "@/lib/first-steps";
-import { optionalSession } from "@/server/page-session";
 import { firstWeekTotals, totalsReportEnabled, type Cell } from "@/server/platform/first-week";
-import { assertFreshSignIn, staffRole } from "@/server/platform/staff";
 import { staffMetadata } from "@/server/platform/staff-metadata";
+import { staffPage } from "@/server/platform/staff-page";
 
 export const dynamic = "force-dynamic";
 export function generateMetadata(): Promise<Metadata> { return staffMetadata(totalsReportEnabled(), async () => (await getTranslations("PlatformTotals"))("title")); }
@@ -18,17 +16,14 @@ export function generateMetadata(): Promise<Metadata> { return staffMetadata(tot
 // Harvest staff only, with a sign-in from the last 15 minutes. Off (the neutral 404) until HARVEST_TOTALS_REPORT is turned on after the privacy review.
 export default async function TotalsPage() {
   if (!totalsReportEnabled()) notFound();
-  const session = await optionalSession().catch(() => null);
-  if (!session || !(await staffRole(getDb(), session.user.id).catch(() => null))) notFound();
+  const { user, run } = await staffPage("/platform/totals");
   const t = await getTranslations("PlatformTotals"), home = await getTranslations("PlatformHome");
   const frame = (children: React.ReactNode) => <StaffPageFrame title={t("title")} skip={home("skip")} role={home("role")} openBadge={null}>{children}</StaffPageFrame>;
-  let fresh = true;
-  try { assertFreshSignIn(session.session.createdAt, new Date()); } catch { fresh = false; }
-  if (!fresh) return frame(<SignInAgain label={t("signInAgain")} next="/platform/totals" />);
-  const totals = await firstWeekTotals(getDb(), session.user.id);
+  const totals = await run(() => firstWeekTotals(getDb(), user));
   const steps = await getTranslations("FirstSteps.steps"), format = await getFormatter();
   const shown = (cell: Cell | undefined) => typeof cell === "number" ? format.number(cell) : cell === "hidden" ? t("hidden") : t("few");
-  const row = (key: string, label: string, cell: Cell | undefined) => <Item key={key} role="listitem" variant="outline" data-total={key}>
+  const list = "gap-0 divide-y overflow-hidden rounded-[20px] bg-card shadow-soft";
+  const row = (key: string, label: string, cell: Cell | undefined) => <Item key={key} role="listitem" className="rounded-none" data-total={key}>
     <ItemContent><ItemTitle>{label}</ItemTitle></ItemContent>
     <ItemActions><span className="text-sm font-medium tabular-nums">{shown(cell)}</span></ItemActions>
   </Item>;
@@ -38,20 +33,20 @@ export default async function TotalsPage() {
       {totals.months.map((item) => <AccordionItem key={item.month} value={item.month} data-totals-month={item.month}>
         <AccordionTrigger>{month(item.month)}</AccordionTrigger>
         <AccordionContent className="space-y-4">
-          <ItemGroup className="gap-2">
+          <ItemGroup className={list}>
             {row("created", t("created"), item.ministries.created)}
             {row("hid", t("hid"), item.ministries.hid)}
           </ItemGroup>
           <h3 className="text-sm font-semibold">{t("steps")}</h3>
-          <ItemGroup className="gap-2">{reportedStepIds.map((id) => row(`step-${id}`, steps(`${id}.title`), item.ministries.steps[id]))}</ItemGroup>
+          <ItemGroup className={list}>{reportedStepIds.map((id) => row(`step-${id}`, steps(`${id}.title`), item.ministries.steps[id]))}</ItemGroup>
           <h3 className="text-sm font-semibold">{t("people")}</h3>
-          <ItemGroup className="gap-2">
+          <ItemGroup className={list}>
             {row("accounts", t("accounts"), item.people.accounts)}
             {row("finished", t("finished"), item.people.finished)}
             {row("skipped", t("skipped"), item.people.skipped)}
           </ItemGroup>
           <h3 className="text-sm font-semibold">{t("unfinished")}</h3>
-          <ItemGroup className="gap-2">{(["type", "goal", "name", "plan"] as const).map((step) => row(`unfinished-${step}`, t(`stopped.${step}`), item.unfinished[step]))}</ItemGroup>
+          <ItemGroup className={list}>{(["type", "goal", "name", "plan"] as const).map((step) => row(`unfinished-${step}`, t(`stopped.${step}`), item.unfinished[step]))}</ItemGroup>
         </AccordionContent>
       </AccordionItem>)}
     </Accordion>

@@ -7,6 +7,7 @@ import { readMinistryProfile, saveMinistryProfile } from "../../src/server/minis
 import { ministryHomeOverview } from "../../src/server/home-overview";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { passSecondCheck } from "../staff-check";
 
 // U06-01: claim, verify, reject, report, suspend, duplicate hint and the 12 months a listing stays current.
 const owner = "claim-owner", twin = "claim-twin", ann = "claim-ann", staffAdmin = "claim-staff";
@@ -16,6 +17,7 @@ const listed = async () => (await searchChurchDirectory(f.db, { name: "Grace", c
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   await f.db.insert(users).values([owner, twin, ann, staffAdmin].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Claim fixture", "church")).tenantId;
   other = (await createWorkspace(f.db, twin, "Claim twin", "church")).tenantId;

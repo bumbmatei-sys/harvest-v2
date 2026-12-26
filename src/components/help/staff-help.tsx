@@ -72,7 +72,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
     <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-2.5 lg:-m-2 lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]", report && "xl:grid-cols-[minmax(0,1fr)_minmax(0,446px)]")}>
       <div className={cn("min-w-0 lg:max-h-full lg:overflow-y-auto lg:p-2", report && "max-xl:hidden")}>
         {!rows ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
-          : !shown.length ? <div className={helpCard}><EmptyState illustration="helpAllWell" title={t("none")} headingLevel={2} /></div>
+          : !shown.length ? <EmptyState illustration="helpAllWell" title={t("none")} headingLevel={2} />
           : <ul className={`m-0 list-none overflow-hidden p-0 ${helpCard}`}>{shown.map((row) => <li key={row.id} className="relative not-first:before:absolute not-first:before:inset-x-3.5 not-first:before:top-0 not-first:before:border-t not-first:before:border-border">
             <button type="button" data-staff-report="" aria-current={report?.id === row.id ? "true" : undefined} onClick={() => void open(row.id)}
               className="flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-[var(--hv-label-rest)]">

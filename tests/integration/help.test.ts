@@ -6,6 +6,7 @@ import { deleteMyAccount } from "../../src/server/account-deletion";
 import { addPicture, myPicture, myReport, sendReport } from "../../src/server/help";
 import { staffPublish, staffReport } from "../../src/server/help-staff";
 import { seedPeople, noNetwork } from "./social-layer-fixture";
+import { passSecondCheck } from "../staff-check";
 
 // Help (0392): only the sender and Harvest staff reach a report; the database counts the limits and writes the notices.
 vi.mock("server-only", () => ({}));
@@ -21,9 +22,10 @@ let staff: string, admin: string;
 beforeAll(async () => {
   spy = noNetwork();
   f = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(f.admin);
   p = await seedPeople(f, "help");
   staff = p.viewer; admin = p.outsider;
-  await f.admin.query("insert into platform_staff(user_id, role, granted_by) values ($1,'reviewer','test'), ($2,'admin','test')", [staff, admin]);
+  await f.admin.query("insert into platform_staff(user_id, role, granted_by) values ($1,'helper','test'), ($2,'admin','test')", [staff, admin]);
 }, 240_000);
 afterAll(async () => { expect(spy).not.toHaveBeenCalled(); spy?.mockRestore(); await f?.close(); });
 
