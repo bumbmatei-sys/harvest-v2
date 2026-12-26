@@ -21542,6 +21542,63 @@
       }
     }
   },
+  "BookingEmail": {
+    "footer": "{ministry}. Sent with Harvest.",
+    "footerAt": "{ministry}, {address}. Sent with Harvest.",
+    "when": "{day}, {from} to {until}",
+    "withMember": "{meeting} with {member}",
+    "calendar": "Add to your calendar",
+    "directions": "Get directions",
+    "join": "Join the call",
+    "move": "Move or cancel",
+    "open": "Open in Harvest",
+    "booked": {
+      "subject": "You’re booked with {ministry}",
+      "title": "You’re booked, {name}",
+      "lead": "{member} is looking forward to meeting you.",
+      "note": "You get a reminder the day before and one hour before."
+    },
+    "soon": {
+      "subject": "See you tomorrow at {time}",
+      "title": "See you tomorrow",
+      "lead": "Your meeting with {member} is on {day} at {time}."
+    },
+    "video": {
+      "subject": "Your meeting starts soon",
+      "title": "Your meeting starts soon",
+      "lead": "In one hour, with {member}.",
+      "note": "The button opens {site}."
+    },
+    "admin": {
+      "subject": "{name} booked a time",
+      "title": "{name} booked a time",
+      "lead": "{meeting}, {minutes, plural, one {# minute} other {# minutes}}.",
+      "about": "What it is about",
+      "note": "You can turn these emails off in Bookings.",
+      "new": "New in People",
+      "known": "In People"
+    },
+    "because": "You get this email because you booked a meeting with {ministry}.",
+    "byPhone": "{member} calls you",
+    "videoPlace": "Video call",
+    "at": "At {place}",
+    "moved": {
+      "subject": "Your meeting was moved",
+      "title": "Your meeting was moved",
+      "lead": "It is now on {day} at {time}, with {member}."
+    },
+    "cancelled": {
+      "subject": "Your meeting is cancelled",
+      "title": "Your meeting is cancelled",
+      "lead": "The meeting with {member} on {day} at {time} will not take place."
+    },
+    "code": {
+      "subject": "Your code to book with {ministry}",
+      "title": "Confirm your booking",
+      "lead": "Type this code to book a meeting with {ministry}.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nothing is booked without the code."
+    }
+  },
   "SignInAgain": {
     "title": "Sign in again to save",
     "stays": "What you wrote stays on this page.",
