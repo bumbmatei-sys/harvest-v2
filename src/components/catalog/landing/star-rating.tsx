@@ -37,7 +37,7 @@ export function StarRating({ rating, onRatingChangeAction, maxStars = 5 }: StarR
             className={cn(
               "size-8 cursor-pointer transition-colors",
               index < rating
-                ? "fill-warning text-warning"
+                ? "fill-[var(--hv-tile-orange)] text-[var(--hv-tile-orange)]"
                 : "fill-transparent text-muted-foreground/40 hover:text-muted-foreground"
             )}
           />

@@ -35,15 +35,19 @@ const synonyms: Record<ImportEntity, Record<string, string[]>> = {
   },
 };
 const squash = (header: string) => header.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** A column whose heading says it holds job titles (a church list's "Role"): usable only beside an organization column. */
+export const isJobTitleHeader = (header: string) => synonyms.person.title.includes(squash(header));
 export function suggestMapping(entity: ImportEntity, headers: string[]): (ImportTarget | null)[] {
   const used = new Set<string>();
-  return headers.map((header) => {
+  const found: (ImportTarget | null)[] = headers.map((header) => {
     const key = squash(header);
     const target = Object.entries(synonyms[entity]).find(([candidate, names]) => !used.has(candidate) && names.includes(key))?.[0];
     if (!target) return null;
     used.add(target);
     return target as ImportTarget;
   });
+  // A column that cannot be used never blocks the import: a job title with no organization column is left out.
+  return used.has("company") ? found : found.map((target) => (target === "title" ? null : target));
 }
 
 /** A mapping is valid when every target belongs to the entity, none repeats, and Name is mapped. */
@@ -61,6 +65,7 @@ export const importPatch = z.object({ mapping: z.array(z.string().nullable()).op
 export type ImportPatch = z.input<typeof importPatch>;
 export const importCreate = z.object({
   entity: z.enum(importEntities), clientKey: z.uuid(), fileName: z.string().trim().min(1).max(200), csv: z.string().min(1),
+  /** What to do with rows already on record; skipped unless the screen asks to fill empty fields. */ onMatch: z.enum(["skip", "fill"]).optional(),
 }).strict();
 export type ImportCreate = z.input<typeof importCreate>;
 

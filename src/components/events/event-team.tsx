@@ -60,7 +60,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
   ];
   const edit = !cancelled && <Button asChild data-round="" className={cn(builderMainButton, "w-full")}><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>;
 
-  return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-event-team="">
+  return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-team="">
     <header className="flex items-center justify-between gap-2">{back}
       <div className="flex items-center gap-2">
       <NextStep tenantId={tenantId} actions={nextSteps} className="max-lg:hidden" />

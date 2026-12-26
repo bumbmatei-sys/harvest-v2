@@ -49,8 +49,8 @@ export function ChurchProfileScreen({ ministry, onOpen }: { ministry: { tenantId
   const [name, setName] = useState(ministry.name), [preview, setPreview] = useState(false), [picking, setPicking] = useState<ImageField | null>(null);
   // The switches the person has set in this sitting: nothing turns them back.
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set()), touch = (field: string) => setTouched((all) => new Set(all).add(field));
-  const rename = useSettingsAutosave<string>(async (value) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }), keepalive: true });
+  const rename = useSettingsAutosave<string>(async (value, _, signal) => {
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }), keepalive: true, signal });
     if (response.ok) { page.setText("name", { value }); router.refresh(); }
     return response.ok;
   });

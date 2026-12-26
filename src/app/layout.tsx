@@ -30,6 +30,8 @@ import { ThemeRestore } from "@/components/theme-restore";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase, publicAppBase } from "@/lib/site-address";
 import "./globals.css";
+import { LegalProvider } from "@/components/legal/legal-provider";
+import { legalPagesEnabled } from "@/lib/legal-mode";
 import { MotionProvider } from "@/components/motion-provider";
 /** Edge to edge (founder, 26 Nov): pages draw under the notch and home bar; each shell, bar and sheet keeps its content clear with env(safe-area-inset-*). */
 export const viewport: Viewport = { viewportFit: "cover", colorScheme: "light dark" };
@@ -57,5 +59,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   }
   // On the website address the app registers no service worker and reports no speed data: it would take over the website (proxy.ts).
   const onWebsite = requestHeaders.get("x-harvest-website") === "1";
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></LegalProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

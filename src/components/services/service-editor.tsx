@@ -212,7 +212,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
     {upToDate ? <><Check aria-hidden="true" />{t("shared")}</> : <><Send aria-hidden="true" />{t(sharedVersion === null ? "share" : "shareChanges")}</>}</Button>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-service-editor="">
     <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-1.5 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>

@@ -165,12 +165,12 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   expect(first).toMatch(new RegExp(`^/@${handle}/gallery/[0-9a-f-]{36}$`));
   expect((await pub.request.get(first!, { maxRedirects: 0 })).status()).toBe(302);
   await pub.locator("[data-bio-gallery-thumb]").first().click();
-  await expect(pub.locator("[data-bio-gallery-counter]")).toHaveText("Photo 1 of 2");
+  await expect(pub.locator("[data-photo-counter]")).toHaveText("1 of 2");
   await pub.getByRole("button", { name: "Next photo" }).click();
-  await expect(pub.locator("[data-bio-gallery-counter]")).toHaveText("Photo 2 of 2");
+  await expect(pub.locator("[data-photo-counter]")).toHaveText("2 of 2");
   await pub.keyboard.press("ArrowLeft");
-  await expect(pub.locator("[data-bio-gallery-counter]")).toHaveText("Photo 1 of 2");
-  const found = (await new AxeBuilder({ page: pub }).include("[data-bio-gallery-viewer]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+  await expect(pub.locator("[data-photo-counter]")).toHaveText("1 of 2");
+  const found = (await new AxeBuilder({ page: pub }).include("[data-photo-viewer]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
   expect(found.map((v) => v.id)).toEqual([]);
   await pub.screenshot({ path: `${evidence}/gallery-viewer-desktop-light.png` });
   await pub.keyboard.press("Escape");

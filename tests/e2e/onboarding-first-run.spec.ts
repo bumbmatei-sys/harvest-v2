@@ -124,7 +124,7 @@ async function code(email: string) {
 }
 /** Email and code through the real sign-in; a wrong code is refused first. */
 async function verify(page: Page, email: string, pictures?: string) {
-  await expect(page.getByRole("heading", { name: "What is your email?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   if (pictures) await shot(page, `${pictures}-email`);
   await page.getByLabel("Email address").fill(email);
@@ -486,7 +486,7 @@ test("answers left halfway are finished on another device; the new ministry show
     second.page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/campaigns")) writes.push(request.url()); });
     await second.page.goto(`/workspaces/${tenant}/campaigns/new?type=mission_trip`);
     await expect(second.page.getByRole("radio", { checked: true })).toHaveCount(1);
-    await expect(second.page.getByRole("radio", { checked: true })).toContainText("Mission Trip");
+    await expect(second.page.getByRole("radio", { checked: true })).toContainText("Mission trip");
     expect(writes).toEqual([]);
     await second.page.goto(`/workspaces/${tenant}/home`);
     await steps.getByRole("button", { name: "More" }).click();

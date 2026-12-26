@@ -79,6 +79,13 @@ async function accessEnded(file: OfflineFile) {
   } catch { return false; }
 }
 
+/** Removes this person's copies of one course's lesson files (they left the course). Never throws: the Library prunes what is left. */
+export async function removeCourseOfflineFiles(user: string, slug: string) {
+  try {
+    for (const file of await listOfflineFiles(user)) if (file.source === "lesson" && file.slug === slug) await removeOfflineFile(user, file.key);
+  } catch { /* nothing stored */ }
+}
+
 /** Deletes the copies of resources the person can no longer open (access ended, item unpublished). `available` is the current Library. */
 export async function pruneOfflineFiles(user: string, available: ReadonlySet<string>) {
   const kept: OfflineFile[] = [];

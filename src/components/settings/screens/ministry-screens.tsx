@@ -83,13 +83,13 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   const admin = useAdministration(ministry.tenantId), format = useFormatter();
   const created = admin.created ? format.dateTime(new Date(admin.created), { month: "long", year: "numeric" }) : undefined;
   const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
-  const send = async (path: string, body: object) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
+  const send = async (path: string, body: object, signal?: AbortSignal) => {
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
   };
-  const rename = useSettingsAutosave<string>(async (value) => { const ok = await send("name", { name: value }); if (ok) page.setText("name", { value }); return ok; });
+  const rename = useSettingsAutosave<string>(async (value, _, signal) => { const ok = await send("name", { name: value }, signal); if (ok) page.setText("name", { value }); return ok; });
   const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
   // A wrong website is named at its field after a short pause (an error appearing on blur would move the button being pressed).
   const website = page.state.status === "ready" ? page.state.draft.text.website.value.trim() : "", [settled, setSettled] = useState("");
@@ -180,11 +180,45 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
 function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
   const t = useTranslations("SettingsScreens.ministry"), router = useRouter(), writable = ministry.role === "owner" || ministry.role === "admin";
   const [shown, setShown] = useState({ organizations: ministry.organizations, pipelines: ministry.pipelines });
+  // A save that left with the page may land after the next page is drawn: what was chosen is remembered here until it is answered.
+  const left = `harvest:people-features:${ministry.tenantId}`, inFlight = useRef<Partial<typeof shown>>({}), shownRef = useRef(shown);
+  useEffect(() => { shownRef.current = shown; }, [shown]);
+  const refresh = router.refresh, chosen = useRef(false), leftPage = useRef(false);
+  // A page that is going may still hear the reply, after the next page was drawn without it: from then on the remembered choice is that page's to remove.
+  useEffect(() => {
+    const going = () => { leftPage.current = true; }, back = () => { leftPage.current = false; };
+    window.addEventListener("pagehide", going); window.addEventListener("pageshow", back);
+    return () => { window.removeEventListener("pagehide", going); window.removeEventListener("pageshow", back); };
+  }, []);
+  // The page may have been drawn before a save that was still on its way, so what is stored is read once when the switches open.
+  const { organizations, pipelines } = ministry, readable = writable;
+  useEffect(() => {
+    if (!readable) return;
+    const kept = sessionStorage.getItem(left);
+    let live = true;
+    if (kept) queueMicrotask(() => { if (live) setShown((current) => ({ ...current, ...JSON.parse(kept) as Partial<typeof shown> })); });
+    // With a choice still remembered, its save is given time to land first.
+    const timer = setTimeout(() => void fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<typeof shown> : null).then((stored) => {
+      // A switch pressed meanwhile is newer than what was read: it stays, with its own save and its own remembered value.
+      if (!live || !stored || chosen.current) return;
+      sessionStorage.removeItem(left);
+      setShown(stored);
+      if (kept || stored.organizations !== organizations || stored.pipelines !== pipelines) refresh();
+    }).catch(() => undefined), kept ? 1500 : 0);
+    return () => { live = false; clearTimeout(timer); };
+  }, [left, ministry.tenantId, organizations, pipelines, readable, refresh]);
   // What is chosen and not sent yet. The switches stay usable while a save runs: the last choice is sent when it ends, or beside it when the page is left.
   const waiting = useRef<Partial<typeof shown>>({});
-  const save = useSettingsAutosave<Partial<typeof shown>>(async (change) => {
+  const save = useSettingsAutosave<Partial<typeof shown>>(async (change, leaving, signal) => {
     waiting.current = {};
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(change), keepalive: true }).catch(() => null);
+    // Leaving gives up the request on its way, so this one says its choices again.
+    const body = leaving ? { ...inFlight.current, ...change } : change;
+    inFlight.current = body;
+    sessionStorage.setItem(left, JSON.stringify(shownRef.current));
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal }).catch(() => null);
+    if (signal?.aborted) return true;
+    // Answered on a page that stays: nothing is left to remember.
+    if (response && !leftPage.current) sessionStorage.removeItem(left);
     if (response?.status === 401) { router.replace("/sign-in"); return true; }
     if (response?.ok) { router.refresh(); return true; }
     // Only what was refused and not chosen again since goes back.
@@ -197,6 +231,8 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     return true;
   });
   function change(key: "organizations" | "pipelines", value: boolean) {
+    chosen.current = true;
+    shownRef.current = { ...shownRef.current, [key]: value };
     setShown((current) => ({ ...current, [key]: value }));
     waiting.current = { ...waiting.current, [key]: value };
     save.schedule(waiting.current);

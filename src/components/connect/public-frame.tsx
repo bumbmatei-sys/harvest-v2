@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { LegalLinks } from "@/components/legal/legal-links";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
       </div>
     </header>
     <main id="main-content" tabIndex={-1} className={`mx-auto ${wide?"":"max-w-6xl"} px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
-    {(notice||footer)&&<footer className={`mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6 ${footerClassName??""}`}>{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
+    {(notice||footer)&&<footer className={`mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6 ${footerClassName??""}`}>{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}<LegalLinks /></footer>}
     {after}
     {personal&&<FollowSystemTheme />}
   </div>;

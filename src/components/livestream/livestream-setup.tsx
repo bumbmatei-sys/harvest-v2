@@ -138,7 +138,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
   const chips = [...(prayerOn && draft.prayers ? [{ id: "prayer", icon: HeartHandshake, label: t("previewPrayer") }] : []), ...(draft.notes ? [{ id: "notes", icon: FileText, label: t("previewNotes") }] : []),
     ...(draft.giveUrl !== "" ? [{ id: "give", icon: Gift, label: t("previewGive") }] : [])];
   const submit = (className: string) => <Button type="button" data-round="" className={className} disabled={busy || uploading} onClick={() => void save(state === "draft" ? "scheduled" : state)} data-live-save="">{primary}</Button>;
-  return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 pb-28 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-live-setup={state}>
+  return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 pb-28 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-live-setup={state}>
     <div className="contents lg:hidden"><BuilderHeader title={saved ? saved.title : t("newStream")} savedNote={states(state)} backHref={back} onPreview={watch ? () => go(watch) : undefined} menu={menu} /></div>
     <div className="hidden items-center gap-3 lg:flex">
       <PhoneRoundButton asChild label={t("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
