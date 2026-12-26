@@ -97,6 +97,7 @@ BEGIN
   RETURN NEW;
 END $$;--> statement-breakpoint
 CREATE TRIGGER files_leave_albums AFTER UPDATE OF status ON public.files FOR EACH ROW WHEN (NEW.status = 'deleted' AND OLD.status <> 'deleted') EXECUTE FUNCTION public.file_leave_albums();--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.file_leave_albums() FROM PUBLIC, harvest_app;--> statement-breakpoint
 -- A picture address of a deleted file answers with a plain placeholder. The function says only that a picture with this id was deleted.
 DO $$ BEGIN
   EXECUTE format('CREATE POLICY file_gone_read ON public.files FOR SELECT TO %I USING (id = nullif(current_setting(''app.file_gone'', true), '''')::uuid)', current_user);
