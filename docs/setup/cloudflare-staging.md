@@ -7,7 +7,7 @@ only, separate from production). Nothing here deploys production: that is CF-08 
 
 | Resource | Name | Notes |
 | --- | --- | --- |
-| Worker (whole app) | `harvest-staging` | https://staging.theharvestos.com (Custom Domain, from the deploy after the site-address change; the old https://harvest-staging.bumbmatei-bee.workers.dev answers with a 301 to the same path there, see `docs/runbooks/site-address.md`), `HARVEST_ENV=staging`, minified, no source maps |
+| Worker (whole app) | `harvest-staging` | https://staging.theharvest.io (Custom Domain, since step 8 of `docs/plans/new-domain.md`; the old https://staging.theharvestos.com and https://harvest-staging.bumbmatei-bee.workers.dev answer with a 301 to the same path there, see `docs/runbooks/site-address.md`), `HARVEST_ENV=staging`, minified, no source maps |
 | Worker (synthetic mailbox and seed helper) | `harvest-staging-mailbox` | `tests/cf03/harness-worker.ts`; the app's `MAILBOX` binding uses its `Mailbox` entrypoint, so sign-in codes for `<uuid>@example.invalid` users never leave Cloudflare; no real email (only allowlisted addresses get real sign-in codes, see below) |
 | Neon branch | `cf-staging` | schema-only start, all migrations through 0114 applied by the owner; `harvest_app` login for Hyperdrive |
 | Hyperdrive | `harvest-staging-app` | `harvest_app` on the `cf-staging` endpoint, **caching disabled** |
