@@ -10,6 +10,8 @@ import { forgetRemembered } from "./scroll-memory";
 export const unsavedPagePrefix = "harvest-page-unsaved:";
 /** Kept until removed: a page builder's unsaved blocks, an unfinished ad, starred forms, who a new project was drafted for. */
 const kept = [unsavedPagePrefix, "ads-create-draft:", "harvest:crm-forms:", "harvest:draft-person:"];
+/** Tab storage: the name of each ministry opened here, kept to tell a removed person which one. It goes with the session. */
+export const ministryNamePrefix = "harvest-ministry-name:";
 /** Kept in one tab: a reply or post set aside, chat drafts, where to go back to, a half made choice. */
 const inTab = [...kept, "harvest.social.return.", "harvest-chat-drafts:", "harvest-bio-return:", "harvest:blog-connect:", "harvest-catalog-refused:", "harvest:people-features:"];
 /** One entry each, removed by name. */
@@ -29,6 +31,8 @@ const stores = (): { local: Stored | null; tab: Stored | null } => {
 /** Everything personal in this browser's storage. Never throws. */
 export function forgetStored({ local, tab } = stores()) {
   try { if (local) { drop(local, kept); forgetRemembered(local); } } catch { /* blocked storage */ }
+  // By the store's own keys, as the ministry names are kept.
+  try { if (tab) forgetMinistryNames(tab as Storage); } catch { /* blocked storage */ }
   try { if (tab) { single.forEach((name) => tab.removeItem(name)); drop(tab, inTab); forgetRemembered(tab); } } catch { /* blocked storage */ }
 }
 
@@ -40,4 +44,8 @@ export function notePerson(id: string, { local, tab } = stores()): boolean {
     local?.setItem(personKey, id); tab?.setItem(tabPersonKey, id);
     return before;
   } catch { return false; }
+}
+
+export function forgetMinistryNames(storage: Storage) {
+  for (const key of Object.keys(storage)) if (key.startsWith(ministryNamePrefix)) storage.removeItem(key);
 }
