@@ -121,9 +121,19 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await staff.connect();
   await staff.query("insert into platform_staff(user_id, role, granted_by) values ($1, 'admin', 'test')", [sender]);
   await staff.end();
+  // More reports, so the list is as in the drawing: an idea, someone who is stuck, something small.
+  const more = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await more.connect();
+  for (const [kind, body, weight, screen, hours] of [["problem", "Can't open the team list", "stuck", "Volunteers", 1], ["idea", "Copy last week's service", null, "Services", 2], ["problem", "Labels are hard to find", "little", "Inbox", 3]] as const)
+  {
+    const { rows: [added] } = await more.query("insert into help_reports(user_id, client_key, kind, body, weight, details) values ($1, gen_random_uuid(), $2, $3, $4, $5) returning id", [sender, kind, body, weight, JSON.stringify({ screen, version: "1.0", device: "Phone", browser: "Safari" })]);
+    await more.query("update help_reports set created_at = now() - make_interval(hours => $2), last_message_at = now() - make_interval(hours => $2) where id = $1", [added.id, hours]);
+  }
+  await more.end();
   await page.goto("/platform/help");
-  const row = page.locator("[data-staff-report]");
+  const row = page.locator("[data-staff-report]").filter({ hasText: "I tapped Save" });
   await expect(row).toContainText("1 ministry", { timeout: 180_000 });
+  await expect(page.locator("[data-staff-report]")).toHaveCount(4);
   await look(page, "staff-list");
   await row.click();
   const open = page.locator("[data-staff-open]");
@@ -136,11 +146,22 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await open.getByRole("button", { name: "Send answer" }).click();
   await expect(open.getByText("Fixed in the next version.")).toBeVisible();
   // The report scrolls by itself: the list stays on the screen beside it.
-  await open.getByRole("button", { name: "Send answer" }).scrollIntoViewIfNeeded();
+  // The answer and its buttons stay at the foot of the card; only what is above scrolls, and the list stays.
+  await expect(open.getByRole("button", { name: "Send answer" })).toBeInViewport({ ratio: 1 });
+  await expect(open.getByRole("textbox", { name: "Answer them" })).toBeInViewport({ ratio: 1 });
+  await open.locator("[data-staff-scroll]").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   await expect(row).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("heading", { name: "Problems and ideas" })).toBeInViewport({ ratio: 1 });
-  await open.evaluate((el) => { el.scrollTop = 0; });
+  await open.locator("[data-staff-scroll]").evaluate((el) => { el.scrollTop = 0; });
   await look(page, "staff-report");
+  // Narrower, the report takes the list's place.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(row).toBeHidden();
+  await expect(open.getByRole("button", { name: "Send answer" })).toBeInViewport({ ratio: 1 });
+  await look(page, "staff-report");
+  await page.getByRole("button", { name: "Back to the list" }).click();
+  await look(page, "staff-list");
+  await row.click();
   await page.setViewportSize({ width: 390, height: 844 });
   await look(page, "staff-report");
   await page.getByRole("button", { name: "Back to the list" }).click();
@@ -166,4 +187,10 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await page.getByRole("button", { name: "Open the menu" }).click();
   await expect(page.getByRole("link", { name: "Problems and ideas" })).toBeVisible();
   await look(page, "staff-menu");
+  // The other staff pages stand beside the same menu, as they were.
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/platform/communities");
+  await expect(page.getByRole("navigation", { name: "Harvest staff pages" }).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page", { timeout: 180_000 });
+  await look(page, "staff-other");
 });

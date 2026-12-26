@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- the person's own pictures, served per request and never optimised */
 import { useCallback, useEffect, useState } from "react";
-import { useTranslations, useFormatter } from "next-intl";
+import { useTranslations } from "next-intl";
 import { ArrowUp, Flag, Lightbulb, Wheat } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import { helpLimits, helpStates, type HelpReport, type HelpReportRow } from "@/lib/help";
 import { cn } from "@/lib/utils";
-import { helpCard, StateBadge, Tile, useDay } from "./help-parts";
+import { helpCard, StateBadge, Tile, useDay, useWhen } from "./help-parts";
 
 export const firstLine = (text: string) => text.split("\n")[0].slice(0, 80);
 const loading = <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>;
@@ -29,7 +29,7 @@ export function HelpReports({ onOpen }: { onOpen: (id: string) => void }) {
     <h3 className="px-1 text-sm text-muted-foreground">{t(`groups.${group}`)}</h3>
     <ul className={`m-0 list-none divide-y px-3 py-0 ${helpCard}`}>{list.map((row) => <li key={row.id}>
       <button type="button" data-help-report="" onClick={() => onOpen(row.id)} className="flex min-h-18 w-full items-center gap-3 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <Tile icon={row.kind === "idea" ? Lightbulb : Flag} tone={row.kind === "idea" ? "orange" : "red"} />
+        <Tile icon={row.kind === "idea" ? Lightbulb : Flag} tone={row.kind === "idea" ? "gold" : "red"} />
         <span className="min-w-0 flex-1"><span className="line-clamp-2 font-semibold">{firstLine(row.start)}</span><span className="block text-sm text-muted-foreground">{day(row.createdAt)}{row.unread && <span className="font-medium text-primary"> {t("newAnswer")}</span>}</span></span>
         <StateBadge state={row.state} label={t(row.kind === "idea" && row.state === "fixed" ? "states.added" : `states.${row.state}`)} />
       </button></li>)}</ul>
@@ -38,7 +38,7 @@ export function HelpReports({ onOpen }: { onOpen: (id: string) => void }) {
 
 /** One report: where it stands, the conversation, and a further message. */
 export function HelpReportView({ id }: { id: string }) {
-  const t = useTranslations("Help"), format = useFormatter(), request = useRequest();
+  const t = useTranslations("Help"), when = useWhen(), request = useRequest();
   const [report, setReport] = useState<HelpReport | null>(null), [error, setError] = useState(""), [text, setText] = useState(""), [busy, setBusy] = useState(false);
   const load = useCallback(async () => { const r = await request<HelpReport>(`/api/help/reports/${id}`, { method: "GET" }); if (r.ok) setReport(r.data); else setError(r.error); }, [id, request]);
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
@@ -52,7 +52,7 @@ export function HelpReportView({ id }: { id: string }) {
   }
   return <div className="flex min-h-full flex-col gap-4" data-help-view="">
     <div className={`space-y-3 p-4 ${helpCard}`}>
-      <div><h3 className="text-lg font-semibold">{firstLine(report.text)}</h3><p className="text-sm text-muted-foreground">{t("sentAt", { when: format.dateTime(new Date(report.createdAt), { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</p></div>
+      <div><h3 className="text-lg font-semibold">{firstLine(report.text)}</h3><p className="text-sm text-muted-foreground">{t("sentAt", { when: when(report.createdAt) })}</p></div>
       <ol className="m-0 grid list-none grid-cols-3 gap-2 p-0">{helpStates.map((state, at) => <li key={state} aria-current={state === report.state ? "step" : undefined} className="grid gap-1.5 text-center text-xs font-medium">
         <span aria-hidden="true" className={cn("h-1.5 rounded-full", at <= reached ? "bg-[var(--hv-tile-green)]" : "bg-muted")} />
         <span className={at <= reached ? "text-foreground" : "text-muted-foreground"}>{t(report.kind === "idea" && state === "fixed" ? "states.added" : `states.${state}`)}</span></li>)}</ol>

@@ -62,14 +62,14 @@ export function StaffPublished({ kind, publish }: { kind: "issue" | "news"; publ
   const label = h(kind === "issue" ? "knownIssues" : "whatsNew");
 
   return <div className="space-y-4" data-staff-published={kind}>
-    <StaffTitle title={label} action={publish && <Button type="button" variant="secondary" className="min-h-11 rounded-full px-5 shadow-soft" aria-label={t("add", { list: label })} onClick={() => setDraft(newDraft(kind))}>{t("addShort")}</Button>} />
+    <StaffTitle title={label} action={publish && <Button type="button" className="min-h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background hover:bg-foreground/90" aria-label={t("add", { list: label })} onClick={() => setDraft(newDraft(kind))}>{t("addShort")}</Button>} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!items ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
       : items.length === 0 ? <div className={helpCard}><EmptyState illustration="helpAllWell" title={t("nothing")} headingLevel={2} /></div>
-      : <ul className={`m-0 max-w-4xl list-none divide-y px-3.5 py-0 ${helpCard}`}>{items.map((item) => {
+      : <ul className={`m-0 list-none divide-y px-3.5 py-0 ${helpCard}`}>{items.map((item) => {
         const row = <>
-          <Tile icon={kind === "issue" ? Flag : Megaphone} tone={kind === "issue" ? "red" : "orange"} className="size-[42px]" />
-          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{item.title}</span><span className="block text-[13.5px] text-muted-foreground">{t(item.published ? "shownNow" : "draft")}{"count" in item && <span className="ms-2">{t("meToo", { count: item.count })}</span>}</span></span>
+          <Tile icon={kind === "issue" ? Flag : Megaphone} tone={kind === "issue" ? "red" : "gold"} className="size-[42px]" />
+          <span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold">{item.title}</span><span className="block text-[13.5px] text-muted-foreground">{"count" in item ? t(item.published ? "shownMeToo" : "draftMeToo", { count: item.count }) : t(item.published ? "shownNow" : "draft")}</span></span>
           {"state" in item && <StateBadge state={item.state} label={h(`states.${item.state}`)} />}</>;
         return <li key={item.id}>{publish ? <button type="button" aria-label={t("editNamed", { title: item.title })} className="flex min-h-[68px] w-full items-center gap-3 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={() => setDraft({ kind, id: item.id, title: item.title, text: item.body, state: "state" in item ? item.state : "working", published: item.published, picture: "picture" in item ? item.picture : null })}>{row}</button>

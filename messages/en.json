@@ -20842,7 +20842,8 @@
     "noIssues": "No known issues right now.",
     "since": "Since {day}",
     "meToo": "This happens to me too",
-    "fixedLately": "Fixed lately"
+    "fixedLately": "Fixed lately",
+    "when": "{day}, {time}"
   },
   "StaffHelp": {
     "title": "Problems and ideas",
@@ -20868,7 +20869,6 @@
     "nothing": "Nothing yet.",
     "shownNow": "Shown",
     "draft": "Draft",
-    "meToo": "{count, plural, one {# me too} other {# me too}}",
     "edit": "Edit",
     "editNamed": "Edit {title}",
     "ownWords": "In Harvest's own words: never a person's name or their report.",
@@ -20900,6 +20900,9 @@
     "more": "More for this message",
     "morePicture": "More for picture {position}",
     "remove": "Remove",
-    "addShort": "Add"
+    "addShort": "Add",
+    "shownMeToo": "{count, plural, =0 {Shown} one {Shown, # person has this too} other {Shown, # people have this too}}",
+    "draftMeToo": "{count, plural, =0 {Draft} one {Draft, # person has this too} other {Draft, # people have this too}}",
+    "reportText": "The report and the conversation"
   }
 }
