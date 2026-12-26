@@ -55,12 +55,16 @@ function Loaded({ tenantId, usage }: { tenantId: string; usage: PlanUsageView })
         {usage.plan === "free" && <p className="text-sm text-muted-foreground">{t("noCard")}</p>}
       </div>
     </Card>
-    {usage.override && <p className="text-sm text-muted-foreground">{t("staffOverride")}</p>}
     <section>
-      <Heading action={<Button type="button" variant="ghost" className="-my-2.5 min-h-11 px-1 font-semibold text-primary" onClick={() => setAll(!all)}>{t(all ? "showLess" : "showAll")}</Button>}>{t("sections.usage")}</Heading>
-      {/* One card with inset lines on a phone, as drawn; two cards a row on a computer. */}
-      <div className="overflow-hidden rounded-xl bg-card shadow-soft sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:rounded-none sm:bg-transparent sm:shadow-none" data-plan-usage-list="">
-        {(all ? usageMeters : firstMeters).map((meter) => <Meter key={meter} usage={usage.meters[meter]} />)}</div>
+      {usage.override ? <>
+        <Heading>{t("sections.usage")}</Heading>
+        <Card className="border-0 px-4 py-3 shadow-soft" data-plan-no-limits=""><p className="text-[15px]">{t("noLimits")}</p></Card>
+      </> : <>
+        <Heading action={<Button type="button" variant="ghost" className="-my-2.5 min-h-11 px-1 font-semibold text-primary" onClick={() => setAll(!all)}>{t(all ? "showLess" : "showAll")}</Button>}>{t("sections.usage")}</Heading>
+        {/* One card with inset lines on a phone, as drawn; two cards a row on a computer. */}
+        <div className="overflow-hidden rounded-xl bg-card shadow-soft sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:rounded-none sm:bg-transparent sm:shadow-none" data-plan-usage-list="">
+          {(all ? usageMeters : firstMeters).map((meter) => <Meter key={meter} usage={usage.meters[meter]} />)}</div>
+      </>}
     </section>
     <Plans tenantId={tenantId} current={usage.plan} interval={interval} onInterval={setInterval} />
     <Extras free={usage.plan === "free"} />

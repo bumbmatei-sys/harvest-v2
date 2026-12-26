@@ -15,8 +15,7 @@ Ministry plans (Free, Starter, Pro, Max; the stored id of Max is `organization`)
 | `HARVEST_PLAN_ENFORCEMENT` | unset (default), or any value other than `enforced` | Nothing is refused. Usage is still readable and the plan data is still written. |
 | `HARVEST_PLAN_ENFORCEMENT` | `enforced` | Each create and activate path listed below refuses a change that would pass its meter's limit, and each paid-only feature is refused on a plan that does not include it. |
 
-- Off is the default everywhere, so production behaves as it did before this change. Production is hard-off in code: with `HARVEST_ENV=production`,
-  enforcement is refused whatever `HARVEST_PLAN_ENFORCEMENT` says, until the founder approves a production activation (a code change, not a variable).
+- Off is the default everywhere. The setting works the same in production; the founder approved that on 26 December 2026. Nothing sets it: it stays off until it is set in a deployment.
 - Staging may set `enforced` to test the Free, Starter, Pro and Max limits end to end.
 - The switch never switches on a feature that is hard-off elsewhere (for example `HARVEST_COMMUNITIES`, the newsletter automation flag or
   `OFFICE_INTEGRATION_ENABLED`). A plan only adds a refusal; it cannot enable anything.
@@ -41,6 +40,13 @@ deletion and the data export. A downgrade leaves records over the cap readable; 
 
 `ministry_plans.staff_override = 'all_features'` makes every meter and feature unlimited for that ministry. It is set by an operator with database access
 (for example a staging or test ministry). No application route writes it, and the owner's plan change does not clear it.
+
+## Harvest's own ministries
+
+A ministry whose current owner is on the staff list with the role owner has no plan limits, and the storage safety limits do not apply to it (migration
+`0452_owner_plan_exempt`). The database decides it from the staff list and the ministry's membership; no address, setting or request value does. It ends when
+the role is lowered or taken away or the ministry changes owner. Admins and helpers on the staff list get nothing. The plan page says "No limits", as it does
+for the operator's override. Limits against misuse stay.
 
 ## Plan changes
 

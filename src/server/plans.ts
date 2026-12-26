@@ -11,12 +11,12 @@
 // - communityMembers: distinct people with an active membership in any community of the ministry.
 // - courses / digitalProducts: catalog items of that kind not archived.
 // - activeEvents: events published. activeForms: CRM hosted forms with a live publication. qrCodes: response links published.
-// - activeFundraisers: fundraising campaigns open (published). storageBytes: the sum of owned file sizes, including reservations.
+// - activeFundraisers: fundraising campaigns open (published). storageBytes: the sizes of every kind of stored file, counted as the storage limit counts them, without blocked uploads and ones never finished.
 // - socialAccounts: social connections active. newsletterSends: deliveries selected this calendar month (UTC), excluding skipped ones.
 // - automations: newsletter automations active.
 //
 // Enforcement: `checkCapacity` runs inside the caller's transaction, takes a per-ministry, per-meter advisory lock so two creates cannot both pass the
-// last slot, and refuses only when HARVEST_PLAN_ENFORCEMENT=enforced. Off (the default, and production until the founder approves) nothing is refused.
+// last slot, and refuses only when HARVEST_PLAN_ENFORCEMENT=enforced. Off (the default) nothing is refused.
 // Reads, exports, edits that keep a meter at or below its count, erasure, consent withdrawal and unsubscribe are never refused by a plan.
 // TODO (PR #589, section 6 "Outreach grace", founder decision open): public intake (newsletter sign-up, hosted CRM form submission, campaign claims,
 // church referrals, ads lead conversion) and self-join, ownership transfer create records inside SQL definers and are not refused yet. Do not add a
@@ -37,18 +37,19 @@ export type MeterUsage = { meter: MeterId; used: number; limit: Limit; state: Me
 export type MinistryUsage = { plan: PlanId; override: "all_features" | null; enforced: boolean; meters: Record<MeterId, MeterUsage> };
 
 /**
- * HARVEST_PLAN_ENFORCEMENT=enforced turns capacity refusals on. Any other value, including unset, leaves every meter unenforced. Production never
- * enforces, whatever the switch says: HARVEST_ENV=production is hard-off until the founder approves a production activation.
+ * HARVEST_PLAN_ENFORCEMENT=enforced turns capacity refusals on, in every environment. Any other value, including unset, leaves every meter
+ * unenforced, which is the default.
  */
 export function planEnforcementEnabled(env: Record<string, string | undefined> = process.env) {
-  if (env.HARVEST_ENV === "production") return false;
   return env.HARVEST_PLAN_ENFORCEMENT === "enforced";
 }
 
 /** The ministry's plan. A ministry with no row is on Free (migration 0244 backfills existing ministries). */
 export async function ministryPlan(tx: Scope, tenantId: string): Promise<{ plan: PlanId; override: "all_features" | null }> {
   const [row] = await tx.select({ plan: ministryPlans.plan, staffOverride: ministryPlans.staffOverride }).from(ministryPlans).where(eq(ministryPlans.tenantId, tenantId));
-  return { plan: (row?.plan ?? "free") as PlanId, override: row?.staffOverride === "all_features" ? "all_features" : null };
+  // Harvest's own owner has no limits in the ministries they own (0452); it reads like the staff override, so no screen tells the two apart.
+  const lifted = row?.staffOverride === "all_features" || (await scalar(tx, sql`select public.ministry_plan_exempt(${tenantId}::uuid)::int as n`)) === 1;
+  return { plan: (row?.plan ?? "free") as PlanId, override: lifted ? "all_features" : null };
 }
 
 async function scalar(tx: Scope, query: SQL) {

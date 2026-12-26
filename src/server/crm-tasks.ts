@@ -271,6 +271,8 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   if (current.campaignId && targetCampaign !== current.campaignId) throw invalidTask();
   if (targetCampaign && (!can(access, "campaigns:write") || relationKeys.some(key => input[key])
     || current.contactId || current.companyId || current.opportunityId)) throw invalidTask();
+  // Bringing a task back takes room like making one.
+  if (archive === "restore" && !current.isMilestone) await checkCapacity(tx, tenantId, "tasks", 1);
   if (archive === "archive" && current.isMilestone) {
     await tx.update(crmTasks).set({ milestoneId: null }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.milestoneId, id)));
   }

@@ -5,7 +5,7 @@ Founder decision, 25 December 2026.
 When a Free ministry reaches its 100 people while a public way in is open, the open forms keep working for 30 more days, for at most 100 extra people,
 whichever ends first. The owner gets a clear notice. No answer is lost and nothing is ever charged automatically. Then the form says it is closed for now.
 
-As built (migration 0419, only under `HARVEST_PLAN_ENFORCEMENT=enforced`, which production never is):
+As built (migration 0419, only under `HARVEST_PLAN_ENFORCEMENT=enforced`, which is off unless set):
 
 - The period starts at the first person over 100 and belongs to the whole ministry: hosted forms, link-in-bio messages and sign-ups, response forms,
   newsletter confirmations, account claims and people converted from ad leads. Event registration creates no person.
