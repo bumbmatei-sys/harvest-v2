@@ -18,8 +18,8 @@ async function check(page: Page, name: string) {
 const code = async (email: string) => {
   let found = "";
   await expect.poll(async () => {
-    const mails = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; text: string });
-    found = mails.filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+    const mails = (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.booking-codes`, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; code: string });
+    found = mails.filter((mail) => mail.to === email).at(-1)?.code ?? "";
     return found.length;
   }).toBe(6);
   return found;
@@ -76,7 +76,10 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   await flow.locator("[data-booking-submit]").click();
   await expect(visitor.locator("[data-sign-in-step=code]")).toBeVisible({ timeout: 90_000 });
   await check(visitor, "code");
-  await visitor.getByLabel("Six-digit code").fill(await code(email));
+  const sent = await code(email);
+  await visitor.getByLabel("Six-digit code").fill(sent === "000000" ? "111111" : "000000");
+  await expect(visitor.getByRole("alert").filter({ hasText: /\S/ })).toBeVisible();
+  await visitor.getByLabel("Six-digit code").fill(sent);
   await expect(visitor.locator("[data-booking-done]")).toBeVisible({ timeout: 90_000 });
   // Sending is off: the page says nothing was emailed, and offers the calendar file and the link.
   await expect(visitor.locator("[data-booking-emailed]")).toHaveCount(0);

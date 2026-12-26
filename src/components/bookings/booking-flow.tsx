@@ -1,6 +1,6 @@
 /**
  * Harvest-owned composition of the visitor's steps (docs/design/reference/booking: day, who, call, done, none, dbook): the stock Dialog (full screen on a
- * phone), the SlotPicker, the shared Field and Input, and the app's own code screen (SignInSteps) to confirm the address.
+ * phone), the SlotPicker, the shared Field and Input, and the app's own code screen (SignInSteps) to confirm the address, without an account.
  */
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +17,6 @@ import { Illustration } from "@/components/illustration/illustration";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { SlotPicker } from "@/components/bookings/slot-picker";
 import { BookingDone } from "@/components/bookings/booking-done";
-import { authClient } from "@/lib/auth-client";
 import { dayPrint, monthStart, ownZone, zoneDay } from "@/lib/booking-ui";
 import { validEmail } from "@/lib/first-run";
 import type { ConfirmResult, HoldResult, PublicHost, PublicKind, PublicSlots, VisitorBooking } from "@/lib/booking";
@@ -36,7 +35,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
   const [step, setStep] = useState<Step>("day"), [month, setMonth] = useState(thisMonth), [slots, setSlots] = useState<string[] | null>(null);
   const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [round, setRound] = useState(0), [taken, setTaken] = useState(false);
   const [name, setName] = useState(""), [email, setEmail] = useState(""), [phone, setPhone] = useState(""), [note, setNote] = useState(""), [trap, setTrap] = useState("");
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(false), [booking, setBooking] = useState<VisitorBooking | null>(null);
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [expired, setExpired] = useState(false), [booking, setBooking] = useState<VisitorBooking | null>(null);
   const [hold, setHold] = useState(""), [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [codeError, setCodeError] = useState(""), [resendAt, setResendAt] = useState(0);
   // One id for one attempt, so a second tap makes no second booking.
   const requestId = useRef("");
@@ -56,34 +55,41 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
   }, [base, kindId, month, zone, round]);
 
   const again = useCallback(() => { setTaken(true); setStart(null); setSlots(null); setRound((value) => value + 1); setStep("day"); }, []);
-  const book = async () => {
-    if (!start || !offer || busy) return;
-    setBusy(true); setProblem(false);
+  /** Holds the time; holding it again with the same id sends a new code. */
+  const holdTime = async () => {
+    if (!start || !offer) return null;
     requestId.current ||= crypto.randomUUID();
-    const result = await json<HoldResult>(`${base}/hold`, post({ kind: kindId, startsAt: start, timeZone: zone, name: name.trim(), email: email.trim(),
+    return json<HoldResult>(`${base}/hold`, post({ kind: kindId, startsAt: start, timeZone: zone, name: name.trim(), email: email.trim(),
       phone: kind?.place === "phone" ? phone.trim() : null, note: note.trim() || null, requestId: requestId.current, proof: offer.proof, website: trap as "" }));
-    if (!result) { setBusy(false); setProblem(true); return; }
-    if (result.outcome === "taken") { setBusy(false); requestId.current = ""; again(); return; }
-    if (result.outcome === "booked") { setBusy(false); setBooking(result.booking); setStep("done"); return; }
-    setHold(result.hold);
-    const sent = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" }).catch(() => ({ error: true }));
+  };
+  const codeSent = (held: string) => { setHold(held); setCode(""); setInvalid(false); setCodeError(""); setResendAt(Date.now() + 30_000); };
+  const book = async () => {
+    if (busy) return;
+    setBusy(true); setProblem(""); 
+    const result = await holdTime();
     setBusy(false);
-    if (sent.error) { setProblem(true); return; }
-    setCode(""); setInvalid(false); setCodeError(""); setResendAt(Date.now() + 30_000); setStep("code");
+    if (!result) { setProblem(t("problem")); return; }
+    if (result.outcome === "taken") { requestId.current = ""; again(); return; }
+    if (result.outcome === "limit") { setProblem(t("limit", { ministry: result.ministry })); return; }
+    if (result.outcome === "booked") { setBooking(result.booking); setStep("done"); return; }
+    codeSent(result.hold); setStep("code");
   };
   const resend = async () => {
-    const sent = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" }).catch(() => ({ error: true }));
-    if (sent.error) setCodeError(t("problem")); else { setCode(""); setInvalid(false); setResendAt(Date.now() + 30_000); }
+    const result = await holdTime();
+    if (result?.outcome === "held") codeSent(result.hold);
+    else if (result?.outcome === "taken") { requestId.current = ""; again(); }
+    else setCodeError(t("problem"));
   };
   const confirm = async (digits: string) => {
     if (busy) return;
     setBusy(true); setCodeError("");
-    const signed = await authClient.signIn.emailOtp({ email: email.trim(), otp: digits }).catch(() => null);
-    if (!signed || signed.error) { setBusy(false); if (signed) setInvalid(true); else setCodeError(t("problem")); return; }
-    const result = await json<ConfirmResult>(`${base}/confirm`, post({ hold }));
+    const result = await json<ConfirmResult>(`${base}/confirm`, post({ hold, code: digits }));
     setBusy(false);
     if (!result) { setCodeError(t("problem")); return; }
-    if (result.outcome === "taken") { requestId.current = ""; again(); return; }
+    if (result.outcome === "wrong_code") { setInvalid(true); return; }
+    // The held time is let go: the person chooses again.
+    if (result.outcome === "expired") { requestId.current = ""; setExpired(true); again(); return; }
+    if (result.outcome === "limit") { requestId.current = ""; setProblem(t("limit", { ministry: result.ministry })); setStep("who"); return; }
     setBooking(result.booking); setStep("done");
   };
 
@@ -107,9 +113,9 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
             <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={onClose}>{t("backTo", { ministry })}</Button></div>
             : <>
               <p className="text-center text-sm text-muted-foreground">{t("with", { name: host.name })}{" "}{length}</p>
-              {taken && <p role="alert" className="rounded-2xl bg-muted p-3 text-sm">{t("taken")}</p>}
+              {taken && <p role="alert" className="rounded-2xl bg-muted p-3 text-sm">{t(expired ? "expired" : "taken")}</p>}
               <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }}
-                day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={(value) => { setStart(value); setTaken(false); }} />
+                day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={(value) => { setStart(value); setTaken(false); setExpired(false); }} />
               <div className="sticky -bottom-4 -mx-4 -mb-4 shrink-0 bg-background p-4"><Button type="button" className="h-12 w-full rounded-full" disabled={!start} onClick={() => setStep("who")} data-booking-next="">{t("next")}</Button></div>
             </>)
             : step === "who" && start ? <form className="flex flex-col gap-4" noValidate onSubmit={(event) => { event.preventDefault(); if (ready) void book(); }}>
@@ -120,7 +126,7 @@ export function BookingFlow({ handle, ministry, kindId, onClose }: { handle: str
               {kind.place === "phone" && <Field><FieldLabel htmlFor="booking-phone">{t("phone")}</FieldLabel><Input id="booking-phone" type="tel" autoComplete="tel" className="min-h-12" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} /></Field>}
               <Field><FieldLabel htmlFor="booking-note">{t("note")}</FieldLabel><Textarea id="booking-note" rows={3} maxLength={1000} placeholder={t("noteHint")} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="sr-only" value={trap} onChange={(event) => setTrap(event.target.value)} />
-              {problem && <p role="alert" className="text-sm text-destructive">{t("problem")}</p>}
+              {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
               <Button type="submit" className="h-12 w-full rounded-full" disabled={!ready || busy} data-booking-submit="">{t("bookTime")}</Button>
               <p className="text-center text-sm text-muted-foreground">{t("use", { ministry })}</p>
             </form>

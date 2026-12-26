@@ -21270,7 +21270,9 @@
       "joinTitle": "Join the video call",
       "joinSite": "This opens {site}.",
       "joinGo": "Open {site}",
-      "when": "{day}, {time}"
+      "when": "{day}, {time}",
+      "limit": "You can't book more meetings with {ministry} right now.",
+      "expired": "The code ran out. Choose a time again."
     }
   }
 }

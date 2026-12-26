@@ -12,12 +12,12 @@ import { Initials } from "@/components/bookings/row";
 import { monthStart, ownZone, zoneDay } from "@/lib/booking-ui";
 import type { ManageView, PublicSlots } from "@/lib/booking";
 
-export function BookingManage({ token, view }: { token: string; view: ManageView | null }) {
+export function BookingManage({ token, view, moved = false }: { token: string; view: ManageView | null; /** Just moved here by its new link. */ moved?: boolean }) {
   const t = useTranslations("Booking.visitor"), router = useRouter(), base = `/api/public/booking/${token}`;
   // The browser's zone is unknown while the server draws the page.
   const [zone, setZone] = useState(view?.timeZone ?? "UTC"), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
   const [month, setMonth] = useState(() => monthStart(zoneDay(view ? Date.parse(view.startsAt) : 0, view?.timeZone ?? "UTC"))), [slots, setSlots] = useState<string[] | null>(null), [round, setRound] = useState(0);
-  const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [note, setNote] = useState<"taken" | "problem" | "moved" | null>(null);
+  const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [note, setNote] = useState<"taken" | "problem" | "moved" | null>(moved ? "moved" : null);
   useEffect(() => { const timer = setTimeout(() => setZone(ownZone()), 0); return () => clearTimeout(timer); }, []);
   useEffect(() => {
     if (!moving) return;
@@ -36,7 +36,7 @@ export function BookingManage({ token, view }: { token: string; view: ManageView
     if (!result) { setNote("problem"); return; }
     if (!result.booking) { setNote("taken"); setStart(null); setSlots(null); setRound((value) => value + 1); return; }
     // Moving gives a new link; the old one stops.
-    setMoving(false); setNote("moved"); router.replace(result.booking.manage);
+    setMoving(false); router.replace(`${result.booking.manage}?moved=1`);
   };
   const cancel = async () => {
     const response = await fetch(`${base}/cancel`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
