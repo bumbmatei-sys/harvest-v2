@@ -118,3 +118,33 @@ test("a team form: keeping mine keeps the other leader's words in the fields I d
   await clash.getByRole("button", { name: "Keep mine" }).click();
   await expect.poll(async () => ((await (await page.request.get(`${api}?from=2026-01-01&to=2026-12-31`)).json()) as { roles: { name: string; description: string }[] }).roles.map((role) => [role.name, role.description])).toEqual([["My team", "Their long words"]]);
 });
+
+test("a shift form: a clash asks, shows theirs, and keeping mine keeps the places I did not touch", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Shift Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/volunteers`;
+  const team = await (await page.request.post(api, { headers, data: { action: "role", name: "Synthetic team" } })).json() as { id: string };
+  const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  const shift = { action: "slot", roleId: team.id, title: "Synthetic shift", startsAt: `${day}T10:00:00.000Z`, endsAt: `${day}T11:00:00.000Z`, needed: 1, open: false, eventId: null };
+  const made = await (await page.request.post(api, { headers, data: shift })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/volunteers?day=${day}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const sheet = page.locator("[data-shift-sheet]");
+  await page.locator('[data-shift-row="Synthetic shift"] button').click();
+  await sheet.getByRole("button", { name: /^(Actions|More|Shift actions)/ }).filter({ visible: true }).first().click();
+  await page.locator("[data-shift-actions]").or(page.getByRole("menu")).first().getByText(/^Edit/).click();
+  const form = page.locator("[data-shift-dialog]"), title = form.locator("#shift-title"), clash = form.locator("[data-save-clash]");
+  await expect(title).toHaveValue("Synthetic shift");
+  // The other leader renames it and asks for more people.
+  expect((await page.request.post(api, { headers, data: { ...shift, id: made.id, title: "Their shift", needed: 4 } })).ok()).toBe(true);
+  await title.fill("My shift");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(clash).toContainText("Their shift");
+  await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
+  await clash.getByRole("button", { name: "Keep mine" }).click();
+  await expect(form).toHaveCount(0);
+  const stored = async () => ((await (await page.request.get(`${api}?from=${day}&to=${day}`)).json()) as { slots: { title: string; needed: number; startsAt: string }[] }).slots.map((row) => [row.title, row.needed, row.startsAt.slice(11, 16)]);
+  await expect.poll(stored).toEqual([["My shift", 4, "10:00"]]);
+});

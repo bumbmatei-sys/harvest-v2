@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { SaveClash } from "@/components/save-clash";
 import { settle, threeWay } from "@/lib/three-way";
-import { blankShift, shiftBody, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
+import { blankShift, shiftBody, shiftShape, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
 import { fromLocalInput } from "@/lib/event-view";
 import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
@@ -46,10 +46,11 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     const before = from && shiftBody(from, timeZone);
     const started = before && { roleId: before.roleId, title: before.title, startsAt: before.startsAt, endsAt: before.endsAt, needed: before.needed, open: before.open };
     const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed, ...(started ? { was: { needed: started.needed } } : {}) } : { ...body, ...(started ? { was: started } : {}) }, undefined, (stored) => {
-      const saved = stored as { needed: number; roleId?: string; title?: string; startsAt?: string; endsAt?: string; open?: boolean };
-      // Times come back to the minute, in UTC.
+      // A service's shift answers its places; another answers as the server compares it: start and end in one field, to the minute, in UTC.
+      const saved = stored as { needed: number } & ReturnType<typeof shiftShape>;
+      const [from, to] = (saved.when ?? "/").split("/");
       setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
-        : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${saved.startsAt}:00.000Z`, endsAt: `${saved.endsAt}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
+        : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${from}:00.000Z`, endsAt: `${to}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
     });
     setBusy(false);
     if (ok) close(false);
