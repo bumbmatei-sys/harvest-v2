@@ -34,7 +34,7 @@ export const destinationDefs: readonly DestinationDef[] = [
   { id: "home", label: "phoneHome", icon: House, sections: [
     { id: "today", label: "navToday", pages: ["homeOverview"] },
     { id: "myTasks", label: "navMyTasks", screen: "desktop", pages: ["tasks"] },
-    { id: "calendar", label: "calendar", pages: ["calendar", "events"] },
+    { id: "calendar", label: "calendar", pages: ["calendar", "events", "bookings"] },
     { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
   ] },
   { id: "connect", label: "connect", icon: UsersRound, sections: [
