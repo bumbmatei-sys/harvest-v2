@@ -110,8 +110,23 @@ test("a community: a like, a reply and mark all read that fail say so", async ({
   await expect(failed(page, "Your reply was not sent.")).toBeVisible();
   await expect(field).toHaveValue("Synthetic reply");
   reply();
+  // Words written after the failure are what "Try again" sends: the old ones are not posted over them.
+  await field.fill("Synthetic reply, and more");
   await failed(page, "Your reply was not sent.").getByRole("button", { name: "Try again" }).click();
   await expect(field).toHaveValue("");
+  await expect(page.locator("p.cp-p").getByText("Synthetic reply, and more", { exact: true })).toBeVisible();
+  await expect(page.locator("p.cp-p").getByText("Synthetic reply", { exact: true })).toHaveCount(0);
+
+  // Sent again from the field: the line goes, so nothing can post it a second time.
+  const again = await broken(page, `**/api/communities/${slug}/posts/${made.id}/comments`);
+  await field.fill("Second synthetic reply");
+  await field.press("Enter");
+  await expect(failed(page, "Your reply was not sent.")).toBeVisible();
+  again();
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(failed(page, "Your reply was not sent.")).toHaveCount(0);
+  await expect(page.locator("p.cp-p").getByText("Second synthetic reply", { exact: true })).toHaveCount(1);
 
   const read = await broken(page, `**/api/communities/${slug}/notifications/read`);
   await page.locator("[data-community-menu]").filter({ visible: true }).click();
