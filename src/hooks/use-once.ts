@@ -34,7 +34,7 @@ export function useOnce() {
   const closed = useCallback((reload: () => void) => {
     if (!lost.current) return;
     lost.current = false; sent.current.clear();
-    reload();
+    void readAgainIfReachable(reload);
   }, []);
   /** An earlier press went unanswered: a refusal now may be about what that one saved. */
   const unanswered = useCallback(() => lost.current, []);
