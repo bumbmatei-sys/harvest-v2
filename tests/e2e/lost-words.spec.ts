@@ -551,3 +551,26 @@ for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
     await expect.poll(profile).toContain("Written signed out");
   });
 }
+
+for (const [device, width] of [["computer", 1280], ["phone", 390]] as const) {
+  test(`A13: an emptied name on the profile page is never written over while the new one is typed (${device})`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await page.setViewportSize({ width, height: 844 });
+    await ministry(page);
+    expect((await page.request.put("/api/account/profile", { headers, data: { name: "Ruth Okafor", locale: null, cityRegion: null } })).ok()).toBe(true);
+    const profile = async () => JSON.stringify(await (await page.request.get("/api/account/profile")).json());
+    await page.goto("/account/profile", { timeout: 180_000 });
+    const name = page.locator("#account-name");
+    await expect(name).toBeEnabled({ timeout: 180_000 });
+    await name.fill("");
+    // Long enough for anything that saves by itself to have run and answered.
+    await page.waitForTimeout(4_000);
+    await expect(name).toHaveValue("");
+    expect(await profile()).toContain("Ruth Okafor");
+    await name.pressSequentially("Miriam");
+    await name.blur();
+    await expect(name).toHaveValue("Miriam");
+    await expect.poll(profile).toContain('"name":"Miriam"');
+    await expect(name).toHaveValue("Miriam");
+  });
+}

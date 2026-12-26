@@ -34,8 +34,10 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   const [theirs, setTheirs] = useState<Initial | null>(null), [both, setBoth] = useState<(keyof Initial)[]>([]);
   const sent = (): Initial => ({ name: typed.current.name.trim() || base.current.name, locale: typed.current.locale === "auto" ? null : typed.current.locale, cityRegion: typed.current.city.trim() || null });
   function show(next: Initial) {
-    typed.current = { name: next.name, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
-    setName(next.name); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
+    // An emptied name field stays empty: the stored name is never written into it while the person types another.
+    const shownName = typed.current.name.trim() ? next.name : typed.current.name;
+    typed.current = { name: shownName, locale: next.locale ?? "auto", city: next.cityRegion ?? "" };
+    setName(shownName); setLocale(next.locale ?? "auto"); setCity(next.cityRegion ?? "");
   }
   // The save on its way, and the order of answers: one that comes after a newer save's success says nothing any more.
   const flight = useRef<Initial | null>(null), made = useRef(0), answered = useRef(0);
