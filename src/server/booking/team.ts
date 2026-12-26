@@ -4,7 +4,7 @@ import { z } from "zod";
 import { daysOffInput, kindInput, memberInput, moveInput, slotsInput, type BookingKind, type BookingOverview, type BookingTab, type DaysOff, type MemberSettings,
   type PublicSlots, type TeamBooking, type TeamBookingDetail } from "../../lib/booking";
 import type { Database, Transaction } from "../../db/client";
-import { auditLogs, bioPages, bookingDaysOff, bookingKinds, bookingMembers, bookings, users, workspaceMembers } from "../../db/schema";
+import { auditLogs, bioPages, bookingDaysOff, bookingKinds, bookingMembers, bookings, users, workspaceMembers, workspaces } from "../../db/schema";
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { withTenant } from "../tenancy";
@@ -14,8 +14,8 @@ import { freeSlots } from "./slots";
 
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const recordId = (value: string) => { if (!z.uuid().safeParse(value).success) throw missing(); return value; };
-/** Monday to Friday, nine to five, until the member says otherwise. */
-const usualHours = () => [0, 1, 2, 3, 4, 5, 6].map((day) => day < 5 ? [{ from: "09:00", to: "17:00" }] : []);
+/** No day is free until the member says so. */
+const noHours = () => [0, 1, 2, 3, 4, 5, 6].map(() => []);
 
 type Scope = { tx: Transaction; tenant: string; all: boolean };
 function team<T>(db: Database, userId: string, tenantId: string, run: (scope: Scope) => Promise<T>) {
@@ -28,8 +28,10 @@ const overlaps = (error: unknown) => [error, (error as { cause?: unknown })?.cau
 
 async function mine({ tx, tenant }: Scope, userId: string): Promise<MemberSettings> {
   const [row] = await tx.select().from(bookingMembers).where(and(eq(bookingMembers.tenantId, tenant), eq(bookingMembers.userId, userId)));
-  return row ? { offered: row.offered, timeZone: row.timeZone, hours: row.hours, hideBusy: row.hideBusy, videoProvider: row.videoProvider, videoLink: row.videoLink, waitingRoomSeen: row.waitingRoomSeen }
-    : { offered: false, timeZone: "UTC", hours: usualHours(), hideBusy: true, videoProvider: null, videoLink: null, waitingRoomSeen: false };
+  if (row) return { offered: row.offered, timeZone: row.timeZone, hours: row.hours, hideBusy: row.hideBusy, videoProvider: row.videoProvider, videoLink: row.videoLink, waitingRoomSeen: row.waitingRoomSeen };
+  // The ministry's zone to start with; "UTC" is what a ministry that never chose has, so it counts as not known.
+  const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
+  return { offered: false, timeZone: ministry && ministry.timeZone !== "UTC" ? ministry.timeZone : "", hours: noHours(), hideBusy: true, videoProvider: null, videoLink: null, waitingRoomSeen: false };
 }
 const kindColumns = { id: bookingKinds.id, hostUserId: bookingKinds.hostUserId, hostName: users.name, name: bookingKinds.name, minutes: bookingKinds.minutes, place: bookingKinds.place,
   address: bookingKinds.address, directions: bookingKinds.directions, breakMinutes: bookingKinds.breakMinutes, noticeHours: bookingKinds.noticeHours, maxPerDay: bookingKinds.maxPerDay,
@@ -54,7 +56,9 @@ export async function saveMySettings(db: Database, userId: string, tenantId: str
   // Membership is asked before anything sent is read, here and below.
   return team(db, userId, tenantId, async (scope) => {
     const input = memberInput.parse(raw);
-    try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }); } catch { throw new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain")); }
+    const bad = () => new AccessError(400, message("Errors.somethingWentWrongPleaseTryAgain"));
+    // Times are offered to visitors only in a zone that is known.
+    if (input.timeZone) { try { new Intl.DateTimeFormat("en-US", { timeZone: input.timeZone }); } catch { throw bad(); } } else if (input.offered) throw bad();
     await scope.tx.insert(bookingMembers).values({ ...input, tenantId: scope.tenant, userId })
       .onConflictDoUpdate({ target: [bookingMembers.tenantId, bookingMembers.userId], set: input });
     await audit(scope.tx, scope.tenant, userId, "booking.settings", userId);

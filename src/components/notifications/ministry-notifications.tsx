@@ -37,7 +37,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const actor = (item: FeedItem) => item.actorName ?? t("someone");
   const rows: NotificationRow[] | null = feed.items && feed.items.map((item) => ({
     id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item), givingDue: item.source === "giving" ? item.subject ?? undefined : undefined,
-    title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster"}`),
+    title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster" | "booking"}`),
     detail: t(`kinds.${item.automatic ? "task_made" : item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
   }));
   const [settings, setSettings] = useState(false);

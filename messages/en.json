@@ -16903,7 +16903,8 @@
       "ownership": "Ministry ownership",
       "social": "Social post",
       "referral": "Church referral",
-      "roster": "Serving"
+      "roster": "Serving",
+      "booking": "Meeting"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",

@@ -19,11 +19,12 @@ import { seal, unseal } from "./crypto";
 import { bookingKey, bookingMailOn } from "./mode";
 import { dayIn, freeSlots, type SlotKind, type SlotMember } from "./slots";
 
-type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; address: string; directions: string };
+type Kind = SlotKind & { name: string; place: "in_person" | "phone" | "video"; address: string };
 type Member = SlotMember & { userId: string; name: string; kinds: Kind[] };
 type Page = { tenantId: string; ministry: string; members: Member[] };
 type Stored = { id: string; tenantId: string; version: number; status: "booked" | "cancelled"; kindId: string | null; kind: string; minutes: number; place: Kind["place"]; address: string; directions: string;
-  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; /** Sealed. */ email: string | null; videoLink: string | null; handle: string | null };
+  hostUserId: string | null; hostName: string; ministry: string; name: string; startsAt: string; endsAt: string; timeZone: string; /** Sealed. */ email: string | null; videoLink: string | null; handle: string | null;
+  memberTimeZone: string | null; note: string | null; /** Sealed. */ phone: string | null; newInPeople: boolean };
 
 /** A wrong or old link, a member who is not shown, a meeting that is off and a closing ministry are the same answer. */
 const unavailable = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
@@ -53,7 +54,7 @@ export async function bookingOffer(db: Database, handle: string): Promise<{ host
     const today = dayIn(Date.now(), member.timeZone);
     const first = member.kinds.map((kind) => freeSlots(member, kind, today, 60, member.timeZone)[0]).filter(Boolean).toSorted()[0];
     return { name: member.name, initials: initials(member.name), photo: null, timeZone: member.timeZone, nextFree: first ?? null,
-      kinds: member.kinds.map((k) => ({ id: k.id, name: k.name, minutes: k.minutes, place: k.place, address: k.address, directions: k.directions })) };
+      kinds: member.kinds.map((k) => ({ id: k.id, name: k.name, minutes: k.minutes, place: k.place, address: k.address })) };
   });
   return { hosts, proof: signBooking(key, "proof", handle, Date.now()) };
 }
@@ -90,7 +91,7 @@ async function verifiedEmail(db: Database, user: string) {
 }
 
 type Confirmed = { outcome: "booked" | "wrong_code" | "expired" | "limit"; id?: string; version?: number; ministry?: string };
-type Held = { email: string | null; phone: string | null; address: string; ministry: string };
+type Held = { email: string | null; phone: string | null; address: string; ministry: string; live: boolean };
 
 /** Turns a held time into a booking: `code` null for the signed-in person whose confirmed address held it, else the hash of the typed code. */
 async function book(db: Database, key: Buffer, id: string, user: string | null, code: string | null): Promise<ConfirmResult> {
@@ -135,16 +136,17 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
   if ((kind.place === "phone") !== Boolean(input.phone?.trim())) throw invalid();
   const email = input.email.toLowerCase(), address = addressHash(key, email), phone = input.phone?.trim();
   const signedIn = user !== null && await verifiedEmail(db, user) === email;
-  if (!free(member, kind, input.startsAt, input.timeZone)) {
+  // The hold this page already has, by its own token: it takes no time from the person who holds it.
+  const own = input.previous ? readBooking(key, "hold", input.previous) : null, previous = own && z.uuid().safeParse(own.id).success ? own.id : null;
+  if (!free(member, kind, input.startsAt, input.timeZone, previous)) {
     // A second press of the same attempt finds its own time held; anything else there is somebody else's.
-    const { rows: [{ again }] } = await db.execute<{ again: boolean }>(sql`select public.booking_attempted(${input.requestId}::uuid, ${address}) as again`);
+    const { rows: [{ again }] } = await db.execute<{ again: boolean }>(sql`select public.booking_attempted(${input.requestId}::uuid, ${address}, ${input.kind}::uuid, ${input.startsAt}::timestamptz) as again`);
     if (!again) return { outcome: "taken" };
   }
-  // Somebody without an account is sent a code: its limits are asked before anything is held.
-  if (!signedIn) await reserveCodeMail(db, email);
-  const { rows: [{ r }] } = await db.execute<{ r: { outcome: "held" | "booked" | "taken" | "not_available"; id?: string; expiresAt?: string; version?: number } }>(
+  type Held_ = { outcome: "held" | "booked" | "taken" | "not_available"; id?: string; expiresAt?: string; version?: number; created?: boolean; kept?: boolean };
+  const { rows: [{ r }] } = await db.execute<{ r: Held_ }>(
     sql`select public.booking_hold(${input.kind}::uuid, ${input.startsAt}::timestamptz, ${input.timeZone}, ${input.name}, ${address}, ${seal(key, email)}, ${phone ? seal(key, phone) : null},
-      ${input.note?.trim() || null}, ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${member.timeZone}) as r`);
+      ${input.note?.trim() || null}, ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${member.timeZone}, ${previous}::uuid) as r`);
   if (r.outcome === "taken") return { outcome: "taken" };
   if (r.outcome === "not_available") throw unavailable();
   if (r.outcome === "booked") {
@@ -156,10 +158,18 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
     if (done.outcome === "booked" || done.outcome === "limit") return done;
     return { outcome: "taken" };
   }
+  const held = { outcome: "held" as const, hold: signBooking(key, "hold", r.id!, Date.parse(r.expiresAt!)), expiresAt: new Date(r.expiresAt!).toISOString() };
+  // A hold moved to another time keeps the code already sent.
+  if (r.kept) return held;
+  // Mailed only for a time actually held, so losing a race costs no wait. Over the address's limit, a hold just made is let go.
+  try { await reserveCodeMail(db, email); } catch (error) {
+    if (r.created) await db.execute(sql`select public.booking_release(${r.id!}::uuid)`);
+    throw error;
+  }
   const code = newCode();
   await db.execute(sql`select public.booking_code_set(${r.id!}::uuid, ${address}, ${codeHash(key, r.id!, address, code)})`);
-  await send({ to: email, code, ministry: data.ministry });
-  return { outcome: "held", hold: signBooking(key, "hold", r.id!, Date.parse(r.expiresAt!)), expiresAt: new Date(r.expiresAt!).toISOString() };
+  await send({ to: email, code, ministry: data.ministry, meeting: { kind: kind.name, startsAt: new Date(input.startsAt), endsAt: new Date(Date.parse(input.startsAt) + kind.minutes * 60_000), timeZone: input.timeZone } });
+  return held;
 }
 
 /** The typed code: no account and no session. */
