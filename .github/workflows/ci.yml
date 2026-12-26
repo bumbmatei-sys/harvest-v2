@@ -40,7 +40,7 @@ concurrency:
 env:
   NEXT_TELEMETRY_DISABLED: '1'
   # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05; out of memory on #856).
-  # Every `npm run build` here sets its own 4 GB limit over this one and leaves the type check to the typecheck job (scripts/next-build.mjs).
+  # Every `npm run build` here sets its own limit (6 GB on GitHub) over this one and leaves the type check to the typecheck job (scripts/next-build.mjs).
   NODE_OPTIONS: --max-old-space-size=6144
 jobs:
   quality:
