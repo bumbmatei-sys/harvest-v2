@@ -1,4 +1,5 @@
 "use client";
+import { pageHeaders } from "@/lib/session-held";
 import { useRef, useState } from "react";
 import { SaveClash } from "@/components/save-clash";
 import { theirSave } from "@/lib/their-save";
@@ -41,7 +42,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     const body = sent(), order = ++made.current, pending = unanswered.current.slice(-20);
     unanswered.current.push(body);
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
+      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json", ...pageHeaders() }, body: JSON.stringify({ ...body, was: base.current, ...(pending.length ? { pending } : {}) }), keepalive: true });
       if (order < answered.current) return true;
       if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
       if (!response.ok) {

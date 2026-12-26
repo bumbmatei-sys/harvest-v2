@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Button } from "@/components/ui/button";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Spinner } from "@/components/ui/spinner";
+import { useSignInLimit } from "@/components/sign-in/sign-in-steps";
 import { authClient } from "@/lib/auth-client";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { RESEND_SECONDS } from "@/lib/first-run";
@@ -25,9 +26,9 @@ export function SignInAgainLine({ children }: { children?: React.ReactNode }) {
 export function SignInAgainHost({ person }: { person: { id: string; email: string } | null }) {
   // Only in the browser: on the server this module is shared by every request.
   if (typeof window !== "undefined") setPagePerson(person);
-  const t = useTranslations("SignInAgain"), steps = useTranslations("SignInSteps");
+  const t = useTranslations("SignInAgain"), steps = useTranslations("SignInSteps"), limit = useSignInLimit(), [limited, setLimited] = useState("");
   const [open, setOpen] = useState(false), [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false), [code, setCode] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<"send" | "wait" | "code" | "other" | null>(null);
+  const [sent, setSent] = useState(false), [code, setCode] = useState(""), [busy, setBusy] = useState(false), [problem, setProblem] = useState<"send" | "wait" | "code" | "other" | "limit" | null>(null);
   // When a new code may be asked for, and the clock that counts down to it.
   const [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now()), codeField = useRef<HTMLInputElement>(null);
   const view = useVisualViewport(open), wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -81,7 +82,10 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
     const result = await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" }).catch(() => null);
     setBusy(false);
     // One code a minute for an address: said as such, and an earlier code still works.
-    const early = result?.error?.status === 429;
+    const early = result?.error?.status === 429 && ((result.error as { retryAfter?: number }).retryAfter ?? 60) <= 60;
+    // A longer limit (this address, this network, today's mail) is said with how long to wait, as the sign-in page says it.
+    const refused = !early && result?.error ? limit(result.error) : null;
+    if (refused) { setLimited(refused); setProblem("limit"); return; }
     if (!result || (result.error && !early)) { setProblem("send"); return; }
     if (early) setProblem("wait");
     setSent(true); setCode(""); setNow(Date.now()); setResendAt(Date.now() + RESEND_SECONDS * 1000);
@@ -90,6 +94,8 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
     setBusy(true); setProblem(null);
     const result = await authClient.signIn.emailOtp({ email, otp: digits }).catch(() => null);
     setBusy(false);
+    const refused = result?.error ? limit(result.error) : null;
+    if (refused) { setLimited(refused); setProblem("limit"); setCode(""); return; }
     if (!result || result.error) { setProblem("code"); setCode(""); return; }
     // Someone else's account: nothing of this page is sent in their name.
     if (!isSamePerson(result.data.user.id)) { setProblem("other"); setSent(false); return; }
@@ -109,7 +115,7 @@ export function SignInAgainHost({ person }: { person: { id: string; email: strin
       }}>
       <AlertDialogHeader className="sm:place-items-center! sm:text-center!"><AlertDialogTitle>{t("title")}</AlertDialogTitle>
         <AlertDialogDescription>{sent ? t("sentTo", { email }) : t(email ? "stays" : "notKnown")}</AlertDialogDescription></AlertDialogHeader>
-      {problem && <Alert variant="destructive" role="alert"><AlertDescription>{t(problem === "send" ? "couldNotSend" : problem === "wait" ? "waitMinute" : problem === "code" ? "wrongCode" : "otherAccount")}</AlertDescription></Alert>}
+      {problem && <Alert variant="destructive" role="alert"><AlertDescription>{problem === "limit" ? limited : t(problem === "send" ? "couldNotSend" : problem === "wait" ? "waitMinute" : problem === "code" ? "wrongCode" : "otherAccount")}</AlertDescription></Alert>}
       {sent && <div>
         <InputOTP ref={codeField} inputMode="numeric" autoComplete="one-time-code" pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoFocus disabled={busy} value={code} aria-label={t("code")} aria-invalid={problem === "code"}
           containerClassName="w-full" onChange={(value: string) => { setCode(value); if (value.length === 6 && value !== code) void verify(value); }}>
