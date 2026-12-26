@@ -438,7 +438,7 @@ describe("the blocks picked from the ministry's own", () => {
 
 describe("the date and place blocks", () => {
   const made = [
-    { id: "b-come", type: "coming", month: "", day: "9", weekday: "SAT", title: "A table for everyone", line: "6:00 PM, Main hall", buttonLabel: "I am coming", url: "https://example.org/table", imageUrl: "", alt: "", art: "wheat" },
+    { id: "b-come", type: "coming", month: "", day: "9", weekday: "SAT", title: "A table for everyone", line: "6:00 PM, Main hall", buttonLabel: "I am coming", declineLabel: "No", url: "https://example.org/table", imageUrl: "", alt: "", art: "wheat" },
     { id: "b-date", type: "saveDate", month: "February", day: "14", weekday: "Sunday", title: "Baptism Sunday", line: "10:00 AM", buttonLabel: "See the event", url: "https://example.org/baptism" },
     { id: "b-place", type: "place", title: "Harbour Light Church", line: "12 Quay Street", buttonLabel: "Directions", url: "https://example.org/map" },
   ] as EmailDocument["blocks"];
@@ -451,5 +451,31 @@ describe("the date and place blocks", () => {
     }
     expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
     expect(render((["coming", "saveDate", "place"] as const).map((type, index) => newBlock(type, {}, `b-gone${index}`))).html).not.toContain('class="em-card"');
+  });
+});
+
+describe("the blocks that lead to an answer", () => {
+  const coming = (url: string) => ({ id: "b-come", type: "coming", month: "", day: "9", weekday: "SAT", title: "A table for everyone", line: "Main hall", buttonLabel: "Going", declineLabel: "Cannot come", url, imageUrl: "", alt: "", art: "wheat" }) as EmailDocument["blocks"][number];
+
+  it("asks the event page to make the answer ready, and has one plain button for any other address", () => {
+    const page = render([coming("https://example.org/@grace/events/supper")]);
+    for (const address of ["https://example.org/@grace/events/supper?answer=going", "https://example.org/@grace/events/supper?answer=not-going"]) {
+      expect(page.html).toContain(address);
+      expect(page.text).toContain(address);
+    }
+    const other = render([coming("https://example.org/signup")]);
+    expect(other.html).toContain("https://example.org/signup");
+    expect(other.html).not.toContain("answer=");
+    expect(other.html).not.toContain("Cannot come");
+  });
+
+  it("is sent without a button where no address was given", () => {
+    const made = [coming(""), { id: "b-serve", type: "serve", heading: "A hand", items: [{ title: "Kitchen team", detail: "Saturday" }], buttonLabel: "I can help", url: "" },
+      { id: "b-ask", type: "question", heading: "Which evening?", items: ["Tuesday", ""], buttonLabel: "Answer", url: "" }] as EmailDocument["blocks"];
+    const { html, text } = render(made);
+    for (const word of ["A table for everyone", "Kitchen team", "Which evening?", "Tuesday"]) { expect(html).toContain(word); expect(text).toContain(word); }
+    for (const label of ["Going", "I can help", "Answer"]) expect(text).not.toContain(`${label}:`);
+    expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
+    for (const block of made) expect((partOf(block.type).links?.(block as never) ?? []).length, block.type).toBe(0);
   });
 });

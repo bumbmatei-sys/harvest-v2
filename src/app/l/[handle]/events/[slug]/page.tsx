@@ -15,7 +15,7 @@ import { EventPage } from "@/components/public-ministry/event-page";
 
 // One listed public event. Missing, unlisted and draft events and unpublished pages answer the same 404.
 export const dynamic = "force-dynamic";
-type Props = { params: Promise<{ handle: string; slug: string }> };
+type Props = { params: Promise<{ handle: string; slug: string }>; /** An email's answer button: the answer is made ready, never given by opening the link. */ searchParams?: Promise<{ answer?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params;
@@ -30,8 +30,9 @@ const themeScript = (brand: string, scheme: string) => {
   return `(function(){var d=document.documentElement,s=${JSON.stringify(scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
 };
 
-export default async function PublicEventPage({ params }: Props) {
+export default async function PublicEventPage({ params, searchParams }: Props) {
   const { handle, slug } = await params, db = getDb();
+  const { answer } = (await searchParams) ?? {}, suggested = answer === "going" ? "going" as const : answer === "not-going" ? "not_going" as const : undefined;
   const [view, event] = await Promise.all([getPublicBio(db, handle), publicMinistryEvent(db, handle, slug)]);
   if (!view) notFound();
   if (!event) {
@@ -51,5 +52,5 @@ export default async function PublicEventPage({ params }: Props) {
   const coverUrl = art.hasCover ? `/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/cover` : null;
   const model = ministryModel(view, handle, { giveHref: null, signedIn: session !== null });
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
-  return <><script dangerouslySetInnerHTML={{ __html: themeScript(brand, view.scheme) }} /><EventPage model={model} event={event} coverUrl={coverUrl} landscape={art.variant} ended={new Date(event.endsAt).getTime() <= serverNow()} /></>;
+  return <><script dangerouslySetInnerHTML={{ __html: themeScript(brand, view.scheme) }} /><EventPage suggested={suggested} model={model} event={event} coverUrl={coverUrl} landscape={art.variant} ended={new Date(event.endsAt).getTime() <= serverNow()} /></>;
 }

@@ -418,9 +418,11 @@ const tagged = [
   { id: "t-team", type: "team", heading: `Te ${tags}`, items: [{ name: `Tn ${tags}`, role: `Tr ${tags}` }] },
   { id: "t-course", type: "course", kicker: `Ck ${tags}`, title: `Cs ${tags}`, line: `Cl ${tags}`, buttonLabel: `Cb ${tags}`, url: "https://example.org/h", imageUrl: "", alt: "", art: "hills" },
   { id: "t-ebook", type: "ebook", kicker: `Ek ${tags}`, title: `Et ${tags}`, line: `El ${tags}`, buttonLabel: "Read it", url: "https://example.org/i", imageUrl: "", alt: "", art: "growth" },
-  { id: "t-come", type: "coming", month: "", day: "9", weekday: "SAT", title: `Co ${tags}`, line: `Coline ${tags}`, buttonLabel: `Cob ${tags}`, url: "https://example.org/k", imageUrl: "", alt: "", art: "wheat" },
+  { id: "t-come", type: "coming", month: "", day: "9", weekday: "SAT", title: `Co ${tags}`, line: `Coline ${tags}`, buttonLabel: `Cob ${tags}`, declineLabel: `Cod ${tags}`, url: "https://example.org/events/k", imageUrl: "", alt: "", art: "wheat" },
   { id: "t-date", type: "saveDate", month: "May", day: "1", weekday: "Friday", title: `Sd ${tags}`, line: `Sdl ${tags}`, buttonLabel: "See", url: "https://example.org/l" },
   { id: "t-place", type: "place", title: `Pl ${tags}`, line: `Pll ${tags}`, buttonLabel: "Directions", url: "https://example.org/m" },
+  { id: "t-serve", type: "serve", heading: `Sv ${tags}`, items: [{ title: `Svt ${tags}`, detail: `Svd ${tags}` }], buttonLabel: `Svb ${tags}`, url: "https://example.org/n" },
+  { id: "t-ask", type: "question", heading: `Qu ${tags}`, items: ["Tuesday"], buttonLabel: `Qub ${tags}`, url: "https://example.org/o" },
   { id: "t-read", type: "readings", heading: `Rd ${tags}`, items: [{ day: "M", passage: `Rp ${tags}` }], buttonLabel: "Open", url: "https://example.org/j" },
   { id: "t-foot", type: "footer", note: `F ${tags}` },
 ] as const;

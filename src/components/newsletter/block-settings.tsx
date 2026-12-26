@@ -39,7 +39,7 @@ function RowFront({ item }: { item: ListRow }) {
   return picture ? <img src={picture} alt="" className="h-[52px] w-12 shrink-0 rounded-[14px] object-cover" /> : null;
 }
 /** What the options call a field, where the drawing's word differs from the one beside the text in the email. */
-const optionNames: Record<string, string> = { heading: "blockTitle", buttonLabel: "buttonText", buttonUrl: "goesTo", linkUrl: "goesTo", url: "goesTo" };
+const optionNames: Record<string, string> = { heading: "blockTitle", buttonLabel: "buttonText", buttonUrl: "goesTo", declineLabel: "declineText", linkUrl: "goesTo", url: "goesTo" };
 
 /** What a row with nothing chosen is drawn with. */
 const drawnAs: Record<string, string | undefined> = { icon: "check", color: "teal" };
@@ -63,7 +63,7 @@ function LayoutPicture({ name, picture }: { name: (typeof layouts)[number][0]; p
 }
 
 /** Settings for the selected block: a small descriptor table drives every block type, so there is one form, not thirteen. */
-export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen, ministryName }: { block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
+export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen, ministryName, origin }: { /** The app's public address, where its forms open. */ origin?: string; block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
   /** Shown in place of its tag in a list's lines. */ ministryName?: string;
   /** In a drawer or panel that has its own title: no line above the fields. */ bare?: boolean;
   /** A row of a list is open, with the way back to all rows; null when none is. */ onRowOpen?: (back: (() => void) | null) => void }) {
@@ -96,7 +96,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} requireAlt={block.type === "image"} />;
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
-    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
+    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} origin={origin} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
       {key === "buttonUrl" && unsent && <p className="text-sm text-muted-foreground" role="status">{t("needsLink")}</p>}</div>;
     const invalid = kind === "url" && typeof value === "string" && value !== "" && !httpsUrl(value);
     return <div key={key} className="space-y-2">
@@ -141,7 +141,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       </ToggleGroup></div>;
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
-    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
+    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} origin={origin} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
     return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
       <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = fit(value, coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)).value; setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
   };

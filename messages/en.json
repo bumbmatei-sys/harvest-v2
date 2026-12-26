@@ -10374,7 +10374,10 @@
       "readings": "Bible readings",
       "coming": "Are you coming?",
       "saveDate": "Save the date",
-      "place": "Place"
+      "place": "Place",
+      "live": "Watch live",
+      "serve": "Serve",
+      "question": "Question"
     },
     "editor": {
       "breadcrumb": "Newsletter",
@@ -10594,7 +10597,11 @@
       "line": "Line",
       "passage": "Passage",
       "month": "Month",
-      "weekday": "Weekday"
+      "weekday": "Weekday",
+      "declineLabel": "Words on the second button",
+      "declineText": "Words on the second button",
+      "aForm": "A form",
+      "value": "Answer"
     },
     "defaults": {
       "before": "Before",
@@ -10625,9 +10632,15 @@
       "communityButton": "Join the community",
       "readingsHeading": "Read with us this week",
       "readingsButton": "Open in Harvest",
-      "comingButton": "I’m coming",
+      "comingButton": "Going",
       "saveDateButton": "See the event",
-      "placeButton": "Directions"
+      "placeButton": "Directions",
+      "declineButton": "Can’t come",
+      "liveBadge": "Live",
+      "liveButton": "Watch with us",
+      "serveHeading": "We could use a hand",
+      "serveButton": "I can help",
+      "questionButton": "Answer"
     },
     "design": {
       "logo": "Logo link",
@@ -11045,7 +11058,17 @@
         "baptism": "Baptism Sunday",
         "baptismLine": "10:00 AM by the harbour",
         "church": "Harbour Light Church",
-        "address": "12 Quay Street, Harbour Town"
+        "address": "12 Quay Street, Harbour Town",
+        "liveTitle": "Sunday service, live",
+        "liveLine": "January 10 at 10:00 AM",
+        "kitchenTeam": "Kitchen team",
+        "kitchenTeamLine": "Saturday, 9:00 to 11:30 AM",
+        "children": "Children’s program",
+        "childrenLine": "Sunday, 9:45 to 11:15 AM",
+        "evening": "Which evening suits your group?",
+        "tuesdayName": "Tuesday",
+        "wednesdayName": "Wednesday",
+        "thursdayName": "Thursday"
       },
       "newEvent": "New event",
       "newArticle": "New article",
@@ -11092,7 +11115,11 @@
       "saveDate": "Save the date",
       "place": "Place",
       "newPlace": "Add a place",
-      "noPublicPage": "Publish your ministry page to pick its events."
+      "noPublicPage": "Publish your ministry page to pick its events.",
+      "live": "Watch live",
+      "serve": "Serve",
+      "question": "Question",
+      "newForm": "New form"
     }
   },
   "NewsletterAudience": {
@@ -18984,7 +19011,8 @@
     "waitingHint": "We tell you in the app when a seat is free",
     "waitLeave": "Leave the waiting list",
     "takeSeat": "Take your seat",
-    "waitOpen": "A seat is free. Answer Going."
+    "waitOpen": "A seat is free. Answer Going.",
+    "rsvpConfirm": "Press {answer} to confirm."
   },
   "PublicGive": {
     "title": "Give",

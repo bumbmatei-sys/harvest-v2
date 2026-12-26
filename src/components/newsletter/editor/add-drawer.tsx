@@ -9,7 +9,7 @@ import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { QuickEvent } from "@/components/quick-create/quick-event";
 import { useRequest } from "@/hooks/use-request";
-import { mapSearch, readPlaces } from "@/components/newsletter/editor/goes-to";
+import { formAddress, mapSearch, readPlaces, usePlaces } from "@/components/newsletter/editor/goes-to";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { newBlock, newId, type BlockType, type EmailBlock } from "@/lib/email/blocks";
 import { renderEmail } from "@/lib/email/render";
@@ -24,14 +24,14 @@ const groups = [
   { id: "start", keys: ["hero", "big", "verse", "video"] },
   { id: "words", keys: ["text", "title", "quote", "signoff", "notice"] },
   { id: "lists", keys: ["events", "facts", "articles", "prayer", "numbers", "steps", "team"] },
-  { id: "ministry", keys: ["coming", "saveDate", "place", "course", "ebook", "community", "readings"] },
+  { id: "ministry", keys: ["coming", "saveDate", "live", "place", "serve", "question", "course", "ebook", "community", "readings"] },
   { id: "more", keys: ["photos", "sideBySide", "beforeAfter", "giving", "button", "social", "picture"] },
 ] as const;
 type Key = (typeof groups)[number]["keys"][number];
 export type AddView = "tiles" | "event" | "article" | Picked;
 
-type Written = "sideBySide" | "beforeAfter" | "numbers" | "steps" | "notice" | "team" | Picked;
-const written: readonly string[] = ["sideBySide", "beforeAfter", "numbers", "steps", "notice", "team", "course", "ebook", "community", "readings", "coming", "saveDate", "place"] satisfies Written[];
+type Written = "sideBySide" | "beforeAfter" | "numbers" | "steps" | "notice" | "team" | "serve" | Picked;
+const written: readonly string[] = ["sideBySide", "beforeAfter", "numbers", "steps", "notice", "team", "course", "ebook", "community", "readings", "coming", "saveDate", "place", "live", "serve", "question"] satisfies Written[];
 /** The words of the drawn examples ("more-blocks"), for the small previews only. */
 function example(kind: Written, s: (key: string) => string): EmailBlock {
   const id = "preview";
@@ -41,9 +41,11 @@ function example(kind: Written, s: (key: string) => string): EmailBlock {
     case "numbers": return { id, type: kind, heading: s("month"), items: [{ number: s("meals"), meaning: s("mealsMeaning") }, { number: s("baptisms"), meaning: s("baptismsMeaning") }, { number: s("faces"), meaning: s("facesMeaning") }] };
     case "steps": return { id, type: kind, heading: s("kitchen"), items: [{ title: s("floor"), detail: s("floorDetail"), state: "done" }, { title: s("stove"), detail: s("stoveDetail"), state: "now" }, { title: s("supper"), detail: s("supperDetail"), state: "next" }] };
     case "notice": return { id, type: kind, icon: "clock", title: s("later"), text: s("laterText") };
-    case "course": case "ebook": case "community": return { id, type: kind, kicker: s(`${kind}Badge`), title: s(`${kind}Title`), line: s(`${kind}Line`), buttonLabel: s(`${kind}Button`), url: "https://example.org", imageUrl: "", alt: "", art: kind === "course" ? "hills" : kind === "ebook" ? "growth" : "wheat" } as EmailBlock;
+    case "course": case "ebook": case "community": case "live": return { id, type: kind, kicker: s(`${kind}Badge`), title: s(`${kind}Title`), line: s(`${kind}Line`), buttonLabel: s(`${kind}Button`), url: "https://example.org", imageUrl: "", alt: "", art: kind === "course" ? "hills" : kind === "community" ? "wheat" : "growth" } as EmailBlock;
+    case "serve": return { id, type: kind, heading: s("serveHeading"), items: [{ title: s("kitchenTeam"), detail: s("kitchenTeamLine") }, { title: s("children"), detail: s("childrenLine") }], buttonLabel: s("serveButton"), url: "https://example.org" };
+    case "question": return { id, type: kind, heading: s("evening"), items: [s("tuesdayName"), s("wednesdayName"), s("thursdayName")], buttonLabel: s("questionButton"), url: "https://example.org" };
     case "readings": return { id, type: kind, heading: s("readingsHeading"), items: [{ day: s("monday"), passage: s("psalm23") }, { day: s("tuesday"), passage: s("psalm27") }, { day: s("wednesday"), passage: s("psalm46") }], buttonLabel: s("readingsButton"), url: "https://example.org" };
-    case "coming": return { id, type: kind, month: "", day: s("nine"), weekday: s("sat"), title: s("table"), line: s("tableLine"), buttonLabel: s("comingButton"), url: "https://example.org", imageUrl: "", alt: "", art: "wheat" };
+    case "coming": return { id, type: kind, month: "", day: s("nine"), weekday: s("sat"), title: s("table"), line: s("tableLine"), buttonLabel: s("comingButton"), declineLabel: s("declineButton"), url: "https://example.org/events/table", imageUrl: "", alt: "", art: "wheat" };
     case "saveDate": return { id, type: kind, month: s("february"), day: s("fourteen"), weekday: s("sunday"), title: s("baptism"), line: s("baptismLine"), buttonLabel: s("saveDateButton"), url: "https://example.org" };
     case "place": return { id, type: kind, title: s("church"), line: s("address"), buttonLabel: s("placeButton"), url: "https://example.org" };
     case "team": return { id, type: kind, heading: s("hello"), items: [{ name: "Daniel", role: s("pastor") }, { name: "Ana", role: s("welcome") }, { name: "Tom", role: s("cook") }] };
@@ -112,11 +114,11 @@ function Thumbnail({ html }: { html: string }) {
 }
 
 export function AddParts({ view, onView: setView, origin, tenantId, copy, ministryName, onAdd }: { ministryName: string; view: AddView; onView: (view: AddView) => void; origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
-  const t = useTranslations("NewsletterCampaigns.add"), [search, setSearch] = useState("");
+  const t = useTranslations("NewsletterCampaigns.add"), [search, setSearch] = useState(""), asking = Boolean(usePlaces(tenantId)?.forms.length);
   function choose(key: Key) {
     if (key === "events") return setView("event");
     if (key === "articles") return setView("article");
-    if (key === "course" || key === "ebook" || key === "community" || key === "readings" || key === "coming" || key === "saveDate" || key === "place") return setView(key);
+    if (key === "course" || key === "ebook" || key === "community" || key === "readings" || key === "coming" || key === "saveDate" || key === "place" || key === "live" || key === "question") return setView(key);
     const type: BlockType = key === "big" ? "hero" : key === "picture" ? "image" : key;
     const block = newBlock(type, copy());
     onAdd(block.type === "hero" && key === "big" ? { ...block, style: "open" } : block);
@@ -128,7 +130,7 @@ export function AddParts({ view, onView: setView, origin, tenantId, copy, minist
   return <div className="flex flex-col gap-3" data-add-tiles="">
     <InputGroup className="h-11 rounded-full"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon><InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(event) => setSearch(event.target.value)} /></InputGroup>
     {groups.map((group) => {
-      const keys = group.keys.filter((key) => t(key).toLowerCase().includes(wanted));
+      const keys = group.keys.filter((key) => (key !== "question" || asking) && t(key).toLowerCase().includes(wanted));
       return keys.length ? <section key={group.id} aria-label={t(`groups.${group.id}`)}><h3 className="mb-2 px-1 text-[15px] font-semibold">{t(`groups.${group.id}`)}</h3>
         <ul className="grid grid-cols-2 gap-3">{keys.map((key) => <li key={key}>
           <button type="button" onClick={() => choose(key)} data-add={key} className="flex w-full flex-col items-center gap-1.5 rounded-[18px] text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -142,7 +144,7 @@ const row = cn(phoneSheetOption, "justify-between text-start");
 
 export type EventChoice = { id: string; title: string; startsAt: string; timeZone: string; location?: string | null };
 
-type Picked = "course" | "ebook" | "community" | "readings" | "coming" | "saveDate" | "place";
+type Picked = "course" | "ebook" | "community" | "readings" | "coming" | "saveDate" | "place" | "live" | "question";
 type Pick = { id: string; title: string; block: () => Promise<EmailBlock | null> };
 type Passages = { days: { passages: { book: string; chapter: number; verse?: number; endVerse?: number }[] }[] };
 const reference = (ref: Passages["days"][number]["passages"][number]) => `${bookByCode(ref.book)?.name ?? ref.book} ${ref.chapter}${ref.verse ? `:${ref.verse}${ref.endVerse ? `-${ref.endVerse}` : ""}` : ""}`;
@@ -150,14 +152,21 @@ const reference = (ref: Passages["days"][number]["passages"][number]) => `${book
 /** What of the ministry's own an outsider can open, ready to copy into a block. The addresses must be secure ones, so none is written on a plain-HTTP app. */
 async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origin: string, tenantId: string, copy: () => Record<string, string>): Promise<Pick[] | null> {
   const api = `/api/workspaces/${tenantId}`, address = (path: string) => origin.startsWith("https:") ? `${origin}${path}` : "";
-  if (kind === "coming" || kind === "saveDate") {
+  if (kind === "question") {
+    // A question belongs to a form of the ministry's; the link needs a secure address.
+    const places = await readPlaces(request, tenantId);
+    return places === "failed" ? null : places.forms.map((form) => ({ id: form.slug, title: form.title, block: async () => ({ ...newBlock("question", copy()), heading: form.title.slice(0, 120), url: formAddress(origin, form.slug) }) as EmailBlock }));
+  }
+  if (kind === "coming" || kind === "saveDate" || kind === "live") {
     // Only events the ministry's public page lists have a page a reader can open.
     const places = await readPlaces(request, tenantId);
     if (places === "failed") return null;
-    return (places?.events ?? []).map((event) => ({ id: event.slug, title: event.title, block: async () => {
+    return places.events.map((event) => ({ id: event.slug, title: event.title, block: async () => {
       const at = new Date(event.startsAt), part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: event.timeZone }).format(at);
-      return { ...newBlock(kind, copy()), title: event.title.slice(0, 120), url: `${places!.page}/events/${event.slug}`, day: part({ day: "numeric" }),
-        weekday: part({ weekday: kind === "coming" ? "short" : "long" }), ...(kind === "saveDate" ? { month: part({ month: "long" }) } : {}),
+      const made = { ...newBlock(kind, copy()), title: event.title.slice(0, 120), url: `${places.page}/events/${event.slug}` };
+      // Dates are written out: an email cannot be changed after it is sent.
+      if (kind === "live") return { ...made, line: `${part({ month: "long", day: "numeric" })} at ${part({ hour: "numeric", minute: "2-digit" })}` } as EmailBlock;
+      return { ...made, day: part({ day: "numeric" }), weekday: part({ weekday: kind === "coming" ? "short" : "long" }), ...(kind === "saveDate" ? { month: part({ month: "long" }) } : {}),
         line: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200) } as EmailBlock;
     } }));
   }
@@ -196,10 +205,10 @@ function MinistryPicks({ kind, origin, tenantId, copy, onAdd }: { kind: Picked; 
     void picks(kind, request, origin, tenantId, words.current).then((result) => { if (live) setFound(result ?? "failed"); });
     return () => { live = false; };
   }, [kind, request, origin, tenantId, round]);
-  const create = { course: ["courses", "newCourse"], ebook: ["products/new", "newEbook"], community: ["communities", "newCommunity"], readings: ["reading-plans", "newPlan"], coming: ["events", "newEvent"], saveDate: ["events", "newEvent"], place: ["settings", "newPlace"] } as const;
+  const create = { course: ["courses", "newCourse"], ebook: ["products/new", "newEbook"], community: ["communities", "newCommunity"], readings: ["reading-plans", "newPlan"], coming: ["events", "newEvent"], saveDate: ["events", "newEvent"], place: ["settings", "newPlace"], live: ["events", "newEvent"], question: ["crm/forms", "newForm"] } as const;
   return <div className="flex flex-col" data-add-picks={kind}>
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/${create[kind][0]}`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t(create[kind][1])}</Link>
-    <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock(kind, copy()))}><List aria-hidden="true" />{t("writeMyself")}</button>
+    {kind !== "question" && <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock(kind, copy()))}><List aria-hidden="true" />{t("writeMyself")}</button>}
     {found === "failed" ? <LoadFailed onRetry={() => { setFound(null); setRound((value) => value + 1); }} />
       : found?.map((one) => <button key={one.id} type="button" className={row} data-pick="" onClick={() => void one.block().then((block) => { if (block) onAdd(block); })}><span className="min-w-0 truncate">{one.title}</span><ChevronRight aria-hidden="true" /></button>)}
   </div>;

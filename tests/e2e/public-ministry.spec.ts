@@ -158,7 +158,20 @@ test("public ministry page", async ({ page, browser }) => {
   await own.locator("[data-answer-row]").getByRole("button", { name: "Change" }).click();
   await own.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(own.getByText("You answered Not going.")).toBeVisible();
+  // An email's "Going" button: the answer is made ready and nothing is recorded until the person presses it.
+  const posts: string[] = [];
+  own.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith("/rsvp")) posts.push(sent.url()); });
+  await own.goto(`/@${handle}/events/${slugs[0]}?answer=going`);
+  await expect(own.getByText("Press Going to confirm.")).toBeVisible();
+  await own.waitForLoadState("networkidle");
+  expect(posts).toEqual([]);
+  await own.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(own.getByText("You answered Going.")).toBeVisible();
+  expect(posts).toHaveLength(1);
   await own.close();
+  // Signed out, the answer is kept through sign-in.
+  await pub.goto(`/@${handle}/events/${slugs[0]}?answer=not-going`);
+  await expect(pub.getByRole("link", { name: "Sign in to RSVP" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/events/${slugs[0]}?answer=not-going`)}`);
   // Give: the page's Give button opens the ministry's own ways to give, with no amount step. An older address with an amount opens the same page.
   await pub.goto(`/@${handle}/ministry`);
   await pub.getByRole("link", { name: "Give" }).first().click();
