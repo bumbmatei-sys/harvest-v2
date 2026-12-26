@@ -63,7 +63,7 @@ beforeAll(async () => {
   await setShare(db, owner, tenant, doc.id, { userId: leader, role: "edit" });
   await setShare(db, owner, tenant, doc.id, { userId: plain, role: "view" });
 }, 240_000);
-const repair = () => readFileSync("drizzle/0435_member_leaves_staff_roles.sql", "utf8").split("--> statement-breakpoint").at(-1)!;
+const repair = () => readFileSync("drizzle/0409_member_leaves_staff_roles.sql", "utf8").split("--> statement-breakpoint").at(-1)!;
 afterAll(async () => { vi.unstubAllEnvs(); await pool?.end(); await f?.close(); });
 
 it("a removed community owner becomes an ordinary member and an owner of the ministry takes the community", async () => {
