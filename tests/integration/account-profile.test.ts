@@ -91,3 +91,25 @@ it("never empties a stored town from the first run: an empty box there means not
   expect((await saveOnboarding(f.db, "p-town", { name: "Maria", cityRegion: null })).cityRegion).toBe("Porto");
   expect((await updateAccountProfile(f.db, "p-town", { name: "Maria", cityRegion: null })).cityRegion).toBeNull();
 });
+
+it("keeps what another device saved in a field this one did not change, and asks when both changed it", async () => {
+  const was = { name: "p-d", locale: null, cityRegion: null, bio: null };
+  const save = (change: object) => updateAccountProfile(f.db, "p-d", { ...was, ...change, was });
+  await save({ bio: "Written on the phone" });
+  expect(await save({ name: "New name" })).toMatchObject({ name: "New name", bio: "Written on the phone" });
+  await expect(save({ bio: "Written on the computer" })).rejects.toMatchObject({ status: 409, details: { reason: "changed" } });
+  expect(await getAccountProfile(f.db, "p-d")).toMatchObject({ name: "New name", bio: "Written on the phone" });
+});
+
+it("takes the save made while leaving, whether or not the one still on its way landed first", async () => {
+  const was = { name: "p-c", locale: null, cityRegion: null, bio: null };
+  const first = { ...was, bio: "Hello wor" }, last = { ...was, bio: "Hello world, all of it" };
+  // The first one landed.
+  await updateAccountProfile(f.db, "p-c", { ...first, was });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
+  // It has not landed: the start still holds.
+  await updateAccountProfile(f.db, "p-c", { ...last, bio: null, was: last });
+  await updateAccountProfile(f.db, "p-c", { ...last, was, pending: first });
+  expect((await getAccountProfile(f.db, "p-c")).bio).toBe("Hello world, all of it");
+});

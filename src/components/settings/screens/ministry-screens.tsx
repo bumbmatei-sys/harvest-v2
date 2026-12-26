@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- the logo and cover are short-lived signed redirects from the server; not optimisable */
 "use client";
+import { heldFetch } from "@/lib/session-held";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church, Workflow } from "lucide-react";
@@ -84,8 +85,8 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
   const created = admin.created ? format.dateTime(new Date(admin.created), { month: "long", year: "numeric" }) : undefined;
   const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
   const send = async (path: string, body: object, signal?: AbortSignal) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal });
-    if (response.status === 401) { router.replace("/sign-in"); return true; }
+    const { response, leave } = await heldFetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal });
+    if (leave) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
   };
@@ -157,8 +158,8 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
   const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), router = useRouter();
   const [zone, setZone] = useState(ministry.timeZone ?? "UTC");
   const zoneSave = useSettingsAutosave<string>(async (value) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }), keepalive: true });
-    if (response.status === 401) { router.replace("/sign-in"); return true; }
+    const { response, leave } = await heldFetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }), keepalive: true });
+    if (leave) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
   });
@@ -215,11 +216,11 @@ function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
     const body = leaving ? { ...inFlight.current, ...change } : change;
     inFlight.current = body;
     sessionStorage.setItem(left, JSON.stringify(shownRef.current));
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal }).catch(() => null);
+    const held = await heldFetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, signal }).catch(() => null), response = held?.response ?? null;
     if (signal?.aborted) return true;
     // Answered on a page that stays: nothing is left to remember.
     if (response && !leftPage.current) sessionStorage.removeItem(left);
-    if (response?.status === 401) { router.replace("/sign-in"); return true; }
+    if (held?.leave) { router.replace("/sign-in"); return true; }
     if (response?.ok) { router.refresh(); return true; }
     // Only what was refused and not chosen again since goes back.
     setShown((current) => {

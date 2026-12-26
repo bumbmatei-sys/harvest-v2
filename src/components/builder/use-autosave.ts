@@ -1,6 +1,7 @@
 /** Harvest-owned: autosave for the shared builder. It saves what it is given a moment after it changes, one save at a time, tries a failed one again, and never writes back over what is being typed. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { quietly, signedInAgain } from "@/lib/session-held";
 
 const waits = [5_000, 15_000, 30_000];
 export function useAutosave<T>({ value, dirty, enabled, save, delay = 1200 }: {
@@ -15,7 +16,7 @@ export function useAutosave<T>({ value, dirty, enabled, save, delay = 1200 }: {
     const wait = setTimeout(() => {
       setSaving(true);
       running.current = (async () => {
-        const stored = await save(value).catch(() => false);
+        const stored = await quietly(() => save(value)).catch(() => false);
         setFailures((count) => stored ? 0 : count + 1);
         setSaving(false);
       })();
@@ -27,5 +28,9 @@ export function useAutosave<T>({ value, dirty, enabled, save, delay = 1200 }: {
   /** A save asked for by hand waits for the running one first. */
   const settle = async () => { await running.current; };
   const retry = () => { setFailures(0); setAttempt((count) => count + 1); };
+  useEffect(() => {
+    window.addEventListener(signedInAgain, retry);
+    return () => window.removeEventListener(signedInAgain, retry);
+  }, []);
   return { saving, settle, failed, retry };
 }
