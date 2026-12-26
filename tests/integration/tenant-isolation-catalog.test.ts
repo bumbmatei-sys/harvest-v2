@@ -32,6 +32,8 @@ const mailbox = { a: randomUUID(), b: randomUUID() };
 /** Values some policy asks for, so that the row is one its own ministry can reach. */
 const given: Record<string, Record<string, string>> = {
   campaign_draft_invitations: { status: "'pending'" },
+  // A member sees only their own notices among a booking's mails (0410).
+  booking_mails: { to_whom: "'member'" },
   campaign_drafts: { departments: "'{x}'" },
   // A money line is written only while its report waits for its finish (0331).
   campaign_reports: { status: "'review'" },
