@@ -159,3 +159,27 @@ it("raises one alert per failure or staleness incident and re-arms after success
     expect(await rule("audit_logs")).toMatchObject({ errorCode: null });
   }
 });
+
+it("removes closed reports of every kind 180 days after they are dealt with, and no open or younger one", async () => {
+  // Synthetic rows without their parents: the rule looks only at the report itself.
+  const reports = [
+    ["community_reports", "tenant_id, community_id, reporter_id, target_type, target_id, reason", "gen_random_uuid(), gen_random_uuid(), null, 'post', 'x', 'spam'", "decided_at"],
+    ["community_harvest_reports", "tenant_id, community_id, target_type, target_id, reason", "gen_random_uuid(), gen_random_uuid(), 'post', gen_random_uuid(), 'spam'", "resolved_at"],
+    ["discover_reports", "tenant_id, resource_type, resource_id, reporter_id, reason", "gen_random_uuid(), 'course', gen_random_uuid(), 'x', 'spam'", "resolved_at"],
+    ["giving_reports", "tenant_id, page, ref, reason", "gen_random_uuid(), 'bio', 'x', 'scam'", "resolved_at"],
+    ["church_listing_reports", "tenant_id, reporter_id, kind, detail", "gen_random_uuid(), 'x', 'closed', ''", "resolved_at"],
+  ] as const;
+  const client = await f.admin.connect();
+  try {
+    await client.query("set session_replication_role = replica");
+    for (const [table, columns, values, dealt] of reports) {
+      const state = table === "church_listing_reports" ? [] : ["status"], closed = table === "community_reports" ? "dismissed" : "reviewed";
+      for (const age of ["181 days", "179 days", null]) await client.query(`insert into ${table} (id, ${[columns, ...state, dealt].join(", ")})
+        values (gen_random_uuid(), ${[values, ...state.map(() => `'${age ? closed : "open"}'`), age ? `now() - interval '${age}'` : "null"].join(", ")})`);
+    }
+  } finally { await client.query("set session_replication_role = origin"); client.release(); }
+  for (const [table] of reports) {
+    expect(await rule(table), table).toMatchObject({ deleted: 1, errorCode: null });
+    expect((await f.admin.query(`select count(*)::int as left from ${table}`)).rows[0].left, table).toBe(2);
+  }
+});

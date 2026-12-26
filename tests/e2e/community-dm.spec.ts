@@ -4,6 +4,7 @@ import { expect as check, test, type BrowserContext, type Page } from "./helpers
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { webkitNoise } from "./helpers/webkit";
 
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
 const expect = check.configure({ timeout: 35_000 });
@@ -80,7 +81,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
   test.setTimeout(600_000);
   if (shots) mkdirSync(shots, { recursive: true });
   const errors: string[] = [];
-  owner.on("pageerror", error => errors.push(error.message));
+  owner.on("pageerror", error => { if (!webkitNoise(owner, error.message)) errors.push(error.message); });
   await owner.setViewportSize({ width: 1280, height: 900 });
   await person(owner, "Pastor Daniel Brooks");
   const headers = { origin };
@@ -97,7 +98,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
   const [ruthContext, ruth] = await context(browser);
   const [samContext, sam] = await context(browser);
   try {
-    for (const page of [ruth, sam]) page.on("pageerror", error => errors.push(error.message));
+    for (const page of [ruth, sam]) page.on("pageerror", error => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
     await person(ruth, "Ruth Adams");
     await person(sam, "Samuel Cole");
     await join(ruth, slug);
@@ -263,7 +264,7 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
       await owner.setViewportSize({ width, height });
       await owner.goto(`/communities/${slug}/moderation`);
       // A phone gets one soft list with "Open" and "Done" above; from a tablet up it is the table.
-      if (width === 390) await expect(owner.locator("[data-phone-reports]").getByRole("button", { name: "Open, 1" })).toBeVisible();
+      if (width === 390) await expect(owner.locator("[data-phone-reports] ul").first().getByRole("listitem")).toHaveCount(1);
       await expect(review).toBeVisible();
       await audit(owner);
       await owner.screenshot({ path: `audit-shots/community-dm-reports-${width}-${scheme}.png` });

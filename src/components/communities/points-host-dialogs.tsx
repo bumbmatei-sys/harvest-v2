@@ -1,10 +1,12 @@
 "use client";
+import { builderMainButton } from "@/components/builder/builder-phone";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,7 +69,7 @@ const increasing = (list: number[]) => list.every((item, index) => Number.isInte
 export function PointsSettingsDialog({ target, settings, open, onOpenChange, trigger }: {
   target: PointsTarget; settings: PointsSettingsValue; open?: boolean; onOpenChange?: (open: boolean) => void; trigger?: React.ReactNode;
 }) {
-  const t = useTranslations("CommunityPoints.host.settingsForm"), router = useRouter(), request = useCrmRequest();
+  const t = useTranslations("CommunityPoints.host.settingsForm"), common = useTranslations("CommunityPhone"), router = useRouter(), request = useCrmRequest();
   const [inner, setInner] = useState(false), shown = open ?? inner, setShown = onOpenChange ?? setInner;
   const [enabled, setEnabled] = useState(settings.enabled), [weights, setWeights] = useState({ post: String(settings.post), reply: String(settings.reply), lesson: String(settings.lesson), event: String(settings.event) });
   const [thresholds, setThresholds] = useState(settings.thresholds.join(", ")), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -81,10 +83,9 @@ export function PointsSettingsDialog({ target, settings, open, onOpenChange, tri
     if (!result.ok) { setError(result.error); return; }
     setShown(false); router.refresh();
   }
-  return <Dialog open={shown} onOpenChange={setShown}>
-    {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-    <DialogContent><form onSubmit={submit} className="space-y-5">
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle></DialogHeader>
+  return <PhoneSheet open={shown} onOpenChange={setShown}>
+    {trigger && <PhoneSheetTrigger asChild>{trigger}</PhoneSheetTrigger>}
+    <PhoneSheetContent title={t("title")} closeLabel={common("close")} className="overflow-y-auto" data-points-settings=""><form onSubmit={submit} className="space-y-5">
       <Label htmlFor="points-enabled" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="points-enabled" checked={enabled} onCheckedChange={setEnabled} />{t("enabled")}</Label>
       <div className="grid grid-cols-2 gap-4">
         {(["post", "reply", "lesson", "event"] as const).map((key) => <Field key={key}><FieldLabel htmlFor={`points-${key}`}>{t(key)}</FieldLabel>
@@ -93,7 +94,7 @@ export function PointsSettingsDialog({ target, settings, open, onOpenChange, tri
       <Field><FieldLabel htmlFor="points-thresholds">{t("thresholds")}</FieldLabel>
         <Input id="points-thresholds" className="min-h-11" inputMode="numeric" value={thresholds} placeholder={t("thresholdsPlaceholder")} aria-invalid={!increasing(levels)} onChange={(event) => setThresholds(event.target.value)} /></Field>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      <DialogFooter><Button type="submit" className="min-h-11" disabled={busy || !valid}>{t(busy ? "saving" : "save")}</Button></DialogFooter>
-    </form></DialogContent>
-  </Dialog>;
+      <Button type="submit" data-round="" className={builderMainButton} disabled={busy || !valid}>{t(busy ? "saving" : "save")}</Button>
+    </form></PhoneSheetContent>
+  </PhoneSheet>;
 }

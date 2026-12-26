@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCrmRequest } from "../request";
 import { notify } from "@/lib/toast";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 /** Deleting and completing a task apply at once; each leaves an Undo on screen. Both use the task's own versioned endpoint and permissions. */
 export function useTaskUndo(tenantId: string) {
@@ -19,8 +20,7 @@ export function useTaskUndo(tenantId: string) {
     const { version } = result.data as { version: number };
     offer(t("deletedToast"), async () => {
       const back = await patch(task.id, { archived: false, version });
-      if (!back.ok) notify.error(back.error);
-      router.refresh();
+      if (back.ok) router.refresh(); else { notify.error(back.error); void readAgainIfReachable(() => router.refresh()); }
     });
     router.refresh();
     return null;
@@ -31,8 +31,7 @@ export function useTaskUndo(tenantId: string) {
     offer(t("completedToast"), async () => {
       const back = await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}/undo-completion`, { method: "POST",
         body: { status: task.status === "in_progress" ? "in_progress" : "open", version: done.version, ...(done.nextTaskId ? { nextTaskId: done.nextTaskId } : {}) } });
-      if (!back.ok) notify.error(back.error);
-      router.refresh();
+      if (back.ok) router.refresh(); else { notify.error(back.error); void readAgainIfReachable(() => router.refresh()); }
     });
   }
   return { remove, completed };

@@ -137,8 +137,9 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
     if (target?.startsWith("open:")) return { kind: "open", onSelect: () => onOpen(target.slice(5)) };
     const entry = target?.startsWith("nav:") ? navEntries.find((item) => item.id === target.slice(4)) : undefined;
     if (entry && visibleTo(entry, shell.role, shell.audience, shell.features)) return { kind: "link", href: `/workspaces/${tenant}${entry.path}` };
-    // Organizations switched off: the switch that brings them back.
-    if (target === "nav:companies" && shell.features.includes("organizationsOff") && (shell.role === "owner" || shell.role === "admin")) return { kind: "open", onSelect: () => onOpen("ministry/general") };
+    // Organizations or Pipelines switched off: the switch that brings them back.
+    const off = target === "nav:companies" ? "organizationsOff" : target === "nav:pipelineSettings" ? "pipelinesOff" : null;
+    if (off && shell.features.includes(off) && (shell.role === "owner" || shell.role === "admin")) return { kind: "open", onSelect: () => onOpen("ministry/general") };
     if (target === "inbox" && can(shell.role ?? "", "social:inbox") && shell.features.includes("social")) return { kind: "link", href: `/workspaces/${tenant}/social/inbox?view=settings` };
     if (target === "schedules" && can(shell.role ?? "", "social:schedule") && shell.features.includes("social")) return { kind: "link", href: `/workspaces/${tenant}/social/planner?schedules=1` };
     return null;
@@ -182,6 +183,7 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
       // Each file follows its screen's permission; the server checks it again.
       ...(can(shell.role ?? "", "campaigns:read") && can(shell.role ?? "", "tasks:read") ? [fileRow("projects", Flag, t("exportProjects"))] : []),
       ...(can(shell.role ?? "", "communities:manage") && shell.features.includes("events") ? [fileRow("events", CalendarCheck, t("exportEvents"))] : []),
+      ...(shell.role === "owner" || shell.role === "admin" ? [fileRow("meetings", CalendarCheck, t("exportMeetings"))] : []),
       ...(can(shell.role ?? "", "crm:forms_manage") ? [fileRow("form-answers", TextCursorInput, t("exportAnswers"))] : []),
     ], t("exportGroup")),
     ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: Upload, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),

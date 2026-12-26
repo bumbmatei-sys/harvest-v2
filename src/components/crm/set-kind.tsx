@@ -9,6 +9,7 @@ import { useListSelection } from "@/components/list-selection";
 import { contactKinds, type ContactKind } from "@/lib/contact-kinds";
 import { notify } from "@/lib/toast";
 import { useCrmRequest } from "./request";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 /** The People list's bulk action: add or remove one kind for the chosen people, with Undo for exactly the people it changed. */
 export function SetKind({ tenantId, people }: { tenantId: string; /** The page's people and what each has now. */ people: readonly { id: string; kinds: readonly ContactKind[] }[] }) {
@@ -25,8 +26,7 @@ export function SetKind({ tenantId, people }: { tenantId: string; /** The page's
     const { changed, ids } = result.data;
     // One kind at a time, so putting it back is the opposite change to the same people.
     notify.success(t("kindsUpdated", { count: changed }), { duration: 10_000, action: ids.length ? { label: selectionT("undo"), onClick: () => void send(ids, remove, add).then((undone) => {
-      if (!undone.ok) notify.error(undone.error);
-      router.refresh();
+      if (undone.ok) router.refresh(); else { notify.error(undone.error); void readAgainIfReachable(() => router.refresh()); }
     }) } : undefined });
     selection!.clear();
     router.refresh();

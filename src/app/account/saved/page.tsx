@@ -62,7 +62,7 @@ export default async function Saved() {
   return <DiscoverFrame signedIn tab="profile" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="mx-auto w-full max-w-2xl lg:max-w-none lg:space-y-6" data-account-screen="saved">
+    <div className="mx-auto w-full lg:space-y-6" data-account-screen="saved">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("saved.title")}</h1>
       <SavedItems verses={savedVerses(verses)} items={page.items} more={page.next !== null} pins={serializedPins} discoverOpen={discoverOpen} notes={freeCatalogEnabled()} posts={posts}
         resume={next ? { slug: next.slug, title: next.title, completed: next.completed, lessons: next.lessons } : null} />

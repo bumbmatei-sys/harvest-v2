@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect } from "react";
-import { useFormatter, type DateTimeFormatOptions } from "next-intl";
+import { NextIntlClientProvider, useFormatter, useLocale, type DateTimeFormatOptions } from "next-intl";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { browserTimeZone } from "@/lib/time-zone";
 import { takesPlace, zoneCookie } from "@/lib/reader-zone";
@@ -11,13 +11,15 @@ const Zone = createContext<string | undefined>(undefined);
  * Holds the reader's time zone: what the cookie said on the server, then what the browser says. The cookie is written only for a signed-in person
  * (`remember`): a guest's visit to a public page sets no cookie.
  */
-export function ReaderZoneProvider({ initial, remember, children }: { initial: string | undefined; remember: boolean; children: React.ReactNode }) {
+export function ReaderZoneProvider({ initial, chosen, remember, children }: { initial: string | undefined; /** The zone the person picked in Language and region. */ chosen?: string; remember: boolean; children: React.ReactNode }) {
   // The server and the first browser render agree on the cookie's zone; after that the browser's own zone is the truth.
   const hydrated = useHydrated(), own = hydrated ? browserTimeZone() : undefined, zone = own ?? initial;
   useEffect(() => {
     if (remember && own && own !== initial) document.cookie = `${zoneCookie}=${encodeURIComponent(own)}; path=/; max-age=31536000; samesite=lax`;
   }, [own, initial, remember]);
-  return <Zone.Provider value={zone}>{children}</Zone.Provider>;
+  const locale = useLocale();
+  // The default zone of every date on the page outside a ministry: the person's choice, else their device's (a ministry's pages set their own).
+  return <Zone.Provider value={zone}><NextIntlClientProvider locale={locale} timeZone={chosen ?? zone ?? "UTC"}>{children}</NextIntlClientProvider></Zone.Provider>;
 }
 
 /** The reader's IANA zone; UTC until a first visit has told us. */

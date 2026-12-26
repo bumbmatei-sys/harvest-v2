@@ -334,6 +334,8 @@
     "phoneSearchPlaceholder": "Search pages",
     "phoneSearchLoading": "Searching…",
     "phoneSearchNoMatch": "No pages match",
+    "phoneSearchFailed": "Couldn't search your records.",
+    "phoneSearchRetry": "Try again",
     "phoneNotificationsBack": "Back",
     "notificationSettings": "Notification settings",
     "notificationReminders": "Remind me",
@@ -493,7 +495,8 @@
     "navYourListings": "Your listings",
     "services": "Services",
     "newsletters": "Newsletters",
-    "privacyRequests": "Privacy requests"
+    "privacyRequests": "Privacy requests",
+    "bookings": "Bookings"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -744,7 +747,52 @@
     "noValue": "–",
     "location": "File location",
     "views": "Show",
-    "phoneCount": "{count, plural, one {# file} other {# files}}"
+    "phoneCount": "{count, plural, one {# file} other {# files}}",
+    "delete": {
+      "actions": "Actions for {name}",
+      "title": "Delete {name}?",
+      "unused": "It leaves Files now and can't be restored.",
+      "used": "It is used in {places}. It will be gone there too, and can't be restored.",
+      "heldTitle": "{name} can't be deleted",
+      "held": "{count, plural, one {# person has} other {# people have}} it through {places}. Add the new file there and remove this one first.",
+      "confirm": "Delete",
+      "deleting": "Deleting…",
+      "cancel": "Keep it",
+      "close": "Close",
+      "done": "File deleted",
+      "named": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
+        "lesson": "the lesson “{name}”",
+        "course": "the course “{name}”",
+        "product": "the product “{name}”",
+        "article": "the article “{name}”",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "the newsletter “{name}”",
+        "project": "the project “{name}”",
+        "service": "the service “{name}”",
+        "doc": "the doc “{name}”",
+        "post": "a social post"
+      },
+      "unnamed": {
+        "private_doc": "a private document",
+        "auto_reply": "an automatic reply",
+        "reply": "a reply that is still being sent",
+        "lesson": "a lesson",
+        "course": "a course",
+        "product": "a product",
+        "article": "an article",
+        "public_page": "your public page",
+        "link_page": "your link page",
+        "newsletter": "a newsletter template",
+        "project": "a project",
+        "service": "a service",
+        "doc": "a doc",
+        "post": "a social post"
+      }
+    }
   },
   "ComponentsThemeControls": {
     "theme": "Theme",
@@ -974,7 +1022,7 @@
       "usage": "Usage",
       "plans": "Plans"
     },
-    "staffOverride": "A staff override lifts every limit for this ministry.",
+    "noLimits": "No limits",
     "loadFailed": "Could not load the plan and usage.",
     "retry": "Try again",
     "units": {
@@ -1012,7 +1060,8 @@
       "newsletter": "{count, number} newsletter emails a month",
       "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
       "websiteSoon": "Website builder: Coming soon",
-      "domainSoon": "Custom domain: Coming soon"
+      "domainSoon": "Custom domain: Coming soon",
+      "adsSoon": "Managed ads: Coming soon"
     },
     "interval": {
       "label": "Billing",
@@ -1118,6 +1167,10 @@
     "invalidDetails": "Check the supplied details.",
     "invalidCode": "Check your code and try again.",
     "expiredCode": "Your code has expired. Request a new code.",
+    "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
+    "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
+    "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
+    "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
     "requestFailed": "Request failed. Please try again.",
     "sidebarProviderRequired": "useSidebar must be used within a SidebarProvider.",
     "storageRequiresHttps": "S3 requires HTTPS outside localhost.",
@@ -1311,7 +1364,10 @@
     "blogPhotoBeingChecked": "A photo is still being checked. Try again in a moment.",
     "blogAlbumFull": "The album is full.",
     "helpLimit": "That is the most for today. Try again tomorrow.",
-    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account."
+    "harvestTeamLastOwner": "You are the last owner of the Harvest team. Name another owner before deleting your account.",
+    "communityFull": "This community is full right now",
+    "peopleHaveThisFile": "People already have this file.",
+    "eventCancelled": "This event was cancelled."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -1348,7 +1404,8 @@
     "help": "Your language preference follows your account. English is currently available. Browser language is used when no preference is saved.",
     "saving": "Saving…",
     "saveFailed": "Could not save your profile. Please try again.",
-    "connectionFailed": "Could not connect. Please try again."
+    "connectionFailed": "Could not connect. Please try again.",
+    "englishOnly": "Harvest itself is in English for now."
   },
   "AccountProfile": {
     "onboardingTitle": "Set up your account",
@@ -1367,7 +1424,8 @@
     "saving": "Saving…",
     "saveFailed": "Could not save. Check your details and try again.",
     "connectionFailed": "Could not connect. Please try again.",
-    "finishSetup": "Finish setup"
+    "finishSetup": "Finish setup",
+    "nameMissing": "Add your name. It is not saved empty."
   },
   "ConsentLabels": {
     "email": "Email",
@@ -1404,12 +1462,8 @@
   },
   "Email": {
     "signInSubject": "Your Harvest sign-in code",
-    "signInBody": "Your Harvest sign-in code is {otp}. It expires in 10 minutes. If you did not request it, ignore this email.",
     "changeEmailSubject": "Confirm your new Harvest email address",
-    "changeEmailBody": "Your Harvest confirmation code is {code}. It expires in 10 minutes. If you did not request it, ignore this email and nothing changes.",
-    "changedSubject": "Your Harvest sign-in email was changed",
-    "changedBody": "The sign-in email for your Harvest account was changed. If you did this, there is nothing to do. If you did not, write to {support} now.",
-    "changedBodyNoAddress": "The sign-in email for your Harvest account was changed. If you did this, there is nothing to do. If you did not, contact Harvest support now."
+    "changedSubject": "Your Harvest sign-in email was changed"
   },
   "Pwa": {
     "savedTitle": "Saved files",
@@ -1757,7 +1811,8 @@
       "connect": "Connect",
       "qr": "QR route",
       "short": "Short link",
-      "route": " · {route}"
+      "route": " · {route}",
+      "booking": "Booked a meeting"
     },
     "permissionFields": {
       "newsletter": "Newsletter",
@@ -1842,7 +1897,11 @@
       "member": "Member",
       "visitor": "Visitor",
       "donor": "Donor"
-    }
+    },
+    "changedToMeanwhile": "Someone else changed this to “{value}”.",
+    "clearedMeanwhile": "Someone else cleared this.",
+    "saveMine": "Save mine",
+    "keepTheirs": "Keep theirs"
   },
   "ListSelection": {
     "select": "Select",
@@ -2358,7 +2417,8 @@
       "connect": "Connect",
       "form": "Forms",
       "ad_lead": "Ad leads",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "booking": "Booked a meeting"
     },
     "empty": {
       "title": "Nothing to report in this period",
@@ -2748,6 +2808,10 @@
       "refunded": "Refunded",
       "corrected": "Corrected",
       "total": "Total {currency}",
+      "refundedTotal": "Refunded {currency}",
+      "refunds": "Refunds",
+      "refundedNote": "Refunded: {currency} {amount} (gift from {date})",
+      "refundedLaterNote": "Refunded later: {currency} {amount} on {refunded} (gift from {date})",
       "columns": {
         "date": "Date",
         "donor": "Donor",
@@ -2806,7 +2870,12 @@
       "form": "Form",
       "submitted": "Submitted",
       "question": "Question",
-      "answer": "Answer"
+      "answer": "Answer",
+      "meeting": "Meeting",
+      "member": "Member",
+      "start": "Starts",
+      "end": "Ends",
+      "status": "Status"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -2834,6 +2903,10 @@
       "event": {
         "draft": "Draft",
         "published": "Published",
+        "cancelled": "Cancelled"
+      },
+      "meeting": {
+        "booked": "Booked",
         "cancelled": "Cancelled"
       }
     }
@@ -2889,7 +2962,6 @@
     "connectionBody": "An optional way to ask for a conversation. This option will be available later.",
     "accountTitle": "Make yourself at home",
     "accountBody": "An optional free account to continue your journey. This option will be available later.",
-    "offUntilLaunch": "Off until launch",
     "resourceEyebrow": "A small beginning",
     "resourcesTitle": "Start where you are.",
     "resourcesBody": "There’s no need to have everything figured out. Choose a guide below and take one small step.",
@@ -3282,7 +3354,7 @@
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
-    "checkDetails": "Check your choices and use synthetic contact details only.",
+    "checkDetails": "Check your choices and contact details.",
     "changed": "This form or request changed. Reload the page before trying again.",
     "limited": "Please wait a minute before trying again.",
     "testNotice": "Test form only. Do not enter real personal information. Use an email at example.test. Nothing will be sent.",
@@ -3293,27 +3365,26 @@
     "name": "Preferred name (optional)",
     "email": "Email",
     "phone": "Phone",
-    "submit": "Save test request",
+    "submit": "Send my choices",
     "saving": "Saving…",
     "notice": "Notice shown with this form",
     "retention": "Pending test data expires after {days} days. This is a test setting, not an approved retention policy.",
     "website": "Leave this field empty",
-    "pendingTitle": "Test request saved",
+    "pendingTitle": "Your choices are saved",
     "pendingBody": "Your choices are recorded as pending requests. No message was sent, no newsletter subscription was activated and no counselor was assigned.",
     "recovery": "Private recovery code",
-    "recoveryHelp": "Save this code to withdraw a choice or erase this test request. It cannot sign you in or create an account. Keep it private.",
+    "recoveryHelp": "Save this code to withdraw a choice or erase your answers. It cannot sign you in or create an account. Keep it private.",
     "withdrawFollowUp": "Withdraw pastoral follow-up",
     "withdrawNewsletter": "Withdraw newsletter request",
-    "erase": "Erase test request",
-    "rightsAck": "Request acknowledged. If this code identifies a pending test request, the selected action has been applied.",
-    "rightsTitle": "Manage a test response",
+    "erase": "Erase my answers",
+    "rightsAck": "Done. If this code matches something you sent, your choice has been applied.",
+    "rightsTitle": "Your answers",
     "rightsBody": "Use the private recovery code from your receipt. Do not enter an email address or response identifier.",
     "resources": "Continue to free resources",
-    "rightsLink": "Manage or erase a test request",
+    "rightsLink": "Change or erase your answers",
     "openForm": "Open optional response form",
     "settingsTitle": "Response form settings",
     "settingsBody": "Create a test form from approved fields. Each published revision is immutable. Use a new draft QR link for a revised form; existing response evidence is preserved.",
-    "settingsLink": "Configure test form",
     "revision": "Form revision",
     "newForm": "New form",
     "formName": "Internal form name",
@@ -3339,7 +3410,6 @@
     "apply": "Apply action",
     "completed": "Completed",
     "phoneUnavailable": "Email is supported in this test slice. Phone contact needs a separate reviewed consent contract.",
-    "adminNotice": "Test forms accept synthetic details only. Real visitor response collection remains disabled.",
     "retryHelp": "Your submitted details are kept for a safe retry. Keep this recovery code if the outcome is uncertain. If the form changed or expired, reload to start a new request.",
     "connectionBody": "Choose an optional next step in the form, or continue with free resources. Each choice is separate.",
     "rightsInvalid": "Check the private recovery code and selected action.",
@@ -3386,7 +3456,6 @@
   "LandingEditor": {
     "edit": "Edit landing page",
     "title": "Personalize the QR page",
-    "description": "Write a welcome, choose helpful resources, and preview your page. Save your draft, then publish when you’re ready.",
     "heading": "Welcome heading (optional)",
     "message": "Welcome message (optional)",
     "headingHelp": "A short greeting, up to 120 characters. We’ll take care of the formatting.",
@@ -3428,7 +3497,6 @@
     "leave": "Leave page",
     "stay": "Keep editing",
     "preview": "Preview your page",
-    "previewHelp": "See how your page will look to visitors. This preview is private, and forms here can’t be sent.",
     "previewTitle": "Preview landing page",
     "invalid": "Check your page details before saving. Each website link needs a title, an address starting with https://, and a free or paid choice. Community links must be free.",
     "conflict": "Someone changed this page or its QR code. Reload the latest version before saving or publishing.",
@@ -3453,7 +3521,6 @@
     "viewCommunity": "View community",
     "headingPlaceholder": "We’re glad you’re here",
     "messagePlaceholder": "Take a moment to explore these resources and choose your next step.",
-    "cardsHelp": "Choose free Harvest guides or add a link to your community, course, or product. Visitors decide what to open.",
     "cardTitlePlaceholder": "Give this link a clear name",
     "cardDescriptionPlaceholder": "Let people know what they’ll find.",
     "urlPlaceholder": "https://example.org/your-page",
@@ -4510,7 +4577,11 @@
     "savePost": "Save",
     "unsavePost": "Remove from saved",
     "postSaved": "Saved",
-    "postUnsaved": "Removed from saved"
+    "postUnsaved": "Removed from saved",
+    "earlierComments": "Show earlier comments",
+    "moreMembers": "Show more members",
+    "searchEveryone": "Search all members",
+    "membersShown": "{count, plural, one {First # member} other {First # members}}"
   },
   "RichText": {
     "toolbar": "Formatting",
@@ -4558,6 +4629,7 @@
     "title": "Points",
     "sections": "Points sections",
     "tabs": {
+      "overview": "Overview",
       "leaderboard": "Leaderboard",
       "challenges": "Challenges"
     },
@@ -4576,7 +4648,6 @@
     "points": "{count, plural, one {# point} other {# points}}",
     "toNext": "{count, plural, one {# point} other {# points}} to level {level}",
     "topLevel": "Top level reached",
-    "yourLevel": "Your level",
     "off": "Points are off",
     "offMember": "Points are not turned on in this community",
     "turnOn": "Turn on points",
@@ -4711,8 +4782,6 @@
       "top": "Top level"
     },
     "earnTitle": "Points per action",
-    "earnPending": "—",
-    "levelsTitle": "Levels",
     "levelFrom": "{count, plural, one {From # point} other {From # points}}",
     "levelProgress": "{points} of {target}",
     "levelState": "{level}, {state}",
@@ -4721,7 +4790,21 @@
     "howItWorks": "How points work",
     "visibility": {
       "label": "Show me on the leaderboard",
-      "hostHidden": "Hidden by a host"
+      "hostHidden": "Hidden by a host",
+      "listLabel": "Show me in this list",
+      "membersOnly": "Only members see it"
+    },
+    "overview": {
+      "toNext": "{count, number} more to level {level}",
+      "challenge": "Your challenge",
+      "ends": "Ends {day}",
+      "progress": {
+        "post": "{progress} of {target, plural, one {# post} other {# posts}}",
+        "reply": "{progress} of {target, plural, one {# reply} other {# replies}}",
+        "lesson": "{progress} of {target, plural, one {# lesson} other {# lessons}}",
+        "event": "{progress} of {target, plural, one {# event} other {# events}}"
+      },
+      "earnTitle": "How you earn"
     }
   },
   "FreeShell": {
@@ -5095,7 +5178,7 @@
     "title": "Moderation",
     "tabs": {
       "reports": "Reports",
-      "held": "Held",
+      "held": "To approve",
       "members": "Members",
       "appeals": "Appeals",
       "history": "History"
@@ -5155,16 +5238,16 @@
       "contributor": "Contributor",
       "member": "Member"
     },
-    "banned": "Banned",
+    "banned": "Removed",
     "mutedUntil": "Muted until {date}",
     "active": "Active",
     "actionsFor": "Actions for {name}",
     "mute": "{days, plural, one {Mute for # day} other {Mute for # days}}",
     "unmute": "Unmute",
-    "ban": "Ban",
-    "unban": "Unban",
-    "banTitle": "Ban {name}?",
-    "banConsequence": "They lose access to this community and can't rejoin until unbanned.",
+    "ban": "Remove from community",
+    "unban": "Allow back",
+    "banTitle": "Remove {name} from the community?",
+    "banConsequence": "They lose access to this community and can't rejoin until you allow them back.",
     "cancel": "Cancel",
     "host": "Host",
     "action": "Action",
@@ -5180,8 +5263,8 @@
       "held_reject": "Rejected held item",
       "mute": "{days, plural, one {Muted for # day} other {Muted for # days}}",
       "unmute": "Unmuted",
-      "ban": "Banned",
-      "unban": "Unbanned",
+      "ban": "Removed from community",
+      "unban": "Allowed back",
       "warn": "Warned",
       "appeal_approve": "Approved appeal",
       "appeal_decline": "Declined appeal"
@@ -5196,7 +5279,7 @@
     "appealMessage": "Message",
     "appealTitle": "Review appeal",
     "appealReply": "Reply",
-    "approveAppeal": "Approve and unban",
+    "approveAppeal": "Approve and allow back",
     "declineAppeal": "Decline",
     "appealStatus": {
       "open": "Open",
@@ -5223,7 +5306,19 @@
     "reportedWhen": "{reason}, reported {when}",
     "openCount": "Open, {count}",
     "done": "Done",
-    "emptyDone": "Nothing decided yet"
+    "emptyDone": "Nothing decided yet",
+    "where": "{place}, {when}",
+    "reportBadge": "{reason}, {count, plural, one {# report} other {# reports}}",
+    "decided": "Decided",
+    "sendWarning": "Send a warning",
+    "sendWarningDetail": "{name} reads your words",
+    "muteTitle": "Mute",
+    "muteDetail": "{name} can read, not write",
+    "removeDetail": "{name} can write an appeal",
+    "joined": "Joined {date}.",
+    "warnedBefore": "{count, plural, =0 {No warnings before.} one {One warning before.} other {# warnings before.}}",
+    "hostsOnly": "Only moderators see this.",
+    "membersCut": "{count, plural, one {Showing # member.} other {Showing # members.}} Search all members to find the others."
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5293,7 +5388,8 @@
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "updates": "Community updates"
   },
   "WelcomeCard": {
     "title": "Welcome",
@@ -6589,7 +6685,7 @@
     "hardOff": {
       "badge": "Sending off",
       "title": "Sending is switched off",
-      "body": "Automatic messages are saved, reviewed and tested here. Test mode uses a disposable recipient, and nothing is sent to anyone."
+      "body": "You can write, check and try out automatic messages here. Nothing is sent to anyone."
     },
     "tabs": {
       "label": "Auto-DM sections",
@@ -6849,21 +6945,21 @@
       "followup": "Follow-up after {minutes} minutes"
     },
     "test": {
-      "title": "Test mode",
-      "fake": "Fake recipient",
+      "title": "Try it out",
+      "fake": "Nothing is sent",
       "sample": "Sample comment or message",
       "sampleOptional": "Sample text (optional)",
       "check": "Check match",
-      "send": "Send a test",
+      "send": "Try it",
       "notReady": "Complete the steps to test.",
-      "handoffNoSend": "A hand-off has no test delivery.",
+      "handoffNoSend": "A hand-off has nothing to try.",
       "result": {
         "matched": "Matches",
         "excluded": "Does not match",
         "stop": "Stopped by a stop word",
         "unavailable": "Needs text to decide"
       },
-      "delivered": "Sent to a disposable test recipient (reference {id}). Nothing left Harvest.",
+      "delivered": "It works. Nothing was sent to anyone.",
       "open": "Try it"
     },
     "activity": {
@@ -7444,7 +7540,8 @@
       "otherProfiles": "Other profiles",
       "separate": "Your personal details stay separate from ministry contact records.",
       "city": "City",
-      "country": "Country"
+      "country": "Country",
+      "nameMissing": "Add your name. It is not saved empty."
     },
     "help": {
       "resources": "Free resources",
@@ -8136,7 +8233,8 @@
       "exportEvents": "Export events",
       "exportAnswers": "Export form answers",
       "closeMinistry": "Close this ministry",
-      "closeMinistryDetail": "Only you, the owner"
+      "closeMinistryDetail": "Only you, the owner",
+      "exportMeetings": "Export meetings"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -9711,6 +9809,7 @@
     "exitFullScreen": "Exit full screen"
   },
   "Docs": {
+    "fileDeleted": "File deleted",
     "driveImport": {
       "button": "Import from drive",
       "title": "Import from your drive",
@@ -10422,6 +10521,12 @@
       }
     },
     "blocks": {
+      "sideBySide": "Side by side",
+      "beforeAfter": "Before and after",
+      "numbers": "In numbers",
+      "steps": "Steps",
+      "notice": "Notice",
+      "team": "Team",
       "header": "Header",
       "hero": "Picture card",
       "text": "Letter",
@@ -10445,7 +10550,17 @@
       "articles": "Articles",
       "photos": "Photos",
       "prayer": "List",
-      "button": "Button"
+      "button": "Button",
+      "course": "Course",
+      "ebook": "PDF or ebook",
+      "community": "Community",
+      "readings": "Bible readings",
+      "coming": "Are you coming?",
+      "saveDate": "Save the date",
+      "place": "Place",
+      "live": "Watch live",
+      "serve": "Serve",
+      "question": "Question"
     },
     "editor": {
       "breadcrumb": "Newsletter",
@@ -10500,6 +10615,10 @@
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
+      "number": "Number",
+      "meaning": "What it counts",
+      "state": "Where it stands",
+      "pictureLabel": "Words on the picture",
       "tapOpens": "Tap opens",
       "nowhere": "Nothing",
       "map": "Map",
@@ -10600,6 +10719,9 @@
       "icon": "Icon",
       "color": "Color",
       "options": {
+        "done": "Done",
+        "now": "Now",
+        "next": "Next",
         "left": "Left",
         "center": "Centered",
         "right": "Right",
@@ -10654,9 +10776,19 @@
       "copyPart": "Copy {label}",
       "editPart": "Edit {label}",
       "edit": "Edit",
-      "addBelow": "Add a block below"
+      "addBelow": "Add a block below",
+      "line": "Line",
+      "passage": "Passage",
+      "month": "Month",
+      "weekday": "Weekday",
+      "declineLabel": "Words on the second button",
+      "declineText": "Words on the second button",
+      "aForm": "A form",
+      "value": "Answer"
     },
     "defaults": {
+      "before": "Before",
+      "after": "After",
       "title": "'{{ministryName}}'",
       "heading": "Heading",
       "text": "Write something here.",
@@ -10674,7 +10806,24 @@
       "linkTwo": "Watch",
       "note": "With gratitude,\n'{{ministryName}}'",
       "name": "Untitled newsletter",
-      "subject": "Subject"
+      "subject": "Subject",
+      "courseBadge": "Course",
+      "courseButton": "Start the course",
+      "ebookBadge": "Ebook",
+      "ebookButton": "Read it",
+      "communityBadge": "Community",
+      "communityButton": "Join the community",
+      "readingsHeading": "Read with us this week",
+      "readingsButton": "Open in Harvest",
+      "comingButton": "Going",
+      "saveDateButton": "See the event",
+      "placeButton": "Directions",
+      "declineButton": "Can’t come",
+      "liveBadge": "Live",
+      "liveButton": "Watch with us",
+      "serveHeading": "We could use a hand",
+      "serveButton": "I can help",
+      "questionButton": "Answer"
     },
     "design": {
       "logo": "Logo link",
@@ -11038,6 +11187,72 @@
       "of": "of"
     },
     "add": {
+      "sideBySide": "Side by side",
+      "beforeAfter": "Before and after",
+      "numbers": "In numbers",
+      "steps": "Steps",
+      "notice": "Notice",
+      "team": "Team",
+      "examples": {
+        "garden": "A garden on the roof",
+        "gardenText": "Twelve boxes, one good view.",
+        "read": "Read the story",
+        "before": "Before",
+        "after": "After",
+        "month": "This month together",
+        "meals": "640",
+        "mealsMeaning": "meals shared",
+        "baptisms": "9",
+        "baptismsMeaning": "baptisms",
+        "faces": "31",
+        "facesMeaning": "new faces",
+        "kitchen": "The new kitchen",
+        "floor": "Floor and walls",
+        "floorDetail": "Finished in December",
+        "stove": "Stove and sinks",
+        "stoveDetail": "We are here",
+        "supper": "First supper",
+        "supperDetail": "Planned for March",
+        "later": "One hour later this Sunday",
+        "laterText": "We start at 11:00 AM.",
+        "hello": "Come and say hello",
+        "pastor": "Pastor",
+        "welcome": "Welcome",
+        "cook": "Kitchen",
+        "courseTitle": "First steps in prayer",
+        "courseLine": "6 short lessons, free",
+        "ebookTitle": "Forty days of light",
+        "ebookLine": "86 pages, free",
+        "communityTitle": "Young adults",
+        "communityLine": "Talk, pray and make plans between Sundays.",
+        "psalm23": "Psalm 23",
+        "psalm27": "Psalm 27",
+        "psalm46": "Psalm 46",
+        "monday": "M",
+        "tuesday": "T",
+        "wednesday": "W",
+        "table": "A table for everyone",
+        "tableLine": "6:00 PM, Main hall",
+        "sat": "SAT",
+        "nine": "9",
+        "february": "February",
+        "fourteen": "14",
+        "sunday": "Sunday",
+        "baptism": "Baptism Sunday",
+        "baptismLine": "10:00 AM by the harbour",
+        "church": "Harbour Light Church",
+        "address": "12 Quay Street, Harbour Town",
+        "liveTitle": "Sunday service, live",
+        "liveLine": "January 10 at 10:00 AM",
+        "kitchenTeam": "Kitchen team",
+        "kitchenTeamLine": "Saturday, 9:00 to 11:30 AM",
+        "children": "Children’s program",
+        "childrenLine": "Sunday, 9:45 to 11:15 AM",
+        "evening": "Which evening suits your group?",
+        "tuesdayName": "Tuesday",
+        "wednesdayName": "Wednesday",
+        "thursdayName": "Thursday"
+      },
       "newEvent": "New event",
       "newArticle": "New article",
       "readMore": "Read more",
@@ -11050,7 +11265,8 @@
         "start": "Start",
         "words": "Words",
         "lists": "Lists",
-        "more": "More"
+        "more": "More",
+        "ministry": "From your ministry"
       },
       "hero": "Picture card",
       "big": "Big picture",
@@ -11068,7 +11284,25 @@
       "giving": "Giving goal",
       "button": "Button",
       "social": "Social links",
-      "picture": "Picture"
+      "picture": "Picture",
+      "course": "Course",
+      "ebook": "PDF or ebook",
+      "community": "Community",
+      "readings": "Bible readings",
+      "newCourse": "New course",
+      "newEbook": "New PDF or ebook",
+      "newCommunity": "New community",
+      "newPlan": "New reading plan",
+      "writeMyself": "Write it myself",
+      "coming": "Are you coming?",
+      "saveDate": "Save the date",
+      "place": "Place",
+      "newPlace": "Add a place",
+      "noPublicPage": "Publish your ministry page to pick its events.",
+      "live": "Watch live",
+      "serve": "Serve",
+      "question": "Question",
+      "newForm": "New form"
     }
   },
   "NewsletterAudience": {
@@ -11251,7 +11485,13 @@
       "on": "Counting link clicks",
       "off": "Not counting link clicks"
     },
-    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours."
+    "mailingChanged": "Someone else saved this address: {address}. Save again to replace it with yours.",
+    "leave": {
+      "title": "Leave this page?",
+      "body": "The mailing address you typed has not been saved.",
+      "stay": "Stay",
+      "leave": "Leave"
+    }
   },
   "NewsletterAnalytics": {
     "pageTitle": "Analytics",
@@ -11434,7 +11674,10 @@
       "doneTitle": "Thank you",
       "doneBody": "If this link is still valid, you are now signed up. Links work once and expire after 30 minutes.",
       "failed": "Could not confirm. Try again.",
-      "invalidTitle": "This link is not valid."
+      "invalidTitle": "This link no longer works",
+      "invalidBody": "Sign up again to get a new one.",
+      "signUpAgain": "Sign up again",
+      "home": "Go to the home page"
     },
     "confirmationEmail": {
       "subject": "Confirm your sign-up to {ministry}",
@@ -12146,7 +12389,15 @@
         "all": "Everything",
         "articles": "Articles",
         "reports": "Mission reports"
-      }
+      },
+      "booking": "Book a meeting",
+      "bookingShow": "Show these meetings",
+      "bookingLooks": "How it looks",
+      "bookingList": "List",
+      "bookingButton": "One button",
+      "bookingNew": "New meeting",
+      "bookingNone": "Make a meeting first",
+      "bookingTitle": "Title"
     },
     "design": {
       "heading": "Design",
@@ -13121,7 +13372,8 @@
       "productTitlePlaceholder": "Product title",
       "productSummaryPlaceholder": "Say in a line what it is.",
       "removeFile": "Remove",
-      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}"
+      "stayHidden": "{count, plural, one {# lesson stays hidden} other {# lessons stay hidden}}",
+      "shownName": "Shown name"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -14428,6 +14680,7 @@
       "action": "Leave course",
       "question": "Leave this course?",
       "kept": "Your progress is kept.",
+      "keptClosed": "Your progress is kept, but you can't join this course again.",
       "cancel": "Cancel",
       "failed": "Something went wrong. Please try again."
     },
@@ -14455,7 +14708,6 @@
     "backToCourse": "Back to course",
     "playVideo": "Play video",
     "videoTitle": "Video: {title}",
-    "videoNotice": "The video loads from its host when you press play.",
     "place": "{label} {current} of {total}",
     "yourProgress": "Your progress",
     "percentComplete": "{percent}% complete",
@@ -14518,26 +14770,41 @@
   },
   "CampaignInvitation": {
     "pageTitle": "Project invitation",
-    "title": "You are invited to help organize a project",
-    "body": "Accept to join the project team.",
-    "accept": "Accept invitation",
-    "accepting": "Accepting",
-    "accepted": "Invitation accepted.",
-    "joined": "You now have access to this project only.",
-    "expired": "This invitation has expired. Ask for a new one.",
-    "closed": "This invitation is no longer open.",
-    "notFound": "This invitation is not for this account or was not found.",
-    "roleLeader": "leader",
-    "roleMember": "team member",
-    "retry": "Try again",
-    "signedInAs": "Signed in as {email}",
-    "placed": "You are the {role} of {department}.",
-    "open": "Open the project draft",
-    "home": "Go to Home",
+    "loading": "Opening your invitation",
+    "back": "Back",
+    "closePage": "Close",
+    "title": "{ministry} invites you to help with a project",
+    "titleProject": "{ministry} invites you to help with {project}",
+    "from": "From {name}",
+    "yourRole": "Your role: {role}",
+    "roleLeader": "Leader",
+    "roleMember": "Team member",
+    "canTitle": "What you can do",
+    "canProject": "Open and work on this project only",
+    "canMember": "Work on this project",
+    "seesTitle": "What the ministry sees",
+    "sees": "Your name and email address",
+    "forUntil": "For {email}, until {date}",
+    "accept": "Accept",
+    "later": "Not now",
+    "signIn": "Sign in",
     "switchAccount": "Use another account",
-    "signOutFailed": "Could not sign out. Check your connection and try again."
+    "home": "Go to Harvest",
+    "open": "Open project",
+    "signedInAs": "Signed in as {email}",
+    "signedOutTitle": "You are invited to help with a project",
+    "signedOutBody": "Sign in with the email address the invitation was sent to.",
+    "otherTitle": "This invitation is for another account",
+    "otherBody": "It was sent to {email}.",
+    "acceptedTitle": "You joined",
+    "placed": "You are the {role, select, leader {leader} other {team member}} of {department}.",
+    "joined": "You now have access to this project only.",
+    "closedTitle": "This invitation can't be used",
+    "closedBody": "Ask the person who invited you for a new one.",
+    "signOutFailed": "Could not sign out. Try again."
   },
   "MinistryInvitation": {
+    "switchFailed": "Could not sign out. Try again.",
     "metaTitle": "Ministry invitation",
     "loading": "Opening your invitation",
     "back": "Back",
@@ -14673,9 +14940,13 @@
     "listView": "List view",
     "noTasks": "No tasks on this board yet.",
     "listTab": "List",
-    "boardTab": "Board"
+    "boardTab": "Board",
+    "reload": "Reload",
+    "reloadedKept": "Reloaded. What you changed is still here. Check it and save."
   },
   "CampaignBudget": {
+    "raisedIn": "Raised ({currency})",
+    "spentIn": "Spent ({currency})",
     "managersOnly": "Only owners and admins can change the budget.",
     "currencyUnsupported": "This project's budget currency can't be tracked here yet.",
     "currencyMismatch": "This budget already uses another currency.",
@@ -15972,6 +16243,8 @@
     }
   },
   "Ledger": {
+    "anonymous": "Anonymous",
+    "refundOf": "Refund · {name}",
     "recordGift": "Record gift",
     "byProject": "By project",
     "newProject": "New project",
@@ -15992,6 +16265,7 @@
       "expense": "Expense"
     },
     "kinds": {
+      "refund": "Refund",
       "gift": "Gift",
       "reversal": "Gift correction",
       "expense": "Expense"
@@ -17057,7 +17331,10 @@
       "ownership": "Ministry ownership",
       "social": "Social post",
       "referral": "Church referral",
-      "roster": "Serving"
+      "roster": "Serving",
+      "booking": "Meeting",
+      "plan": "Free plan",
+      "automation": "Automatic step"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -17093,7 +17370,16 @@
       "file_blocked": "Blocked by the virus check",
       "file_unchecked": "Blocked: not checked in time",
       "event_restored": "Back on",
-      "event_ministry_closing": "This ministry is closing"
+      "event_ministry_closing": "This ministry is closing",
+      "booking_team": "Booked a meeting with you",
+      "booking_moved": "Moved the meeting",
+      "booking_cancelled": "Meeting cancelled",
+      "intake_started": "Full at 100 people. Public forms stay open until {date}",
+      "intake_ending": "Public forms close on {date}",
+      "intake_ended": "Public forms closed on {date}",
+      "step_failed_followup_task": "A new follow-up could not get its task",
+      "step_failed_thanks_task": "A confirmed gift could not get its thank-you task",
+      "step_failed_project_report": "A finished project could not get its report draft"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -17231,6 +17517,7 @@
       }
     },
     "dashboard": {
+      "alsoGiven": "and {amounts}",
       "range": "Time range",
       "ranges": {
         "4w": {
@@ -17737,6 +18024,8 @@
       "backToPerson": "Person",
       "refund": "Refund",
       "reversal": "Reversal",
+      "refundedLine": "Refunded: {amount} (gift from {date})",
+      "refundedLaterLine": "Refunded later: {amount} on {refunded} (gift from {date})",
       "noFooter": "No footer yet",
       "copy": "Copy {value}",
       "copied": "Copied {value}"
@@ -17843,20 +18132,10 @@
     },
     "import": {
       "title": "Import bank statement",
-      "steps": {
-        "label": "Import steps",
-        "upload": "Upload",
-        "map": "Map columns",
-        "review": "Review"
-      },
       "file": "Statement file (CSV)",
       "upload": "Upload",
       "uploading": "Uploading…",
       "chooseFile": "Choose a CSV file.",
-      "mapTitle": "Map columns",
-      "column": "Column",
-      "samples": "Samples",
-      "field": "Field",
       "fieldFor": "Field for {column}",
       "dontImport": "Don't import",
       "fields": {
@@ -17879,34 +18158,15 @@
         "comma": "1.234,50"
       },
       "mapProblem": "Map each of Date, Amount, Currency, Reference and Payer name to one column.",
-      "importRows": "Import rows",
       "importing": "Importing…",
-      "back": "Back",
-      "result": "{staged, plural, one {# payment to review} other {# payments to review}} · {duplicates, plural, one {# already recorded} other {# already recorded}} · {dropped, plural, one {# outgoing left out} other {# outgoing left out}}",
-      "reviewTitle": "Review payments",
       "reviewLabel": "Payments to review",
-      "columns": {
-        "date": "Date",
-        "payer": "Payer",
-        "amount": "Amount",
-        "match": "Match",
-        "actions": "Actions"
-      },
       "matches": {
         "recurring": "Recurring gift · {name}",
         "person": "Person · {name}",
         "new_gift": "New gift"
       },
-      "confidence": {
-        "high": "Strong match",
-        "medium": "Likely match",
-        "low": "No match"
-      },
       "confirm": "Confirm",
       "discard": "Discard",
-      "confirmSelected": "Confirm selected",
-      "discardSelected": "Discard selected",
-      "selected": "{count, plural, one {# selected} other {# selected}}",
       "confirmedCount": "{count, plural, one {# gift recorded} other {# gifts recorded}}",
       "discardedCount": "{count, plural, one {# payment discarded} other {# payments discarded}}",
       "nothing": "Nothing to review",
@@ -17920,7 +18180,37 @@
       "choosePersonFirst": "Choose a person.",
       "schedule": "Recurring gift",
       "noSchedule": "No recurring gift",
-      "scheduleLine": "{amount} · {frequency} · since {since}"
+      "scheduleLine": "{amount} · {frequency} · since {since}",
+      "screen": {
+        "title": "Bank statement",
+        "nothingSaved": "Nothing is saved yet",
+        "statement": "New statement",
+        "chooseCsv": "Choose a CSV file",
+        "fileHelp": "Comma, semicolon or tab separated, UTF-8.",
+        "choose": "Choose a statement",
+        "lines": "{count, plural, one {# line} other {# lines}}",
+        "columns": "Columns and dates",
+        "columnsSummary": "{matched} matched, {date}",
+        "done": "Done",
+        "close": "Close",
+        "new": "New",
+        "recorded": "Recorded",
+        "goingOut": "Going out",
+        "bankLine": "{date}, bank transfer",
+        "matched": "Matched",
+        "who": "Who is this?",
+        "record": "{count, plural, one {Record # gift} other {Record # gifts}}, {sum}",
+        "nothingMatched": "Nothing matched yet",
+        "check": "{count, plural, one {Check # line} other {Check # lines}}",
+        "discardAll": "Discard all",
+        "discardTitle": "{count, plural, one {Discard # payment?} other {Discard # payments?}}",
+        "discardDescription": "Nothing was recorded for these. You can upload the statement again.",
+        "keep": "Keep them",
+        "choosePerson": "Choose a person",
+        "bankTransfer": "Bank transfer",
+        "start": "Add your bank statement",
+        "withoutName": "Without a name"
+      }
     },
     "settings": {
       "title": "Receipts",
@@ -17997,7 +18287,7 @@
       "open": "Prayer",
       "title": "How can we pray for you?",
       "request": "Your request",
-      "notice": "Read by the leaders of this community, who always see who sent it. Deleted after 90 days.",
+      "notice": "Read by the leaders of this community, who always see who sent it. Deleted 30 days after it is closed, at most 90 days after you send it; 180 days on the prayer wall.",
       "wall": "Share on the prayer wall",
       "wallHint": "Members can pray with you",
       "showName": "Show my name",
@@ -18424,7 +18714,7 @@
       "community": "Community"
     },
     "empty": "No joins or enrolments yet",
-    "hidden": "Fewer than 5",
+    "hidden": "Not shown for small groups",
     "rangeDates": "{range} · {dates}"
   },
   "CommunityExtras": {
@@ -18962,7 +19252,7 @@
       "insideChat": "Everyday conversation",
       "insideChatDesc": "Channels and prayer requests",
       "insideForum": "Stories and discussions",
-      "insideEvents": "Gather together",
+      "insideEvents": "Events",
       "insideLearning": "Learning and resources",
       "host": "Host",
       "moderator": "Moderator"
@@ -18970,8 +19260,7 @@
     "saveFailed": "Could not save. Try again.",
     "profileLine": "{role} · {name}",
     "events": {
-      "title": "Gather together",
-      "subtitle": "Make room for connection.",
+      "title": "Events",
       "filter": "Events",
       "upcoming": "Upcoming",
       "goingChip": "Going · {count}",
@@ -19031,7 +19320,6 @@
       "empty": "No products yet",
       "title": "Products",
       "manage": "Manage",
-      "subtitle": "Learn and grow with {name}.",
       "search": "Search products",
       "types": "Product type",
       "kinds": {
@@ -19167,7 +19455,8 @@
     "waitingHint": "We tell you in the app when a seat is free",
     "waitLeave": "Leave the waiting list",
     "takeSeat": "Take your seat",
-    "waitOpen": "A seat is free. Answer Going."
+    "waitOpen": "A seat is free. Answer Going.",
+    "rsvpConfirm": "Press {answer} to confirm."
   },
   "PublicGive": {
     "title": "Give",
@@ -20344,6 +20633,7 @@
     "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
+    "fileDeleted": "File deleted",
     "title": "Linked",
     "add": "Add",
     "choose": "What to link",
@@ -20384,6 +20674,7 @@
     "newProject": "New project"
   },
   "ServingInvites": {
+    "fileDeleted": "File deleted",
     "fullTitle": "You’re on the team",
     "fullWere": "Already full",
     "stillOpen": "Still has places",
@@ -20597,6 +20888,7 @@
     "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "fileDeleted": "File deleted",
     "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
@@ -20645,6 +20937,7 @@
     "pledged": "Pledged"
   },
   "Services": {
+    "fileDeleted": "File deleted",
     "title": "Services",
     "new": "New service",
     "next": "Next",
@@ -20754,6 +21047,7 @@
     "linkedServices": "Services"
   },
   "HostedForm": {
+    "tabTitle": "{form} · {ministry}",
     "pageTitle": "Form",
     "madeWith": "Made with Harvest",
     "loading": "Loading the form",
@@ -20770,7 +21064,9 @@
     "kindChurch": "Church",
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
-    "kindIn": "{kind} in {city}"
+    "kindIn": "{kind} in {city}",
+    "pausedTitle": "This form is closed for now",
+    "newsletterTitle": "{ministry}'s newsletter"
   },
   "Waiting": {
     "title": "Waiting",
@@ -20811,6 +21107,7 @@
   "AutomaticSteps": {
     "steps": {
       "followup_task": "A new follow-up gets a task",
+      "thanks_task": "A confirmed gift gets a thank-you task",
       "project_report": "A finished project gets a report draft"
     },
     "stopAll": "Stop all",
@@ -20823,6 +21120,8 @@
     "retry": "Try again",
     "made": {
       "followUpTask": "Follow up with a new person",
+      "thanksTask": "Send a thank-you",
+      "thanksTaskBody": "Who gave is shown to owners and admins in Settings, under Automatic steps.",
       "reportTitle": "Report: {project}",
       "reportHeadings": {
         "happened": "What happened",
@@ -20833,6 +21132,7 @@
     },
     "ran": {
       "followup_task": "Task made",
+      "thanks_task": "Task made",
       "project_report": "Report draft made"
     }
   },
@@ -21196,7 +21496,8 @@
     "moreKind": "{free, select, yes {Free {kind, select, course {course} community {community} other {resource}}} other {{kind, select, course {Course} community {Community} other {Resource}}}}",
     "seePage": "See their page",
     "savedOffline": "Saved offline",
-    "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
+    "moreFiles": "Free, {count, plural, one {# file} other {# files}}",
+    "morePages": "Free, {count, plural, one {# page} other {# pages}}"
   },
   "Failures": {
     "reply": "Your reply was not sent.",
@@ -21410,7 +21711,8 @@
       "open": "Open the menu",
       "listings": "Listings",
       "churches": "Churches",
-      "reports": "Reports"
+      "reports": "Reports",
+      "back": "Back"
     },
     "back": "Back to the list",
     "more": "More for this message",
@@ -21439,7 +21741,15 @@
     "tryAgain": "Try again",
     "verse": "Let your light so shine before men, that they may see your good works.",
     "verseReference": "Matthew 5:16",
-    "invalidCode": "That code is wrong or too old. Try again or ask for a new one."
+    "invalidCode": "That code is wrong or too old. Try again or ask for a new one.",
+    "limitNetwork": "Too many tries from this network. Try again in {wait}.",
+    "limitOff": "Sign-in codes are not being sent right now.",
+    "fromInbox": "Use the newest code in your inbox for <b>{email}</b>, or try again later.",
+    "limitEmail": "Too many codes for this email. Try again in {wait}.",
+    "limitMail": "Too many sign-in codes right now. Try again at {time}.",
+    "seconds": "{n, plural, one {# second} other {# seconds}}",
+    "minutes": "{n, plural, one {# minute} other {# minutes}}",
+    "hours": "{n, plural, one {# hour} other {# hours}}"
   },
   "Legal": {
     "linksLabel": "Terms and policies",
@@ -21467,6 +21777,118 @@
     "position": "{position} of {count}",
     "previous": "Previous photo",
     "next": "Next photo"
+  },
+  "SystemEmail": {
+    "brand": "Harvest",
+    "footer": "Harvest, {site}",
+    "worksFor": "Works for {minutes, plural, one {# minute} other {# minutes}}",
+    "signIn": {
+      "title": "Your sign-in code",
+      "lead": "Type it in Harvest to continue.",
+      "never": "We never ask for this code by phone or message.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nobody can sign in without the code."
+    },
+    "newEmail": {
+      "title": "Confirm your new email",
+      "lead": "Type this code in Harvest to use this address from now on.",
+      "ignore": "Didn’t ask for this? Ignore this email and nothing changes."
+    },
+    "changed": {
+      "title": "Your email was changed",
+      "lead": "From now on you sign in to Harvest with your new address.",
+      "notYou": "Wasn’t you? Write to us right away:",
+      "notYouNoAddress": "Wasn’t you? Contact Harvest support right away."
+    },
+    "invite": {
+      "subject": "Join {ministry} on Harvest",
+      "title": "Join {ministry}",
+      "lead": "{inviter} invites you to the team.",
+      "someone": "Someone",
+      "joinAs": "You join as {role}",
+      "accept": "Accept invitation",
+      "works": "The invitation works for {days, plural, one {# day} other {# days}}. Don’t know them? You can ignore this email.",
+      "roles": {
+        "admin": "Admin",
+        "member": "Member",
+        "viewer": "Viewer",
+        "collaborator": "Collaborator",
+        "guest": "Guest"
+      }
+    }
+  },
+  "BookingEmail": {
+    "footer": "{ministry}. Sent with Harvest.",
+    "footerAt": "{ministry}, {address}. Sent with Harvest.",
+    "when": "{day}, {from} to {until}",
+    "withMember": "{meeting} with {member}",
+    "calendar": "Add to your calendar",
+    "directions": "Get directions",
+    "join": "Join the call",
+    "move": "Move or cancel",
+    "open": "Open in Harvest",
+    "booked": {
+      "subject": "You’re booked with {ministry}",
+      "title": "You’re booked, {name}",
+      "lead": "{member} is looking forward to meeting you.",
+      "note": "You get a reminder the day before and one hour before."
+    },
+    "soon": {
+      "subject": "See you tomorrow at {time}",
+      "title": "See you tomorrow",
+      "lead": "Your meeting with {member} is on {day} at {time}."
+    },
+    "video": {
+      "subject": "Your meeting starts soon",
+      "title": "Your meeting starts soon",
+      "lead": "In one hour, with {member}.",
+      "note": "The button opens {site}."
+    },
+    "admin": {
+      "subject": "{name} booked a time",
+      "title": "{name} booked a time",
+      "lead": "{meeting}, {minutes, plural, one {# minute} other {# minutes}}.",
+      "about": "What it is about",
+      "note": "You can turn these emails off in Bookings.",
+      "new": "New in People",
+      "known": "In People"
+    },
+    "because": "You get this email because you booked a meeting with {ministry}.",
+    "byPhone": "{member} calls you",
+    "videoPlace": "Video call",
+    "at": "At {place}",
+    "inPerson": "In person",
+    "moved": {
+      "subject": "Your meeting was moved",
+      "title": "Your meeting was moved",
+      "lead": "It is now on {day} at {time}, with {member}."
+    },
+    "cancelled": {
+      "subject": "Your meeting is cancelled",
+      "title": "Your meeting is cancelled",
+      "lead": "The meeting with {member} on {day} at {time} will not take place."
+    },
+    "code": {
+      "subject": "Your code to book with {ministry}",
+      "title": "Confirm your booking",
+      "lead": "Type this code to book a meeting with {ministry}.",
+      "ignore": "Didn’t ask for this? You can ignore this email. Nothing is booked without the code."
+    }
+  },
+  "SignInAgain": {
+    "title": "Sign in again to save",
+    "stays": "What you wrote stays on this page.",
+    "sendCode": "Send code",
+    "sentTo": "Enter the code sent to {email}.",
+    "code": "Code",
+    "notKnown": "Copy what you wrote, then reload the page to sign in.",
+    "couldNotSend": "Could not send the code. Try again.",
+    "wrongCode": "That code did not work. Try again.",
+    "waitMinute": "Wait a minute before asking for a new code.",
+    "otherAccount": "Sign in with the same account as before.",
+    "line": "Not saved. Sign in to continue.",
+    "signIn": "Sign in",
+    "notNow": "Not now",
+    "reloadWarning": "Reloading shows the other version. Copy what you typed first."
   },
   "SaveClash": {
     "name": "{name}:",
@@ -21520,6 +21942,221 @@
     "joinFailed": "This invitation can’t be used with this account.",
     "needsLink": "Ask an owner for a new setup link.",
     "qrLabel": "QR code to scan with your authenticator app"
+  },
+  "NoLongerHere": {
+    "title": "You are no longer in {name}.",
+    "home": "Go to your Home"
+  },
+  "Booking": {
+    "title": "Bookings",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied.",
+    "newMeeting": "New meeting",
+    "moreActions": "More",
+    "tabs": {
+      "booked": "Booked",
+      "meetings": "Meetings",
+      "times": "Your times",
+      "label": "Bookings views"
+    },
+    "which": {
+      "coming": "Coming",
+      "comingCount": "Coming, {count}",
+      "past": "Past",
+      "cancelled": "Cancelled",
+      "label": "Which bookings"
+    },
+    "empty": {
+      "coming": "No bookings yet",
+      "past": "Nothing in the past",
+      "cancelled": "Nothing cancelled",
+      "meetings": "No meetings yet"
+    },
+    "places": {
+      "in_person": "In person",
+      "phone": "Phone",
+      "video": "Video"
+    },
+    "kindLine": {
+      "in_person": "{minutes} minutes, in person",
+      "phone": "{minutes} minutes",
+      "video": "{minutes} minutes, by video"
+    },
+    "rowLine": "{time}, {kind}",
+    "off": "Off",
+    "detail": {
+      "title": "Booking",
+      "about": "What it is about",
+      "openPerson": "Open in People",
+      "move": "Move",
+      "cancel": "Cancel",
+      "moveTitle": "Choose another time",
+      "save": "Move the meeting",
+      "taken": "That time was just taken. Choose another.",
+      "moved": "Meeting moved.",
+      "cancelled": "Meeting cancelled.",
+      "cancelQuestion": "Cancel this meeting?",
+      "cancelBody": "{name} gets an email about it.",
+      "cancelConfirm": "Cancel the meeting",
+      "keep": "Keep it",
+      "needsHost": "The person who had this meeting left. Move or cancel it.",
+      "hours": "{from} to {to}",
+      "cancelBodyOff": "Harvest doesn't send emails yet, so let {name} know yourself."
+    },
+    "kind": {
+      "newTitle": "New meeting",
+      "name": "Name",
+      "length": "How long",
+      "minutes": "{n} min",
+      "where": "Where",
+      "address": "Address",
+      "directions": "Directions (shown after booking)",
+      "phoneNote": "You call the number they give.",
+      "video": "Video",
+      "zoom": "Zoom",
+      "google_meet": "Google Meet",
+      "other": "Another link",
+      "link": "Your meeting link",
+      "linkNote": "Only people who booked can see it.",
+      "waitingRoom": "Turn on a waiting room in your video app: every booking uses the same link.",
+      "rules": "Rules",
+      "break": "Break between",
+      "notice": "Book at least",
+      "maxPerDay": "Most in one day",
+      "emails": "Emails to both of you",
+      "emailBooked": "When it is booked",
+      "emailDayBefore": "The day before",
+      "emailHourBefore": "One hour before",
+      "active": "People can book it",
+      "save": "Save changes",
+      "create": "Create meeting",
+      "delete": "Delete meeting",
+      "deleteQuestion": "Delete this meeting?",
+      "deleteBody": "Times already booked stay.",
+      "saved": "Saved.",
+      "deleted": "Meeting deleted.",
+      "linkProblem": "Use a link that starts with https://",
+      "nameProblem": "Give it a name.",
+      "min": "{n} min",
+      "none": "None",
+      "hoursBefore": "{n, plural, =0 {Any time} =1 {1 hour before} =24 {1 day before} =48 {2 days before} =168 {1 week before} other {# hours before}}",
+      "preview": "What people see",
+      "backTitle": "Bookings",
+      "inPerson": "In person",
+      "phone": "Phone",
+      "cancel": "Cancel",
+      "pickRule": "Choose"
+    },
+    "times": {
+      "offered": "Take bookings",
+      "notFree": "Not free",
+      "days": {
+        "0": "Monday",
+        "1": "Tuesday",
+        "2": "Wednesday",
+        "3": "Thursday",
+        "4": "Friday",
+        "5": "Saturday",
+        "6": "Sunday"
+      },
+      "range": "{from} to {to}",
+      "edit": "Hours on {day}",
+      "from": "From",
+      "to": "To",
+      "addRange": "Add hours",
+      "removeRange": "Remove",
+      "done": "Done",
+      "daysOff": "Days off",
+      "addDaysOff": "Add days off",
+      "firstDay": "First day",
+      "lastDay": "Last day",
+      "label": "Name (optional)",
+      "add": "Add",
+      "removeDaysOff": "Remove days off",
+      "calendar": "Your calendar",
+      "hideBusy": "Hide times when I am busy",
+      "zone": "Time zone",
+      "saved": "Saved.",
+      "badHours": "End after the start.",
+      "busyLine": "Events in Harvest",
+      "zoneTime": "{city} time",
+      "chooseZone": "Time zone"
+    },
+    "picker": {
+      "zone": "{city} time",
+      "none": "No free times on this day.",
+      "failed": "Couldn't load the times.",
+      "retry": "Try again"
+    },
+    "visitor": {
+      "book": "Book a meeting",
+      "meetWith": "Meet with {name}",
+      "nextFree": "Next free: {day}",
+      "back": "Back",
+      "close": "Close",
+      "details": "Your details",
+      "with": "With {name},",
+      "minutes": "{minutes} minutes",
+      "next": "Next",
+      "name": "Your name",
+      "email": "Email",
+      "phone": "Phone number",
+      "note": "What would you like to talk about?",
+      "noteHint": "Keep it short, without private details.",
+      "bookTime": "Book this time",
+      "use": "{ministry} uses your details only for this meeting.",
+      "kindWith": "{kind} with {name}",
+      "taken": "That time was just taken. Choose another.",
+      "problem": "Something went wrong. Please try again.",
+      "notAvailable": "This is not available.",
+      "noneTitle": "No free times right now",
+      "noneLine": "Look again later.",
+      "backTo": "Back to {ministry}",
+      "seeYou": "See you on {day}",
+      "sent": "We sent the details to {email}.",
+      "addCalendar": "Add to your calendar",
+      "moveCancel": "Move or cancel",
+      "copyLink": "Copy your link",
+      "linkCopied": "Link copied.",
+      "theyCall": "You will get a phone call",
+      "videoCall": "Video call",
+      "join": "Join the video call",
+      "kindLine": {
+        "in_person": "{minutes} minutes, in person",
+        "phone": "{minutes} minutes",
+        "video": "{minutes} minutes, by video"
+      },
+      "manageTitle": "Your meeting with {name}",
+      "manageLine": "{kind}, {minutes} minutes",
+      "another": "Choose another time",
+      "cancelMeeting": "Cancel the meeting",
+      "cancelQuestion": "Cancel this meeting?",
+      "keep": "Keep it",
+      "cancelled": "This meeting is cancelled.",
+      "past": "This meeting is over.",
+      "moved": "Meeting moved.",
+      "saveTime": "Move to this time",
+      "booking": "Your booking",
+      "joinTitle": "Join the video call",
+      "joinSite": "This opens {site}.",
+      "joinGo": "Open {site}",
+      "when": "{day}, {time}",
+      "limit": "You can't book more meetings with {ministry} right now.",
+      "expired": "The code ran out. Choose a time again.",
+      "optional": "Optional",
+      "hours": "{from} to {to}",
+      "whenRange": "{day}, {from} to {to}",
+      "zoneTime": "{city} time",
+      "wait": "Wait a minute, then try again."
+    },
+    "emptyHint": "Share your link so people can pick a time.",
+    "filter": "Which bookings",
+    "back": "Back",
+    "atPlace": "in person"
+  },
+  "SaveAnswer": {
+    "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
+    "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again."
   },
   "StaffScreens": {
     "back": "Back",

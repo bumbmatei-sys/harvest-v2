@@ -67,6 +67,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const [order, setOrder] = React.useState(initialOrder), [hidden, setHidden] = React.useState(initialHidden);
   const [done, setDone] = React.useState<readonly string[]>([]), [failed, setFailed] = React.useState(false), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
   const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
+  // Closing the sheet gives the focus back to what opened it without scrolling: by itself it went to the button at the end of the Home and took the page there.
+  const opener = React.useRef<HTMLElement | null>(null);
   // One save at a time, in the order made: quick taps (a section moved twice) must not reach the server out of order and keep an older choice.
   const [queued] = React.useState(oneAtATime);
   const inTurn = (send: () => Promise<void>) => { setNotSaved(false); queued(send).catch(() => setNotSaved(true)); };
@@ -156,7 +158,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
       <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
         <PhoneSheetTrigger asChild><button type="button" data-home-customize className="bg-muted text-foreground mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:hidden">
           <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
-        <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
+        <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")} onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null; }} onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus({ preventScroll: true }); }}>
           <h3 className="text-muted-foreground mb-1 text-sm">{t("sections")}</h3>
           <ul className="mb-4">{listed.map((id, index) => {
             return <li key={id} data-home-customize-group={id} className="flex min-h-12 items-center gap-2">

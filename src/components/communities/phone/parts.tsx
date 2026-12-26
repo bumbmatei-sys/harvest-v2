@@ -1,5 +1,6 @@
 /** Server-rendered pieces of the community phone screens (founder mockup): product art and cards, the date box, post cards, channel rows and the hero. Styles: community-phone.css. */
 import Image from "next/image";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { Ava, Ic } from "./ui";
 import { Logo, SheetButton } from "./phone-chrome";
 import type { DirectoryMember } from "@/server/community-forum";
@@ -11,10 +12,10 @@ export function DateBox({ startsAt, timeZone, locale }: { startsAt: string; time
   return <span className="cp-date" aria-hidden="true"><span>{month}</span>{day}</span>;
 }
 
-export function Hero({ slug, name, description, members, cover, labels }: { slug: string; name: string; description: string | null; members: DirectoryMember[]; /** The cover's file id, or null for the plain tone band. */ cover: string | null;
+export function Hero({ slug, name, description, members, cover, labels }: { slug: string; name: string; description: string | null; members: DirectoryMember[]; /** The cover's file id, or null for the calm landscape. */ cover: string | null;
   labels: { joined: string; invite: string; members: string; membersSheet: string } }) {
   return <div className="cp-card" data-community-hero="">
-    <div className="cp-cover" aria-hidden="true">{cover && <Image unoptimized src={`/communities/${encodeURIComponent(slug)}/cover?v=${cover}`} alt="" width={720} height={284} />}</div>
+    <div className="cp-cover" aria-hidden="true">{cover ? <Image unoptimized src={`/communities/${encodeURIComponent(slug)}/cover?v=${cover}`} alt="" width={720} height={284} /> : <CalmCover seed={slug} />}</div>
     <div className="cp-heroBody">
       <Logo slug={slug} hero />
       <span className="cp-memberStatus"><Ic name="check" />{labels.joined}</span>

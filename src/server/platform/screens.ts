@@ -4,7 +4,7 @@ import type { Database } from "../../db/client";
 import type { PlanId } from "../../lib/plan-catalog";
 import { withUser } from "../tenancy";
 
-// What the Harvest team's Home, Ministries and History read (drizzle/0439). The database functions check the role and the second check and return only
+// What the Harvest team's Home, Ministries and History read (drizzle/0428). The database functions check the role and the second check and return only
 // names, plans, dates, public page state and counts. Callers run these inside the verified session (`staffSession`).
 export type MinistryState = "open" | "closing" | "hidden";
 export const ministryFilters = ["all", "paying", "closing", "hidden"] as const;

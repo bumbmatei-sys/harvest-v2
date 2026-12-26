@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { commentPage, memberPage } from "../lib/community-lists";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -138,7 +139,7 @@ export async function listPosts(db: Database, userId: string, slug: string, raw:
   });
 }
 
-export async function getPost(db: Database, userId: string, slug: string, postId: string) {
+export async function getPost(db: Database, userId: string, slug: string, postId: string, shown: number = commentPage) {
   const id = z.uuid().safeParse(postId);
   if (!id.success) throw notFound();
   return withUser(db, userId, async (tx) => {
@@ -164,7 +165,14 @@ export async function getPost(db: Database, userId: string, slug: string, postId
       .from(communityComments).leftJoin(users, eq(users.id, communityComments.authorId))
       .where(and(eq(communityComments.postId, post.id), isNull(communityComments.removedAt),
         ctx.canModerate ? undefined : or(isNull(communityComments.heldAt), eq(communityComments.authorId, userId))))
-      .orderBy(asc(communityComments.createdAt)).limit(500);
+      // The newest are read, so a long thread never stops showing what was just written; one more tells whether earlier ones are left.
+      .orderBy(desc(communityComments.createdAt), desc(communityComments.id)).limit(shown + 1);
+    const earlier = comments.length > shown;
+    // The number shown beside the post is of all of them, also those not read yet.
+    const [{ total }] = earlier ? await tx.select({ total: sql<number>`count(*)::int` }).from(communityComments).where(and(eq(communityComments.postId, post.id), isNull(communityComments.removedAt),
+      ctx.canModerate ? undefined : or(isNull(communityComments.heldAt), eq(communityComments.authorId, userId)))) : [{ total: comments.length }];
+    comments.splice(shown);
+    comments.reverse();
     // Rendered content is re-sanitized on every read: stored JSON is never trusted as markup.
     const body: RichDoc = sanitizeRichText(post.body) ?? { type: "doc", content: [{ type: "paragraph" }] };
     const detail = (await loadPostDetails(tx, ctx.slug, [post.id])).get(post.id);
@@ -172,7 +180,7 @@ export async function getPost(db: Database, userId: string, slug: string, postId
     const photos = new Set(postDetails.photos.map((photo) => photo.id));
     return { context: ctx, post: { ...post, ...(detail?.former_member ? { authorId: null, authorName: null } : {}),
       body, video: post.videoUrl ? videoEmbed(post.videoUrl) : null, postDetails },
-      attachments: attachments.filter((attachment) => !photos.has(attachment.id)), comments };
+      attachments: attachments.filter((attachment) => !photos.has(attachment.id)), comments, earlier, total };
   });
 }
 
@@ -258,11 +266,13 @@ export function moderate(db: Database, userId: string, slug: string, raw: unknow
 }
 
 export type DirectoryMember = { userId: string; name: string; role: string; joinedAt: string | null };
-export async function memberDirectory(db: Database, userId: string, slug: string) {
+export async function memberDirectory(db: Database, userId: string, slug: string, search: { query?: string; limit?: number } = {}) {
+  const limit = search.limit ?? memberPage;
   return withUser(db, userId, async (tx) => {
     const ctx = await context(tx, userId, slug);
     if (!ctx) throw notFound();
-    const members = (await tx.execute<{ v: DirectoryMember }>(sql`select public.community_member_directory(${ctx.slug}) as v`)).rows.map((r) => r.v);
-    return { context: ctx, members };
+    // One row more than asked tells whether there are others.
+    const rows = (await tx.execute<{ v: DirectoryMember }>(sql`select public.community_member_directory_page(${ctx.slug}, ${search.query ?? null}, ${limit + 1}) as v`)).rows.map((r) => r.v);
+    return { context: ctx, members: rows.slice(0, limit), more: rows.length > limit };
   });
 }

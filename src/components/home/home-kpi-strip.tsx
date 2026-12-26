@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 
 /** `note`: a short real line beside the value (no comparison period exists yet, so no change arrow). */
-export type HomeKpi = { id: string; label: string; value: string; note?: string; icon: LucideIcon };
+export type HomeKpi = { id: string; label: string; value: string; note?: string; /** A quiet line of its own (giving in other currencies). */ also?: string; icon: LucideIcon };
 
 /**
  * The desktop Home KPI row: the kit's one divided card with an icon label, a large value and a short note per figure. Only the figures this member may
@@ -30,6 +30,7 @@ export function HomeKpiStrip({ metrics, label }: { metrics: readonly HomeKpi[]; 
               {metric.value}
             </span>
             {metric.note && <span className="text-muted-foreground text-xs">{metric.note}</span>}
+            {metric.also && <span className="text-muted-foreground basis-full text-xs" data-home-also="">{metric.also}</span>}
           </div>
         </div>
       ))}

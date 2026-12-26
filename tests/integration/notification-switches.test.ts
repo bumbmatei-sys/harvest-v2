@@ -63,7 +63,7 @@ it("a switched-off area still tells what must always be told", async () => {
   for (const kind of ["approved", "rejected"]) expect(await kept("social", kind), kind).toBe(true);
   for (const kind of ["task_assigned", "volunteer_reminder", "serving_accepted"]) expect(await kept("crm", kind), kind).toBe(false);
   expect(await kept("social", "requested")).toBe(false);
-  for (const kind of ["warning", "appeal_decision"]) expect(await kept("communities", kind), kind).toBe(true);
+  for (const kind of ["warning", "appeal_decision", "application"]) expect(await kept("communities", kind), kind).toBe(true);
   for (const kind of ["reply", "like"]) expect(await kept("communities", kind), kind).toBe(false);
   await f.admin.query("drop table gate_probe");
   expect((await noticeSwitches(f.db, people.member, people.tenant)).off).toEqual(expect.arrayContaining(["task_assigned", "volunteer_reminder", "social_requested"]));

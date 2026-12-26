@@ -66,7 +66,7 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
   const phoneList = usePhoneList();
   const empty = rows.length === 0 && chip === "all"
-    ? <EmptyState icon={QrCode} title={t("emptyLinks")} action={create} size="compact" />
+    ? <EmptyState illustration="emptyConnect" title={t("emptyLinks")} action={create} />
     : <EmptyState icon={Search} title={t("noLinkMatches")} size="compact" />;
 
   const columns: DataTableColumn[] = [

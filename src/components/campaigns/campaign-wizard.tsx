@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -251,8 +252,8 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     {(conflict || (error && !conflict) || parts.length > 0) && <div className="flex flex-col gap-3 lg:col-span-2">
       {conflict && <Alert variant="destructive" role="alert"><AlertTitle>{t("conflictTitle")}</AlertTitle>
         <AlertDescription className="flex flex-wrap items-center gap-3">{t("conflictBody")}<Button variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button></AlertDescription></Alert>}
-      {error && !conflict && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
-        {saveState === "error" && <Button variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}
+      <SignInAgainLine>{error && !conflict && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
+        {saveState === "error" && <Button variant="outline" className="min-h-11" onClick={() => void flush()}>{t("retry")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
       {parts.length > 0 && <Alert variant="destructive" role="alert" data-project-blocked=""><CircleAlert aria-hidden="true" />
         {missing.length > 0 && <AlertTitle>{t("review.blockedTitle")}</AlertTitle>}
         <AlertDescription>

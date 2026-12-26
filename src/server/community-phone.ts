@@ -21,10 +21,10 @@ export async function communityPhone(db: Database, userId: string, slug: string)
   const [courses, downloads] = await Promise.all([communityShelf(db, userId, slug, "course"), communityShelf(db, userId, slug, "download")]);
   const products = [...(courses?.items ?? []), ...(downloads?.items ?? [])].sort((a, b) => Number(b.featured) - Number(a.featured));
   const members = [...directory.members].sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.name.localeCompare(b.name)).slice(0, sheetMembers);
-  const [row] = await withUser(db, userId, (tx) => tx.select({ picture: communities.pictureFileId, cover: communities.coverFileId }).from(communities).where(and(eq(communities.tenantId, directory.context.tenantId), eq(communities.id, directory.context.id))));
+  const [row] = await withUser(db, userId, (tx) => tx.select({ picture: communities.pictureFileId, cover: communities.coverFileId, members: communities.memberCount }).from(communities).where(and(eq(communities.tenantId, directory.context.tenantId), eq(communities.id, directory.context.id))));
   const manager = ["owner", "admin"].includes(directory.context.role);
   const manage = manager ? await listCommunityShelf(db, userId, directory.context.tenantId, directory.context.id).then((rows) => rows as ShelfOption[], () => null) : null;
-  return { me: userId, members, memberCount: directory.members.length, rules: directory.context.rulesList, products, hasPicture: Boolean(row?.picture), cover: row?.cover ?? null, tenantId: directory.context.tenantId, communityId: directory.context.id, manage };
+  return { me: userId, members, memberCount: row?.members ?? directory.members.length, rules: directory.context.rulesList, products, hasPicture: Boolean(row?.picture), cover: row?.cover ?? null, tenantId: directory.context.tenantId, communityId: directory.context.id, manage };
 }
 
 /** The newest visible message of each channel, for the "Join the conversation" rows (read under RLS with the same channel test the chat uses). */

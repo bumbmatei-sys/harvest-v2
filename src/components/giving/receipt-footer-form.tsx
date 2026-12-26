@@ -31,7 +31,8 @@ export function ReceiptFooterForm({ tenantId, footer: initial }: { tenantId: str
       return;
     }
     setWas(result.data.footer);
-    setFooter(result.data.footer);
+    // What was typed while the save ran stays.
+    setFooter((current) => current === footer ? result.data.footer : current);
     notify.success(t("settings.saved"));
   }
   return <form onSubmit={(event) => void save(event)} className="space-y-4" data-receipt-footer-form="">

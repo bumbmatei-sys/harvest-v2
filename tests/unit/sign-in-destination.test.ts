@@ -58,6 +58,12 @@ describe("a church profile link", () => {
   it.each([`${church}/`, `${church}?x=1`, "/account/churches/", "/account/churches/abc", "/account/churches/../delete", `//elsewhere.example.test${church}`, `https://elsewhere.example.test${church}`])("is not %s", (next) => {
     expect(isSafeSignInReturn(next)).toBe(false);
   });
+  it("returns to a ministry's public page and to one of its events, with the answer an email asked about, and to nothing shaped like them", () => {
+    for (const next of ["/@grace", "/@grace-church/ministry", "/@grace/events/sunday-gathering", "/@grace/events/sunday-gathering?answer=going", "/@grace/events/a?answer=not-going"]) expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/@", "/@ab", "/@Grace", "/@grace/", "//@grace", "/@grace/give", "/@grace?answer=going", "/@grace/events", "/@grace/events/", "/@grace/events/a/rsvp", "/@grace/events/a--b",
+      "/@grace/events/-a", `/@grace/events/${"a".repeat(81)}`, "/@grace/events/a?answer=maybe", "/@grace/events/a?answer=going&next=//evil.example.invalid", "/@grace/events/a?x=1",
+      "/@grace/events/a#x", "/@grace/events/..", "/@grace//evil.example.invalid", "https://evil.example.invalid/@grace"]) expect(isSafeSignInReturn(next), next).toBe(false);
+  });
 });
 
 describe("the Harvest team's links", () => {
@@ -67,5 +73,23 @@ describe("the Harvest team's links", () => {
       expect(isSafeSignInReturn(next), next).toBe(true);
     for (const next of ["/platform", "/platform/join", `/platform/join?invite=${token}&next=//evil.example.invalid`, "/platform/check?next=https%3A%2F%2Fevil.example.invalid", "/platform/check?next=%2F%2Fevil.example.invalid", "/platform/check?setup=short", "/platform/team"])
       expect(isSafeSignInReturn(next), next).toBe(false);
+  });
+});
+
+describe("the app screen a session ran out on (back=)", () => {
+  const ministry = "/workspaces/0b8f6c1a-2d3e-4f50-9a6b-7c8d9e0f1a2b";
+  const go = (back: string, extra: Record<string, string> = {}) => signInDestination(new URLSearchParams({ ...extra, back }));
+  it.each([`${ministry}/crm/people/0b9a4a44-1111-4222-8333-944444444444`, `${ministry}/mail`, `${ministry}/crm/tasks?status=all&assignee=any`, "/account/events",
+    "/communities/prayer-circle/chat?channel=0b9a4a44-1111-4222-8333-944444444444"])("returns to %s", (back) => {
+    expect(go(back)).toBe(back);
+    expect(go(back, { personal: "1" })).toBe(back);
+  });
+  it.each(["https://evil.example.invalid", "//evil.example.invalid", `${ministry}/../account`, `${ministry}//evil.example.invalid`, "/account/.hidden", "/account/welcome", "/account/welcome?from=%2Fx", "/sign-in", "/api/workspaces",
+    `${ministry}/x?y=//z`, "/workspaces/x/home", `${ministry}\\evil`])("ignores %s", (back) => {
+    expect(go(back)).toBe("/");
+  });
+  it("yields to a public return path, and never counts as a followed link", () => {
+    expect(go(`${ministry}/mail`, { next: "/discover" })).toBe("/discover");
+    expect(isSafeSignInReturn(`${ministry}/mail`)).toBe(false);
   });
 });

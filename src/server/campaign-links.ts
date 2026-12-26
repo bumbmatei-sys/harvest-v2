@@ -14,7 +14,7 @@ import { withTenant } from "./tenancy";
 
 export const linkKinds = ["course", "file", "doc", "article", "form", "person"] as const;
 export type CampaignLinkKind = typeof linkKinds[number];
-export type CampaignLinkRow = { id: string; kind: CampaignLinkKind; targetId: string; label: string; /** A person marked as a partner of the project. */ partner?: true };
+export type CampaignLinkRow = { id: string; kind: CampaignLinkKind; targetId: string; label: string; /** A file deleted in Files: the record keeps its line, without the name. */ deleted?: true; /** A person marked as a partner of the project. */ partner?: true };
 export type CampaignLinkTarget = { id: string; label: string };
 
 type Source = {
@@ -24,6 +24,8 @@ type Source = {
   allowed: (access: string) => boolean;
   /** Records the module no longer offers (deleted, erased, archived, not ready). */
   live?: () => SQL | undefined;
+  /** Records whose line stays on a project; `live` when absent. A file deleted in Files keeps its line. */
+  kept?: () => SQL | undefined;
 };
 
 // Files follow listFiles: a collaborator or guest needs Files access; social uploads and unfinished uploads are never offered.
@@ -34,7 +36,8 @@ const fileReader = (access: string) => {
 
 const sources: Record<CampaignLinkKind, Source> = {
   course: { table: catalogItems, label: catalogItems.title, column: "courseId", allowed: (access) => can(access, "catalog:read") },
-  file: { table: files, label: files.name, column: "fileId", allowed: fileReader, live: () => and(eq(files.status, "ready"), eq(files.socialUpload, false)) },
+  file: { table: files, label: files.name, column: "fileId", allowed: fileReader, live: () => and(eq(files.status, "ready"), eq(files.socialUpload, false)),
+    kept: () => and(inArray(files.status, ["ready", "deleted"]), eq(files.socialUpload, false)) },
   doc: { table: docs, label: docs.title, column: "docId", allowed: (access) => docsEnabled() && can(access, "docs:read"), live: () => isNull(docs.deletedAt) },
   article: { table: blogPosts, label: blogPosts.title, column: "articleId", allowed: (access) => blogEnabled() && can(access, "blog:manage") },
   form: { table: forms, label: forms.name, column: "formId", allowed: (access) => can(access, "crm:forms_manage"), live: () => isNull(forms.archivedAt) },
@@ -55,10 +58,10 @@ async function checkCampaign(tx: Transaction, tenantId: string, id: string) {
 /** Names of the targets this person may see, by id. A kind they may not read returns nothing. */
 async function visible(tx: Transaction, tenantId: string, access: string, kind: CampaignLinkKind, ids: string[]) {
   const source = sources[kind];
-  if (!ids.length || !source.allowed(access)) return new Map<string, string>();
-  const rows = await tx.select({ id: source.table.id, label: source.label }).from(source.table as PgTable)
-    .where(and(eq(source.table.tenantId, tenantId), inArray(source.table.id, ids), source.live?.()));
-  return new Map(rows.map((row) => [row.id as string, row.label as string]));
+  if (!ids.length || !source.allowed(access)) return new Map<string, { label: string; deleted: boolean }>();
+  const rows = await tx.select({ id: source.table.id, label: source.label, deleted: kind === "file" ? sql<boolean>`${files.status} = 'deleted'` : sql<boolean>`false` })
+    .from(source.table as PgTable).where(and(eq(source.table.tenantId, tenantId), inArray(source.table.id, ids), (source.kept ?? source.live)?.()));
+  return new Map(rows.map((row) => [row.id as string, { label: row.deleted ? "" : row.label as string, deleted: row.deleted }]));
 }
 
 async function linksOf(tx: Transaction, tenantId: string, access: string, campaignId: string): Promise<{ links: CampaignLinkRow[]; kinds: CampaignLinkKind[] }> {
@@ -69,14 +72,14 @@ async function linksOf(tx: Transaction, tenantId: string, access: string, campai
     const own = rows.flatMap((row) => { const targetId = row[sources[kind].column]; return targetId ? [{ id: row.id, targetId, partner: row.partner }] : []; });
     const names = await visible(tx, tenantId, access, kind, own.map((row) => row.targetId));
     // A link whose target the person may not see is left out whole, so not even its existence or count shows.
-    for (const row of own) if (names.has(row.targetId)) links.push({ id: row.id, kind, targetId: row.targetId, label: names.get(row.targetId)!, ...(row.partner ? { partner: true as const } : {}) });
+    for (const row of own) if (names.has(row.targetId)) links.push({ id: row.id, kind, targetId: row.targetId, label: names.get(row.targetId)!.label, ...(names.get(row.targetId)!.deleted ? { deleted: true as const } : {}), ...(row.partner ? { partner: true as const } : {}) });
   }
   return { links, kinds: linkKinds.filter((kind) => sources[kind].allowed(access)) };
 }
 
 /** The project's linked files this person may see, inside the caller's authorized transaction. */
 export async function projectFilesOf(tx: Transaction, tenantId: string, access: string, campaignId: string) {
-  return (await linksOf(tx, tenantId, access, campaignId)).links.filter((link) => link.kind === "file").map((link) => ({ id: link.targetId, name: link.label }));
+  return (await linksOf(tx, tenantId, access, campaignId)).links.filter((link) => link.kind === "file").map((link) => ({ id: link.targetId, name: link.label, ...(link.deleted ? { deleted: true as const } : {}) }));
 }
 
 export function listCampaignLinks(db: Database, userId: string, workspace: string, campaign: string) {
@@ -109,7 +112,9 @@ export function changeCampaignLink(db: Database, userId: string, workspace: stri
     if (!source.allowed(access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
     await checkCampaign(tx, tenantId, id);
     // Linking and unlinking both need the record to be one this person may see: a hidden record cannot be probed by its id.
-    if (!(await visible(tx, tenantId, access, kind, [targetId])).has(targetId)) throw missing();
+    const target = (await visible(tx, tenantId, access, kind, [targetId])).get(targetId);
+    // A deleted file's line can be taken off the project, never added.
+    if (!target || (linked && target.deleted)) throw missing();
     // Marking or unmarking a partner replaces the link: links are only ever added and removed.
     if (partner !== undefined) await tx.delete(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.campaignId, id), eq(campaignLinks[source.column], targetId)));
     const changed = linked

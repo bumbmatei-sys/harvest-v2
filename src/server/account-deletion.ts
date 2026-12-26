@@ -1,3 +1,4 @@
+import { markBookingAddress } from "./booking/account";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
@@ -61,11 +62,12 @@ export async function deleteMyAccount(db: Database, userId: string, signedInAt: 
   const result = await withUser(db, userId, async (tx) => {
     // Read before deletion replaces the address.
     const [account] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
+    await markBookingAddress(tx, userId);
     const outcome = (await tx.execute<{ v: Outcome }>(sql`select public.account_delete(${input.data.confirm}) as v`)).rows[0].v;
     if (outcome.outcome === "deleted" && account) await forgetServingKeys(tx, userId, account.email);
     return outcome;
   }).catch((error: unknown) => {
-    // The database keeps at least one Harvest team owner (drizzle/0423).
+    // The database keeps at least one Harvest team owner (drizzle/0406).
     if (isLastTeamOwner(error)) throw new AccessError(409, message("Errors.harvestTeamLastOwner"), { code: "LAST_TEAM_OWNER" });
     throw error;
   });

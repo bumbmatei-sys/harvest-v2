@@ -106,12 +106,12 @@
    privacy line under a title must stay visible). A status or live region is never hidden: it is how a save or an error is announced.
    The newsletter editor's canvas is left alone: the headings in it are the email's own words. */
 @media (max-width: 1023.98px) {
-  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep], [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-email-canvas] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="page"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-phone-keep], [data-email-canvas] *, [data-page-preview] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  [data-phone-shell="list"] [data-shell-content] h1:not([data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   /* The count line, under the filter pills: 14px, the prototype's count-line colour. */
   [data-phone-shell="list"] [data-shell-content] [data-phone-count] { margin-top: 0; font-size: 0.875rem; line-height: 1.25rem; }
-  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *, [data-email-canvas] *),
-  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *, [data-email-canvas] *) { display: none; }
+  [data-phone-shell] [data-shell-content] :is(h1 + p, :has(> h1) + p, :has(> :only-child > h1) + p):not([data-phone-count], [data-phone-keep], [role="status"], [role="alert"], [aria-live], [data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *),
+  [data-phone-shell] [data-shell-content] :is(div, p, span):has(+ h1):not(:has(a, button, input, select, textarea), [data-phone-keep], [data-slot^="empty"] *, [data-email-canvas] *, [data-page-preview] *) { display: none; }
 }
 /* Phone list header (founder rule, 5 Dec 2026; `PhoneListHead` in src/components/phone-nav/phone-list-head.tsx), section list pages below lg only:
    the search with the round add and More buttons on its right, then the filter pills (with the round filter button at their end), then the
@@ -592,13 +592,13 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; font-size: 1rem; font-weight: 600; }
 
 /* The public page's tabs are one segmented bar (the public page drawings), not the app's row of chips; its panels have room for the cards' shadows. */
-[data-bio-page] [data-slot="tabs-list"] { display: flex; width: 100%; height: 52px; margin: 0; padding: 4px; gap: 0; border-radius: 9999px; background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-list"] { display: flex; width: 100%; height: 52px; margin: 0; padding: 4px; gap: 0; border-radius: 9999px; background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 @container (min-width: 768px) { [data-bio-page] [data-slot="tabs-list"] { max-width: 340px; } }
-[data-bio-page] [data-slot="tabs-trigger"] { flex: 1 0 auto; height: 44px; margin: 0; padding: 0; font-size: 0.875rem; }
-[data-bio-page] [data-slot="tabs-trigger-pill"] { border: 0; }
-[data-bio-page] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
-[data-bio-page] [data-slot="tabs-list"] [data-glass-selection] { background: var(--card) !important; box-shadow: var(--shadow-soft); border-radius: 9999px; }
-:is([data-theme="dark"], .dark) [data-bio-page] :is([data-slot="tabs-list"] [data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger"] { flex: 1 0 auto; height: 44px; margin: 0; padding: 0; font-size: 0.875rem; }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger-pill"] { border: 0; }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
+:is([data-bio-page], [data-segmented]) [data-slot="tabs-list"] [data-glass-selection] { background: var(--card) !important; box-shadow: var(--shadow-soft); border-radius: 9999px; }
+:is([data-theme="dark"], .dark) :is([data-bio-page], [data-segmented]) :is([data-slot="tabs-list"] [data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
 [data-bio-page] [data-swipe-tabs] { margin-inline: -16px; }
 [data-bio-page] [data-swipe-tab] { padding: 2px 16px 14px; }
 
@@ -675,4 +675,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-phone-views] + * { margin-top: 0 !important; }
   /* The same outline for the unselected chip on either view: the band is grey under both. */
   [data-phone-views] .compact-chips.compact-chips.compact-chips [data-chip]:not([aria-current="page"]) { border-color: var(--border); }
+}
+
+/* A course or a free product opened inside the ministry app is the public page with its own bar (back, title, more): on phones the app's bar steps aside. */
+@media (max-width: 1023.98px) {
+  body:has([data-own-bar]) [data-shell-header] { display: none; }
+  /* The public frame's own top space, which the page's cover pulls itself up by. */
+  body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
 }

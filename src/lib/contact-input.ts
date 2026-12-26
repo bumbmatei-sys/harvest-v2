@@ -2,8 +2,8 @@ import { sharedMessage } from "../i18n/errors";
 import { z } from "zod";
 import { staffConsentPurposes } from "./consent-purposes";
 export const uuidInput = z.uuid();
-/** E.164-style: separators removed, no country guessed. */
-export const phoneField = z.string().trim().max(40).transform((value) => value.replace(/[\s().-]/g, "")).refine((value) => !value || /^\+[1-9][0-9]{6,14}$/.test(value), sharedMessage("Errors.useAnInternationalPhoneNumberStartingWith"));
+/** E.164-style: separators removed, a leading 00 read as +, no country guessed. */
+export const phoneField = z.string().trim().max(40).transform((value) => value.replace(/[\s().-]/g, "").replace(/^00/, "+")).refine((value) => !value || /^\+[1-9][0-9]{6,14}$/.test(value), sharedMessage("Errors.useAnInternationalPhoneNumberStartingWith"));
 export const socialField = z.string().trim().max(100).refine((value) => !value || /^@?[a-z0-9_][a-z0-9_.:-]*$/i.test(value), sharedMessage("Errors.useAHandleWithoutSpacesOptionallyStartingWith"));
 export const contactInput = z.object({
   name: z.string().trim().min(1).max(100), notes: z.string().trim().max(5000).default(""),

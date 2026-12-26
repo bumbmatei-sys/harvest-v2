@@ -20,7 +20,7 @@ import { notify } from "@/lib/toast";
 import { readParam } from "./get-product";
 import { fileCard, FileFace, fileKind, fileTitle } from "./file-card";
 
-export type OwnedFile = { id: string; name: string; mime: string | null; size: number | null; pages?: number | null };
+export type OwnedFile = { id: string; name: string; /** The shown name, where one was given. */ title?: string; mime: string | null; size: number | null; pages?: number | null };
 const ref = (slug: string, file: OwnedFile) => ({ source: "product" as const, slug, fileId: file.id, lessonId: null, name: file.name, mime: file.mime });
 
 /** One reader and one view of this device's copies for the page: the rows, "Read now", the phone's "…" and the computer card share them. */
@@ -32,7 +32,7 @@ export function OwnedReader({ slug, title, files, children }: { slug: string; ti
   const t = useTranslations("Library"), supported = useOfflineSupported() === true;
   const [viewingId, setViewing] = useState<string | null>(null), [saved, setSaved] = useState<ReadonlySet<string>>(new Set()), [busy, setBusy] = useState(false);
   const viewing = files.find((file) => file.id === viewingId) ?? null, first = files[0]?.id;
-  const nameOf = (file: OwnedFile) => fileTitle(file.name, title, files.length);
+  const nameOf = (file: OwnedFile) => fileTitle(file.name, title, files.length, file.title);
   async function read() {
     const user = await currentUser();
     const kept = new Set(user ? (await listOfflineFiles(user)).map((item) => item.key) : []);

@@ -71,6 +71,14 @@ test("a learner leaves a course from its menu, and gets their progress back on j
   await join();
   await learner.goto(learn);
   await expect(learner.locator("[data-phone-course-progress]")).toContainText("1 of 2 lessons complete");
+  // Once it has a price it cannot be joined again, and the question says so.
+  expect((await owner.request.put(`/api/workspaces/${tenant}/catalog/${created.id}/landing`, { headers: { origin }, data: { version: 0, subtitle: "", body: body("What you will learn"),
+    included: [], aboutHeading: "", aboutBody: "", aboutPhotoId: null, faq: [], ctaQuote: "", ctaLabel: "", price: { cents: 4900, currency: "USD" }, sale: null } })).status()).toBe(200);
+  await learner.goto(learn);
+  await hydrated(learner);
+  await learner.locator("[data-course-more]:visible").click();
+  await learner.getByRole("menuitem", { name: "Leave course" }).click();
+  await expect(learner.getByRole("alertdialog")).toContainText("you can't join this course again");
   expect(errors).toEqual([]);
   await context.close();
 });

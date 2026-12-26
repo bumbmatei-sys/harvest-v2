@@ -18,7 +18,7 @@ type Records = Awaited<ReturnType<typeof seedWorkspaceMisc>>;
 const ids = () => ({
   campaignId: randomUUID(), linkId: randomUUID(), draftId: randomUUID(), fileId: randomUUID(), itemId: randomUUID(), communityId: randomUUID(),
   docId: randomUUID(), pageId: randomUUID(), userId: "matrix-nobody", caseId: randomUUID(), fundraisingId: randomUUID(), invitationId: randomUUID(),
-  jobId: randomUUID(), messageId: randomUUID(), requestId: randomUUID(), conversationId: randomUUID(), runId: randomUUID(), referralId: randomUUID(),
+  id: randomUUID(), jobId: randomUUID(), messageId: randomUUID(), requestId: randomUUID(), conversationId: randomUUID(), runId: randomUUID(), referralId: randomUUID(),
 });
 type Access = ReturnType<typeof permit> | { staff: readonly ("owner" | "admin")[]; grants?: readonly ["communities"]; denied: 403 | 404 }
   | { staff: typeof readers; grants: readonly ["office" | "catalog", "manage"]; denied: 404 };
@@ -76,6 +76,20 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // "First steps" on the ministry's Home: owners and admins only, to read whether it is hidden and to hide it.
   row("/first-steps", "GET", { staff: managers, denied: 403 }, 200),
   row("/first-steps", "PUT", { staff: managers, denied: 403 }, 200, { hidden: true }, [ministryFirstSteps]),
+  // Book a meeting: every member has their own settings and bookings (row security keeps them to their own); handing one on is for owners and admins.
+  row("/booking", "GET", p("workspace:read", 403), 200),
+  row("/booking/me", "PUT", p("workspace:read", 403), 400),
+  row("/booking/days-off", "POST", p("workspace:read", 403), 400),
+  row("/booking/days-off/[id]", "DELETE", p("workspace:read", 403), 404),
+  row("/booking/kinds", "POST", p("workspace:read", 403), 400),
+  row("/booking/kinds/[id]", "PATCH", p("workspace:read", 403), 400),
+  row("/booking/kinds/[id]", "DELETE", p("workspace:read", 403), 404),
+  row("/booking/bookings", "GET", p("workspace:read", 403), 200),
+  row("/booking/bookings/[id]", "GET", p("workspace:read", 403), 404),
+  row("/booking/bookings/[id]/slots", "GET", p("workspace:read", 403), 400),
+  row("/booking/bookings/[id]/move", "POST", p("workspace:read", 403), 400),
+  row("/booking/bookings/[id]/cancel", "POST", p("workspace:read", 403), 404),
+  row("/booking/bookings/[id]/host", "POST", { staff: managers, denied: 403 }, 404),
   // "Tell me when it opens": the ministry's owner only.
   row("/plan-wish", "GET", p("plan:manage", 403), 200),
   row("/plan-wish", "PUT", p("plan:manage", 403), 200, { plan: "starter", interval: "year" }, [planWishes]),

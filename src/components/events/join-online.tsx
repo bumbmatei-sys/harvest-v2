@@ -17,6 +17,6 @@ export function JoinOnline({ address }: { address: string }) {
     return () => { live = false; };
   }, [address]);
   if (!link) return null;
-  if (!link.url) return <p className="text-center text-sm text-muted-foreground" suppressHydrationWarning>{t("joinAt", { time: format.dateTime(new Date(link.opensAt), { weekday: "short", hour: "numeric", minute: "2-digit" }) })}</p>;
+  if (!link.url) return <p className="text-center text-sm text-muted-foreground" suppressHydrationWarning>{t("joinAt", { time: format.dateTime(new Date(link.opensAt), { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) })}</p>;
   return <Button asChild data-round="" className="min-h-12 w-full rounded-full font-semibold" data-join-online=""><a href={link.url} target="_blank" rel="noopener noreferrer"><Video aria-hidden="true" />{t("join")}</a></Button>;
 }

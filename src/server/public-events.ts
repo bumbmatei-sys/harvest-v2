@@ -15,7 +15,9 @@ import { withUser } from "./tenancy";
  * what `ministry_public_events` returns for a published page: published, listed, not cancelled events. Nothing here sends anything or records a visitor.
  */
 const uuid = z.uuid();
-export const eventPublicPageInput = z.object({ listed: z.boolean(), online: z.boolean(), showLocation: z.boolean() }).strict();
+const switches = z.object({ listed: z.boolean(), online: z.boolean(), showLocation: z.boolean() }).strict();
+/** All three at once, or `only` the switch a screen's person pressed: the others then stay as they are now, not as that screen last saw them. */
+export const eventPublicPageInput = z.union([switches, z.object({ only: z.enum(["listed", "online", "showLocation"]), on: z.boolean() }).strict()]);
 export type EventPublicPage = { listed: boolean; online: boolean; showLocation: boolean; slug: string | null };
 type Outcome<T> = { outcome: "ok"; data: T } | { outcome: "not_found" };
 const missing = () => new AccessError(404, message("Errors.communityNotFound"));
@@ -30,12 +32,29 @@ export async function getEventPublicPage(db: Database, user: string, tenantId: s
   return result.data;
 }
 
+/** The same answer for many events of one ministry in one query. An event this person may not ask about is left out. */
+export async function getEventPublicPages(db: Database, user: string, tenantId: string, ids: readonly string[]): Promise<Map<string, EventPublicPage>> {
+  if (!eventsEnabled()) throw missing();
+  const tenant = uuid.safeParse(tenantId), events = z.array(uuid).safeParse(ids);
+  if (!tenant.success || !events.success) throw missing();
+  const rows = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ id: string; result: Outcome<EventPublicPage> }>(
+    sql`select w.id, public.event_public_page_state(${tenant.data}::uuid, w.id::uuid) as result from jsonb_array_elements_text(${JSON.stringify(events.data)}::jsonb) as w(id)`)).rows);
+  return new Map(rows.flatMap((row) => row.result.outcome === "ok" ? [[row.id, row.result.data] as const] : []));
+}
+
 export async function setEventPublicPage(db: Database, user: string, tenantId: string, id: string, raw: unknown): Promise<EventPublicPage> {
   if (!eventsEnabled()) throw missing();
   const input = eventPublicPageInput.parse(raw), tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
   if (!tenant.success || !event.success) throw missing();
-  const result = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: Outcome<EventPublicPage> }>(
-    sql`select public.event_public_page_set(${tenant.data}::uuid, ${event.data}::uuid, ${input.listed}, ${input.online}, ${input.showLocation}) as result`)).rows[0].result);
+  const result = await withEventActor(db, user, tenant.data, async (tx) => {
+    // Two presses at once take turns, so neither is merged over a state the other is just changing.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`event-page:${event.data}`}, 0))`);
+    const now = (await tx.execute<{ result: Outcome<EventPublicPage> }>(sql`select public.event_public_page_state(${tenant.data}::uuid, ${event.data}::uuid) as result`)).rows[0].result;
+    if (now.outcome !== "ok") return now;
+    const next = "only" in input ? { ...now.data, [input.only]: input.on } : input;
+    return (await tx.execute<{ result: Outcome<EventPublicPage> }>(
+      sql`select public.event_public_page_set(${tenant.data}::uuid, ${event.data}::uuid, ${next.listed}, ${next.online}, ${next.showLocation}) as result`)).rows[0].result;
+  });
   if (result.outcome !== "ok") throw missing();
   await shareWithSeries(db, user, tenant.data, event.data, "listing");
   return result.data;

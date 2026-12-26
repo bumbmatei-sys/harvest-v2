@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { SaveClash } from "@/components/save-clash";
+import { useOnce } from "@/hooks/use-once";
 import { settle, threeWay } from "@/lib/three-way";
 import { blankShift, shiftBody, shiftShape, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
 import { fromLocalInput } from "@/lib/event-view";
@@ -26,6 +27,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
   // What the form started from: a save names it, so another leader's newer times or places are not written over.
   const [was, setWas] = useState(() => slot ? shiftDraft(slot, timeZone) : null), [theirs, setTheirs] = useState<ShiftDraft | null>(null);
+  const once = useOnce();
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   // A team made from the picker is chosen once the roster has read it back (it is found by the name it was given).
   const [naming, setNaming] = useState<string | null>(null), [made, setMade] = useState("");
@@ -53,9 +55,9 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
         const [from, to] = (saved.when ?? "/").split("/");
         setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
           : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${from}:00.000Z`, endsAt: `${to}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
-      });
+      }, draft.id ? undefined : once.key());
     } finally { setBusy(false); }
-    if (ok) close(false);
+    if (ok) { once.answered({ ok: true }); close(false); }
   }
   // Start and end are one field: a merge never makes a shift that ends before it starts.
   const words = (value: ShiftDraft) => ({ roleId: value.roleId, title: value.title, needed: value.needed, open: value.open, when: `${value.startsAt}/${value.endsAt}` });

@@ -1,7 +1,7 @@
 # Site address: one setting, and moving staging to staging.theharvestos.com
 
-> The primary domain is `theharvest.io` since 24 Dec 2026: app `app.theharvest.io`, website `theharvest.io`. Staging still runs on
-> `staging.theharvestos.com`. The "Moving staging (12 Dec 2026)" section is a record of that move. Order and approvals for the new
+> The primary domain is `theharvest.io` since 24 Dec 2026: app `app.theharvest.io`, website `theharvest.io`. Staging runs on
+> `staging.theharvest.io` since 26 Dec 2026. The "Moving staging (12 Dec 2026)" section is a record of that move. Order and approvals for the new
 > domain: `docs/plans/new-domain.md`.
 
 ## The one setting

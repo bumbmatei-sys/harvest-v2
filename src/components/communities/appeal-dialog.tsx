@@ -23,7 +23,7 @@ export function AppealDialog({ slug, name }: { slug: string; name: string }) {
   }
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) { setMessage(""); setError(""); } }}>
     <DialogTrigger asChild><Button variant="outline" className="min-h-11 w-full sm:w-auto" aria-label={t("openNamed", { name })}>{t("open")}</Button></DialogTrigger>
-    <DialogContent className="sm:max-w-md">
+    <DialogContent data-discard-guard="" className="sm:max-w-md">
       <DialogHeader><DialogTitle>{t("title", { name })}</DialogTitle></DialogHeader>
       <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import "@/components/docs/docs-prose.css";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -38,13 +39,14 @@ const localInput = (value: string | null | undefined) => {
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, pdfIds = [] }: { tenantId: string; itemId: string; initial: SalesLanding; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
+export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, onUnsaved, pdfIds = [] }: { tenantId: string; itemId: string; initial: SalesLanding; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
   reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
-  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void }) {
+  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void; /** The last save did not go through and these words are only here. */ onUnsaved?: (lost: boolean) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
   const [landing, setLanding] = useState(initial), [reviews, setReviews] = useState(initialReviews);
   const [price, setPrice] = useState(centsToInput(initial.price?.cents)), [currency, setCurrency] = useState<LandingCurrency>(initial.price?.currency ?? "USD");
   const [sale, setSale] = useState(centsToInput(initial.sale?.cents)), [starts, setStarts] = useState(localInput(initial.sale?.startsAt)), [ends, setEnds] = useState(localInput(initial.sale?.endsAt));
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [problem, setProblem] = useState("");
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   const api = `/api/workspaces/${tenantId}/catalog/${itemId}/landing`;
@@ -69,11 +71,12 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   async function save(keepalive = false) {
     setError(""); setNotice(""); setProblem("");
     const next = payload(), at = count.current, sample = picked.current;
-    if ("problem" in next && next.problem) { setProblem(next.problem); return false; }
+    if ("problem" in next && next.problem) { setProblem(next.problem); setFailed(true); return false; }
     setBusy(true);
     const result = await request<{ version: number }>(api, { method: "PUT", body: { ...next.body, ...(sample ? { sampleFileIds: sample } : {}) }, keepalive });
     setBusy(false);
     if (!result.ok) {
+      setFailed(true);
       const reason = String(result.details?.reason ?? "");
       if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "sample") {
         picked.current = null; setError(t("lookInsideFailed"));
@@ -81,7 +84,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       } else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
       return false;
     }
-    setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved"));
+    setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved")); setFailed(false);
     if (sample) {
       kept.current = { ids: sample, source: sample.length ? pdfIds[0] ?? null : null };
       if (picked.current === sample) picked.current = null;
@@ -93,8 +96,12 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   useAutosave({ value: edits, dirty, enabled: auto && !disabled && !busy, save: () => save() });
   // Closing the drawer before the pause has passed still saves.
   const last = useRef({ dirty: false, save });
-  useEffect(() => { last.current = { dirty: auto && !disabled && edits !== savedEdits, save }; });
+  useEffect(() => { last.current = { dirty: auto && !disabled && !failed && edits !== savedEdits, save }; });
   useEffect(() => () => { if (last.current.dirty) void last.current.save(true); }, []);
+  // What could not be saved: the drawer asks before it closes over it, and the screen behind does not read "Saved".
+  const lost = failed && dirty;
+  useEffect(() => { onUnsaved?.(lost); }, [lost, onUnsaved]);
+  useEffect(() => () => onUnsaved?.(false), [onUnsaved]);
   async function toggle(review: SalesReview) {
     setError("");
     const result = await request<{ hidden: boolean }>(`${api}/reviews/${encodeURIComponent(review.userId)}`, { method: "PUT", body: { hidden: !review.hidden } });
@@ -107,7 +114,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const faq = (index: number, patch: Partial<{ question: string; answer: string }>) => set("faq", landing.faq.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
   return <div className="space-y-6" data-slot="sales-page-editor">
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {/* The step's own heading already reads "Sales page". */}
     <FormSection title={<span className="sr-only">{t("title")}</span>}>

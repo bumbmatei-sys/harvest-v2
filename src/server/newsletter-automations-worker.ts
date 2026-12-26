@@ -1,7 +1,7 @@
 import { maskEmail } from "../lib/newsletter-preference";
 import { newsletterUnsubscribeLink, newsletterFileLink } from "../lib/site-address";
 import { randomBytes } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { renderNewsletter } from "../lib/newsletter-content";
 import { automationClickUrl, clickRewriter, linkCollector } from "../lib/newsletter-click-token";
 import { newsletterKey, signNewsletterPreference } from "./newsletter-public";
@@ -18,11 +18,28 @@ const syntheticSender = "automations@newsletter.example.test";
 
 export const automationsWorkerFlag = "HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED";
 
+/** What the tick needs from a database: single statements, and one transaction for the check just before a send. */
+export type AutomationsPort = { query: Pool["query"]; transaction: <T>(run: (client: Pick<PoolClient, "query">) => Promise<T>) => Promise<T> };
+
+const poolTransaction = (pool: Pool): AutomationsPort["transaction"] => async (run) => {
+  const client = await pool.connect();
+  let destroy = false;
+  try {
+    await client.query("begin");
+    const result = await run(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback").catch(() => { destroy = true; });
+    throw error;
+  } finally { client.release(destroy); }
+};
+
 /**
  * One tick of the automations worker. Delivery goes through the synthetic provider only (the worker is off unless a development or test flag is set, and
  * never runs in production). Consent is re-checked in the database immediately before every send; a run that fails the check stops without sending.
  */
-export async function runNewsletterAutomations(pool: Pool, env: NodeJS.ProcessEnv, provider: FakeNewsletterProvider, options: { limit?: number; leaseSeconds?: number } = {}) {
+export async function runNewsletterAutomations(pool: Pool | AutomationsPort, env: NodeJS.ProcessEnv, provider: FakeNewsletterProvider, options: { limit?: number; leaseSeconds?: number } = {}) {
   if (!newsletterWorkerEnabled(env, automationsWorkerFlag) || env.HARVEST_NEWSLETTER_AUTOMATIONS !== "1") return null;
   const key = newsletterKey(env);
   if (!key) throw new Error("NEWSLETTER_CREDENTIAL_UNAVAILABLE");
@@ -36,19 +53,12 @@ export async function runNewsletterAutomations(pool: Pool, env: NodeJS.ProcessEn
     const unsubscribe = newsletterUnsubscribeLink(signNewsletterPreference(key, "list", nonce));
     // The address is released (and its audit row committed) before the transaction that authorizes the send.
     const address = await releaseWorkerEmail(pool, "newsletter_automation_address", [job.tenant, job.run, job.lease]);
-    const client = await pool.connect();
-    let payload: Authorized | null = null, destroy = false;
-    try {
-      await client.query("begin");
+    const payload = await ("transaction" in pool ? pool.transaction : poolTransaction(pool))(async (client) => {
       await client.query("select set_config('app.nl_suppression_keys',$1,true) is not null", [suppressionKeys]);
       await installWorkerOpened(client, address);
       await client.query("select set_config('app.newsletter_hint',$1,true) is not null", [maskEmail(address?.normalized ?? "")]);
-      payload = (await client.query<{ payload: Authorized | null }>("select public.newsletter_automation_authorize($1,$2,$3,$4) as payload", [job.tenant, job.run, job.lease, nonce])).rows[0].payload;
-      await client.query("commit");
-    } catch (error) {
-      await client.query("rollback").catch(() => { destroy = true; });
-      throw error;
-    } finally { client.release(destroy); }
+      return (await client.query<{ payload: Authorized | null }>("select public.newsletter_automation_authorize($1,$2,$3,$4) as payload", [job.tenant, job.run, job.lease, nonce])).rows[0].payload;
+    });
     if (!payload) { stopped++; continue; }
     let state: "accepted" | "failed" | "unknown" = "failed", reference: string | null = null;
     let rendered: ReturnType<typeof renderNewsletter> | null = null;

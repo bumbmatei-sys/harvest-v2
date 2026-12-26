@@ -18,8 +18,8 @@ import { authorPath } from "@/lib/creator-page";
 import { Stars } from "./landing-review-card";
 import { SaleCountdown } from "./sale-countdown";
 import LandingGallery from "./landing-gallery";
+import { initials } from "@/lib/initials";
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 
 /** The landing's top bar inside the public frame: the creator (ministry) avatar and name, and Sign in when signed out. */
 export function LandingNav({ host, signInHref }: { host: string; signInHref: string | null }) {

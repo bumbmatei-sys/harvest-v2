@@ -75,7 +75,7 @@ export function ContentList({ tenantId, timeZone, initial }: { tenantId: string;
       <Button type="button" variant="outline" size="responsive" onClick={() => { served.current = false; setAttempt((value) => value + 1); }}>{t("retry")}</Button></AlertDescription></Alert>}
   </>;
   const none = !data.items.length && !data.failed.length && !busy && !error;
-  const empty = status === "all" && !search ? <EmptyState illustration="emptyList" title={t("empty")} /> : <EmptyState icon={Search} size="compact" title={t("noMatch")} />;
+  const empty = status === "all" && !search ? <EmptyState illustration="emptyList" title={t("empty")} action={creates.length > 0 && <Button type="button" className="lg:hidden" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("create")}</Button>} /> : <EmptyState icon={Search} size="compact" title={t("noMatch")} />;
   const more = data.nextCursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void load(data.nextCursor)}>{busy && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
 
   return <PhoneListHead className="min-w-0 space-y-4" data-content-list="" aria-busy={busy || undefined}>

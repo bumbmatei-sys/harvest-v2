@@ -12,6 +12,7 @@ import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import { screensOpen } from "./staging-screens";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant, withUser } from "./tenancy";
 
 /** A plan's cover (0330): the upload steps of an event cover; choosing one edits the draft, so it is reviewed with the rest of the plan. */
@@ -43,6 +44,7 @@ async function ownFile(tx: Transaction, tenantId: string, id: string) {
 export async function createPlanCoverUpload(db: Database, user: string, scope: Scope, raw: unknown, storage: Storage) {
   const input = uploadInput.parse(raw);
   const file = await withPlan(db, user, scope, async (tx, tenantId) => {
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const id = randomUUID();
     const [row] = await tx.insert(files).values({ id, tenantId, uploaderId: user, key: `workspaces/${tenantId}/reading-plans/covers/${id}`,
       name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();

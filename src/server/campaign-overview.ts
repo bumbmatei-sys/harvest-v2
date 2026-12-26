@@ -85,7 +85,7 @@ export async function getCampaignOverview(db: Database, userId: string, workspac
   const linked = fundraisingEnabled() ? await campaignFundraising(db, userId, workspace, id).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const raised = linked?.fundraising?.totals ? linked.fundraising : null;
   if (raised) Object.assign(overview, {
-    funding: { currency: raised.currency, goalCents: raised.goalCents, raisedCents: raised.totals!.raisedCents },
+    funding: { currency: raised.currency, goalCents: raised.goalCents, raisedCents: linked!.projectRaisedCents! },
     unavailable: overview.unavailable.filter((key) => key !== "funding"),
   });
   return overview;

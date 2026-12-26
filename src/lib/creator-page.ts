@@ -1,6 +1,7 @@
 import type { DiscoverCard } from "../server/discover/public";
 import type { LandingPrice } from "./catalog-landing";
 import type { BioNetwork, BioView } from "./link-in-bio";
+import { initials } from "./initials";
 
 // Pure shaping for the public creator page (/creators/{tenantId}): the server answer in, plain values for the screens out. No Node imports: client components use this file.
 export const creatorTypes = ["community", "course", "product"] as const;
@@ -19,7 +20,7 @@ export type CreatorProfileView = {
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "") : []);
 const https = (value: unknown) => { const raw = text(value); if (!raw) return null; try { return new URL(raw).protocol === "https:" ? raw : null; } catch { return null; } };
-export const creatorInitials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "·";
+export const creatorInitials = (name: string) => initials(name, 2, "·");
 
 /** The page's values from the public answer: only https links, trimmed text, and a one-line address per place. */
 export function creatorView(page: { name: string | null; profile?: RawProfile; counts: Record<CreatorType, number> }): CreatorProfileView {

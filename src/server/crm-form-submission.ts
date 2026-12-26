@@ -1,3 +1,4 @@
+import { markPublicIntake } from "./plan-intake";
 import { message } from "../i18n/messages";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -138,6 +139,7 @@ export async function submitCrmForm(db: Database, form: PublishedForm, slug: str
   // A new person's email, phone and handle are stored only as envelopes sealed here; matching runs on fingerprints.
   const fields = mappedFields(definition, answers);
   return db.transaction(async tx => {
+    await markPublicIntake(tx);
     await installSealedIdentifiers(tx, { email: fields.email || undefined, phone: fields.phone || undefined, social: fields.social || undefined });
     const { rows: [row] } = await tx.execute<{ result: string }>(sql`
       select public.crm_form_submit(${slug}, ${form.versionId}, ${proof.receipt}, ${proof.expiresAt}::timestamptz,
@@ -171,7 +173,7 @@ async function submitNewsletterSignup(db: Database, form: PublishedForm, slug: s
     return (await tx.execute<{ queued: boolean }>(sql`
       select public.newsletter_form_signup_start(${slug}, ${form.versionId}::uuid, ${receipt}::uuid, ${email}, ${first}, ${last}, ${token}, ${addressKey}, ${wording}) as queued`)).rows[0];
   });
-  if (row.queued) deliverNewsletterConfirmation({ to: email, token, ministryName: form.ministryName, formTitle: form.definition.title });
+  if (row.queued) deliverNewsletterConfirmation({ to: email, token, slug, ministryName: form.ministryName, formTitle: form.definition.title });
   // The setting changed between the check above and the database's own check: ask the page to reload rather than report a sign-up that was not recorded.
   else if (wording !== signupWording(frozen, await newsletterFormCountsClicks(db, slug))) return "conflict";
   return "ok";

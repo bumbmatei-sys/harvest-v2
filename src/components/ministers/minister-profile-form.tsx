@@ -1,5 +1,8 @@
 "use client";
 
+import { heldFetch } from "@/lib/session-held";
+import { SignInAgainLine } from "@/components/sign-in-again";
+import { LeaveGuard } from "@/components/leave-guard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -47,6 +50,8 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   const [confirmed, setConfirmed] = useState(initial?.adult ?? false), [done, setDone] = useState(false);
   const set = (patch: Partial<MinisterProfileInput>) => { setError(""); setDone(false); setDraft((current) => ({ ...current, ...patch })); };
   const current = (): MinisterProfileInput => ({ ...draft, skills: [...new Set(skills.split(",").map((skill) => skill.trim()).filter(Boolean))], region: draft.region?.trim() || null, denominationOther: draft.denomination === "Other" ? draft.denominationOther?.trim() || null : null });
+  // What is stored, to know whether something typed here is not.
+  const [stored, setStored] = useState(() => JSON.stringify(current()));
   // The server and the browser name and order places differently: the long lists are drawn in the browser only.
   const sorted = <T extends string>(codes: readonly T[], label: (code: T) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
   const language = (code: string) => hydrated ? languageName(code, locale) : code;
@@ -54,8 +59,8 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
   async function send(method: "PUT" | "DELETE", body?: unknown) {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/account/minister-profile", { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (response.status === 401) { router.replace("/sign-in?personal=1"); return false; }
+      const { response, leave } = await heldFetch("/api/account/minister-profile", { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (leave) { router.replace("/sign-in?personal=1"); return false; }
       if (!response.ok) { setError(t("saveFailed")); return false; }
       return true;
     } catch { setError(t("saveFailed")); return false; }
@@ -68,11 +73,13 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     const [problem] = listingProblems(body, today);
     if (problem) { setError(t(`problems.${problem}`)); return; }
     if (!parsed.success) { setError(t("problems.invalid")); return; }
-    if (await send("PUT", parsed.data)) { setExists(true); setConfirmed(parsed.data.adult); setDone(true); router.refresh(); }
+    const typed = JSON.stringify(body);
+    if (await send("PUT", parsed.data)) { setStored(typed); setExists(true); setConfirmed(parsed.data.adult); setDone(true); router.refresh(); }
   }
   async function remove() {
     if (!await send("DELETE")) return t("saveFailed");
-    setDraft(blankMinisterProfile(name)); setSkills(""); setExists(false); setConfirmed(false); setDone(false); router.refresh();
+    const blank = blankMinisterProfile(name);
+    setDraft(blank); setSkills(""); setStored(JSON.stringify({ ...blank, skills: [], region: null, denominationOther: null })); setExists(false); setConfirmed(false); setDone(false); router.refresh();
   }
 
   const card = <MinisterCard minister={{ ...current(), displayName: draft.displayName || name, photo: draft.showPhoto ? photo : null }} />;
@@ -84,6 +91,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
     <Textarea id={`minister-${id}`} rows={4} maxLength={ministerLimits[id]} value={draft[id]} onChange={(event) => set({ [id]: event.target.value })} /></Field>;
 
   return <form onSubmit={save} noValidate className="space-y-4" data-minister-form="">
+    <LeaveGuard dirty={JSON.stringify(current()) !== stored} />
     {initial?.suspended && <Alert variant="destructive"><AlertDescription>{t("suspended")}</AlertDescription></Alert>}
     <fieldset disabled={!hydrated || busy} className="space-y-4">
       {section(t("visibility"), <>
@@ -148,7 +156,7 @@ export function MinisterProfileForm({ initial, name, photo, today }: { initial: 
         title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")} onConfirm={remove} />}
       {/* Preview and Save stay in reach; what happened on saving is said here, over no field. */}
       <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" data-minister-actions="">
-        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
         <p role="status" className="text-center text-sm text-muted-foreground empty:hidden">{done ? t("saved") : ""}</p>
         {!confirmed && <label htmlFor="minister-adult" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="minister-adult" checked={draft.adult} onCheckedChange={(adult) => set({ adult: adult === true })} />{t("adult")}</label>}
         <div className="grid grid-cols-2 gap-3">

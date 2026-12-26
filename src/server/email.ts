@@ -2,7 +2,7 @@ import { message } from "../i18n/messages";
 import type { Locale } from "../i18n/locale";
 import { Resend } from "resend";
 import { requiredEnv } from "../lib/env";
-import { supportEmail } from "../lib/support";
+import { emailChangedMail, newEmailMail, signInMail, type SystemMail } from "./system-email";
 import {
   maskAddress, parseSender, readEmailProvider, replyAddress, syntheticTestAddress,
   type EmailProvider, type MailConfig, type SendEmailBinding, type StagingRealSignInMail,
@@ -20,6 +20,8 @@ export interface TransactionalMail {
   to: string;
   subject: string;
   text: string;
+  /** The drawn version, when it could be made. The text always goes too. */
+  html?: string;
   /** Provider-side de-duplication. Resend honours it; Cloudflare has none, see the runbook. */
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -44,7 +46,7 @@ export function resendSender(config: { apiKey: string; from: string; replyTo?: s
       let error: unknown;
       try {
         ({ error } = await client(config.apiKey).emails.send(
-          { from: config.from, replyTo: config.replyTo ?? email, to: mail.to, subject: mail.subject, text: mail.text },
+          { from: config.from, replyTo: config.replyTo ?? email, to: mail.to, subject: mail.subject, text: mail.text, ...(mail.html && { html: mail.html }) },
           { ...(mail.idempotencyKey && { idempotencyKey: mail.idempotencyKey }), ...(mail.signal && { signal: mail.signal }) }));
       } catch { failed("resend", "request_failed"); }
       if (error) failed("resend", "rejected");
@@ -62,7 +64,7 @@ export function cloudflareSender(config: { binding: SendEmailBinding; from: stri
       // The binding takes no abort signal: stop before sending, never after.
       if (mail.signal?.aborted) failed("cloudflare", "aborted");
       try {
-        await config.binding.send({ from, replyTo: config.replyTo ?? sender.email, to: mail.to, subject: mail.subject, text: mail.text });
+        await config.binding.send({ from, replyTo: config.replyTo ?? sender.email, to: mail.to, subject: mail.subject, text: mail.text, ...(mail.html && { html: mail.html }) });
       } catch { failed("cloudflare", "rejected"); }
     },
   };
@@ -94,28 +96,27 @@ export function signInRoute(to: string, staging?: StagingRealSignInMail | null):
 }
 
 export async function sendSignInCode(email: string, otp: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
-  await sendCodeMail(email, message("Email.signInSubject", undefined, locale), message("Email.signInBody", { otp }, locale), config, staging);
+  await sendCodeMail(email, signInMail(otp, locale), config, staging);
 }
 
 /** The code that confirms a new sign-in address (Settings → Account). Same routing and failure behaviour as a sign-in code. */
 export async function sendEmailChangeCode(email: string, code: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
-  await sendCodeMail(email, message("Email.changeEmailSubject", undefined, locale), message("Email.changeEmailBody", { code }, locale), config, staging);
+  await sendCodeMail(email, newEmailMail(code, locale), config, staging);
 }
 
 /** Tells the address an account had that its sign-in email changed. The new address is not named. Same routing as a sign-in code. */
 export async function sendEmailChangedNotice(email: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
-  const support = supportEmail();
-  await sendCodeMail(email, message("Email.changedSubject", undefined, locale), support ? message("Email.changedBody", { support }, locale) : message("Email.changedBodyNoAddress", undefined, locale), config, staging);
+  await sendCodeMail(email, emailChangedMail(locale), config, staging);
 }
 
-async function sendCodeMail(email: string, subject: string, text: string, config?: MailConfig, staging?: StagingRealSignInMail | null) {
+async function sendCodeMail(email: string, mail: SystemMail, config?: MailConfig, staging?: StagingRealSignInMail | null) {
   const route = signInRoute(email, staging);
   try {
     if (route === "refused") {
       console.warn("staging_sign_in_email_refused");
       throw new Error("EMAIL_RECIPIENT_REFUSED");
     }
-    await emailSender(route === "real" ? staging!.mail : config ?? mailConfigFromEnvironment()).send({ to: email, subject, text });
+    await emailSender(route === "real" ? staging!.mail : config ?? mailConfigFromEnvironment()).send({ to: email, ...mail });
     if (route === "real") console.log("staging_real_sign_in_email_sent", { to: maskAddress(email) });
   } catch {
     throw new Error(message("Errors.emailDeliveryFailedPleaseTryAgainLater"));

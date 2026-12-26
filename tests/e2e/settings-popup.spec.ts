@@ -87,7 +87,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await openSection(page, "Projects");
     await expect(page).toHaveURL(`${base}/campaigns`);
     await openSection(page, "My tasks");
-    await expect(page).toHaveURL(`${base}/crm/tasks`);
+    await expect(page).toHaveURL(`${base}/crm/tasks?assignee=me`);
   } else {
     for (const group of ["Office", "People", "Connect", "Ministry"]) await expect(nav.getByRole("button", { name: group, exact: true })).toBeVisible();
     await expect(nav.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);
@@ -190,7 +190,9 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     // Unified menu: the Planner is Publish's Calendar; the other Public pages are the tab rows of Content, Pages, Products, People and Connections.
     await expect(nav.getByRole("link", { name: "Calendar", exact: true }).last()).toHaveAttribute("aria-current", "page");
     await openSection(page, "Content");
-    for (const tab of ["Newsletter", "Blog", "Ads", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
+    for (const tab of ["Newsletter", "Blog", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
+    // Ads are hidden until after launch.
+    await expect(page.getByRole("link", { name: "Ads", exact: true })).toHaveCount(0);
     // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
     await openSection(page, "Products");
     for (const tab of ["Courses", "Products"]) await expect(await tabItem(page, tab)).toBeVisible();

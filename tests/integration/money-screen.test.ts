@@ -6,6 +6,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createFundraising, recordGift, recordGeneralGift, correctGeneralGift } from "../../src/server/fundraising";
 import { createBudgetLine, createExpense, deleteExpense, getCampaignBudget } from "../../src/server/campaign-budget";
 import { getMoneyTransactions, saveBudgetPlan } from "../../src/server/campaign-money";
+import { createDraft } from "../../src/server/campaign-wizard";
 import { testDatabase } from "../database";
 
 // Finance and Project budget screen (founder mockup docs/design/money/money-reference.html): the project's transactions and the all-or-nothing plan save.
@@ -26,6 +27,15 @@ beforeAll(async () => {
   archived = (await createCampaign(f.db, "m-owner", tenant, { name: "Old", type: "local_outreach" }, randomUUID())).id;
 });
 afterAll(async () => { await f?.close(); });
+
+describe("a new project's currency", () => {
+  it("is the one the ministry's giving is mostly in, and dollars before anything was given", async () => {
+    const made = async (key: string) => (await createDraft(f.db, "m-other", other, { type: "conference" }, key)).draft.budget.currency;
+    expect(await made("currency-none")).toBe("USD");
+    await recordGeneralGift(f.db, "m-other", other, { amountCents: "500", currency: "EUR", giftDate: "2027-03-02", supporterName: "Synthetic friend", methodLabel: "Cash", confirmed: true }, randomUUID());
+    expect(await made("currency-euro")).toBe("EUR");
+  });
+});
 
 describe("transactions", () => {
   it("lists gifts, a correction and expenses (voided flagged) that add up to the budget read exactly", async () => {

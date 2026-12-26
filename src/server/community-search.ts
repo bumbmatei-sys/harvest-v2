@@ -27,7 +27,7 @@ export async function limitCommunitySearch(db: Database, user: string) {
 export async function searchCommunity(db: Database, userId: string, slug: string, raw: string) {
   const q = raw.trim().slice(0, 80), needle = q.toLowerCase(), has = (value: string | null | undefined) => (value ?? "").toLowerCase().includes(needle);
   if (q.length < 2) return { products: [], channels: [], posts: [], events: [], members: [] };
-  const directory = await memberDirectory(db, userId, slug);
+  const directory = await memberDirectory(db, userId, slug, { query: q });
   const [courses, downloads, posts, state, events] = await Promise.all([
     communityShelf(db, userId, slug, "course"), communityShelf(db, userId, slug, "download"),
     listPosts(db, userId, slug, { q }).then((r) => r.posts, () => []),

@@ -39,7 +39,7 @@ export function RotaView({ context, days, filtered, onClearSearch, onCreate, onE
     const start = clock(slot.startsAt), end = clock(slot.endsAt), shared = half(start);
     return t("timeRange", { start: shared && shared === half(end) ? start.slice(0, -shared.length) : start, end });
   };
-  const dayLabel = (day: string) => format.dateTime(printableDay(dayDate(day)), { weekday: "long", day: "numeric", month: "long" });
+  const dayLabel = (day: string) => format.dateTime(printableDay(dayDate(day)), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
 
   const run = (command: ShiftCommand, slot: RosterSlot) => {
     const mine = myShift(roster, slot.id, me);

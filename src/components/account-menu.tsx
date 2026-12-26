@@ -17,6 +17,7 @@ import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
 import { ministryHref, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
+import { firstCharacter } from "@/lib/initials";
 
 const row = "min-h-11 w-full gap-3 rounded-[11px] px-3 py-2.5 text-sm focus:bg-accent data-[highlighted]:bg-accent";
 const block = "p-1.5 [&+&]:border-t";
@@ -28,7 +29,7 @@ const iconSize = "size-5 shrink-0";
 /** Up to two initials from a display name (or the first letter of an email). */
 function initials(name: string) {
   const words = (/\s/u.test(name.trim()) ? name : name.split("@")[0]).split(/\s+/u).filter(Boolean);
-  return words.length > 1 ? `${[...words[0]][0]}${[...words[words.length - 1]][0]}` : [...(words[0] ?? name)][0] ?? "";
+  return words.length > 1 ? `${firstCharacter(words[0])}${firstCharacter(words[words.length - 1])}` : firstCharacter(words[0] ?? name);
 }
 
 /** The plan row: plan name, contacts used of the limit and a thin track; opens Plan and usage. Owners only (the plan read is owner only). */

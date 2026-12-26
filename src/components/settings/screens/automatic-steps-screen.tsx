@@ -2,7 +2,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { CircleStop, FileText, ListChecks, type LucideIcon } from "lucide-react";
+import { CircleStop, FileText, HandHeart, ListChecks, type LucideIcon } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
@@ -12,7 +12,7 @@ import type { AutomaticState, AutomaticStep } from "@/lib/automatic-steps";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { browserTimeZone } from "@/lib/time-zone";
 
-const tiles: Record<AutomaticStep, { icon: LucideIcon; tone: PhoneTone }> = { followup_task: { icon: ListChecks, tone: "blue" }, project_report: { icon: FileText, tone: "violet" } };
+const tiles: Record<AutomaticStep, { icon: LucideIcon; tone: PhoneTone }> = { followup_task: { icon: ListChecks, tone: "blue" }, thanks_task: { icon: HandHeart, tone: "green" }, project_report: { icon: FileText, tone: "violet" } };
 const tile = (app: { icon: LucideIcon; tone: PhoneTone }) => <AppTile app={app} className="size-[33px]" />;
 
 export function AutomaticStepsScreen({ tenantId }: { tenantId: string }) {

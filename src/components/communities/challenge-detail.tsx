@@ -77,7 +77,7 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
           </div>}
           {note && <p className="text-muted-foreground flex items-center gap-2 text-sm"><Trophy aria-hidden="true" className="size-4 shrink-0" />{note}</p>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {!challenge.joinedAt && phase !== "ended" && <Button className="min-h-11 w-full sm:w-auto sm:self-start" disabled={busy} onClick={join}>{t(busy ? "joining" : "join")}</Button>}
+          {!challenge.joinedAt && phase !== "ended" && <Button data-round="" className="min-h-11 w-full rounded-full sm:w-auto sm:self-start" disabled={busy} onClick={join}>{t(busy ? "joining" : "join")}</Button>}
         </CardFooter>
       </Card>
     </div>

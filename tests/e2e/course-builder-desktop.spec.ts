@@ -40,6 +40,9 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await page.goto(`/workspaces/${tenant}/products/new/course`, { timeout: 120_000 });
   const builder = page.locator("[data-course-builder]");
   await expect(builder).toBeVisible();
+  // Untouched, it is a draft: nothing is "saved" yet, and nobody can take it.
+  await expect(builder.locator("header")).not.toContainText("Saved");
+  await expect(builder.locator('[data-builder-section="access"]')).toContainText("Draft");
   await look(page, "new");
   await builder.locator("#builder-title").fill("Foundations of faith");
   await builder.locator("#builder-summary").fill("Three short lessons for anyone new to church.");
@@ -132,4 +135,40 @@ test("a course is built on a computer: new, lessons, preview, undo and publish",
   await builder.locator('[data-builder-section="access"]').click();
   await expect(panel.locator("[data-access-summary]")).toContainText("Public");
   expect(await visibility()).toBe("listed");
+});
+
+test("a video lesson stays one after a reload, and someone who only reads gets the same page locked", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const created = await (await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", slug: `locked-${Date.now().toString(36)}`, title: "Locked course", visibility: "unlisted",
+    sections: [{ title: "", lessons: [{ title: "Watch this", published: true, videoLesson: true, body: { type: "doc", content: [{ type: "paragraph" }] } }] }] } })).json() as { id: string };
+  const url = `/workspaces/${tenant}/products/${created.id}`;
+  await page.goto(url, { timeout: 120_000 });
+  const builder = page.locator("[data-course-builder]");
+  await expect(builder.locator("[data-builder-open]").first()).toContainText("Video", { timeout: 90_000 });
+
+  const stored = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${created.id}`)).json() as { version: number };
+  expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${created.id}/state`, { headers: { origin }, data: { version: stored.version, state: "published" } })).status()).toBe(200);
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" }), viewer = await context.newPage();
+    const email = await signIn(viewer);
+    expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "viewer" } })).status()).toBe(200);
+    await viewer.goto(url, { timeout: 120_000 });
+    const locked = viewer.locator("[data-builder-screen]");
+    await expect(locked).toBeVisible({ timeout: 90_000 });
+    await expect(viewer.getByText("You can read this item. Owners and admins edit it.")).toBeVisible();
+    // Lessons are not sent to someone who only reads: none are listed, nothing to add or publish, and no sales page.
+    for (const gone of ["[data-builder-publish]", "[data-builder-add]", '[data-builder-section="sales"]', '[data-builder-section="structure"]']) await expect(locked.locator(gone)).toHaveCount(0);
+    await expect(locked.getByRole("button", { name: "Undo" })).toHaveCount(0);
+    await expect(locked).not.toContainText("Saved");
+    await expect(locked.getByRole("button", { name: "Add cover" })).toHaveCount(0);
+    if (width > 1024) { await expect(locked.locator("#builder-title")).toBeDisabled(); await expect(locked.locator("#builder-summary")).toBeDisabled(); }
+    else { await locked.locator("[data-builder-profile]").click(); await expect(viewer.locator("#product-title")).toBeDisabled(); await viewer.keyboard.press("Escape"); }
+    await settleForAxe(viewer);
+    expect((await new AxeBuilder({ page: viewer }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `viewer ${width}`).toEqual([]);
+    await viewer.screenshot({ path: `${process.env.HARVEST_E2E_SHOTS ?? "docs/screenshots/course-builder-desktop"}/viewer-${width}.png` });
+    await context.close();
+  }
 });

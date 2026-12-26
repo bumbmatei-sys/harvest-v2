@@ -62,8 +62,8 @@ export function peopleCountExpr(tenantId: string) {
 function textCondition(expr: SQL, filter: Filter): SQL {
   const value = String(filter.value ?? "");
   switch (filter.op) {
-    case "contains": return sql`${expr} ilike ${likePattern(value)}`;
-    case "not_contains": return sql`(${expr} is null or ${expr} not ilike ${likePattern(value)})`;
+    case "contains": return sql`public.search_fold(${expr}) like public.search_fold(${likePattern(value)})`;
+    case "not_contains": return sql`(${expr} is null or public.search_fold(${expr}) not like public.search_fold(${likePattern(value)}))`;
     case "is": return sql`lower(${expr}) = lower(${value})`;
     case "is_not": return sql`(${expr} is null or lower(${expr}) <> lower(${value}))`;
     case "is_empty": return sql`(${expr} is null or ${expr} = '')`;

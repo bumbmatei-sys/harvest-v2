@@ -80,7 +80,7 @@ export function FundraisingRecords({ row, endpoint, gifts, pledges, canRecord, c
   const [correcting, setCorrecting] = React.useState<GiftRow | null>(null);
   const [cancelling, setCancelling] = React.useState<PledgeRow | null>(null);
   const money = (cents: string) => formatCents(cents, row.currency, locale);
-  const formatDate = (iso: string) => format.dateTime(printableDay(new Date(`${iso}T00:00:00`)), { dateStyle: "medium" });
+  const formatDate = (iso: string) => format.dateTime(printableDay(new Date(`${iso}T00:00:00`)), { timeZone: "UTC", dateStyle: "medium" });
 
   async function pledgeAction(pledge: PledgeRow, action: "accept" | "cancel") {
     onError("");

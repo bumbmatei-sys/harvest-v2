@@ -16,7 +16,7 @@ export type Answer = "going" | "not_going" | "waitlisted";
  * RSVP on a public event. A signed-out visitor is sent to sign in and back to the event; a signed-in one answers through the ministry's existing RSVP rules
  * (members only). Nothing is sent to anyone.
  */
-export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false, dock = false, waitlist = false, full = false, online = false, onAnswer, changing = false, calendar }: { /** Told the person's answer; the page then heads its card with it and only shows the answer buttons while it is being changed. */ onAnswer?: (answer: Answer | null, /** The person just gave it, which ends a change; a re-read does not. */ chosen?: boolean) => void; changing?: boolean; calendar?: React.ReactNode; /** A full event keeps a waiting list. */ waitlist?: boolean; full?: boolean; online?: boolean; handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean; /** On a phone the answer buttons stay at the bottom of the screen, above the home bar. */ dock?: boolean }) {
+export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false, dock = false, waitlist = false, full = false, online = false, onAnswer, changing = false, calendar, suggested }: { /** An answer made ready by the link that opened the page; it is given only by pressing it. */ suggested?: "going" | "not_going"; /** Told the person's answer; the page then heads its card with it and only shows the answer buttons while it is being changed. */ onAnswer?: (answer: Answer | null, /** The person just gave it, which ends a change; a re-read does not. */ chosen?: boolean) => void; changing?: boolean; calendar?: React.ReactNode; /** A full event keeps a waiting list. */ waitlist?: boolean; full?: boolean; online?: boolean; handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean; /** On a phone the answer buttons stay at the bottom of the screen, above the home bar. */ dock?: boolean }) {
   const t = useTranslations("PublicMinistry");
   const [isFull, setFull] = useState(full);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [shownByButton, setShownByButton] = useState(false), [answered, setAnswered] = useState<Answer | null>(null);
@@ -89,13 +89,13 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     {waitlist && isFull && answered !== "going" && <Button type="button" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy} onClick={() => void answer("waitlisted")}>{t("waitJoin")}</Button>}
     {repeats && <Label className="flex min-h-14 items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 shadow-soft">{t("allDates")}<Switch className={tapArea.switch} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value); setConfirming(null); setMessage(""); setShownByButton(false); }} /></Label>}
     <div className={cn("grid grid-cols-2 gap-2", docked)} data-rsvp-buttons="">
-      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
+      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={(suggested ?? answered) === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
     </div>
     {all && known === "failed" && <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="alert" className="text-sm text-muted-foreground">{t("answersFailed")}</p>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => { setKnown("loading"); void read(); }}>{t("tryAgain")}</Button>
     </div>}
-    <p role="status" className={shownByButton ? "sr-only" : "min-h-5 text-sm text-muted-foreground"}>{message}</p>
+    <p role="status" className={shownByButton ? "sr-only" : "min-h-5 text-sm text-muted-foreground"}>{message || (suggested && answered !== suggested && known === "ready" ? t("rsvpConfirm", { answer: t(suggested === "going" ? "rsvpGoing" : "rsvpNotGoing") }) : "")}</p>
   </div>;
 }

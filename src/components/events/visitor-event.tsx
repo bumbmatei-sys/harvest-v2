@@ -1,5 +1,6 @@
 /** One event as a visitor sees it (founder's drawing, docs/design/reference/events): the public page and the editor's preview. Harvest composition of shared tiles; presentational. */
 "use client";
+import { MinistryHost } from "@/components/public-ministry/ministry-host";
 import { useEffect, useRef, type ReactNode } from "react";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
@@ -10,6 +11,7 @@ import { AppTile } from "@/components/phone-nav/app-dock";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
 
+const addClass = "-me-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 export const eventCard = "overflow-hidden rounded-[18px] border border-border bg-card shadow-soft";
 
 /** A small month and day tile. */
@@ -41,23 +43,19 @@ function Line({ icon, tone, title, detail, end, href, label, faded }: { faded?: 
 
 export type VisitorDate = { key: string; startsAt: string; cancelled: boolean; current: boolean; href?: string };
 
-export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, repeats, dates, description, children, heading: Heading = "h2", wide = false, framed = false, eyebrow, notice, answer }: {
+export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, calendarHref, repeats, dates, description, children, heading: Heading = "h2", wide = false, framed = false, eyebrow, notice, answer }: {
   /** A state above the title ("Cancelled"), in place of the price chip, and the words that go before the date. */ eyebrow?: ReactNode; notice?: ReactNode;
   /** The page of someone who has answered, or of a cancelled event: their answer heads the card, date and place in their colors, the calendar button below. */
   answer?: { row?: ReactNode; online: boolean; onlineHint?: string; /** Said under the place ("120 seats, all taken"). */ seats?: string; /** Date and place of something that will not happen, greyed. */ faded?: boolean };
   cover: ReactNode; title: string; ministry: { name: string; logoUrl: string | null }; startsAt: string | null; endsAt: string | null; timeZone: string;
-  place: string | null; directionsHref?: string; onAddToCalendar?: () => void; repeats?: string; dates?: VisitorDate[]; description: string; children?: ReactNode; heading?: "h1" | "h2";
+  place: string | null; directionsHref?: string; onAddToCalendar?: () => void; /** The calendar file at its own address, in place of `onAddToCalendar`. */ calendarHref?: string; repeats?: string; dates?: VisitorDate[]; description: string; children?: ReactNode; heading?: "h1" | "h2";
   /** The public page on a computer: cover and words on the left, date, dates and answer in a card on the right. The editor's preview stays one column. */ wide?: boolean;
   /** The editor's computer preview: inside the shared preview card. */ framed?: boolean;
 }) {
   const t = useTranslations("PublicEvent");
   const when = useEventWhen(startsAt, endsAt, timeZone);
   const cover_ = <div className={cn("relative -mb-9", wide && "lg:col-start-1 lg:mb-0 lg:overflow-hidden lg:rounded-[18px]")}>{cover}<span className={cn("absolute end-3 bottom-9 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold", wide && "lg:bottom-3")}>{t("free")}</span></div>;
-  const host = <div className="flex min-w-0 items-center gap-2">
-    {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's published logo */}
-    {ministry.logoUrl ? <img src={ministry.logoUrl} alt="" className="size-7 rounded-full object-cover" /> : <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{ministry.name.slice(0, 1)}</span>}
-    <span className="truncate text-sm font-semibold">{ministry.name}</span>
-  </div>;
+  const host = <MinistryHost name={ministry.name} logoUrl={ministry.logoUrl} />;
   const who = <div className={cn("relative grid min-w-0 gap-3 rounded-t-[25px] bg-background px-4 pt-5", wide && "lg:col-start-1 lg:rounded-none lg:px-0 lg:pt-0")}>
     <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
     {host}
@@ -68,7 +66,8 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   const facts = <div className={eventCard}>
     {answer?.row}
     <Line faded={answer?.faded} icon={answer ? CalendarDays : Clock} tone={answer ? "blue" : "rose"} title={when.title} detail={when.detail}
-      end={!answer && onAddToCalendar && <button type="button" onClick={onAddToCalendar} className="-me-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-4" />{t("addToCalendar")}</button>} />
+      end={!answer && (calendarHref ? <a href={calendarHref} download className={addClass}><Plus aria-hidden="true" className="size-4" />{t("addToCalendar")}</a>
+        : onAddToCalendar && <button type="button" onClick={onAddToCalendar} className={addClass}><Plus aria-hidden="true" className="size-4" />{t("addToCalendar")}</button>)} />
     {place && <Line faded={answer?.faded} icon={answer?.online ? Video : MapPin} tone={!answer ? "orange" : answer.online ? "violet" : "green"} title={lines?.name ?? place}
       detail={answer?.online ? answer.onlineHint : [lines?.address, answer?.seats].filter(Boolean).join("\n") || (directionsHref ? t("directions") : undefined)} href={directionsHref}
       label={lines?.address && place ? t("directionsTo", { place }) : undefined} end={directionsHref && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />} />}

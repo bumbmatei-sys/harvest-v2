@@ -304,3 +304,24 @@ test("a mailing address someone else saved meanwhile is not replaced without say
   await save.click();
   await expect.poll(stored).toBe("2 My Street, Springfield");
 });
+
+test("a typed mailing address that is not saved is not left behind without a question", async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
+  await page.waitForLoadState("networkidle");
+  const box = page.locator("#sender-mailing").getByRole("textbox");
+  await box.fill("2 My Street, Springfield");
+  const away = page.locator(`[data-sidebar="sidebar"] a[href^="/workspaces/${tenant}"]:not([href*="/newsletter/sender"])`).filter({ visible: true }).first();
+  const question = page.getByRole("alertdialog", { name: "Leave this page?" });
+  await away.click();
+  await question.getByRole("button", { name: "Stay" }).click();
+  await expect(box).toHaveValue("2 My Street, Springfield");
+  await page.locator("#sender-mailing").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  // Saved: leaving asks nothing.
+  await away.click();
+  await expect(page).not.toHaveURL(/\/newsletter\/sender$/);
+});

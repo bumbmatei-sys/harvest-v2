@@ -466,3 +466,17 @@ test("Notes: a new note begun after a new note never overwrites it", async ({ pa
   await title.fill("Phone two");
   await expect.poll(titles).toEqual(["First", "Fourth", "Phone one", "Phone two", "Second", "Third"]);
 });
+
+test("Notes: a refused save says why and keeps the text", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto("/account/notes");
+  await newNote(page);
+  const editor = page.locator("[data-note-editor]"), body = editor.getByRole("textbox", { name: "Note text" });
+  const why = "There is no room for more. Delete some older ones, then try again. What you typed is still here.";
+  await page.route("**/api/account/notes", (route) => route.request().method() === "POST" ? route.fulfill({ status: 429, json: { error: why } }) : route.continue());
+  await body.pressSequentially("Kept words");
+  await expect(editor.locator("[data-note-why]")).toHaveText(why);
+  await expect(body).toContainText("Kept words");
+});

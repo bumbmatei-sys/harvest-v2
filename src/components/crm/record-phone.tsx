@@ -38,7 +38,8 @@ export function RecordHistoryTabs({ tabs }: { tabs: (RecordTab & { content: Reac
   const value = context && tabs.some((tab) => tab.id === context.tab) ? context.tab : own;
   return <Tabs value={value} onValueChange={(next) => { setOwn(next); if (context && context.tab !== "overview") context.setTab(next); }} className="gap-3">
     <TabsList className="phone-page:hidden">{tabs.map((tab) => <TabsTrigger key={tab.id} value={tab.id}>{tab.label}</TabsTrigger>)}</TabsList>
-    {tabs.map((tab) => <TabsContent key={tab.id} value={tab.id}>{tab.content}</TabsContent>)}
+    {/* The first panel holds the note being written: it stays mounted, so a look at another tab loses nothing. */}
+    {tabs.map((tab, at) => <TabsContent key={tab.id} value={tab.id} forceMount={at === 0 ? true : undefined} className="data-[state=inactive]:hidden">{tab.content}</TabsContent>)}
   </Tabs>;
 }
 

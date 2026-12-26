@@ -10,6 +10,7 @@ import { HostedSignup } from "@/components/newsletter/hosted-signup";
 import { SwipeTabs } from "@/components/swipe-tabs";
 import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
 import { ColumnFlow } from "@/components/link-in-bio/column-flow";
+import { BioBooking } from "@/components/link-in-bio/blocks/bio-booking";
 import { PageCover, PageHeader } from "@/components/link-in-bio/page-header";
 import { BioMessageForm } from "@/components/link-in-bio/bio-message-form";
 import { WaysToGive } from "@/components/giving/ways-to-give";
@@ -56,7 +57,7 @@ function runs(blocks: BioViewBlock[], feature?: string) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** A way to give is switched on, so the give page has something to show. */ givePage?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const report = useTranslations("WaysToGive.report");
@@ -93,7 +94,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "event": return <FeatureCard seed={item.id} level={2} title={<>{item.title}<span className="sr-only"> {t("openLink")}</span></>} note={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>}
         link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} endpoint={app ? `/@${encodeURIComponent(handle)}/signup/${encodeURIComponent(item.slug)}` : undefined} />;
-      case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
+      case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} paused={item.paused} />;
       case "community": return <BioCommunity name={item.name} tagline={item.tagline} slug={item.slug} picture={item.picture} join={item.join} preview={preview} onOpen={open(item.id)} />;
       case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} seeAll={item.seeAll} handle={handle} preview={preview} onOpen={open(item.id)} />;
@@ -118,6 +119,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "locations": return <BioPlaces title={item.title} times={!timesShown} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "contacts": return <BioReach block={item} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "articles": return <BioArticles title={item.title} blog={item.blog} posts={item.posts} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
+      case "booking": return <BioBooking handle={handle} ministry={view.ministryName} title={item.title} look={item.look} hosts={item.hosts} preview={preview} />;
       case "events": return <BioEvents title={item.title} handle={handle} events={item.events} seeAll={item.seeAll} preview={preview} onOpen={open(item.id)} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
@@ -151,9 +153,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const beside = wide ? (view.tabs[0]?.blocks ?? []).filter((item) => besideTypes.has(item.type)) : [];
   const moved = new Set(beside.map((item) => item.id));
 
-  // Give leads to the ministry's own giving page: shown when the page carries a giving block (only then are giving details public, bio_public_giving) or a
-  // give page is published. Nothing here makes anything public; the server adds what needs a visitor (Follow).
-  const gives = givePage || view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
+  // Give leads to the ministry's own giving page, shown only while a way to give is switched on, block or no block. The server adds what needs a visitor (Follow).
+  const gives = givePage;
   const buttons = (gives || follow) && <>
     {gives && <Button asChild data-accent-action="" className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}>{t("give")}</a></Button>}
     {follow}
@@ -164,7 +165,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
     <div className="mx-auto w-full max-w-5xl">
       {/* One column on a phone, a round sheet over the cover; on a wide screen the ministry stands beside what it shares. */}
-      <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover && "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent")}>
+      <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover ? "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent"
+        // Without a cover the card keeps the same space above it as at its sides.
+        : "@3xl:pt-8")}>
         <div className={cn("@3xl:rounded-3xl @3xl:bg-card @3xl:p-6 @3xl:shadow-soft", view.showCover && "@3xl:relative @3xl:z-10 @3xl:-mt-20")}>
           <PageHeader view={view} photo={photo} preview={preview} Title={Title}>{buttons || undefined}</PageHeader>
           {beside.length > 0 && <div className="mt-5 divide-y border-t [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card]>ul]:px-0 [&_h2]:sr-only [&_section]:space-y-0 [&_section]:rounded-none [&_section]:p-0 [&_section]:shadow-none" data-bio-beside="">

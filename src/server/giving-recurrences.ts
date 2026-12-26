@@ -1,4 +1,7 @@
+import { zonedIsoDate } from "../lib/time-zone";
+import { ministryTimeZone } from "./ministry-time-zone";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { once } from "./once";
 import { z } from "zod";
 import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
@@ -22,16 +25,15 @@ const recurrenceInput = z.object({
 }).strict().refine((value) => Boolean(value.contactId) !== Boolean(value.supporterName))
   .refine((value) => !value.endsOn || value.endsOn >= value.startsOn, { path: ["endsOn"] });
 
-export function createGivingRecurrence(db: Database, user: string, workspace: string, data: unknown) {
+export function createGivingRecurrence(db: Database, user: string, workspace: string, data: unknown, key?: unknown) {
   const input = recurrenceInput.parse(data);
   return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
     if (input.contactId) {
       requireGivingContactAccess(access);
       await loadLiveContact(tx, tenantId, input.contactId, "share");
     }
-    const [row] = await tx.insert(givingRecurrences).values({ ...input, tenantId, amountCents: BigInt(input.amountCents) })
-      .returning({ id: givingRecurrences.id });
-    return row;
+    return once(tx, { tenantId, userId: user, kind: "giving.recurrence", key, input }, async () => (await tx.insert(givingRecurrences)
+      .values({ ...input, tenantId, amountCents: BigInt(input.amountCents) }).returning({ id: givingRecurrences.id }))[0]!);
   });
 }
 
@@ -120,7 +122,8 @@ export async function givingSchedule(tx: Transaction, tenant: string, through: s
 export function listGivingRecurrences(db: Database, user: string, workspace: string, now = new Date()) {
   return withTenant(db, user, uuidInput.parse(workspace), "giving:read_donors", async (tx, tenant, _role, access) => {
     requireGivingContactAccess(access);
-    const { schedules, occurrences } = await givingSchedule(tx, tenant, iso(now));
+    // Due by the ministry's day, not UTC's.
+    const { schedules, occurrences } = await givingSchedule(tx, tenant, zonedIsoDate(now, await ministryTimeZone(tx, tenant)));
     return { schedules: schedules.map(({ tenantId, amountCents, ...row }) => {
       void tenantId;
       return { ...row, amountCents: amountCents.toString() };
@@ -135,7 +138,7 @@ function ownReminders(tenant: string, user: string) {
 
 /** Generate before reading the bell. Settled occurrences are hidden, while the key preserves the one-notice guarantee after a correction. */
 export async function visibleGivingReminders(tx: Transaction, tenant: string, user: string, now: Date) {
-  const { occurrences } = await givingSchedule(tx, tenant, iso(now));
+  const { occurrences } = await givingSchedule(tx, tenant, zonedIsoDate(now, await ministryTimeZone(tx, tenant)));
   const expected = new Map(occurrences.filter((due) => due.status === "expected").map((due) => [reminderKey(due), due]));
   if (!expected.size) return [];
   const previous = await tx.select().from(givingReminders).where(ownReminders(tenant, user));

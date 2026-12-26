@@ -8,11 +8,13 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import { earlyTapBootstrap } from "@/lib/early-tap";
 import { historyGuardBootstrap } from "@/lib/history-guard";
+import { imeEnterBootstrap } from "@/lib/ime-enter";
 import { titleFallbackBootstrap } from "@/lib/title-fallback";
 import { themeBootstrap } from "@/lib/theme";
 import { headers } from "next/headers";
 import { ReaderZoneProvider } from "@/components/reader-zone";
 import { hasSignInCookie, narrowScreen, readerZone } from "@/server/reader-zone";
+import { chosenZone } from "@/server/page-zone";
 import { NarrowProvider } from "@/components/phone-nav/narrow";
 import { requestSession } from "@/server/request-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -26,6 +28,8 @@ import { WebVitalsLoader } from "@/components/web-vitals-loader";
 import { appVersion, webVitalsEnabled } from "@/server/web-vitals";
 import { Toaster } from "@/components/ui/sonner";
 import { SignOutConfirmHost } from "@/components/sign-out-confirm";
+import { SignInAgainHost } from "@/components/sign-in-again";
+import { DevicePerson } from "@/components/device-person";
 import { ThemeRestore } from "@/components/theme-restore";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase, publicAppBase } from "@/lib/site-address";
@@ -61,5 +65,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   }
   // On the website address the app registers no service worker and reports no speed data: it would take over the website (proxy.ts).
   const onWebsite = requestHeaders.get("x-harvest-website") === "1";
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  // Whose page this is: what is written on it is only ever saved in that name.
+  const signedIn = !onWebsite && await hasSignInCookie() ? (await requestSession().catch(() => null))?.user ?? null : null;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: imeEnterBootstrap }} /><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><DevicePerson id={signedIn?.id ?? null} /><MotionProvider><ReaderZoneProvider initial={await readerZone()} chosen={await chosenZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /><SignInAgainHost person={signedIn ? { id: signedIn.id, email: signedIn.email } : null} /></NextIntlClientProvider></body></html>;
 }

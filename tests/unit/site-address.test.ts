@@ -160,18 +160,18 @@ describe("the committed staging site address", () => {
   const env = { BETTER_AUTH_URL: deploy.CF07_STAGING_ORIGIN, HARVEST_PRODUCTION_ORIGIN: deploy.CF07_PRODUCTION_ORIGIN,
     ...deploySiteAddressVars(deploy, "CF07_STAGING", deploy.CF07_STAGING_ORIGIN) };
   const addresses = readWorkerSiteAddresses(env, "staging");
-  const [old] = addresses.legacy;
 
-  it("serves the new staging host and keeps the old one as a transition origin", () => {
+  it("serves the new staging host and keeps the old ones as transition origins", () => {
     expect(addresses.app).toBe(deploy.CF07_STAGING_ORIGIN);
-    expect(addresses.legacy).toEqual([deploy.CF07_STAGING_LEGACY_ORIGINS]);
+    expect(addresses.legacy).toEqual(deploy.CF07_STAGING_LEGACY_ORIGINS.split(","));
+    expect(addresses.legacy).toHaveLength(2);
     expect(addresses).toMatchObject({ trustedOrigins: [addresses.app], cookieDomain: undefined, marketing: addresses.app });
     expect(addresses.app).not.toBe(deploy.CF07_PRODUCTION_ORIGIN);
     expect(servesRequestOrigin(new Request(`${addresses.app}/sign-in`), addresses)).toBe(true);
     expect(servesRequestOrigin(new Request(`${addresses.app}/api/workspaces`, { method: "POST" }), addresses)).toBe(true);
   });
 
-  it("sends old-host pages to the new host and still accepts its registered callbacks", () => {
+  it.each(addresses.legacy)("sends pages on %s to the new host and still accepts its registered callbacks", (old) => {
     const page = new Request(`${old}/c/CODE?x=1`);
     expect(servesRequestOrigin(page, addresses)).toBe(false);
     expect(legacyRedirect(page, addresses)?.headers.get("location")).toBe(`${addresses.app}/c/CODE?x=1`);

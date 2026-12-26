@@ -16,6 +16,7 @@ import { noOpScanner, type FileScanner } from "./files/scanner";
 import { givePageEnabled } from "./give-page-mode";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant } from "./tenancy";
 import { managerGivingPreview } from "./ways-to-give";
 import { can } from "../lib/permissions";
@@ -156,6 +157,7 @@ export async function createGiveCoverUpload(db: Database, user: string, scope: S
   const file = await withTenant(db, user, uuidInput.parse(scope.tenantId), "fundraising:publish", async (tx, tenantId) => {
     await editablePage(tx, tenantId, fundraisingId);
     const id = randomUUID();
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const [row] = await tx.insert(fundraisingFiles).values({ id, tenantId, fundraisingId, uploaderId: user, key: `workspaces/${tenantId}/fundraising/${fundraisingId}/files/${id}`,
       kind: "cover", name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();
     return row;

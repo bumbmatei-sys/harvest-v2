@@ -1,4 +1,4 @@
-import { campaignIncome } from "./ministry-ledger";
+import { campaignIncome, campaignOtherMoney } from "./ministry-ledger";
 import { and, asc, count, isNull, desc, eq, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users } from "../db/schema";
@@ -73,7 +73,7 @@ async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: s
 
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, manage: boolean): Promise<CampaignBudgetView> {
   const currency = await campaignOf(tx, tenantId, campaignId, false);
-  if (!manage) return { currency, raisedCents: null, manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
+  if (!manage) return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
   const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
     .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
   const raisedCents = currency ? await campaignIncome(tx, tenantId, campaignId, currency) : null;
@@ -87,7 +87,8 @@ async function viewOf(tx: Transaction, tenantId: string, campaignId: string, man
     .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.campaignId, campaignId), isNull(ministryExpenses.voidedAt), eq(ministryExpenses.currency, currency ?? "")))
     .orderBy(desc(ministryExpenses.spentOn), desc(ministryExpenses.createdAt), asc(ministryExpenses.id)))
     .map((row) => ({ ...row, description: row.description ?? "", category: budgetCategories.find(key => key === row.category) ?? "other", recordedByName: row.recordedByName?.trim() ?? "", createdAt: row.createdAt.toISOString() })) : null;
-  return { currency, raisedCents, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
+  const otherCurrencies = await campaignOtherMoney(tx, tenantId, campaignId, currency);
+  return { currency, raisedCents, otherCurrencies, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
 }
 
 /** Totals only, for the campaign dashboard and the setup checklist. Null when the campaign has neither a budget line nor an expense. */

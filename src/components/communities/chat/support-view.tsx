@@ -1,6 +1,9 @@
 /** Harvest-owned composition, no kit code: the chat-app row (ChatListRow, derived from bumbmatei-sys/chat-app chat-list-item.tsx), the shared Badge, Button, product-list5's ChipRow (compact density) and DropdownMenu (dropdown-menu3, approved 2026-12-03), and the segmented control of ChatViewTabs. Eden 23/42 design; M20, founder approval of the mobile kit lists 11 Dec 2026. Notes: docs/ui-sources.md. */
 "use client";
 
+import { heldPoll } from "@/lib/session-held";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+
 import { useCallback, useState } from "react";
 import { LifeBuoy, MessageCircle, MoreVertical } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -31,7 +34,7 @@ export function useSupport(slug: string) {
   const [error, setError] = useState(false);
   const loadInbox = useCallback(async (which: "open" | "closed", after?: SupportThread, signal?: AbortSignal) => {
     const query = new URLSearchParams({ scope: "inbox", status: which, ...(after ? { beforeAt: after.lastMessageAt ?? after.createdAt, beforeId: after.id } : {}) });
-    const response = await fetch(`${base}?${query}`, { cache: "no-store", signal });
+    const response = await heldPoll(`${base}?${query}`, { cache: "no-store", signal });
     if (!response.ok) return response;
     const result = await response.json() as { threads: SupportThread[]; hasMore: boolean };
     if (!signal?.aborted) setInbox(current => ({ status: which, hasMore: result.hasMore,
@@ -39,7 +42,7 @@ export function useSupport(slug: string) {
     return response;
   }, [base]);
   const poll = async (signal: AbortSignal) => {
-    const response = await fetch(base, { cache: "no-store", signal });
+    const response = await heldPoll(base, { cache: "no-store", signal });
     if (!response.ok) return response;
     const result = await response.json() as { thread: SupportThread | null; canManage: boolean };
     if (signal.aborted) return response;
@@ -48,6 +51,7 @@ export function useSupport(slug: string) {
     return response;
   };
   const refresh = usePolling({ resource: base, mode: "rail", poll, onStop: () => setMine(null) });
+  useSignedInAgain(refresh);
   const setStatus = (next: "open" | "closed") => { setStatusState(next); setInbox(null); void loadInbox(next); };
   async function open() {
     setError(false);

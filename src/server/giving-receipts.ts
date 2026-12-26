@@ -5,7 +5,8 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, givingReceiptNumbers, givingReceiptSettings, ministryLocations, ministryProfileFields, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
-import { giftForReceipt, givingSummary, personGivingEntries, requireGivingContactAccess, type GivingEntry } from "./giving-history";
+import { givingYear } from "../lib/giving-year";
+import { giftForReceipt, personGivingEntries, requireGivingContactAccess, type GivingEntry } from "./giving-history";
 import { mergeSave } from "./changed-meanwhile";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -94,7 +95,7 @@ export function yearlyGivingStatement(db: Database, user: string, workspace: str
     const statements = [];
     for (const [currency, gifts] of [...grouped].sort(([a], [b]) => a.localeCompare(b))) {
       const number = await receiptNumber(tx, tenant, { contactId: person, year, currency });
-      statements.push({ number, currency, amountCents: givingSummary(gifts).totals[0].amountCents, entries: gifts });
+      statements.push({ number, currency, ...givingYear(gifts, year) });
     }
     if (!statements.length) throw new AccessError(404, message("MinistryHome.noGifts"), { reason: "no_gifts_in_year" });
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.statement.read", metadata: { year: String(year), currencyCount: String(statements.length) } });

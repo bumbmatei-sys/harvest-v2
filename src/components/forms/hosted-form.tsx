@@ -10,6 +10,7 @@ import { PublicForm } from "@/components/forms/public-form";
 import { FormArt } from "@/components/forms/form-art";
 import { VisitorFrame } from "@/components/forms/visitor-frame";
 import { useFormSender } from "@/components/forms/use-form-sender";
+import { useSignupTitle } from "@/components/newsletter/use-signup-title";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { recall, type FormAnswers, type FormDefinition } from "@/lib/crm-forms";
@@ -17,22 +18,22 @@ import { initialsOf } from "@/lib/public-ministry";
 import { FORM_ART } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
 
-type Manifest = {
+export type Manifest = {
   title: string; description: string; cover: FormDefinition["cover"]; logoUrl: string; endTitle: string; endBody: string; ministryName: string | null;
   nameField: string | null; ownEnd: { title: boolean; body: boolean };
   ministry: { handle: string; kind: string | null; city: string | null; logo: boolean } | null;
-  blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
+  opened?: string; blocks: Pick<FormDefinition["blocks"][number], "id" | "type" | "label" | "required" | "options" | "text">[]; settings: Omit<FormDefinition["settings"], "ownerId" | "labels" | "landing">;
   newsletter?: { wordingVersion: string; consentText: string; fixedNotice: string }; proof: string;
 };
 const address = (slug: string) => `/api/f/${encodeURIComponent(slug)}`;
 const kinds: Record<string, "kindChurch" | "kindMinistry" | "kindMissionary"> = { church: "kindChurch", ministry_nonprofit: "kindMinistry", evangelist_missionary: "kindMissionary" };
-const mainButton = "h-13 w-full rounded-full text-base font-semibold";
+export const mainButton = "h-13 w-full rounded-full text-base font-semibold";
 
-function Logo({ src, name, className }: { src: string; name: string; className: string }) {
+export function Logo({ src, name, className }: { src: string; name: string; className: string }) {
   return src ? <img src={src} alt="" className={cn("rounded-full object-cover", className)} />
     : <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-semibold", className)} style={{ background: FORM_ART.logo, color: FORM_ART.tick }}>{initialsOf(name)}</span>;
 }
-const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
+export const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
 
 /** The end text a new form is given. A visitor of such a form reads "<Ministry> has your answers." instead. */
 export function useDefaultEnd() { return useTranslations("CrmForms.defaults")("endBody"); }
@@ -48,14 +49,17 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
   const t = useTranslations("HostedForm");
   // The preview's end says what a visitor reads where the ministry wrote nothing of its own.
   const end = useDefaultEnd(), ownBody = form.endBody !== end;
+  const signupTitle = useSignupTitle();
+  const title = signupTitle(recall(form.title, form, {}), ministryName, Boolean(form.newsletter));
   const shown: FormDefinition = { ...form, endBody: preview && !ownBody ? (ministryName ? t("hasAnswers", { ministry: ministryName }) : t("weHaveAnswers")) : form.endBody,
     settings: { ...form.settings, theme: "light", background: "plain" } };
   return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
     <div className="flex flex-col gap-5" data-hosted-form="">
       <header className="flex flex-col items-center gap-2 text-center">
         {/* The editor shows this inside the app, whose phone rule hides page titles: these are the form's own. */}
-        {ministryName && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
-        <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{recall(form.title, form, {})}</h1>
+        {/* A title that already says whose it is does not need the name over it as well. */}
+        {ministryName && !title.includes(ministryName) && <p data-phone-keep="" className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
+        <h1 data-phone-keep="" className="text-2xl font-bold tracking-tight text-balance break-words">{title}</h1>
         {form.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(form.description, form, {})}</p>}
       </header>
       {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}
@@ -67,19 +71,19 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
 }
 
 /** The heading of a finished screen takes focus, so a screen reader says it. */
-function Heading({ children }: { children: string }) {
+export function Heading({ children }: { children: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   return <h1 ref={ref} tabIndex={-1} className="text-[30px] leading-[1.15] font-bold tracking-tight text-balance break-words outline-none sm:text-[32px]">{children}</h1>;
 }
-const Line = ({ children }: { children: string }) => <p className="mx-auto mt-2.5 max-w-xs text-[17px] leading-normal whitespace-pre-line text-balance text-muted-foreground">{children}</p>;
+export const Line = ({ children }: { children: string }) => <p className="mx-auto mt-2.5 max-w-xs text-[17px] leading-normal whitespace-pre-line text-balance text-muted-foreground">{children}</p>;
 
-function Closed({ busy }: { busy: boolean }) {
+function Closed({ busy, paused }: { busy: boolean; /** Closed for now (Free plan): nothing to ask for, nothing to retry. */ paused: boolean }) {
   const t = useTranslations("HostedForm");
   return <VisitorFrame screen="closed" variant="dusk" over={<FormArt kind="closed" />}>
     <div role="status" data-form-unavailable="" className="text-center">
-      <Heading>{t("closedTitle")}</Heading><Line>{t(busy ? "busy" : "closedLine")}</Line>
-      <Button type="button" className={cn(mainButton, "mt-7.5 bg-foreground text-background hover:bg-foreground/90")} onClick={() => window.location.reload()}>{t("retry")}</Button>
+      {paused ? <Heading>{t("pausedTitle")}</Heading> : <><Heading>{t("closedTitle")}</Heading><Line>{t(busy ? "busy" : "closedLine")}</Line>
+      <Button type="button" className={cn(mainButton, "mt-7.5 bg-foreground text-background hover:bg-foreground/90")} onClick={() => window.location.reload()}>{t("retry")}</Button></>}
     </div>
   </VisitorFrame>;
 }
@@ -118,12 +122,14 @@ function Loading() {
 }
 
 export function HostedForm({ slug }: { slug: string }) {
-  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy" | "paused">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const [sent, setSent] = useState<FormAnswers | null>(null);
+  const opened = useRef<string | undefined>(undefined);
   const load = useCallback(async () => {
-    const response = await fetch(address(slug), { headers: { Accept: "application/json" } });
+    const response = await fetch(address(slug), { headers: { Accept: "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) } });
     if (response.status === 429) return "busy" as const;
-    return response.ok ? await response.json() as Manifest : "unavailable" as const;
+    if (response.ok) { const data = await response.json() as Manifest; opened.current = data.opened; return data; }
+    return (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed" ? "paused" as const : "unavailable" as const;
   }, [slug]);
   useEffect(() => {
     let live = true;
@@ -136,9 +142,17 @@ export function HostedForm({ slug }: { slug: string }) {
   }, [load]);
 
   const send = useFormSender<Manifest>(slug, load, setManifest);
+  // The page arrives without the form, so the browser tab takes its name once it is here.
+  const tab = useTranslations("HostedForm"), signupTitle = useSignupTitle();
+  useEffect(() => {
+    if (!manifest) return;
+    const named = signupTitle(manifest.title, manifest.ministryName, Boolean(manifest.newsletter));
+    // A title that already names the ministry is not followed by the name again.
+    document.title = manifest.ministryName && named === manifest.title ? tab("tabTitle", { form: manifest.title, ministry: manifest.ministryName }) : named;
+  }, [manifest, tab, signupTitle]);
 
   if (state === "loading") return <Loading />;
-  if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} />;
+  if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} paused={state === "paused"} />;
 
   const definition: FormDefinition = { kind: "crm-form-v1", revision: 1, updatedAt: "", title: manifest.title, description: manifest.description, cover: manifest.cover, logoUrl: manifest.logoUrl, destination: null,
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),
@@ -146,7 +160,8 @@ export function HostedForm({ slug }: { slug: string }) {
     ...(manifest.newsletter ? { newsletter: { listIds: [], ...manifest.newsletter } } : {}) };
 
   async function submit(answers: FormAnswers) {
-    await send(manifest!, answers);
+    // Closed while it was being filled in: say so; the answer was not kept.
+    try { await send(manifest!, answers); } catch (error) { if (error instanceof Error && error.message === "paused") { setState("paused"); return; } throw error; }
     if (manifest!.settings.redirectUrl) window.location.assign(manifest!.settings.redirectUrl);
     else { setSent(answers); window.scrollTo(0, 0); }
   }

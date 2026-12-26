@@ -3,12 +3,14 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
+import { heldFetch } from "@/lib/session-held";
 import { MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerProvider, MessageScrollerViewport, useMessageScrollerScrollable } from "@/components/ui/message-scroller";
 
 /** Shared by channel and private message panes: the read mark, the scrolling list and the screen reader notice for new messages. */
-export async function chatRequest(path: string, method: string, body?: unknown) {
-  return fetch(path, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body) });
+/** A press that is refused for want of a sign-in asks for one and is sent once more; `quiet` is for what runs by itself. */
+export async function chatRequest(path: string, method: string, body?: unknown, quiet = false) {
+  return (await heldFetch(path, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body) }, quiet)).response;
 }
 
 export function ReadState({ seq, enabled, endpoint, onRead, mark }: { seq?: string; enabled: boolean; endpoint: string; onRead: () => void;
@@ -21,7 +23,7 @@ export function ReadState({ seq, enabled, endpoint, onRead, mark }: { seq?: stri
     const timer = setTimeout(async () => {
       if (document.visibilityState !== "visible" || !document.hasFocus()) return;
       try {
-        const response = mark ? await mark(seq) : await chatRequest(endpoint, "PUT", { upTo: seq });
+        const response = mark ? await mark(seq) : await chatRequest(endpoint, "PUT", { upTo: seq }, true);
         if (response.ok && active) {
           sent.current = seq;
           onRead();

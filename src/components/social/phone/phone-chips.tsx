@@ -8,6 +8,7 @@ import type { ConnectionView } from "@/lib/social/api";
 import type { CharacterCount } from "@/lib/social/characters";
 import { platformLabels } from "@/lib/social/labels";
 import { cn } from "@/lib/utils";
+import { initials as nameInitials } from "@/lib/initials";
 
 /**
  * The account circles at the top of the phone's post card, as drawn (docs/design/reference/social): the first is the shared post (the ministry), then one
@@ -19,7 +20,7 @@ export function PhoneChips({ author, connections, value, onValueChange, ownText,
   onAdd: () => void; addLabel: string;
 }) {
   const t = useTranslations("SocialPublish.phone");
-  const initials = author.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => Array.from(word)[0]?.toUpperCase()).join("");
+  const initials = nameInitials(author);
   const circle = "relative inline-flex size-12 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:ring-2 aria-checked:ring-primary";
   return <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]" data-testid="phone-chips">
     <div role="radiogroup" aria-label={t("tabs")} className="flex shrink-0 items-center gap-2">

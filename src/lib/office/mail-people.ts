@@ -1,4 +1,5 @@
 /** How people and dates read in the mail screens. Pure: used by the screens and their tests. */
+import { firstCharacter } from "../initials";
 export type Person = { name: string; address: string };
 
 /** `Name <a@b.c>` or a bare address, with the mailbox's own name for the sender when it gives one. */
@@ -20,7 +21,8 @@ export const isSelf = (person: Person, self?: string) => !!self && person.addres
 
 export function initials(label: string) {
   const words = label.replace(/@.*$/, "").split(/[\s._-]+/).filter(Boolean);
-  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words.at(-1)![0] : words[0]?.[1] ?? "")).toUpperCase() || "?";
+  const first = firstCharacter(words[0] ?? "");
+  return (first + (words.length > 1 ? firstCharacter(words.at(-1)!) : firstCharacter((words[0] ?? "").slice(first.length)))).toUpperCase() || "?";
 }
 
 export type Day = "today" | "yesterday" | "earlier";

@@ -1,5 +1,6 @@
 /** Harvest-owned: a course on a computer, as drawn in docs/design/reference/courses: the builder's rows and drawers on the left, the learner's view beside them, and a lesson between the two when one is open. No kit code; composed from the shared builder parts, image slot and preview card (notes in docs/ui-sources.md). */
 "use client";
+import { ShownName } from "./shown-name";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -60,7 +61,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const { input: fileInput, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh), [library, setLibrary] = useState(false), [fileOpen, setFileOpen] = useState<string | null>(null), format = useFormatter();
   const chosen = form.fileIds.flatMap((id) => props.files.find((file) => file.id === id) ?? []);
   const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
-  const fileRows = chosen.map((file) => ({ id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime) }));
+  const fileRows = chosen.map((file) => ({ id: file.id, label: form.fileTitles[file.id]?.trim() || file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime) }));
   const moveFile = (id: string, by: number) => { const at = form.fileIds.indexOf(id); set("fileIds", move(form.fileIds, at, at + by)); };
   const sections = useCatalogSections({ ...props, preview: null });
   const byId = (id: string) => sections.find((section) => section.id === id);
@@ -150,13 +151,13 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   const column = <div className="flex min-w-0 flex-col gap-3">
     <section aria-label={b("header")} className={card} data-builder-header="">
       {item ? <ImageSlot ratio={2.4} pill shape="cover" label={b("cover")} tenantId={props.tenantId} disabled={!editable} {...covers.slot} className="rounded-none">
-        <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" /></ImageSlot>
+        <CalmCover seed={form.slug || kind} className={cn("absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2", props.readerOnly && "[&+button]:hidden")} /></ImageSlot>
         : <button type="button" onClick={() => props.onCreate()} disabled={busy} data-course-add-cover="" className="flex h-36 w-full flex-col items-center justify-center gap-2 bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
           <Camera aria-hidden="true" className="size-5" />{b("addCover")}</button>}
       <div className="grid gap-1 p-3">
         <input id="builder-title" aria-label={t("fields.title")} placeholder={b(course ? "courseTitlePlaceholder" : "productTitlePlaceholder")} value={form.title} maxLength={120} disabled={locked} onChange={(event) => props.onTitle(event.target.value)}
           className="min-h-11 w-full min-w-0 rounded-md bg-transparent px-1 text-2xl font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50" />
-        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={locked} onChange={(event) => set("summary", event.target.value)}
+        <textarea id="builder-summary" aria-label={t("fields.summaryOptional")} placeholder={props.readerOnly ? "" : b(course ? "summaryPlaceholder" : "productSummaryPlaceholder")} value={form.summary} maxLength={2000} rows={1} disabled={locked} onChange={(event) => set("summary", event.target.value)}
           className="field-sizing-content min-h-11 w-full min-w-0 resize-none rounded-md bg-transparent px-1 py-2 text-base text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
       </div>
     </section>
@@ -164,8 +165,8 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
       {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></div>}
-    <h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>
-    {course ? rows : fileList}
+    {!props.readerOnly && <><h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>
+    {course ? rows : fileList}</>}
     {settings(item ? ["access", "sales", "discover"] : ["access"])}
     {uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}
     {item && settings(["linked", "next"])}
@@ -197,7 +198,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     </div></div>
 
     <PhoneSheet open={Boolean(drawer) || panel === "author" || panel === "details"} onOpenChange={(next) => { if (!next) setPanel(null); }}>
-      {panel && <PhoneSheetContent fit title={(drawer ?? byId("details"))?.title ?? b("details")} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", panel === "sales" && "lg:max-w-2xl!")} data-builder-panel={panel}>
+      {panel && <PhoneSheetContent fit title={(drawer ?? byId("details"))?.title ?? b("details")} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", panel === "sales" && "lg:max-w-2xl!")} data-builder-panel={panel} dirty={(panel === "sales" && props.salesUnsaved) || undefined}>
         <div className={cn("flex flex-col gap-4", builderFields)}>{(drawer ?? byId(panel))?.body}</div></PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={previewing} onOpenChange={setPreviewing}>
@@ -221,6 +222,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
     <PhoneSheet open={fileOpen !== null} onOpenChange={(next) => { if (!next) setFileOpen(null); }}>
       {fileOpen && <PhoneSheetContent fit title={chosen.find((file) => file.id === fileOpen)?.name ?? b("files")} closeLabel={app("phoneBack")} className="overflow-y-auto">
         {editable && <div className="flex flex-col gap-2">
+          <ShownName id={fileOpen} form={form} set={set} label={b("shownName")} own={chosen.find((file) => file.id === fileOpen)?.name ?? ""} />
           <Button type="button" variant="outline" className="min-h-11" onClick={() => { pick(fileOpen); setFileOpen(null); }}><Upload aria-hidden="true" />{b("replace")}</Button>
           <Button type="button" variant="outline" className="min-h-11 text-destructive" onClick={() => { set("fileIds", form.fileIds.filter((id) => id !== fileOpen)); setFileOpen(null); }}><Trash2 aria-hidden="true" />{b("removeFile")}</Button>
         </div>}

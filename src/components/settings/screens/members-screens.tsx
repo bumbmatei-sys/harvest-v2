@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { firstCharacter } from "@/lib/initials";
 
 export type MembersShell = { tenantId: string; ministryName: string; role: string; /** The viewer's own email, to find their own row. */ email: string };
 type Offer = { outcome: string; id?: string; fromUserId?: string; toUserId?: string; expiresAt?: string } | null;
@@ -54,7 +55,7 @@ function Shell({ screen, data, retry, children }: { screen: string; data: Data; 
   return <div className="max-w-xl" data-settings-screen={screen}>{children(data)}</div>;
 }
 
-const initialOf = (member: Pick<MemberAccess, "name" | "email">) => (member.name?.trim() || member.email).trim().charAt(0).toUpperCase();
+const initialOf = (member: Pick<MemberAccess, "name" | "email">) => firstCharacter((member.name?.trim() || member.email).trim()).toUpperCase();
 /** The profile avatar's warm gradient with the person's initial (the reference's avatar), at the list (34px) or identity card (49px) size. */
 function MemberAvatar({ member, size }: { member: Pick<MemberAccess, "name" | "email">; size: 34 | 49 }) {
   return <Avatar aria-hidden="true" className={cn("shrink-0 bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === 49 ? "size-[49px] text-base" : "size-[34px] text-xs")}>

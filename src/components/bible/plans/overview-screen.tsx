@@ -1,5 +1,6 @@
 /** Harvest-owned composition: the shared PhoneRoundButton, PhoneMoreSheet and EmptyState, shadcn Item, Button, AspectRatio. Notes: docs/ui-sources. */
 "use client";
+import { printableDay } from "@/lib/calendar-day";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import { formatReference } from "@/lib/bible/reference";
 import { addDays, dayParts, DEVOTIONAL_PART, isBehind, nextDay, passagePart, type PlanDay } from "@/lib/reading-plan";
 import { cn } from "@/lib/utils";
 import { PlanCover } from "./plan-cover";
-import { asDate, useToday } from "./plan-dates";
+import { useToday } from "./plan-dates";
 import { PlanMenu } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { usePlanRequest } from "./use-plan-request";
@@ -75,7 +76,7 @@ export function OverviewScreen({ initial }: { initial: FollowedPlan }) {
       <h2 className={cn("text-center text-xl font-bold tracking-tight text-balance", !plan.cover && "sr-only")}>{plan.title}</h2>
       <ul ref={strip} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-plan-days="">
         {days.map((_, index) => {
-          const number = index + 1, date = addDays(plan.startDate, index), isToday = date === today, shown = format.dateTime(asDate(date), { day: "numeric", month: "short" });
+          const number = index + 1, date = addDays(plan.startDate, index), isToday = date === today, shown = format.dateTime(printableDay(date), { timeZone: "UTC", day: "numeric", month: "short" });
           return <li key={number} className="shrink-0">
             <button type="button" aria-current={number === day ? "true" : undefined} aria-label={t("dayTile", { day: number, date: shown })} onClick={() => setChosen(number)}
               className={cn("flex h-[4.5rem] w-16 flex-col items-center justify-center gap-0.5 rounded-2xl border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",

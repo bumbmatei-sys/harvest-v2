@@ -101,10 +101,10 @@ test("community phone screens, stage 4: Forum and Events", async ({ page, browse
     await expect(ruth.getByRole("dialog").getByRole("button", { name: /^Sort: Best this week/ })).toBeVisible();
     await ruth.keyboard.press("Escape");
 
-    // Events: Gather together, chips, cards, the sheet and RSVP.
+    // Events: the heading, chips, cards, the sheet and RSVP.
     await ruth.goto(`/communities/${slug}/events`);
     const events = ruth.locator("main, body").first();
-    await expect(events.getByRole("heading", { level: 1, name: "Gather together" })).toBeVisible();
+    await expect(events.getByRole("heading", { level: 1, name: "Events" })).toBeVisible();
     await expect(events.getByRole("button", { name: "Upcoming", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(events.locator("[data-phone-event]")).toHaveCount(2);
     const card = events.locator("[data-phone-event]").filter({ hasText: "Sunday community gathering" });

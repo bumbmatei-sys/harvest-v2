@@ -6,6 +6,7 @@ import { useKeyProvider } from "../../src/server/connect-key-provider";
 import { drainJobs } from "../../src/server/jobs/service";
 import { autoDmActivity, changeAutoDmRule, createAutoDmRule, listAutoDmRules, previewAutoDmRule } from "../../src/server/social/auto-dm";
 import { runSocialAutoDm } from "../../src/server/social/auto-dm-worker";
+import { createWorkerJobPort } from "../../src/worker/jobs/execute";
 import { linkConnection, schedulePost, setConnectionEnabled } from "../../src/server/social/service";
 import { runSocialPublisher } from "../../src/server/social/publisher";
 import { receiveSocialWebhook } from "../../src/server/social/webhook";
@@ -279,4 +280,22 @@ it("rejects rules whose limits are missing, null or out of bounds", async () => 
     { ...ok,recipientDaily:6 },{ ...ok,cooldownMinutes:1.5 },{ ...ok,ruleDaily:501 },{}]) {
     await expect(insert(bad)).rejects.toMatchObject({ code:"23514" });
   }
+});
+
+it("claims what is due as a job from the shared job list, once per scheduled time", async () => {
+  await enable(draft("jobword"));
+  await inbound("jobword");
+  const bindings = { HARVEST_ENV: "local", HARVEST_SOCIAL_PUBLISHER: "test", HARVEST_SOCIAL_AUTO_DM_KEY: "04".repeat(32), WORKER_HYPERDRIVE: { connectionString: f.workerURL } };
+  const dispatch = { job: "social_auto_dm" as const, scheduledTime: Date.UTC(2026, 11, 26, 12, 5) };
+  const queued = async () => (await f.admin.query("select count(*)::int as n from social_auto_dm_jobs where state='queued'")).rows[0].n as number;
+  // Closed by its constant, and without its own key, until both are given.
+  await expect(createWorkerJobPort(bindings).run(dispatch)).rejects.toThrow("WORKER_JOB_DISABLED");
+  await expect(createWorkerJobPort({ ...bindings, HARVEST_SOCIAL_AUTO_DM_KEY: undefined }, { allowed: () => true }).run(dispatch)).rejects.toThrow("WORKER_JOB_DISABLED");
+  await expect(createWorkerJobPort({ ...bindings, HARVEST_SOCIAL_PUBLISHER: undefined }, { allowed: () => true }).run(dispatch)).rejects.toThrow("WORKER_FAKE_PROVIDER_REQUIRED");
+  const before = await queued();
+  expect(before).toBeGreaterThan(0);
+  const jobs = createWorkerJobPort(bindings, { allowed: () => true });
+  expect(await jobs.run(dispatch)).toBe("done");
+  expect(await queued()).toBeLessThan(before);
+  expect(await jobs.run(dispatch)).toBe("duplicate");
 });

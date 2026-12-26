@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item tables9 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 7). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import { useRemembered } from "@/hooks/use-remembered";
 
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { filterMembers, isStaffRole, memberInitials, memberStatusTone, statusTabs } from "@/lib/community-members";
+import { filterMembers, isStaffRole, memberStatusTone, statusTabs } from "@/lib/community-members";
 
 export type MemberListItem = { id: string; name: string; role: string; status?: string; joinedAt?: string | null; action?: React.ReactNode;
   /** Link to the member's profile page; the name becomes a link (44px target) when set. */ href?: string };
@@ -35,7 +36,7 @@ export function MemberList({ label, members, audience, unnamedLabel }: { label: 
     const name = member.name.trim() || unnamedLabel, Icon = roleIcon[member.role as keyof typeof roleIcon];
     return { id: member.id, label: name, cells: {
       // In a narrow table container (the editor beside its preview) the status column is hidden and the badge moves under the name.
-      name: <span className="flex min-w-0 items-center gap-3"><Avatar size="default"><AvatarFallback aria-hidden="true">{memberInitials(member.name)}</AvatarFallback></Avatar>
+      name: <span className="flex min-w-0 items-center gap-3"><Avatar size="default"><AvatarFallback aria-hidden="true"><MemberInitials name={member.name} /></AvatarFallback></Avatar>
         <span className="flex min-w-0 flex-col items-start gap-1">{member.href ? <Link href={member.href} prefetch={false} aria-label={profileOf(name)} className="flex min-h-11 min-w-0 items-center break-words font-medium hover:underline">{name}</Link> : <span className="min-w-0 break-words font-medium">{name}</span>}
           {member.status && <span className="@md:hidden group-data-[layout=cards]/results:hidden"><StatusBadge tone={memberStatusTone(member.status)} label={statuses(member.status as "active")} /></span>}</span></span>,
       role: <Badge variant={isStaffRole(member.role) ? "secondary" : "outline"} className="gap-1">{Icon && <Icon aria-hidden="true" />}{roles(member.role as "owner")}</Badge>,

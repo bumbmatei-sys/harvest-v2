@@ -13,6 +13,7 @@ import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,7 +23,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { CampaignLinkKind, CampaignLinkRow } from "@/server/campaign-links";
 
 type Kind = CampaignLinkKind | "project";
-type Row = { kind: Kind; id: string; label: string; partner?: true };
+type Row = { kind: Kind; id: string; label: string; partner?: true; deleted?: true };
 const icons = { course: BookOpen, file: Paperclip, doc: FileText, article: Newspaper, form: TextCursorInput, person: UserRound, project: FolderKanban } as const;
 const paths: Record<Kind, (id: string) => string> = {
   course: (id) => `products/${id}`, file: (id) => `files?file=${id}`, doc: (id) => `docs/${id}`, article: (id) => `blog/${id}`, form: (id) => `crm/forms/${id}`, person: (id) => `crm/people/${id}`, project: (id) => `campaigns/${id}`,
@@ -32,11 +33,11 @@ const paths: Record<Kind, (id: string) => string> = {
  * The "Linked" section of a project (courses, files, documents, articles, forms, people) and, from the other side, of a person, form, course or article (its projects). It shows only what the
  * server lets this person see, offers Add only to who may link, and Remove can be undone. Removing never touches the record itself.
  */
-export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bare = false }: { tenantId: string; /** False where the drafts have their own place. */ drafts?: boolean; /** Inside a drawer titled "Linked": no card and no second title. */ bare?: boolean } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
+export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bare = false, holdSpace = false }: { tenantId: string; /** False where the drafts have their own place. */ drafts?: boolean; /** Inside a drawer titled "Linked": no card and no second title. */ bare?: boolean; /** Where its space is already open (a drawer): show that it is loading. */ holdSpace?: boolean } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
   const t = useTranslations("LinkedRecords"), request = useRequest(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
   const [adding, setAdding] = useState(false);
-  const [rows, setRows] = useState<Row[] | null>(null), [kinds, setKinds] = useState<Kind[]>([]), [kind, setKind] = useState<Kind | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0);
+  const [rows, setRows] = useState<Row[] | null>(null), [kinds, setKinds] = useState<Kind[]>([]), [kind, setKind] = useState<Kind | null>(null), [failed, setFailed] = useState(false), [refused, setRefused] = useState(false), [version, setVersion] = useState(0);
   const recordKind = record?.kind, recordId = record?.id;
   const read = campaignId ? `${base}/campaigns/${campaignId}/links` : `${base}/linked-projects/${recordKind}/${recordId}`;
   useEffect(() => {
@@ -45,9 +46,9 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
       if (!current) return;
       // Someone who may not read projects or this record gets no card on a person, form, course or article.
       setFailed(!result.ok && !(recordKind && (result.status === 403 || result.status === 404)));
-      if (!result.ok) return;
+      if (!result.ok) { setRefused(true); return; }
       const data = result.data;
-      setRows(data.links ? data.links.map((link) => ({ kind: link.kind, id: link.targetId, label: link.label, ...(link.partner ? { partner: link.partner } : {}) })) : (data.projects ?? []).map((project) => ({ kind: "project" as const, id: project.id, label: project.label })));
+      setRows(data.links ? data.links.map((link) => ({ kind: link.kind, id: link.targetId, label: link.label, ...(link.deleted ? { deleted: true as const } : {}), ...(link.partner ? { partner: link.partner } : {}) })) : (data.projects ?? []).map((project) => ({ kind: "project" as const, id: project.id, label: project.label })));
       setKinds(data.manage ? data.kinds ?? ["project"] : []);
     });
     return () => { current = false; };
@@ -75,7 +76,7 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
   }
 
   if (failed) return <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
-  if (!rows) return null;
+  if (!rows) return holdSpace && !refused ? <div aria-busy="true" data-linked-loading="" className="space-y-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div> : null;
   const chosen = kind && kinds.includes(kind) ? kind : kinds[0] ?? null;
   const picker = chosen && <div className="flex flex-col gap-3">
     {kinds.length > 1 && <div className="flex flex-col gap-1.5">
@@ -111,13 +112,14 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
         <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
           <ItemMedia className="bg-muted text-accent-sage size-10 !translate-y-0 !self-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5">
-            <ItemTitle className="w-full"><Link href={`/workspaces/${tenantId}/${paths[row.kind](row.id)}`} prefetch={false} className="-my-2 flex min-h-11 min-w-0 items-center underline-offset-4 hover:underline"><span className="truncate">{row.label}</span></Link></ItemTitle>
+            <ItemTitle className="w-full">{row.deleted ? <span className="truncate text-muted-foreground" data-file-deleted="">{t("fileDeleted")}</span>
+              : <Link href={`/workspaces/${tenantId}/${paths[row.kind](row.id)}`} prefetch={false} className="-my-2 flex min-h-11 min-w-0 items-center underline-offset-4 hover:underline"><span className="truncate">{row.label}</span></Link>}</ItemTitle>
             <ItemDescription className="text-xs">{row.partner ? t("partner") : t(`kinds.${row.kind}`)}</ItemDescription>
           </ItemContent>
           {kinds.includes(row.kind) && <ItemActions className="shrink-0">
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: row.label })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44" sheetTitle={row.label}>{campaignId && row.kind === "person" && <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void markPartner(row)}><HeartHandshake aria-hidden="true" />{t(row.partner ? "unmarkPartner" : "markPartner")}</DropdownMenuItem>}<DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
+              <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: row.deleted ? t("fileDeleted") : row.label })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44" sheetTitle={row.deleted ? t("fileDeleted") : row.label}>{campaignId && row.kind === "person" && <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void markPartner(row)}><HeartHandshake aria-hidden="true" />{t(row.partner ? "unmarkPartner" : "markPartner")}</DropdownMenuItem>}<DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
             </DropdownMenu>
           </ItemActions>}
         </Item>

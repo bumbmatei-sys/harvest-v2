@@ -3,7 +3,7 @@
 /* The landscape takes what the step leaves over, never more than as drawn and never less than a strip. */
 .si-art { --si-art: clamp(5.5rem, calc(var(--si-height) - 26rem), 22rem); container-type: size; position: relative; height: var(--si-art); flex: none; overflow: hidden; }
 .si-land { position: absolute; inset: 0; }
-.dark .si-land { filter: brightness(.62) saturate(.9); }
+.dark .si .si-land { filter: brightness(.62) saturate(.9); }
 .si-tile { position: absolute; left: 50%; top: calc(50% - 1rem); translate: -50% -50%; --si-tile: clamp(2.75rem, calc(var(--si-art) - 5rem), 104px); width: var(--si-tile); height: var(--si-tile); border-radius: 29%; display: grid; place-items: center; background: var(--si-plate); box-shadow: var(--shadow-soft); }
 .si-tile img { width: 60%; height: 60%; }
 .si-mark, .si-verse { display: none; }
@@ -26,14 +26,15 @@
 .si .si-main-button { width: 100%; min-height: 3.5rem; height: auto; margin-top: 1.25rem; border-radius: 999px; font-size: 1.0625rem; font-weight: 600; white-space: normal; }
 .si-problem { margin: .75rem .25rem 0; color: var(--destructive); font-size: .875rem; }
 .si-code { width: 100%; margin-top: 1.75rem; }
-.si .si-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(.3rem, 2.3vw, .5625rem); width: 100%; }
-.si .si-slots > [data-slot="input-otp-slot"] { width: auto; height: 3.875rem; border: 2px solid transparent; border-radius: 17px; background: var(--card); box-shadow: var(--shadow-soft); font-size: 1.625rem; font-weight: 650; }
-.si .si-slots > [data-active="true"] { border-color: var(--primary); }
-.si .si-slots > [aria-invalid="true"] { border-color: var(--destructive); }
+:is(.si, .si-window) .si-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(.3rem, 2.3vw, .5625rem); width: 100%; }
+:is(.si, .si-window) .si-slots > [data-slot="input-otp-slot"] { width: auto; height: 3.875rem; border: 2px solid transparent; border-radius: 17px; background: var(--card); box-shadow: var(--shadow-soft); font-size: 1.625rem; font-weight: 650; }
+:is(.si, .si-window) .si-slots > [data-active="true"] { border-color: var(--primary); }
+:is(.si, .si-window) .si-slots > [aria-invalid="true"] { border-color: var(--destructive); }
+/* `.si-window` is the sign-in-again window, which shows the same boxes and line. */
 /* The line starts under the first box and ends under the last. */
 .si-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; margin-top: .75rem; }
-.si .si-row button { min-height: 44px; padding: 0; font-size: .96875rem; font-weight: 550; }
-.si .si-row button:disabled { color: var(--muted-foreground); opacity: 1; }
+:is(.si, .si-window) .si-row button { min-height: 44px; padding: 0; font-size: .96875rem; font-weight: 550; }
+:is(.si, .si-window) .si-row button:disabled { color: var(--muted-foreground); opacity: 1; }
 .si .si-back { width: 46px; height: 46px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow-soft); }
 .si .si-back svg { width: 22px; height: 22px; }
 .si .si-back-art { position: absolute; z-index: 1; top: max(.25rem, min(calc(env(safe-area-inset-top) + 1rem), calc(var(--si-art) - 2rem - 46px))); left: max(1.125rem, calc(50% - 15rem + 1.125rem)); }

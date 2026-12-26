@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { openAccountMenu } from "./helpers/account-menu";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { attached } from "./helpers/webkit";
 
 // Back (the browser's button and Android's) closes what is open before it leaves the page. Synthetic records only.
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -71,6 +72,7 @@ test("a list comes back as it was left, and the old Appearance address opens Set
   // A search typed on a list is still there after going elsewhere and coming back.
   await page.goto(`${root}/connect/links`);
   const search = page.getByRole("searchbox").first();
+  await attached(search);
   await search.fill("winter");
   await page.goto(`${root}/home`);
   await page.goto(`${root}/connect/links`);
@@ -79,6 +81,8 @@ test("a list comes back as it was left, and the old Appearance address opens Set
   // "All people" returns to the filtered list, not the bare one.
   await page.goto(`${root}/crm/people?q=synthetic`);
   await expect(page.getByRole("link", { name: "Synthetic helper" }).first()).toBeVisible();
+  // The list keeps its filter once it is ready; leaving before that keeps nothing.
+  await attached(page.getByRole("searchbox").filter({ visible: true }).first());
   await page.goto(`${root}/crm/people/${person}`);
   await expect(page.getByRole("link", { name: "All people" })).toHaveAttribute("href", `${root}/crm/people?q=synthetic`);
 

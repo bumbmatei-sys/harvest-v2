@@ -3,7 +3,7 @@
  * typed: before a next response, when it is about to run out, and once when the server turns it down. A send that lost its connection keeps the same
  * proof, so the server can see it is the same response and stores it once.
  */
-export type Sendable = { proof: string; ministryName: string | null; blocks: { id: string; type: string; label?: string; text?: string }[]; newsletter?: unknown };
+export type Sendable = { proof: string; /** When the form was shown open (Free plan), signed by the server. */ opened?: string; ministryName: string | null; blocks: { id: string; type: string; label?: string; text?: string }[]; newsletter?: unknown };
 /** The server turned the response down: the proof ran out or was used, or the form was published again (404) while it was being filled in. */
 const turnedDown = [400, 404, 409];
 
@@ -13,7 +13,7 @@ export const proofRenewAfter = 9 * 60_000;
 export const proofSettle = 1_100;
 
 export function createFormSender<M extends Sendable>({ first, load, post, onRenewed, now = Date.now, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)) }: {
-  first: M; load: () => Promise<M | "busy" | "unavailable">; post: (manifest: M, answers: unknown) => Promise<{ ok: boolean; status: number }>;
+  first: M; load: () => Promise<M | "busy" | "unavailable" | "paused">; post: (manifest: M, answers: unknown) => Promise<{ ok: boolean; status: number }>;
   /** The page shows what the renewal brought (a changed question or consent text). */ onRenewed: (manifest: M) => void;
   now?: () => number; wait?: (ms: number) => Promise<void>;
 }) {

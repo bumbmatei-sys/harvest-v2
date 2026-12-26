@@ -163,7 +163,8 @@ export function listGivingStatementRows(db: Database, user: string, workspace: s
       .orderBy(asc(source.expiresAt), asc(source.id)).limit(PAGE_SIZE + 1).offset((page - 1) * PAGE_SIZE);
     const visible = rows.slice(0, PAGE_SIZE).filter(isPending);
     const suggestions = await getSuggestions(tx, tenantId, visible);
-    return { page, hasMore: rows.length > PAGE_SIZE, rows: visible.map((row, i) => ({
+    const [waiting] = await tx.select({ total: sql<number>`count(*)::int` }).from(source).where(and(eq(source.tenantId, tenantId), pending()));
+    return { page, hasMore: rows.length > PAGE_SIZE, total: waiting.total, rows: visible.map((row, i) => ({
       id: row.id, giftDate: row.giftDate, amountCents: row.amountCents.toString(), currency: row.currency, reference: row.reference,
       counterpartyName: row.counterpartyName, expiresAt: row.expiresAt.toISOString(), suggestion: suggestions[i],
     })) };

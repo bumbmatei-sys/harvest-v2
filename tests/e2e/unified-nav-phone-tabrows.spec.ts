@@ -20,6 +20,12 @@ test("no registry page shows a second tab row on the phone", async ({ page }) =>
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => undefined);
     const rows = await page.evaluate(() => [...document.querySelectorAll("main [role='tablist'], main nav[aria-label='Pages'], main [data-volunteers-tabs]")].filter((el) => (el as HTMLElement).offsetParent !== null)
       .map((el) => `${el.getAttribute("role") ?? "nav"}:${el.getAttribute("aria-label") ?? ""}:${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 60)}`));
+    // Bookings is drawn (26 Dec 2026) the same way as Volunteers, a full screen with a back header: that one switch is allowed, nothing beside it.
+    if (entry.path === "/bookings" && rows.length === 1 && rows[0].startsWith("tablist:Bookings views:")) {
+      await expect(page.locator("[data-bookings][data-phone-fullscreen]")).toBeVisible();
+      await expect(page.locator("[data-phone-sections]:visible")).toHaveCount(0);
+      continue;
+    }
     if (rows.length > 0) found.push(`${entry.id} ${entry.path} -> ${rows.join(" | ")}`);
   }
   console.log("TABROWS\n" + found.join("\n"));

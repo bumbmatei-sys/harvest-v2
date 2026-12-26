@@ -13,6 +13,7 @@ import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant } from "./tenancy";
 import { screensOpen } from "./staging-screens";
 
@@ -48,6 +49,7 @@ export async function createCommunityPictureUpload(db: Database, user: string, s
   const input = uploadInput.parse(raw), { tenant, community: communityId } = parse(scope);
   const file = await withTenant(db, user, tenant, "communities:manage", async (tx, tenantId) => {
     await community(tx, tenantId, communityId);
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const id = randomUUID();
     const [row] = await tx.insert(communityPictureFiles).values({ id, tenantId, communityId, uploaderId: user, key: `workspaces/${tenantId}/communities/${communityId}/picture/${id}`,
       name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();

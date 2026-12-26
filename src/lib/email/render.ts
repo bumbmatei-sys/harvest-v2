@@ -5,7 +5,9 @@ import { defaultBrand, fontStacks, partOf, radiusPx, type EmailDocument } from "
 import { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint } from "./colour";
 import { httpsUrl, type AvatarColor, type Row } from "./schema";
 import type { EmailKit, Part } from "./kit";
+import { emailButton, emailCard as card, emailRow as fullRow, emailTable as table, escapeHtml } from "./shell";
 import { rowIconFiles, rowTiles, type RowMarks } from "./rows";
+import { initials as nameInitials } from "../initials";
 
 export { buttonFill, buttonOn, contrast, deep, inkOn, onColor, readable, seen, shade, tint };
 export { networkOf } from "./parts/social";
@@ -28,7 +30,6 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   /** The editor's canvas: texts carry the field they come from, and only the light look is drawn. */
   editing?: boolean };
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const clamp = (hex: string, fallback: string) => /^#[0-9a-f]{6}$/i.test(hex) ? hex : fallback;
 
 /** Email-safe HTML: tables, inline styles, 600px, bulletproof buttons, https-only links and images, and an unsubscribe + address footer that no block can remove. */
@@ -60,15 +61,12 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
 
   // The drawn parts (docs/design/reference/newsletter/email): white cards with 22px corners and one soft shadow on the soft canvas (square and flat in
   // old Outlook). Inline values are the computer's; the narrow-screen classes below set the phone's.
-  const fullRow = (inner: string) => `<tr><td>${inner}</td></tr>`;
-  const table = (rows: string, attrs = "", style = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"${attrs} style="border-collapse:separate;${style}">${rows}</table>`;
-  const card = (inner: string, margin = "0 0 14px") => fullRow(table(`<tr><td class="em-card" bgcolor="${K.white}" style="background:${K.white};border-radius:22px;box-shadow:${K.shadow};overflow:hidden">${inner}</td></tr>`, "", `margin:${margin}`));
   const line = (size: number, height: number, weight = 400, colour: string = ink, extra = "") => `overflow-wrap:anywhere;margin:0;font-family:${font};font-size:${size}px;line-height:${height}px;font-weight:${weight};color:${colour};${extra}`;
   const edit = (field: string) => context.editing ? ` data-edit="${escapeHtml(field)}"` : "";
   const p = (value: string, style: string, classes = "em-ink", field?: string) => value.trim() ? `<p class="${classes}"${field ? edit(field) : ""} style="${style}">${multiline(value)}</p>` : "";
   // The editor marks a merge tag's name with invisible characters; they are no one's initial.
-  const initials = (name: string) => name.replace(/[\u2061-\u2064]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join("").toUpperCase();
-  const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center">${escapeHtml(words)}</td></tr></table>`;
+  const initials = (name: string) => nameInitials(name.replace(/[\u2061-\u2064]/g, ""));
+  const circle = (size: number, background: string, colour: string, words: string, classes = "") => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="${classes}" align="center" valign="middle" width="${size}" height="${size}" bgcolor="${background}" style="width:${size}px;height:${size}px;border-radius:${size / 2}px;background:${background};color:${colour};font-family:${font};font-size:${size > 40 ? 15 : 13}px;font-weight:700;text-align:center;white-space:nowrap;padding:0">${escapeHtml(words)}</td></tr></table>`;
 
   /** Outlook-safe button: a VML round rectangle for Outlook, a padded anchor everywhere else. */
   /** `onCanvas` marks a button standing on the email's background, not on a card. */
@@ -76,11 +74,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     // In the editor a button shows as soon as it has words, with or without its link.
     const url = link(href) ?? (context.editing ? "https://example.invalid/" : null), labelText = merge(label).trim();
     if (!url || !labelText) return { html: "", text: "" };
-    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : onCanvas && contrast(linkText, canvas) < 4.5 ? bgColorText : linkText, arc = Math.min(50, Math.round(radius / 0.44));
-    const html = `<table role="presentation" class="em-btn" cellpadding="0" cellspacing="0" border="0"${align === "center" ? ' align="center"' : ""} width="260" style="width:260px;margin:${align === "center" ? "0 auto" : "0"}"><tr><td align="center"${solid ? ` bgcolor="${fill}"` : ""} class="${solid ? "em-button" : "em-line"}" style="border-radius:${radius}px;border:2px solid ${fill};background:${solid ? fill : "transparent"}">`
-      + `<!--[if mso]><v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(url)}" style="height:54px;v-text-anchor:middle;width:260px" arcsize="${arc}%" strokecolor="${fill}" ${solid ? `fillcolor="${fill}"` : 'filled="f"'}><w:anchorlock/><center style="color:${textColor};font-family:${font};font-size:16px;font-weight:bold">${escapeHtml(labelText)}</center></v:roundrect><![endif]-->`
-      + `<!--[if !mso]><!--><a href="${escapeHtml(url)}" target="_blank" class="${solid ? "em-onfill" : "em-brand"}"${field ? edit(field) : ""} style="display:block;padding:14px 24px;font-family:${font};font-size:17px;line-height:22px;font-weight:600;color:${textColor};text-decoration:none;border-radius:${radius}px">${escapeHtml(labelText)}</a><!--<![endif]-->`
-      + `</td></tr></table>`;
+    const solid = brand.buttonStyle === "solid", textColor = solid ? onColor(fill) : onCanvas && contrast(linkText, canvas) < 4.5 ? bgColorText : linkText;
+    const html = emailButton({ url, label: labelText, align, solid, fill, textColor, radius, font, attrs: field ? edit(field) : "" });
     return { html, text: `${labelText}: ${url}` };
   }
   /** An uploaded image is used only through the server-supplied map (so only after the scan passed); otherwise the linked https address. */
@@ -181,14 +176,16 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const footerText = `${ministry}\n${address}${counted ? `\n${counted}` : ""}\n${unsubscribeLabel}: ${unsubscribe}`;
   const preheader = context.preheader?.trim() ?? "";
   const hidden = preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${canvas}">${escapeHtml(preheader)}</div>` : "";
-  const darkSoft = shade(primary, K.darkCard, 0.7), brandNight = readable(primary, K.darkCard);
+  const darkSoft = shade(primary, K.darkCard, 0.7);
+  // The drawn blue has a drawn night ink, the light blue; another colour is lightened until it reads.
+  const ofBlue = primary.toLowerCase() === K.templateBlue, brandNight = ofBlue ? K.avatar.blue.nightInk : readable(primary, K.darkCard), onSoftNight = ofBlue ? K.avatar.blue.nightInk : readable(primary, darkSoft);
   // In dark, a button and the filled part of a bar must stand out from the dark surfaces and read the right way round.
   const fillNight = seen(fill, K.darkBorder), buttonNight = buttonOn(fill, K.darkCard), markNight = seen(deep(primary), K.darkCanvas);
   const css = `.em-night{display:none}@media only screen and (max-width:620px){.em-wrap{width:100%!important}.em-outer{padding-top:10px!important}.em-pad{padding-left:20px!important;padding-right:20px!important}.em-btn{width:100%!important}`
     + `.em-in{padding:24px 22px 26px!important}.em-h1{font-size:33px!important;line-height:36px!important}.em-title{font-size:40px!important;line-height:44px!important}.em-lead{font-size:21px!important}`
     + `.em-letter{padding-left:6px!important;padding-right:6px!important}.em-verse{font-size:35px!important;line-height:39px!important}.em-verse-pad{padding-left:26px!important;padding-right:26px!important}.em-verse-top{height:250px!important}.em-verse-box{height:340px!important}.em-verse-tall{height:400px!important}.em-verse-box-tall{height:430px!important}`
     + `.em-pic{height:226px!important}.em-pic-tall{height:270px!important}.em-big{height:330px!important}.em-play{height:190px!important}.em-quote-pad{padding:26px 22px 22px!important}.em-quote-text{font-size:23px!important;line-height:30px!important}.em-photo-big{height:210px!important}.em-photo-small{height:140px!important}.em-bleed{margin:0 -16px!important}.em-bleed img{border-radius:0!important}}`
-    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${readable(primary, darkSoft)}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-fill{background:${fillNight}!important}.em-button{background:${buttonNight}!important;border-color:${buttonNight}!important}.em-onfill{color:${onColor(buttonNight)}!important}.em-mark{background:${markNight}!important;color:${onColor(markNight)}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
+    + `@media (prefers-color-scheme:dark){.em-bg{background:${K.darkCanvas}!important}.em-card{background:${K.darkCard}!important;box-shadow:none!important}.em-ink{color:${K.darkInk}!important}.em-quote{background:${darkSoft}!important}.em-soft{background:${darkSoft}!important}.em-onsoft{color:${onSoftNight}!important}.em-rule{border-color:${K.darkBorder}!important}.em-track{background:${K.darkBorder}!important}.em-brand{color:${brandNight}!important}.em-kick{color:${shade(primary, K.white, 0.6)}!important}.em-line{border-color:${brandNight}!important}.em-muted{color:${K.darkMuted}!important}.em-fill{background:${fillNight}!important}.em-button{background:${buttonNight}!important;border-color:${buttonNight}!important}.em-onfill{color:${onColor(buttonNight)}!important}.em-mark{background:${markNight}!important;color:${onColor(markNight)}!important}.em-day{display:none!important}.em-night{display:block!important}${(["blue", "green", "clay"] as const).map((color) => `.em-pa-${color}{background:${K.avatar[color].night}!important;color:${K.avatar[color].nightInk}!important}`).join("")}}`;
   const html = `<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]--><style>${css}</style></head>`
     + `<body class="em-bg" style="margin:0;padding:0;background:${canvas}">${hidden}<table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${canvas}" style="background:${canvas}"><tr><td class="em-outer" align="center" style="padding:20px 16px 10px">`
     + `<table role="presentation" class="em-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;text-align:left">${rendered.map(p => p.html).join("")}${footerHtml}</table></td></tr></table></body></html>`;

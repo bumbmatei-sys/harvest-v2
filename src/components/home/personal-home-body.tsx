@@ -89,6 +89,8 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
   const t = useTranslations("PersonalHome.body");
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
   const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
+  // Closing the sheet gives the focus back to what opened it without scrolling: by itself it went to the button at the end of the Home and took the page there.
+  const opener = React.useRef<HTMLElement | null>(null);
   const save = (prefs: PersonalPrefs) => { setNotSaved(false); void savePersonalHomePrefs(prefs).catch(() => setNotSaved(true)); };
   const open = (id: PersonalGroupId) => !collapsed.includes(id);
   const [welcomeOpen, setWelcomeOpen] = React.useState(Boolean(welcome)), [welcomeFailed, setWelcomeFailed] = React.useState(false);
@@ -138,7 +140,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         <PhoneSheet open={customizing} onOpenChange={(value) => { setCustomizing(value); if (!value) setAskClosed(true); }}>
           <PhoneSheetTrigger asChild><button type="button" className="bg-muted text-foreground mt-3 flex min-h-12 w-full lg:hidden items-center justify-center gap-2 rounded-xl text-[15px] font-[550] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
-          <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")} className="lg:mx-auto lg:max-w-lg">
+          <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")} onOpenAutoFocus={() => { opener.current = document.activeElement as HTMLElement | null; }} onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus({ preventScroll: true }); }} className="lg:mx-auto lg:max-w-lg">
             <p className="text-muted-foreground mb-3 text-sm">{t("chooseFavorites")}</p>
             <ul>{apps.map((app) => {
               const chosen = favorites.includes(app.id as PersonalAppId);

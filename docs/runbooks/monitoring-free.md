@@ -16,7 +16,7 @@ Each step ends with "Alert goes to". Nothing here asks for a card.
 
 ### 1.1 Cloudflare: Worker errors
 
-Worker names: `harvest-staging` (https://staging.theharvestos.com) now, `harvest-production` later (`cloudflare/staging.json`, `docs/setup/cloudflare-production.md`).
+Worker names: `harvest-staging` (https://staging.theharvest.io) now, `harvest-production` later (`cloudflare/staging.json`, `docs/setup/cloudflare-production.md`).
 
 1. Sign in at https://dash.cloudflare.com and choose the account that owns the Workers. **(confirm)**
 2. Left menu, **Manage Account → Notifications** (on some accounts just **Notifications**), then **Add**. **(confirm)**
@@ -79,7 +79,7 @@ Alert goes to: `<founder-email>` (the Neon account email), if Neon sends anythin
 `.github/workflows/uptime-staging.yml`:
 
 - runs at minutes 7 and 37 of every hour (every 30 minutes; off the busy :00 and :30 marks) and by hand (**Actions → Uptime staging → Run workflow**);
-- asks `https://staging.theharvestos.com/sign-in` and `/manifest.webmanifest` (origin read from `cloudflare/staging.json`), three tries each, 15 seconds apart, 20 seconds per try;
+- asks `https://staging.theharvest.io/sign-in` and `/manifest.webmanifest` (origin read from `cloudflare/staging.json`), three tries each, 15 seconds apart, 20 seconds per try;
 - **fails the run** if either does not answer HTTP 200; the failed-run email from 1.4 is the alert;
 - sends nothing else, uses no secret, calls no third-party service, needs only read access to one file.
 

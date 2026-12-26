@@ -23,9 +23,9 @@ export const recordId = (id: string) => {
   return parsed.data;
 };
 export async function withPublish<T>(db: Database, user: string, workspace: string, deps: SocialDeps,
-  run: (tx: Transaction, tenant: string) => Promise<T>) {
+  run: (tx: Transaction, tenant: string, access: string) => Promise<T>) {
   assertEnabled(deps);
-  try { return await withTenant(db, user, recordId(workspace), "social:schedule", run); }
+  try { return await withTenant(db, user, recordId(workspace), "social:schedule", (tx, tenant, _role, access) => run(tx, tenant, access)); }
   catch (error) {
     if (error instanceof AccessError && error.status === 403) throw unavailable();
     throw error;

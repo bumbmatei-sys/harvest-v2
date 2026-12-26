@@ -32,6 +32,7 @@ import type { PublicEvent } from "@/lib/public-ministry";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { ChurchPageCard } from "@/server/home-church";
+import { initials } from "@/lib/initials";
 
 export type ChurchPageData = {
   following: boolean;
@@ -48,7 +49,6 @@ const web = (value: string | null) => value && /^https:\/\//i.test(value) ? valu
 const tall = "min-h-12 w-full";
 /** The main buttons are round on a phone. */
 const round = "max-lg:rounded-full";
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase();
 
 /** One section: a title and one card, its rows parted by thin lines. */
 function Section({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {

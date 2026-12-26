@@ -43,7 +43,9 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   expect((await page.request.put(`${events}/communities/${community.id}`, { headers, data: {} })).ok()).toBe(true);
   await page.goto(`/communities/${slug}/events/${eventId}`);
   const answers = page.getByRole("group", { name: "Your response" }), going = answers.getByRole("button", { name: "Going", exact: true }), not = answers.getByRole("button", { name: "Not going" });
-  for (const button of [going, not]) await expect(button).toHaveAttribute("data-variant", "outline");
+  // As drawn for a community event: Going is the blue one before an answer; neither is ticked until answered.
+  await expect(going).toHaveAttribute("data-variant", "default");
+  await expect(not).toHaveAttribute("data-variant", "outline");
   await expect(answers.locator("svg")).toHaveCount(0);
   await going.click();
   await expect(going).toHaveAttribute("aria-pressed", "true");

@@ -5,7 +5,7 @@ import { testDatabase } from "../database";
 import { callAs } from "../helpers/definer-call";
 import { readStoreAnalytics } from "../../src/server/store-analytics";
 
-it("returns suppressed UTC enrolments and joins to ministry owners and admins", async () => {
+it("returns suppressed enrolments and joins, by the ministry's days, to ministry owners and admins", async () => {
   const fixture = await testDatabase({ migrationOwner: true });
   const tenant = randomUUID(), course = randomUUID(), community = randomUUID();
   try {
@@ -40,5 +40,12 @@ it("returns suppressed UTC enrolments and joins to ministry owners and admins", 
     const ask = async (user: string, ministry: string) => (await callAs<{ report: unknown }>(fixture.db, { user, ministry }, sql`select public.store_analytics(${tenant}::uuid) as report`))[0].report;
     expect(await ask("synthetic-1", tenant)).not.toBeNull();
     for (const [user, ministry] of [["synthetic-7", tenant], ["synthetic-7", other], ["synthetic-1", other], ["synthetic-3", tenant]]) expect(await ask(user, ministry)).toBeNull();
+
+    // Auckland is half a day ahead: at 12:30 UTC it is already the next day there, and the last thirty days end on the ministry's today.
+    await fixture.admin.query("update workspaces set time_zone = 'Pacific/Auckland' where tenant_id = $1", [tenant]);
+    await fixture.admin.query("update catalog_enrolments set enrolled_at = ((now() at time zone 'Pacific/Auckland')::date::timestamp + interval '30 minutes') at time zone 'Pacific/Auckland' where tenant_id = $1", [tenant]);
+    const local = await readStoreAnalytics(fixture.db, "synthetic-1", tenant);
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(new Date());
+    expect({ zone: local.timeZone, through: local.through, last: local.days.at(-1) }).toEqual({ zone: "Pacific/Auckland", through: today, last: { day: today, count: 5 } });
   } finally { await fixture.close(); }
 });

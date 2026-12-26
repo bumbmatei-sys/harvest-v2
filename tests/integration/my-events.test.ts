@@ -202,6 +202,27 @@ describe("my events", () => {
     await expect(rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 })).rejects.toMatchObject({ status: 404 });
   });
 
+  it("looks the public pages of a manager's events up together, however many there are", async () => {
+    const found = async (count: number) => Promise.all(Array.from({ length: count }, async (_, index) => {
+      const id = await event(`Outside evening ${count}-${index}`);
+      // Every second one is on the public page.
+      if (index % 2 === 0) await listed(id);
+      return await getEvent(f.db, people.owner, people.tenant, id) as EventItem;
+    }));
+    const few = await found(2), many = await found(9);
+    const transactions = vi.spyOn(f.db, "transaction");
+    const read = async (events: EventItem[]) => {
+      transactions.mockClear();
+      const rows = await withMemberRsvpWays(f.db, people.owner, people.tenant, events);
+      return { ways: rows.map((row) => row.way?.kind ?? null), cost: transactions.mock.calls.length };
+    };
+    const small = await read(few), large = await read(many);
+    transactions.mockRestore();
+    expect(small.ways).toEqual(["public", null]);
+    expect(large.ways).toEqual(Array.from({ length: 9 }, (_, index) => index % 2 === 0 ? "public" : null));
+    expect(large.cost).toBe(small.cost);
+  });
+
   it("answers nothing about another ministry's events", async () => {
     const id = await event("Private rota");
     await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);

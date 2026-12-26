@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { request } from "@/hooks/use-request";
 import { preferenceTokenShape } from "@/lib/newsletter-preference";
 import { notify } from "@/lib/toast";
+import { firstCharacter } from "@/lib/initials";
 
 type View = { scope: "list" | "all"; hint: string | null; ministry: string; list: string | null; visit: string | null; again: string | null };
 type State = { step: "loading" } | { step: "gone" } | { step: "ask" | "done"; view: View; all: boolean };
@@ -73,7 +74,7 @@ export function StopEmails() {
     ...(view.scope === "list" ? [{ id: "list" as const, label: t("thisList"), detail: view.list }] : []),
     { id: "all" as const, label: t("everything", { ministry: view.ministry }), detail: null },
   ];
-  return <Panel icon={<Avatar className="size-20"><AvatarFallback className="bg-primary text-primary-foreground text-3xl font-bold">{[...view.ministry][0]?.toUpperCase()}</AvatarFallback></Avatar>}
+  return <Panel icon={<Avatar className="size-20"><AvatarFallback className="bg-primary text-primary-foreground text-3xl font-bold">{firstCharacter(view.ministry).toUpperCase()}</AvatarFallback></Avatar>}
     title={t("title")} body={view.hint}>
     <Card className="shadow-soft w-full gap-0 py-0 text-left">
       <CardContent className="divide-y px-4">

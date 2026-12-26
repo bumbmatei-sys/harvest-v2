@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { users } from "@/db/schema";
 import { formats } from "./formats";
 import { resolveLocale } from "./locale";
+import { pageZone } from "@/server/page-zone";
 
 export default getRequestConfig(async () => {
   const requestHeaders = await headers();
@@ -20,5 +21,6 @@ export default getRequestConfig(async () => {
     }
   }
   const locale = resolveLocale(userLocale, cookieStore.get("locale")?.value, requestHeaders.get("accept-language"));
-  return { locale, formats, timeZone: "UTC", messages: (await import(`../../messages/${locale}.json`)).default };
+  // Never UTC by accident: the ministry's zone on its pages, the person's elsewhere (server/page-zone).
+  return { locale, formats, timeZone: await pageZone(), messages: (await import(`../../messages/${locale}.json`)).default };
 });

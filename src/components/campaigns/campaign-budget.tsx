@@ -178,10 +178,15 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
     <Card><CardContent className="space-y-3" data-budget-lines="">
       <dl aria-label={t("pageTitle")} className="divide-y">
         {([[t("planned"), totals.plannedCents], [t("expensesLine"), totals.spentCents], [t("remainingLine"), totals.remainingCents],
-          ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as const).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
+          ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as [string, string][]).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className={BigInt(cents) < 0n ? "text-sm font-semibold tabular-nums text-destructive" : "text-sm font-semibold tabular-nums"}>{money(cents)}</dd>
         </div>)}
+        {view.otherCurrencies?.flatMap((other) => ([["raisedIn", other.raisedCents], ["spentIn", other.spentCents]] as const).filter(([, cents]) => cents !== "0")
+          .map(([key, cents]) => <div key={`${key}-${other.currency}`} className="flex min-h-11 items-center justify-between gap-3 py-2" data-budget-other={other.currency}>
+            <dt className="text-sm text-muted-foreground">{t(key, { currency: other.currency })}</dt>
+            <dd className="text-sm font-semibold tabular-nums">{formatCents(cents, other.currency, locale)}</dd>
+          </div>))}
       </dl>
       {percent !== null ? <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-3 text-sm"><span className="text-muted-foreground">{t("spent")}</span><span className="font-medium tabular-nums">{t("spentPercent", { percent })}</span></div>

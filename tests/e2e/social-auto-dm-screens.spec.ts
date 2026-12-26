@@ -122,13 +122,13 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.getByTestId("review-missing")).toContainText("Response");
   await page.getByRole("checkbox", { name: /only answers what the person asked/ }).check();
   await expect(page.getByTestId("review-ready")).toBeVisible();
-  // Test mode: match and the fake send.
+  // Trying it out: match, and a send that reaches nobody.
   await page.getByLabel("Sample comment or message").fill("send me the GUIDE please");
   await page.getByRole("button", { name: "Check match" }).click();
   await expect(page.getByTestId("test-result")).toContainText("Matches");
   await expect(page.getByTestId("test-response")).toContainText("Hi Example");
-  await page.getByRole("button", { name: "Send a test" }).click();
-  await expect(page.getByTestId("test-delivery")).toContainText("Nothing left Harvest");
+  await page.getByRole("button", { name: "Try it", exact: true }).click();
+  await expect(page.getByTestId("test-delivery")).toContainText("Nothing was sent");
   await page.getByLabel("Sample comment or message").fill("hello");
   await page.getByRole("button", { name: "Check match" }).click();
   await expect(page.getByTestId("test-result")).toContainText("Does not match");

@@ -31,7 +31,7 @@ export function LegalPage({ id, contact }: { id: LegalId; contact: string | null
           <header className="space-y-1">
             <h1 className="sr-only">{page.title}</h1>
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><Badge variant="secondary">{t("draft")}</Badge>
-              {t("versionLine", { version: page.version, date: format.dateTime(printableDay(new Date(year, month - 1, day)), { day: "numeric", month: "long", year: "numeric" }) })}</p>
+              {t("versionLine", { version: page.version, date: format.dateTime(printableDay(new Date(year, month - 1, day)), { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }) })}</p>
           </header>
           {page.sections.map((section) => <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="scroll-mt-6 space-y-2">
             <h2 id={`${section.id}-title`} className="text-base font-semibold">{section.title}</h2>

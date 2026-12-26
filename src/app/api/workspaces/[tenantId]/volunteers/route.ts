@@ -19,6 +19,6 @@ export async function POST(request: Request, { params }: Context) {
     verifyOrigin(request);
     const user = await verifiedUser(request);
     const { tenantId } = await params;
-    return Response.json(await changeVolunteerRoster(getDb(), user, tenantId, await request.json()), { headers });
+    return Response.json(await changeVolunteerRoster(getDb(), user, tenantId, await request.json(), request.headers.get("Idempotency-Key")), { headers });
   } catch (error) { return errorResponse(error); }
 }

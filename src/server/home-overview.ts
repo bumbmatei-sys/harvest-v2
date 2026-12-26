@@ -3,28 +3,20 @@ import type { Database } from "../db/client";
 import { campaigns, communities, contacts, crmTasks, taskProjects, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { dayKey } from "../lib/event-view";
-import { can, type Permission } from "../lib/permissions";
+import type { Permission } from "../lib/permissions";
 import { timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 import { communitiesEnabled } from "./communities-mode";
 import { communityPictureSrc } from "./community-pictures";
 import { listNotifications } from "./crm-tasks";
 import { eventsEnabled, listEvents } from "./events";
 import { upcomingRange } from "./event-page";
-import { canAccessFeature, featureAccessFor } from "./feature-access";
+import { mayRead } from "./may-read";
 import { fundraisingEnabled } from "./fundraising";
 import { withTenant } from "./tenancy";
 import { givingLedgerOnce } from "./giving-ledger-once";
 import { churchDirectoryListingEnabled, readChurchListing } from "./church-directory";
 
-/**
- * Whether the member (role token `access`) may read with `permission` in `tenant`: the capability, plus a collaborator's area grant at the level
- * the tenant transaction itself demands (`featureAccessFor`, as in `withTenant`), so a block shows exactly when the module's own page opens.
- */
-export function mayRead(tenant: string, access: string, permission: Permission) {
-  if (!can(access, permission)) return false;
-  const feature = featureAccessFor(permission);
-  return !feature || canAccessFeature(tenant, { tenantId: tenant, access }, feature.key, feature.level);
-}
+export { mayRead };
 
 /** Switches the overview reads: module activation flags that also hide the module's own pages. */
 export type OverviewSwitches = { communities: boolean; events: boolean; giving: boolean };
@@ -54,7 +46,7 @@ export type OverviewCommunity = { id: string; name: string; picture: string | nu
  * null, so the line starts where the data does; nothing missing is ever drawn as zero.
  */
 export type OverviewTrend = { week: string; value: number | null }[];
-export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
+export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend; /** Given in other currencies, each on its own. */ others?: { currency: string; totalCents: string }[] };
 export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string; /** The phone Calendar only: when it was added or last edited. */ updatedAt?: string };
 export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; /** A task made by an automatic step: no person assigned it. */ automatic?: boolean; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
@@ -108,7 +100,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
     if (blocks.communities) {
       const rows = await tx.select({ id: communities.id, name: communities.name, pictureFileId: communities.pictureFileId }).from(communities)
         // Archived communities are left out; drafts stay, since staff may still be setting them up.
-        .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
+        .where(and(eq(communities.tenantId, tenant), ne(communities.status, "archived"), isNull(communities.archivedAt))).orderBy(asc(communities.createdAt), asc(communities.id)).limit(communityLimit);
       home.communities = rows.map((row) => ({ id: row.id, name: row.name, picture: communityPictureSrc(tenant, row.id, row.pictureFileId) }));
     }
     if (blocks.contacts) {
@@ -125,16 +117,16 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
           count(*) filter (where l.kind='gift' and not exists (select 1 from public.giving_ledger_entries r
             where r.tenant_id=l.tenant_id and r.kind='reversal' and r.correction_of=l.id))::int as gifts
         from public.giving_ledger_entries l where l.tenant_id=${tenant}::uuid
-        group by 1 order by 3 desc, 1 limit 1`);
+        group by 1 order by 3 desc, 1`);
       if (rows[0]) {
-        // Net given each week in the shown currency; a reversal counts in the week of the gift it corrects (as on the dashboard). The ledger is
-        // read once (givingLedgerOnce): joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
+        // Net given each week in the shown currency, on the day each entry counts (giving-day.ts). The ledger is read once (givingLedgerOnce):
+        // joined to itself directly, the row check ran for every pair of rows (0.25 s for 30 gifts, growing with the square).
         const trend = trendOf(weeks, firstWeek, await weekly(sql`
           with ${givingLedgerOnce(tenant)}
-          select date_trunc('week', coalesce(original.gift_date, l.gift_date))::date::text as week, sum(l.amount_cents)::text as n
-          from ledger l left join ledger original on l.kind='reversal' and original.id=l.correction_of
-          where l.currency=${rows[0].currency} and coalesce(original.gift_date, l.gift_date) >= ${weeks[0]}::date group by 1`));
-        home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend };
+          select date_trunc('week', counted_on)::date::text as week, sum(amount_cents)::text as n
+          from ledger where currency=${rows[0].currency} and counted_on >= ${weeks[0]}::date group by 1`));
+        home.giving = { currency: rows[0].currency, totalCents: rows[0].total, gifts: rows[0].gifts, trend,
+          others: rows.slice(1).filter((row) => row.total !== "0").map((row) => ({ currency: row.currency, totalCents: row.total })) };
       } else home.giving = null;
     }
     const focus: OverviewFocus[] = [];

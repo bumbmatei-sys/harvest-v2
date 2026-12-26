@@ -296,6 +296,8 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Files
   // Uploads are for owners, admins and members; every collaborator and viewer receives the route's 403.
   row("/files", "POST", { staff: writers, denied: 403 }, 201, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
+  row("/files/[fileId]", "GET", p("workspace:read", 403), 404),
+  row("/files/[fileId]", "DELETE", p("workspace:read", 403), 404),
   row("/files/[fileId]/confirm", "POST", { staff: writers, denied: 403 }, 404),
   row("/files/[fileId]/download", "GET", p("workspace:read", 403), 404),
   row("/files/[fileId]/picture", "GET", p("workspace:read", 403), 404),

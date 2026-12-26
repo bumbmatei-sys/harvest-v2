@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { sectionAccent, sectionAccentClasses } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { initials } from "@/lib/initials";
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase();
 
 /**
  * "Your communities" on the phone Home: one rounded-square avatar tile per community with its name under it, in the section accent cycle

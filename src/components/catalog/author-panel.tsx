@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useRequest } from "@/hooks/use-request";
 import { noPhoto } from "@/components/catalog/course-page/no-photo";
 import type { AuthorChoices } from "@/server/authors";
+import { initials } from "@/lib/initials";
 
 export function useItemAuthor(tenantId: string, itemId: string | null) {
   const request = useRequest(), url = itemId ? `/api/workspaces/${tenantId}/catalog/${itemId}/author` : null;
@@ -39,7 +40,6 @@ export function useItemAuthor(tenantId: string, itemId: string | null) {
 }
 export type ItemAuthor = ReturnType<typeof useItemAuthor>;
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join("");
 export function AuthorAvatar({ name, userId }: { name: string; userId: string | null }) {
   return <Avatar aria-hidden="true" className="size-10">{userId && <AvatarImage src={`/api/account/photo/${encodeURIComponent(userId)}`} alt="" />}<AvatarFallback className={noPhoto}>{initials(name)}</AvatarFallback></Avatar>;
 }

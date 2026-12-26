@@ -16,6 +16,7 @@ import { createNewsletterSignupFormDraft } from "../../src/server/newsletter-for
 import { confirmNewsletterSignup } from "../../src/server/newsletter-public";
 import { createAutomation, getAutomation, getRunLog, listAutomationRuns, listAutomations, updateAutomation } from "../../src/server/newsletter-automations";
 import { runNewsletterAutomations } from "../../src/server/newsletter-automations-worker";
+import { createWorkerJobPort } from "../../src/worker/jobs/execute";
 import { FakeNewsletterProvider } from "../../src/server/newsletter-campaigns/fake-provider";
 import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
@@ -372,4 +373,20 @@ it("enters people who confirm a sign-up form, only for automations that start fr
   expect(lists).toContain(entered[0].list_id);
   expect(await runs(otherForm.id)).toHaveLength(0);
   void createCrmForm; void blankDocument;
+});
+
+it("runs a tick as a job from the shared job list, once per scheduled time", async () => {
+  const list = await makeList(), made = await activate((await create({ type: "list", listId: list }, [emailStep(), endStep()])).id);
+  await subscribe(list);
+  await due(made.id);
+  const bindings = { ...env, HARVEST_ENV: "local", WORKER_HYPERDRIVE: { connectionString: fixture.workerURL } } as unknown as Parameters<typeof createWorkerJobPort>[0];
+  const dispatch = { job: "newsletter_automations" as const, scheduledTime: Date.UTC(2026, 11, 26, 12, 0) };
+  // Closed by its constant until a reviewed change opens it.
+  await expect(createWorkerJobPort(bindings).run(dispatch)).rejects.toThrow("WORKER_JOB_DISABLED");
+  const jobs = createWorkerJobPort(bindings, { allowed: () => true });
+  await expect(createWorkerJobPort({ ...bindings, HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED: "" }, { allowed: () => true }).run(dispatch)).rejects.toThrow("WORKER_JOB_DISABLED");
+  expect(await jobs.run(dispatch)).toBe("done");
+  const [run] = await runs(made.id);
+  expect(await outcomes(run.id)).toContain("email:sent");
+  expect(await jobs.run(dispatch)).toBe("duplicate");
 });

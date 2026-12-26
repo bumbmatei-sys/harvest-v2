@@ -13,6 +13,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "../request";
 import { StaleBadge, StageDot } from "./stage-badge";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 export type BoardStage = { id: string; name: string; kind: StageKind; color: StageColor };
 export type BoardDeal = { id: string; name: string; stageId: string; amount: string | null; expectedCloseDate: string | null; companyName: string | null; contactName: string | null; version: number };
@@ -59,7 +60,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
         setItems((list) => list.map((item) => (item.id === dealId ? { ...item, stageId: from } : item)));
         setError(result.error); setAnnouncement(result.error);
         if (result.details?.reason === "stale") setStale(true);
-        router.refresh();
+        void readAgainIfReachable(() => router.refresh());
         return;
       }
       versions.current[dealId] = result.data.version;

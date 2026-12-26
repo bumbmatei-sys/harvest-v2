@@ -28,6 +28,7 @@ export type SignInStepsProps = {
   /** False until the page can be used. */ ready?: boolean;
   /** The code was wrong or too old: red outline on the fields. */ invalid?: boolean;
   error?: string;
+  /** No new code could be sent: the boxes are for one already in the inbox. */ fromInbox?: boolean;
   /** Only after something could not reach the server (no connection, or it failed): does that same thing again. */ onRetry?: () => void;
   /** The round back button on the email step, only when there is a page to go back to. The code step always goes back to the email. */ onBack?: () => void;
   /** Under the button on the email step. */ legal?: ReactNode;
@@ -92,7 +93,8 @@ function EmailStep({ email, onEmail, onSend, busy, ready, error, legal }: SignIn
   </form>;
 }
 
-function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, onRetry, resendAt, busy, invalid, error }: SignInStepsProps) {
+function CodeStep(props: SignInStepsProps) {
+  const { email, code, onCode, onComplete, onResend, onChangeEmail, onRetry, resendAt, busy, invalid, error } = props;
   const t = useTranslations("SignInSteps"), invitationOnly = useInvitationOnly();
   const [now, setNow] = useState(() => Date.now());
   const field = useRef<HTMLInputElement>(null);
@@ -103,7 +105,7 @@ function CodeStep({ email, code, onCode, onComplete, onResend, onChangeEmail, on
   return <form noValidate onSubmit={(event: FormEvent) => { event.preventDefault(); if (code.length === 6) onComplete(code); }}>
     <h1 tabIndex={-1}>{t("codeTitle")}</h1>
     {/* By invitation, one line: nothing was necessarily sent, so it does not say that it was. */}
-    <p className="si-lead" id="sign-in-status" role="status" data-invitation-only={invitationOnly ? "" : undefined}>{t.rich(invitationOnly ? "byInvitation" : "sentTo", { email, b: (chunks) => <b>{chunks}</b> })}</p>
+    <p className="si-lead" id="sign-in-status" role="status" data-invitation-only={invitationOnly ? "" : undefined}>{t.rich(props.fromInbox ? "fromInbox" : invitationOnly ? "byInvitation" : "sentTo", { email, b: (chunks) => <b>{chunks}</b> })}</p>
     <InputOTP ref={field} id="code" inputMode="numeric" autoComplete="one-time-code" pattern={REGEXP_ONLY_DIGITS} maxLength={6} autoFocus disabled={busy} value={code}
       // Sent from the change, not from the field's "complete": that one stays silent when a whole code is pasted or filled over the six selected digits.
       onChange={(value: string) => { onCode(value); if (value.length === 6 && value !== code) onComplete(value); }}

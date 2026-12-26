@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { docPages, docs, files, docAttachments, users } from "../db/schema";
@@ -110,14 +110,16 @@ export async function importAsNewDoc(db: Database, user: string, workspace: stri
 }
 
 // Attachments: files already uploaded to the ministry's Harvest Storage. Nothing is copied; the doc only points at the file.
-export type AttachmentRow = { fileId: string; name: string; size: number; mime: string; attachedByName: string; createdAt: string };
+/** A file deleted in Files keeps its line, without its name, so nobody searches for it. */
+export type AttachmentRow = { fileId: string; name: string; size: number; mime: string; attachedByName: string; createdAt: string; deleted?: true };
 export async function listAttachments(db: Database, user: string, workspace: string, docId: string): Promise<AttachmentRow[]> {
   requireDocsEnabled();
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
     const { row } = await loadDoc(tx, tenantId, id(docId), user, role);
     const rows = await tx.select({ a: docAttachments, f: files, who: userLabel }).from(docAttachments).innerJoin(files, eq(files.id, docAttachments.fileId)).innerJoin(users, eq(users.id, docAttachments.attachedBy))
-      .where(and(eq(docAttachments.docId, row.id), eq(files.status, "ready"))).orderBy(asc(docAttachments.createdAt)).limit(100);
-    return rows.map((r) => ({ fileId: r.f.id, name: r.f.name, size: r.f.size, mime: r.f.mime, attachedByName: r.who, createdAt: r.a.createdAt.toISOString() }));
+      .where(and(eq(docAttachments.docId, row.id), inArray(files.status, ["ready", "deleted"]))).orderBy(asc(docAttachments.createdAt)).limit(100);
+    return rows.map((r) => ({ fileId: r.f.id, size: r.f.size, mime: r.f.mime, attachedByName: r.who, createdAt: r.a.createdAt.toISOString(),
+      ...(r.f.status === "deleted" ? { name: "", deleted: true as const } : { name: r.f.name }) }));
   });
 }
 export async function attachFile(db: Database, user: string, workspace: string, docId: string, raw: unknown) {

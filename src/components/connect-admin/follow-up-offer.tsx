@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { useRequest } from "@/hooks/use-request";
 import type { FollowUpOffer, FollowUpOfferTarget } from "@/server/follow-up-offers";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 const kinds = ["community", "course", "plan"] as const;
 const tones = { waiting: "info", yes: "success", no: "neutral", withdrawn: "neutral", unavailable: "warning" } as const;
@@ -22,7 +23,7 @@ export function FollowUpOfferCard({ tenantId, caseId, canAsk, offers, targets }:
     setBusy(true); setError("");
     const result = await request(`/api/workspaces/${tenantId}/followup-cases/${caseId}/offers`, { method: "POST", body: { kind, targetId } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); router.refresh(); return; }
+    if (!result.ok) { setError(result.error); void readAgainIfReachable(() => router.refresh()); return; }
     setChosen(""); router.refresh();
   }
   return <div className="grid gap-3" data-follow-up-offer="">

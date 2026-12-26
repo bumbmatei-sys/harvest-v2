@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import { quietly, signedInAgain } from "@/lib/session-held";
 
 export type AutosaveResult = boolean | "retry";
 
@@ -9,7 +10,7 @@ export function createAutosave(save: () => Promise<AutosaveResult>, delay: numbe
   let timer: ReturnType<typeof setTimeout> | undefined;
   let revision = 0;
   let queue = Promise.resolve();
-  let retry = false;
+  let retry = false, failed = false;
   let persist = save;
 
   function updateSave(next: typeof save) {
@@ -30,8 +31,9 @@ export function createAutosave(save: () => Promise<AutosaveResult>, delay: numbe
   function enqueue(shouldSave = () => true) {
     return serialize(async () => {
       if (!shouldSave()) return false;
-      const result = await persist();
+      const result = await quietly(persist);
       retry = result === "retry";
+      failed = result !== true;
       return result === true;
     });
   }
@@ -54,7 +56,10 @@ export function createAutosave(save: () => Promise<AutosaveResult>, delay: numbe
     return enqueue(() => retry && scheduled === revision);
   }
 
-  return { schedule, flush, cancel, reconnect, serialize, updateSave };
+  /** A save that did not go through is made again once the person is signed in. */
+  const resume = () => failed ? flush() : Promise.resolve(false);
+
+  return { schedule, flush, cancel, reconnect, resume, serialize, updateSave };
 }
 
 /** Debounce draft changes, serialize writes and retry a failed draft when the browser reconnects. */
@@ -62,6 +67,11 @@ export function useAutosave(save: () => Promise<AutosaveResult>, delay: number, 
   const [autosave] = useState(() => createAutosave(save, delay));
   useLayoutEffect(() => { autosave.updateSave(save); }, [autosave, save]);
   useEffect(() => autosave.cancel, [autosave]);
+  useEffect(() => {
+    const back = () => { void autosave.resume().catch(() => undefined); };
+    window.addEventListener(signedInAgain, back);
+    return () => window.removeEventListener(signedInAgain, back);
+  }, [autosave]);
 
   useEffect(() => {
     if (!retryEnabled) return;

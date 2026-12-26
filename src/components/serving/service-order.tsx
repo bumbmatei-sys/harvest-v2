@@ -67,7 +67,8 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
           <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium break-words">{part.title}</span>
             <span className="block text-xs text-muted-foreground">{[part.mine ? t("yourPart") : "", part.who, part.songKey ? t("inKey", { key: part.songKey }) : "", t("minutes", { count: part.minutes })].filter(Boolean).join(", ")}</span>
             {part.note && <span className="mt-1 block text-sm break-words whitespace-pre-wrap">{part.note}</span>}
-            {part.file && <Button type="button" variant="outline" size="sm" data-round="" className="mt-2 min-h-11 max-w-full rounded-full" aria-label={t("openFile", { name: part.file.name })} onClick={() => setReading(part.file)}>
+            {part.file?.deleted && <span className="mt-2 flex items-center gap-2 text-sm text-muted-foreground" data-file-deleted=""><FileText aria-hidden="true" className="size-4 shrink-0" />{t("fileDeleted")}</span>}
+            {part.file && !part.file.deleted && <Button type="button" variant="outline" size="sm" data-round="" className="mt-2 min-h-11 max-w-full rounded-full" aria-label={t("openFile", { name: part.file.name })} onClick={() => setReading(part.file)}>
               <FileText aria-hidden="true" /><span className="truncate">{part.file.name}</span></Button>}</span>
         </li>)}</ol>}
         {data.teams.length > 0 && <div className="flex flex-col gap-2"><h3 className="text-sm font-semibold">{t("whoServes")}</h3>

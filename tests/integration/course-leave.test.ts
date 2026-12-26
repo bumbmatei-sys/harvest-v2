@@ -4,8 +4,10 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
+import { createCommunity, getCommunity, publishCommunity, updateCommunity } from "../../src/server/communities";
+import { enterCommunity } from "../../src/server/community-joining";
 import {
-  createCatalogItem, enrolInCatalogItem, getCatalogContent, getCatalogProgress, leaveCourse, listMyLearning, listMyNotes, saveLessonNote,
+  createCatalogItem, enrolInCatalogItem, setCommunityProductLink, getCatalogContent, getCatalogDraft, updateCatalogItem, getCatalogProgress, leaveCourse, listMyLearning, listMyNotes, saveLessonNote,
   setCatalogState, setLessonComplete,
 } from "../../src/server/free-catalog";
 import { withUser } from "../../src/server/tenancy";
@@ -99,4 +101,33 @@ it("gives the app no way to leave for someone else", async () => {
   await withUser(f.db, b, (tx) => tx.execute(sql`update catalog_enrolments set left_at=now() where user_id=${a}`)).catch(() => {});
   expect((await grants(a, id))[0].live).toBe(true);
   await expect(content(a, slug)).resolves.toBeTruthy();
+});
+
+it("lets a member join a hidden course again from their community's shelf", async () => {
+  const circle = (await createCommunity(f.db, owner, tenant, { name: "Leave circle", slug: "leave-circle" })).id;
+  const { version } = await getCommunity(f.db, owner, tenant, circle);
+  const updated = await updateCommunity(f.db, owner, tenant, circle, { version, visibility: "listed", allowOpen: true });
+  await publishCommunity(f.db, owner, tenant, circle, { version: updated.version, published: true });
+  const a = learners[5], slug = "leave-shelved";
+  await enterCommunity(f.db, a, "leave-circle", { rulesVersion: 0, adult: true });
+  const { id } = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug, title: "Shelved", visibility: "hidden", sections: [{ title: "Week one", lessons: [{ title: "One", body: body("One"), published: true }] }] });
+  await setCatalogState(f.db, owner, tenant, id, { version: 1, state: "published" });
+  await setCommunityProductLink(f.db, owner, tenant, circle, id, { position: 0 });
+  await enrolInCatalogItem(f.db, a, slug);
+  await leaveCourse(f.db, a, slug);
+  await expect(enrolInCatalogItem(f.db, a, slug)).resolves.toEqual({ enrolled: true });
+  await expect(content(a, slug)).resolves.toBeTruthy();
+});
+
+it("keeps a lesson a video lesson before its link is pasted, and when an older save leaves the field out", async () => {
+  const slug = "video-kind";
+  const { id } = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug, title: "Kinds", visibility: "unlisted",
+    sections: [{ title: "Week one", lessons: [{ title: "Watch", body: body("Watch"), published: true, videoLesson: true }, { title: "Read", body: body("Read"), published: true }] }] });
+  type Draft = { version: number; lessons: { id: string; title: string; videoLesson: boolean }[]; sections: { id: string }[] };
+  const read = async () => (await getCatalogDraft(f.db, owner, tenant, id)) as unknown as Draft;
+  const first = await read();
+  expect(first.lessons.map((lesson) => lesson.videoLesson)).toEqual([true, false]);
+  await updateCatalogItem(f.db, owner, tenant, id, { version: first.version, draft: { kind: "course", slug, title: "Kinds", visibility: "unlisted",
+    sections: [{ id: first.sections[0].id, title: "Week one", lessons: first.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, body: body(lesson.title), published: true })) }] } });
+  expect((await read()).lessons.map((lesson) => lesson.videoLesson)).toEqual([true, false]);
 });

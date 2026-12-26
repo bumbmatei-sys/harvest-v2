@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { showAds } from "./helpers/ads";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
@@ -240,6 +241,7 @@ test("phone Ads follow the prototype: account, Create and More, level chips, Spe
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page);
+  await showAds(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   releaseAfter(tenant);
   await link(page, tenant, "facebook");

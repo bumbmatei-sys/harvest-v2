@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { SaleLine } from "./sale-line";
+import { initials } from "@/lib/initials";
 
 export type ListingCardItem = Pick<DiscoverCard, "type" | "id" | "slug" | "name" | "summary" | "hostName" | "category" | "language" | "audience" | "free" | "pricing" | "admission" | "updatedAt"> & {
   /** Optional data a surface may carry: a cover image from Harvest's own file route, a formatted price, the old price and the end of a running sale. */
@@ -48,7 +49,6 @@ export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "ty
   </div>;
 }
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 
 /**
  * One listing card (community, course or product) on Discover, a community shelf and a link in bio page. Only the public fields the surface passes are shown: the cover is the

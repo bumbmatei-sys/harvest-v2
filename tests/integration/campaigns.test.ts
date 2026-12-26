@@ -60,13 +60,16 @@ describe("CW-01 campaign tenancy and creation", () => {
     const grants = await fixture.admin.query("select has_table_privilege('harvest_app','campaigns','UPDATE') as update, has_table_privilege('harvest_app','campaigns','DELETE') as delete");
     expect(grants.rows).toEqual([{ update: false, delete: false }]);
     // The audited network aggregate has a migration-owner SELECT policy for counting linked campaigns.
-    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','ministry_plan_count_read','church_network_count','campaign_list_progress_read','serving_team_names','campaign_details_read','campaign_details_write','blog_report')")).rows)
+    expect((await fixture.admin.query("select roles = ARRAY['harvest_app']::name[] as runtime_only from pg_policies where tablename='campaigns' and policyname not in ('connect_definer_campaign_read','intake_campaign_lock','campaign_budget_definer_campaign','ministry_plan_count_read','church_network_count','campaign_list_progress_read','serving_team_names','campaign_details_read','campaign_details_write','blog_report','file_uses_read')")).rows)
       .toEqual([{ runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }, { runtime_only: true }]); // read, create, campaigns_set_status (owner/admin, status only), campaigns_set_archived (0284: owner/admin) and campaigns_create_wizard (0106: a wizard Finish by someone other than the draft's creator)
     // Edit project (0370): its function's read and write, for the migration owner only, while the function's own flag names the ministry.
     expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.campaign_details%' as scoped from pg_policies where tablename='campaigns' and policyname like 'campaign_details_%' order by cmd")).rows)
       .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }, { cmd: "UPDATE", owner_only: true, scoped: true }]);
     // Mission report (0390): the public album reads its project's name. A read only, for the migration owner, while that function's own flag names the ministry.
     expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.blog_report%' as scoped from pg_policies where tablename='campaigns' and policyname='blog_report'")).rows)
+      .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
+    // Delete a file: where it is used names the project. A read only, for the migration owner, while that function's own flag is on for this ministry.
+    expect((await fixture.admin.query("select cmd, roles = ARRAY[current_user]::name[] as owner_only, qual like '%app.file_uses%' and qual like '%app.tenant_id%' as scoped from pg_policies where tablename='campaigns' and policyname='file_uses_read'")).rows)
       .toEqual([{ cmd: "SELECT", owner_only: true, scoped: true }]);
     // HC-05 needs an exact-campaign owner UPDATE policy for PostgreSQL shared row locks. Since the campaign wizard (0092) harvest_app also
     // holds UPDATE on status and updated_at only, through campaigns_set_status for owners and admins. That is a different role and policy,

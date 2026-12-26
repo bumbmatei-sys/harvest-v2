@@ -7,11 +7,13 @@ import { describe, expect, it } from "vitest";
 
 /** HARVEST_ names that turn nothing on or off. */
 const settings: Record<string, string> = {
+  HARVEST_SIGNIN_SEND_PER_MINUTE: "sign-in limit", HARVEST_SIGNIN_SEND_PER_HOUR: "sign-in limit", HARVEST_SIGNIN_CHECK_PER_MINUTE: "sign-in limit",
+  HARVEST_SIGNIN_REQUESTS_PER_MINUTE: "sign-in limit", HARVEST_SIGNIN_MAILS_PER_DAY: "sign-in limit",
   HARVEST_ANALYZE: "bundle report tooling", HARVEST_PERF_ROUTES: "bundle report tooling", HARVEST_THEME_NAMES: "palette build tooling",
   HARVEST_APP_VERSION: "build information", HARVEST_WORKER_BUILD: "build information", HARVEST_SKIP_BUILD_TYPE_CHECK: "build information", GITHUB_ACTIONS: "set by GitHub on its own machines", HARVEST_LIMIT: "a constant in the files screen",
   HARVEST_COMMUNITY_FEEDBACK_CERT: "provider certificate", HARVEST_COMMUNITY_FEEDBACK_CERT_URL: "provider address", HARVEST_COMMUNITY_FEEDBACK_TOPIC: "provider topic",
   HARVEST_NEWSLETTER_CALLBACK_KEY: "key", HARVEST_NEWSLETTER_SUPPRESSION_KEYS: "key", HARVEST_NEWSLETTER_TOKEN_KEY: "key", HARVEST_NEWSLETTER_ORIGIN: "address",
-  HARVEST_CONNECT_TEST_KEY: "test key", HARVEST_CRM_FORMS_TEST_KEY: "test key", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: "test key",
+  HARVEST_CONNECT_TEST_KEY: "test key", HARVEST_CRM_FORMS_TEST_KEY: "test key", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: "test key", HARVEST_BOOKING_TEST_KEY: "test key",
   HARVEST_COMMUNITY_TEST_MAILBOX: "test mailbox file", HARVEST_CONNECT_TEST_MAILBOX: "test mailbox file",
   HARVEST_DEMO_ADMIN_URL: "demo seed database", HARVEST_DEMO_OWNER_EMAIL: "demo seed owner",
   CI: "set by the build runner", NODE_ENV: "set by the runtime", VERCEL: "set by the host",

@@ -35,6 +35,7 @@ import { accessibilityOptions, denominations } from "@/lib/ministry-profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { Box, Narrowed, Position } from "./churches-map";
+import { searchIncludes } from "@/lib/search-fold";
 
 // A new loader each time: "Try again" after a failed download asks for the map afresh.
 const loadMap = () => dynamic(() => import("./churches-map"), { ssr: false });
@@ -161,7 +162,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const within = held && new Set(held.items.map((church) => church.ministryId));
   const shown = all.filter((church) => (filter !== "following" || church.following)
     && (!within || within.has(church.ministryId))
-    && (!wanted || [church.name, ...church.places].some((value) => value.toLocaleLowerCase().includes(wanted))))
+    && (!wanted || [church.name, ...church.places].some((value) => searchIncludes(value, wanted))))
     .sort((a, b) => (far.get(a.ministryId) ?? Infinity) - (far.get(b.ministryId) ?? Infinity));
   const inList = new Set(shown.map((church) => church.ministryId));
   const found = wanted && wanted === sought && placed?.name === sought
@@ -170,7 +171,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const [ministries, setMinistries] = useState(others), [openMinistry, setOpenMinistry] = useState<string | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   // Followed ministries have no place or profile facts, so a filter, a distance or an area leaves them out.
-  const followedShown = filter === "following" && !anyFilter && !inArea ? ministries.filter((ministry) => !wanted || (ministry.name ?? "").toLocaleLowerCase().includes(wanted)) : [];
+  const followedShown = filter === "following" && !anyFilter && !inArea ? ministries.filter((ministry) => !wanted || searchIncludes(ministry.name ?? "", wanted)) : [];
   const ministry = ministries.find((item) => item.tenantId === openMinistry) ?? null;
   async function unfollow(tenantId: string) {
     setBusy(true); setError("");

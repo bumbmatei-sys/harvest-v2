@@ -15,12 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { ListingCoverFallback, type ListingCardItem } from "./listing-card";
+import { initials } from "@/lib/initials";
 
 export type DiscoverRowItem = ListingCardItem & { priceCents?: number | null; currency?: string | null };
 /** What a row needs to show and change the viewer's save: their saved set, the toggle, and where a signed-out visitor signs in. */
 export type SaveControl = { saved: ReadonlySet<string>; signedIn: boolean; signInHref: string; onToggle: (item: DiscoverRowItem) => void };
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toLocaleUpperCase();
 const admissionKeys = ["open", "apply", "invite", "entitlement"] as const;
 // The row is one link: the title's ::after covers the whole row (the kit's stretched link), and the bookmark sits above it.
 const stretched = "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50";

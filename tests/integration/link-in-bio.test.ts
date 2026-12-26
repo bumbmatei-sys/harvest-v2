@@ -191,11 +191,13 @@ describe("page views", () => {
     const env = { BETTER_AUTH_SECRET: "synthetic-bio-visitor-key" };
     const visitor = bioViewVisitor(nav, env)!;
     expect(visitor).toMatch(/^[a-f0-9]{64}$/);
-    for (const [header, value] of [["sec-purpose", "prefetch"], ["user-agent", "Synthetic crawler"], ["sec-fetch-dest", "empty"]]) {
+    for (const [header, value] of [["sec-purpose", "prefetch"], ["user-agent", "Synthetic crawler"], ["sec-fetch-dest", "iframe"], ["sec-fetch-mode", "cors"]]) {
       const excluded = new Headers(nav);
       excluded.set(header, value);
       expect(bioViewVisitor(excluded, env)).toBeNull();
     }
+    // A navigation the service worker refetched arrives with an empty destination and is the same visit.
+    expect(bioViewVisitor(new Headers({ ...Object.fromEntries(nav), "sec-fetch-dest": "empty" }), env)).toBe(visitor);
     await expect(recordBioView(db(), "missing-page", visitor)).resolves.toBe("not_found");
     await expect(recordBioView(db(), "grace-church", visitor)).resolves.toBe("ok");
     const day = new Date().toISOString().slice(0, 10);
@@ -218,8 +220,12 @@ describe("clicks", () => {
     expect((await getBioPage(db(), people.owner, people.tenant)).clicks).toEqual({ aaaaaaaa: 2 });
     const columns = (await fixture.admin.query("select column_name from information_schema.columns where table_name='bio_clicks' order by 1")).rows.map((r) => r.column_name);
     expect(columns).toEqual(["block_id", "clicks", "day", "page_id", "tenant_id"]);
-    for (let i = 0; i < 60; i++) await click("aaaaaaaa", "198.51.100.7");
-    expect((await click("aaaaaaaa", "198.51.100.7")).status).toBe(429);
+    // One minute's limit, on a clock that stands still: sixty clicks on a slow machine would otherwise start a new minute.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let i = 0; i < 60; i++) await click("aaaaaaaa", "198.51.100.7");
+      expect((await click("aaaaaaaa", "198.51.100.7")).status).toBe(429);
+    } finally { vi.useRealTimers(); }
     expect((await click("aaaaaaaa", "198.51.100.8")).status).toBe(204);
   });
 });
@@ -329,7 +335,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, courses: [], canCreateCourses: true, stream: null, liveOn: true, pdfs: [], pdfsOn: false, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ booking: [], articles: [], blog: null, canWriteArticles: true, events: [], canCreateEvents: true, courses: [], canCreateCourses: true, stream: null, liveOn: true, pdfs: [], pdfsOn: false, communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {

@@ -16,22 +16,25 @@ type State = "idle" | "sending" | "sent" | "invalid" | "limited" | "unavailable"
  * a hidden field catches bots. Nothing is stored in the browser, and no email is sent to anyone. In the editor's preview the same form is shown inert.
  */
 const MINIMUM_FILL_MS = 1_100; // the server minimum is one second
-export function BioMessageForm({ handle, title, notice, inert = false }: { handle: string; title: string; notice: string; inert?: boolean }) {
-  const t = useTranslations("LinkInBio.public"), id = useId();
+export function BioMessageForm({ handle, title, notice, inert = false, paused = false }: { handle: string; title: string; notice: string; inert?: boolean; paused?: boolean }) {
+  const t = useTranslations("LinkInBio.public"), closedCopy = useTranslations("HostedForm"), id = useId();
+  const [closed, setClosed] = useState(paused);
   const [proof, setProof] = useState<string | null>(null), [state, setState] = useState<State>("idle");
   // When the current proof reached this browser: the server refuses a message sent less than a second after its proof was issued (bots), so a proof loaded just now is waited out.
-  const proofAt = useRef(0);
+  const proofAt = useRef(0), opened = useRef<string | undefined>(undefined);
   const [fields, setFields] = useState({ name: "", email: "", message: "", website: "" }), [agreed, setAgreed] = useState(false);
   const loadProof = useCallback(async () => {
     try {
-      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { headers: { Accept: "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) }, cache: "no-store" });
+      if (response.status === 409) { setClosed(true); return null; }
       if (!response.ok) { setProof(null); setState(response.status === 404 ? "unavailable" : "limited"); return null; }
-      const data = await response.json() as { proof?: string };
+      const data = await response.json() as { proof?: string; opened?: string };
+      opened.current = data.opened;
       setProof(data.proof ?? null); proofAt.current = Date.now();
       return data.proof ?? null;
     } catch { setState("unavailable"); return null; }
   }, [handle]);
-  useEffect(() => { if (inert) return; void (async () => { await Promise.resolve(); await loadProof(); })(); }, [inert, loadProof]);
+  useEffect(() => { if (inert || paused) return; void (async () => { await Promise.resolve(); await loadProof(); })(); }, [inert, paused, loadProof]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -44,16 +47,19 @@ export function BioMessageForm({ handle, title, notice, inert = false }: { handl
     const wait = MINIMUM_FILL_MS - (Date.now() - proofAt.current);
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     try {
-      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { method: "POST", headers: { "Content-Type": "application/json" },
+      const response = await fetch(`/@${encodeURIComponent(handle)}/message`, { method: "POST", headers: { "Content-Type": "application/json", ...(opened.current ? { "x-form-opened": opened.current } : {}) },
         body: JSON.stringify({ proof: current, name: fields.name, email: fields.email, message: fields.message, consent: true, ...(fields.website ? { website: fields.website } : {}) }) });
       if (response.ok) { setState("sent"); setFields({ name: "", email: "", message: "", website: "" }); setAgreed(false); setProof(null); return; }
-      if (response.status === 429) setState("limited");
+      if (response.status === 409 && (await response.json().catch(() => null) as { error?: string } | null)?.error === "closed") setClosed(true);
+      else if (response.status === 429) setState("limited");
       else if (response.status === 404) setState("unavailable");
       else { setState("invalid"); await loadProof(); }
     } catch { setState("unavailable"); }
   }
   const set = (key: keyof typeof fields) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setState("idle"); setFields((previous) => ({ ...previous, [key]: event.target.value })); };
 
+  if (closed) return <div role="status" className="rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-closed>
+    <h2 className="text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{closedCopy("pausedTitle")}</p></div>;
   if (state === "sent") return <div role="status" className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-message-sent>
     <p className="text-sm font-medium">{t("messageSent")}</p>
     <Button type="button" variant="secondary" className="h-12 w-full rounded-full" onClick={() => setState("idle")}>{t("messageAnother")}</Button>

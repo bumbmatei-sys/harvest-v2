@@ -476,23 +476,35 @@ test("teams and tools: invitations by member and by email are pending until acce
     expect(memberLink.kind).toBe("member"); expect(guestLink.kind).toBe("email");
     expect(sent.some((mail) => mail.to === "withdrawn@example.test")).toBe(true); // recorded when created; withdrawing it closes the link
     const path = (url: string) => new URL(url).pathname;
-    // Someone else's link says so and changes nothing.
+    // Signed out, the page says nothing about the project.
+    const nobody = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), passer = await nobody.newPage();
+    await passer.goto(path(memberLink.url));
+    await expect(passer.getByRole("heading", { name: "You are invited to help with a project" })).toBeVisible();
+    await expect(passer.getByRole("main")).not.toContainText("Teams campaign");
+    await expect(passer.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(path(memberLink.url))}`);
+    await nobody.close();
+    // Someone else's link says so, names neither the project nor who invites, and offers no Accept.
     await guest.goto(path(memberLink.url));
-    await guest.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(guest.getByRole("alert").filter({ hasText: "not for this account" })).toBeVisible();
-    // The invited member accepts; the guest (not a member) accepts theirs and joins with no other access.
+    await expect(guest.getByRole("heading", { name: "This invitation is for another account" })).toBeVisible();
+    await expect(guest.getByRole("main")).not.toContainText("Teams campaign");
+    await expect(guest.getByRole("main")).not.toContainText(member.email);
+    await expect(guest.getByRole("button", { name: "Accept" })).toHaveCount(0);
+    // The invited member sees the project and the ministry, then accepts; the guest (not a member) accepts theirs and joins with no other access.
     await member.page.goto(path(memberLink.url));
-    await expect(member.page.getByRole("heading", { name: "You are invited to help organize a project" })).toBeVisible();
-    await member.page.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(member.page.getByText("You are the leader of Volunteers.")).toBeVisible();
-    await expect(member.page.getByRole("link", { name: "Open the project draft" })).toBeVisible();
+    await expect(member.page.getByRole("heading", { name: /invites you to help with Teams campaign$/ })).toBeVisible();
+    await expect(member.page.getByRole("main")).toContainText("Your role: Leader");
+    await member.page.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(member.page.getByRole("main")).toContainText("You are the leader of Volunteers.");
+    await expect(member.page.getByRole("link", { name: "Open project" })).toBeVisible();
+    // A used link names nothing any more.
+    await member.page.reload();
+    await expect(member.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
     await guest.goto(path(guestLink.url));
     await expectAccessible(guest);
     await shoot(guest, "invitation-accept");
-    await guest.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(guest.getByText("You are the team member of Volunteers.")).toBeVisible();
-    await expect(guest.getByText("You now have access to this project only.")).toBeVisible();
-    await expect(guest.getByRole("link", { name: "Open the project draft" })).toHaveCount(0);
+    await guest.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(guest.getByRole("main")).toContainText("You are the team member of Volunteers. You now have access to this project only.");
+    await expect(guest.getByRole("link", { name: "Open project" })).toHaveCount(0);
     expect((await guest.request.get(`${api}/${draft.id}`)).status()).toBe(403);
     await shoot(guest, "invitation-accepted");
 

@@ -9,6 +9,7 @@ import { auditLogs, campaignDraftAssignments, campaignDraftInvitations, campaign
 import { uuidInput } from "../lib/contact-input";
 import { invitationInput, invitationTokenInput, type InvitationState } from "../lib/campaign-wizard";
 import { message } from "../i18n/messages";
+import { maskEmail } from "./access";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
@@ -82,6 +83,16 @@ export async function revokeOutside(tx: Transaction, tenantId: string, draftId: 
   const stale = open.filter((row) => !departments.includes(row.department)).map((row) => row.id);
   if (stale.length) await tx.update(campaignDraftInvitations).set({ status: "revoked", respondedAt: new Date() })
     .where(and(eq(campaignDraftInvitations.tenantId, tenantId), inArray(campaignDraftInvitations.id, stale)));
+}
+
+export type CampaignInvitationPreview =
+  | { state: "ready"; ministry: string; inviter: string; project: string; department: string; role: "leader" | "member"; member: boolean; email: string; expiresAt: string }
+  | { state: "other"; email: string } | { state: "closed" };
+
+/** What the invitation page may say before anything is answered. Only the invited account is told the project and who invites. */
+export async function previewCampaignInvitation(db: Database, userId: string, token: string): Promise<CampaignInvitationPreview> {
+  const out = await withUser(db, userId, async (tx) => (await tx.execute<{ r: CampaignInvitationPreview }>(sql`select public.campaign_invitation_preview(${hash(token)}) as r`)).rows[0].r);
+  return out.state === "closed" ? out : { ...out, email: maskEmail(out.email) };
 }
 
 /** The signed-in person accepts with the link's token. The database function checks it is their invitation, not expired and not closed. */

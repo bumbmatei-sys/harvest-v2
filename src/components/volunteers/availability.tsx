@@ -46,7 +46,7 @@ export function AvailabilityView({ context, month }: { context: RosterContext; m
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3">
         <CalendarX2 aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="truncate text-sm font-medium" aria-live="polite">{t("availability.selected", { day: format.dateTime(printableDay(dayDate(selected)), { weekday: "long", day: "numeric", month: "long" }) })}</p>
+          <p className="truncate text-sm font-medium" aria-live="polite">{t("availability.selected", { day: format.dateTime(printableDay(dayDate(selected)), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }) })}</p>
           <p className="truncate text-xs text-muted-foreground">{mine ? t("availability.away") : null}{manage && others.length > 0 ? `${mine ? " · " : ""}${t("availability.awayCount", { count: others.length })}` : null}</p>
         </div>
         <Button size="sm" variant={mine ? "outline" : "default"} className="max-lg:min-h-12 max-lg:w-full max-lg:rounded-full" disabled={busy} onClick={() => void toggle()} data-availability-toggle="">

@@ -49,7 +49,7 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
 
   async function run(action: () => Promise<unknown>, done: string) {
     setBusy(true);
-    try { await action(); onSaved(); notify.success(done); } catch { notify.error(t("actionFailed")); } finally { setBusy(false); }
+    try { await action(); onSaved(); notify.success(done); return true; } catch { notify.error(t("actionFailed")); return false; } finally { setBusy(false); }
   }
   async function copy(value: string, done: string) {
     try { await navigator.clipboard.writeText(value); notify.success(done); } catch { notify.error(t("copyFailed")); }
@@ -84,7 +84,7 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
         </div>
         <SheetFooter className="grid grid-cols-2 gap-2 border-t px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button type="button" variant="outline" className="min-h-11" onClick={() => { setDraft(written); setWriting(false); }}>{t("cancel")}</Button>
-          <Button type="button" className="min-h-11" disabled={busy || !draft.trim()} onClick={() => run(() => client.personal.saveReflection(version, range, draft.trim(), reflection?.id), t("reflectionSaved")).then(() => setWriting(false))}>{t("save")}</Button>
+          <Button type="button" className="min-h-11" disabled={busy || !draft.trim()} onClick={() => run(() => client.personal.saveReflection(version, range, draft.trim(), reflection?.id), t("reflectionSaved")).then((kept) => { if (kept) setWriting(false); })}>{t("save")}</Button>
         </SheetFooter>
       </> : <div className="no-scrollbar overflow-y-auto px-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <blockquote className="border-s-2 ps-4 font-serif text-[17px] leading-relaxed">

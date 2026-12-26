@@ -16,7 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { initials } from "@/lib/volunteer-roster-ui";
 import { blogEnabled } from "@/server/blog-mode";
-import { blogHeart, publicBlogPost } from "@/server/blog";
+import { blogHeart, publicBlogMinistry, publicBlogPost, publicPageForBlog } from "@/server/blog";
+import { lookupPublicBio } from "@/server/link-in-bio";
+import { ministryModel } from "@/server/public-ministry";
+import { MinistryHost } from "@/components/public-ministry/ministry-host";
 import { absoluteUrl, blogImagePath, blogPageCharge } from "@/server/blog-public";
 import { aroundAlbum, blogPath } from "@/lib/blog";
 import { publicBlogAlbum } from "@/server/blog-album";
@@ -50,6 +53,11 @@ export default async function BlogArticlePage({ params }: Props) {
   const hearts = await blogHeart(getDb(), handle, slug, session?.user.id ?? null);
   const blog = view.blog, minutes = view.readingMinutes > 0 ? t("minutes", { count: view.readingMinutes }) : null;
   const skip = (await getTranslations("Connect"))("skipToContent");
+  // Whose article this is: as on the ministry's public page where that is published, else its name and public logo, with no link.
+  // The lookup, not the page's own loader: reading an article is not a visit of the link page and must not count as one.
+  const page = await publicPageForBlog(getDb(), blog.handle), bio = page ? await lookupPublicBio(getDb(), page) : null;
+  const ministry = page && bio ? ministryModel(bio, page, { giveHref: null }) : null;
+  const own = ministry ? null : await publicBlogMinistry(getDb(), blog.handle);
   // What visitors read: no Harvest bar. On a phone the cover runs to the edges with the two round buttons on it and the article sits on it as a sheet.
   return <div className="min-h-dvh bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
@@ -71,6 +79,7 @@ export default async function BlogArticlePage({ params }: Props) {
         <div className="relative -mt-8 rounded-t-3xl bg-background px-4 pt-6 lg:mt-8 lg:rounded-none lg:px-6 lg:pt-0">
           <div className="mx-auto max-w-[700px] space-y-6">
             <header className="space-y-4">
+              <MinistryHost name={ministry?.name ?? own?.name ?? blog.title} logoUrl={ministry ? ministry.logoUrl : own?.picture ? `${blogPath(blog.handle)}/images/ministry` : null} href={ministry ? `/@${encodeURIComponent(ministry.handle)}` : undefined} />
               <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">{view.title}</h1>
               {view.summary && <p className="text-pretty text-lg text-muted-foreground">{view.summary}</p>}
               {(view.writer || minutes) && <div className="flex min-w-0 items-center gap-3 text-sm" data-blog-byline>

@@ -37,7 +37,7 @@ for(const scheme of ["light","dark"] as const){
    const choices=visitor.locator("#response-form").getByRole("checkbox");await expect(choices).toHaveCount(3);for(const choice of await choices.all())await expect(choice).not.toBeChecked();
    await visitor.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).focus();await visitor.keyboard.press("Space");await visitor.getByLabel("Email",{exact:true}).fill(email);
    metrics.push(await capture(visitor,`invitation-form-mobile-${scheme}`));
-   const submitting=visitor.waitForResponse(r=>r.url().endsWith("/responses")&&r.request().method()==="POST");await visitor.getByRole("button",{name:"Save test request",exact:true}).click();const saved=await submitting;expect(saved.status()).toBe(201);
+   const submitting=visitor.waitForResponse(r=>r.url().endsWith("/responses")&&r.request().method()==="POST");await visitor.getByRole("button",{name:"Send my choices",exact:true}).click();const saved=await submitting;expect(saved.status()).toBe(201);
    await expect(visitor.getByText(/delivery is queued; it has not been confirmed/)).toBeVisible();metrics.push(await capture(visitor,`pending-mobile-${scheme}`));
    // This operator command can only write a local mock mailbox; no live transport is invoked.
    const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));
@@ -79,7 +79,7 @@ test("HC-07 existing personal account, mismatch, switch and decline stay indepen
  try{
   const recipientPage=await recipient.newPage(),email=await signIn(recipientPage);const own=await recipientPage.request.post("/api/workspaces",{headers:{origin},data:{audience:"church",name:"Existing own Organization"}});const ownTenant=(await own.json()).tenantId;
   await recipientPage.goto(`/c/${link.publicCode}`);await recipientPage.getByRole("checkbox",{name:"Send me an invitation to a personal Harvest account",exact:true}).check();await recipientPage.getByLabel("Email",{exact:true}).fill(email);
-  await recipientPage.getByRole("button",{name:"Save test request",exact:true}).click();await expect(recipientPage.getByRole("heading",{name:"Test request saved",exact:true})).toBeVisible();
+  await recipientPage.getByRole("button",{name:"Send my choices",exact:true}).click();await expect(recipientPage.getByRole("heading",{name:"Your choices are saved",exact:true})).toBeVisible();
   const config=JSON.parse(await readFile(`${process.env.HARVEST_E2E_MAILBOX}.connect-worker`,"utf8"));await promisify(execFile)(process.execPath,["node_modules/tsx/dist/cli.mjs","scripts/drain-connect-invitations.ts"],{env:{...process.env,...config,NODE_ENV:"test",HARVEST_CONNECT_INTAKE:"synthetic",HARVEST_CONNECT_TEST_MAILBOX:process.env.HARVEST_E2E_MAILBOX,BETTER_AUTH_URL:origin},timeout:20000});
   const mail=(await mailbox()).find(m=>m.to===email&&m.idempotencyKey),url=mail.text.match(/http:\/\/127\.0\.0\.1:3100\/connect\/claim#token=[a-f0-9]{64}/)[0];
   const wrongPage=await wrong.newPage();await signIn(wrongPage);await wrongPage.goto(url);await wrongPage.getByRole("button",{name:"Continue securely",exact:true}).click();await wrongPage.getByRole("button",{name:"Confirm this request for my account",exact:true}).click();

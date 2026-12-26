@@ -1,5 +1,6 @@
 /** Reuse only: the community editor's soft row card (channel-row.tsx), Avatar, DropdownMenu and ChipRow; no kit code in this file. Notes: docs/ui-sources/932.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -11,7 +12,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { activeTab, filterMembers, memberInitials, statusTabs } from "@/lib/community-members";
+import { activeTab, filterMembers, statusTabs } from "@/lib/community-members";
 
 export type EditorMember = { id: string; name: string; role: string; status: string; /** Set where support threads can be given to this person. */ support?: boolean; profileHref?: string };
 
@@ -22,7 +23,7 @@ function Row({ slug, member }: { slug: string; member: EditorMember }) {
   const name = member.name.trim() || t("unnamed"), role = t(`roles.${member.role as "owner"}`);
   const menu = member.profileHref !== undefined || member.support !== undefined;
   return <li className={rowLine} data-member-row={member.id}>
-    <Avatar className="size-9"><AvatarFallback aria-hidden="true">{memberInitials(member.name)}</AvatarFallback></Avatar>
+    <Avatar className="size-9"><AvatarFallback aria-hidden="true"><MemberInitials name={member.name} /></AvatarFallback></Avatar>
     <span className="min-w-0 flex-1"><span id={id} className="block truncate text-[15px] font-medium">{name}</span>
       <span className="block truncate text-[13px] text-muted-foreground">{member.status === "active" ? role : t("memberLine", { role, status: t(`memberStatuses.${member.status as "active"}`) })}</span></span>
     {menu && <DropdownMenu modal={false}>

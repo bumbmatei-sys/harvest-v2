@@ -25,7 +25,7 @@ function RowGlyph({ icon }: { icon: RowIcon }) {
   return <Glyph aria-hidden="true" className="size-5" />;
 }
 const merge = ["{{firstName}}", "{{ministryName}}"];
-type ListRow = string | { front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string };
+type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string; passage?: string };
 /** What stands in front of a row, as the email draws it. */
 function RowFront({ item }: { item: ListRow }) {
   if (typeof item === "string") return null;
@@ -39,7 +39,7 @@ function RowFront({ item }: { item: ListRow }) {
   return picture ? <img src={picture} alt="" className="h-[52px] w-12 shrink-0 rounded-[14px] object-cover" /> : null;
 }
 /** What the options call a field, where the drawing's word differs from the one beside the text in the email. */
-const optionNames: Record<string, string> = { heading: "blockTitle", buttonLabel: "buttonText", buttonUrl: "goesTo", linkUrl: "goesTo", url: "goesTo" };
+const optionNames: Record<string, string> = { heading: "blockTitle", buttonLabel: "buttonText", buttonUrl: "goesTo", declineLabel: "declineText", linkUrl: "goesTo", url: "goesTo" };
 
 /** What a row with nothing chosen is drawn with. */
 const drawnAs: Record<string, string | undefined> = { icon: "check", color: "teal" };
@@ -63,7 +63,7 @@ function LayoutPicture({ name, picture }: { name: (typeof layouts)[number][0]; p
 }
 
 /** Settings for the selected block: a small descriptor table drives every block type, so there is one form, not thirteen. */
-export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen, ministryName }: { block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
+export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen, ministryName, origin }: { /** The app's public address, where its forms open. */ origin?: string; block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
   /** Shown in place of its tag in a list's lines. */ ministryName?: string;
   /** In a drawer or panel that has its own title: no line above the fields. */ bare?: boolean;
   /** A row of a list is open, with the way back to all rows; null when none is. */ onRowOpen?: (back: (() => void) | null) => void }) {
@@ -96,7 +96,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} requireAlt={block.type === "image"} />;
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
-    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
+    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} origin={origin} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
       {key === "buttonUrl" && unsent && <p className="text-sm text-muted-foreground" role="status">{t("needsLink")}</p>}</div>;
     const invalid = kind === "url" && typeof value === "string" && value !== "" && !httpsUrl(value);
     return <div key={key} className="space-y-2">
@@ -119,12 +119,14 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
         <span className="w-full text-center leading-tight whitespace-normal">{t(`layouts.${name}`)}</span></ToggleGroupItem>)}
     </ToggleGroup></div>;
   const shownFields = fields.flatMap((one) => one[0] === "buttonLabel" && hasSwitch ? [buttonSwitch, field(one)] : [field(one)]);
+  /** Rows that are pictures are set where they stand, one under the other. */
+  const pictureRows = block.type === "photos" || block.type === "beforeAfter";
   const rows = part.rows, items = (record.items ?? []) as unknown[];
   const setRow = (index: number, patch: Record<string, unknown> | string, key?: string) => onChange({ items: items.map((item, i) => i === index ? typeof patch === "string" ? patch : { ...item as object, ...patch } : item) }, key);
   const rowField = (item: unknown, index: number, [key, kind]: Field) => {
     const id = `${uid}-${index}-${key}`, row = (typeof item === "string" ? { value: item } : item) as Record<string, unknown>, value = String(row[key] ?? ""), name = `${block.id}-${index}-${key}`;
     // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture.
-    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && block.type !== "photos" && row.front !== "picture")) return null;
+    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && !pictureRows && row.front !== "picture")) return null;
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)} suggestions={suggestions} requireAlt={block.type === "photos"} />;
     if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-semibold">{t(key)}</span>
@@ -139,20 +141,20 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       </ToggleGroup></div>;
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
-    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
-    return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : optionNames[key] ?? key)}</Label>
+    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} origin={origin} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
+    return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
       <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = fit(value, coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)).value; setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
   };
   return <div className={cn("space-y-4", !bare && "border-t p-4")} data-block-editor>
     {layout}
-    {rows && block.type === "photos" && <div className="space-y-3">{items.map((item, index) => <fieldset key={index} className="space-y-3 rounded-xl border p-3" data-part-row="">
+    {rows && pictureRows && <div className="space-y-3">{items.map((item, index) => <fieldset key={index} className="space-y-3 rounded-xl border p-3" data-part-row="">
       <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{t("row", { number: index + 1 })}</span>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("removeRow", { number: index + 1 })} onClick={() => onChange({ items: items.filter((_, i) => i !== index) })}><X aria-hidden="true" /></Button></div>
       {rows.fields.map((f) => rowField(item, index, f))}</fieldset>)}
       {items.length < rows.max && <Button type="button" variant="outline" className="min-h-11" onClick={() => onChange({ items: [...items, rows.empty] })}><Plus aria-hidden="true" />{t("addRow")}</Button>}</div>}
-    {rows && block.type !== "photos" && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
+    {rows && !pictureRows && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
       onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} />}
-      words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? ""), detail: read(item.detail ?? "") }} onOpenRow={onRowOpen}
+      words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? item.name ?? item.number ?? item.passage ?? ""), detail: read(item.detail ?? item.role ?? item.meaning ?? item.day ?? "") }} onOpenRow={onRowOpen}
       editor={(item, index) => <div className="space-y-3">{rows.fields.map((f) => rowField(item, index, f))}</div>} />}
     {block.type === "text" && <RichTextEditor label={t("richText")} value={block.doc} onChange={(doc) => onChange({ doc }, `${block.id}-doc`)} />}
     {block.type === "social" && <div className="space-y-3">{block.links.map((link, index) => {

@@ -1,4 +1,5 @@
 "use client";
+import { heldFetch } from "@/lib/session-held";
 import { requestError } from "@/i18n/errors";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -34,8 +35,8 @@ export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: 
       if (!date || !time) { setError(t("chooseTheConsentDateAndTime")); return; }
       data.occurredAt = `${date}T${time}:00Z`;
       if (Date.parse(data.occurredAt) > Date.now() + 5 * 60_000) { setError(t("consentTimeCannotBeMoreThanFiveMinutes")); return; }
-      const response = await fetch(`/api/workspaces/${tenantId}/contacts/${contactId}/consents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-      if (response.status === 401) { router.replace("/sign-in"); return; }
+      const { response, leave } = await heldFetch(`/api/workspaces/${tenantId}/contacts/${contactId}/consents`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      if (leave) { router.replace("/sign-in"); return; }
       if (!response.ok) { setError(requestError((await response.json()).error) ?? t("couldNotRecordConsentTryAgain")); return; }
       setOpen(false); router.refresh();
     } catch { setError(t("couldNotConnectPleaseTryAgain")); }

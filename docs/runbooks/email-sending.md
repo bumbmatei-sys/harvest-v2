@@ -83,7 +83,7 @@ curl -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_I
   --data '{"name":"STAGING_REAL_EMAIL_ALLOWLIST","text":"<founder-email>","type":"secret_text"}'
 ```
 
-Check: request a code for the allowlisted address on https://staging.theharvestos.com/sign-in, confirm it arrives (not in spam) from `noreply@theharvestos.com`, and that the headers pass SPF, DKIM and DMARC. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"`.
+Check: request a code for the allowlisted address on https://staging.theharvest.io/sign-in, confirm it arrives (not in spam) from `noreply@theharvestos.com`, and that the headers pass SPF, DKIM and DMARC. Watch the Worker logs for `email_delivery_failed` with `provider: "cloudflare"`.
 
 **Turn off / roll back:** delete the secret. Staging then behaves exactly as before (synthetic mailbox only); no deploy needed.
 
@@ -108,3 +108,12 @@ Staging can be switched first the same way with `CF07_STAGING_EMAIL_PROVIDER` an
 1. Set `CF08_PRODUCTION_EMAIL_PROVIDER` back to `resend` (or remove it) and redeploy, or use `wrangler rollback` to the previous version. `RESEND_API_KEY` is always present. This is one setting only because switch-day step 2 verified `mail.theharvest.io` in Resend; if that step was skipped, also set `CF08_PRODUCTION_EMAIL_FROM` back to the sender Resend is already verified for, in the same deploy.
 2. Keep Resend's SPF and DKIM records for `mail.theharvest.io` (added in switch-day step 2) in DNS for as long as Resend is the backup.
 3. Send one test sign-in code to the founder's mailbox to confirm the backup path.
+
+## The drawn system emails
+
+Sign-in codes, the code for a new address, the "address changed" notice and the team invitation have a drawn version beside the plain text
+(`src/server/system-email.ts`). The text always goes; if drawing fails, only the text goes. Pictures are static files under `/email/`, loaded from the
+app's https address, with nothing in the address that names the person, and no tracking is added.
+
+Codes in the provider's saved copies and logs: neither adapter can switch this off for one message from the app. Before real sending is widened,
+check in the provider's dashboard what it keeps and for how long, and turn off what can be turned off.

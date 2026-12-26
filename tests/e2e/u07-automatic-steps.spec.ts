@@ -38,7 +38,8 @@ for (const width of [390, 1440]) {
     const report = screen.getByRole("switch", { name: "A finished project gets a report draft" });
     await expect(report).not.toBeChecked();
     await expect(screen.getByRole("switch", { name: "A new follow-up gets a task" })).not.toBeChecked();
-    await expect(screen.getByRole("switch")).toHaveCount(2);
+    await expect(screen.getByRole("switch", { name: "A confirmed gift gets a thank-you task" })).not.toBeChecked();
+    await expect(screen.getByRole("switch")).toHaveCount(3);
     await expect(screen.locator("[data-settings-group]")).toHaveCount(1);
     await expect(screen.getByRole("button", { name: "Stop all" })).toHaveCount(0);
     await shots(page, "u07-steps-off", width);
@@ -58,6 +59,18 @@ for (const width of [390, 1440]) {
     const ranAt = (await (await page.request.get(`/api/workspaces/${tenant}/automatic-steps`)).json()).runs[0].ranAt as string;
     await expect(made).toContainText(new Date(ranAt).toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }));
     await shots(page, "u07-steps-history", width);
+    // A step that could not make what it owed: the owner finds one notice in the bell, leading back to this screen.
+    const failing = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await failing.connect();
+    try { await failing.query("update automation_steps set failed_at = now() where tenant_id=$1 and step='project_report'", [tenant]); }
+    finally { await failing.end(); }
+    await page.goto(`/workspaces/${tenant}/home`);
+    await page.getByRole("button", { name: /^Notifications/ }).first().click();
+    const notice = page.getByRole("dialog", { name: "Notifications" }).getByRole("link", { name: /A finished project could not get its report draft/ });
+    await expect(notice).toBeVisible();
+    await shots(page, "u08-step-failed", width);
+    await notice.click();
+    await expect(report).toBeChecked();
     await screen.getByRole("button", { name: "Stop all" }).click();
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toBeVisible();

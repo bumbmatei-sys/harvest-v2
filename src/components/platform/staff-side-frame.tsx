@@ -1,19 +1,29 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useTranslations } from "next-intl";
-import { StaffShellContext } from "@/components/platform/staff-shell-context";
+import { staffBack, StaffShellContext } from "@/components/platform/staff-shell-context";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { StaffSideMenu, type StaffMenuItem } from "@/components/platform/staff-side-menu";
 import { AppFrame } from "@/components/shell/app-frame";
-import { SidebarInset } from "@/components/ui/sidebar";
+import { SidebarInset, useSidebar } from "@/components/ui/sidebar";
+import { Menu } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-/** The phone's header as drawn: a round back button, the page's name in the middle. The sidebar is the computer's way around; on a phone Home is. */
+/** The phone's header as drawn: the app's curved band, a round back button and the page's name in the middle; the menu button stands at its end. */
 function PhoneHead({ name, items, path }: { name: string; items: StaffMenuItem[]; path: string }) {
-  const t = useTranslations("StaffScreens"), router = useRouter();
+  const { toggleSidebar } = useSidebar(), router = useRouter(), t = useTranslations("StaffHelp.menu"), screens = useTranslations("StaffScreens");
   const home = path === "/platform/home", ministry = /^\/platform\/ministries\/./.test(path);
-  const title = home ? name : ministry ? t("ministry") : items.filter((item) => path === item.href || path.startsWith(`${item.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? name;
+  const title = home ? name : ministry ? screens("ministry") : items.filter((item) => path === item.href || path.startsWith(`${item.href}/`)).sort((a, b) => b.href.length - a.href.length)[0]?.label ?? name;
+  const back = () => {
+    if (!window.dispatchEvent(new CustomEvent(staffBack, { cancelable: true }))) return;
+    const href = home ? "/" : ministry ? "/platform/ministries" : "/platform/home";
+    if (!navigationBlocked(href)) router.push(href);
+  };
   return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden" data-staff-phone-header="">
-    <PhoneDetailHeader title={title} strong backLabel={t("back")} onBack={() => router.push(home ? "/" : ministry ? "/platform/ministries" : "/platform/home")} />
+    <PhoneDetailHeader title={title} strong backLabel={t("back")} onBack={back}
+      action={<PhoneRoundButton label={t("open")} onClick={toggleSidebar}><Menu aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>} />
   </div>;
 }
 
@@ -34,11 +44,9 @@ export function StaffSideFrame({ name, skip, items, children }: { name: string; 
     </SidebarInset>
   </AppFrame>;
 }
-/** The page's title, with its one action beside it. On a phone the header names the page, and the action stands in it. */
+/** The page's title, with its one action beside it. On a phone the header names the page, so only the action shows here. */
 export function StaffTitle({ title, action }: { title: string; action?: React.ReactNode }) {
-  // `contents` on a phone: an sr-only wrapper would clip the action too.
-  return <div className="flex items-center gap-3 max-lg:contents lg:min-h-11">
-    <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight max-lg:sr-only">{title}</h1>
-    {action && <div className="max-lg:fixed max-lg:right-3 max-lg:top-[calc(env(safe-area-inset-top)+0.5rem)] max-lg:z-30">{action}</div>}
+  return <div className={cn("flex items-center justify-end gap-3 lg:min-h-11", action ? "min-h-11" : "max-lg:contents")}>
+    <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight max-lg:sr-only">{title}</h1>{action}
   </div>;
 }

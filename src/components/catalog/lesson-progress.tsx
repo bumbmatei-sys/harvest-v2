@@ -43,14 +43,18 @@ export function LessonComplete({ slug, lesson, completed, onChange, compact = fa
   </div>;
 }
 
+export type LessonDrafts = Map<string, { body: string; saved: string }>;
+
 /** The learner's private note on the open lesson: plain text, saved on request. Only the learner can read it. */
-export function LessonNote({ slug, lesson, initial }: { slug: string; lesson: string; initial: string }) {
+export function LessonNote({ slug, lesson, initial, drafts }: { slug: string; lesson: string; initial: string; /** The learner screen's unsaved words by lesson: another lesson tab takes this card away, and they come back with it. */ drafts: LessonDrafts }) {
   const t = useTranslations("CatalogPublic"), request = useRequest(), id = useId();
-  const [body, setBody] = useState(initial), [saved, setSaved] = useState(initial), [busy, setBusy] = useState(false);
+  const [body, setBody] = useState(() => drafts.get(lesson)?.body ?? initial), [saved, setSaved] = useState(() => drafts.get(lesson)?.saved ?? initial), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [theirs, setTheirs] = useState<string | null>(null);
   const invalid = !validNote(body);
-  async function save(from = saved) {
+  // What the server holds as far as this screen knows: a save that ended after the card was away and back is in `drafts`, not in this card's state.
+  const held = () => drafts.get(lesson)?.saved ?? saved;
+  async function save(from = held()) {
     if (invalid) return;
     setBusy(true); setError(""); setNotice(""); setTheirs(null);
     const result = await request<{ saved: true }>(`/api/catalog/${slug}/lessons/${lesson}/note`, { method: "PUT", body: { body, was: from } });
@@ -60,17 +64,20 @@ export function LessonNote({ slug, lesson, initial }: { slug: string; lesson: st
       if (stored) setTheirs(stored.body); else setError(result.error);
       return;
     }
+    // Forget the kept words only if they are the ones that were sent: words typed while the save ran stay, now measured against what was sent.
+    const kept = drafts.get(lesson);
+    if (kept && kept.body !== body) drafts.set(lesson, { body: kept.body, saved: body }); else drafts.delete(lesson);
     setSaved(body); setNotice(t(body.trim() ? "noteSaved" : "noteDeleted"));
   }
   return <Card className="gap-4">
     <CardHeader><CardTitle><h3 className="text-base font-semibold">{t("notesTitle")}</h3></CardTitle></CardHeader>
     <CardContent className="space-y-3">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-      {theirs !== null && <SaveClash theirs={[{ label: t("noteLabel"), value: theirs }]} device disabled={busy} onMine={() => { setSaved(theirs); void save(theirs); }} onTheirs={() => { setBody(theirs); setSaved(theirs); setTheirs(null); }} />}
+      {theirs !== null && <SaveClash theirs={[{ label: t("noteLabel"), value: theirs }]} device disabled={busy} onMine={() => { setSaved(theirs); void save(theirs); }} onTheirs={() => { drafts.delete(lesson); setBody(theirs); setSaved(theirs); setTheirs(null); }} />}
       <Field data-invalid={invalid ? true : undefined}>
         <FieldLabel htmlFor={`${id}-note`}>{t("noteLabel")}</FieldLabel>
         <Textarea id={`${id}-note`} rows={5} value={body} maxLength={noteLimit} aria-invalid={invalid ? true : undefined} aria-describedby={`${id}-private`}
-          onChange={(event) => { setBody(event.target.value); setNotice(""); }} />
+          onChange={(event) => { drafts.set(lesson, { body: event.target.value, saved: held() }); setBody(event.target.value); setNotice(""); }} />
         {invalid && <FieldError>{t("noteInvalid")}</FieldError>}
         <p id={`${id}-private`} className="text-xs text-muted-foreground">{t("notePrivate")}</p>
       </Field>

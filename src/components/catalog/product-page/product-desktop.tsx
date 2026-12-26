@@ -51,7 +51,10 @@ export async function ProductHero({ slug, title, cover, kind, owned, ministry, m
 export async function ProductMore({ ministry, ministryHref, more }: { ministry: string; ministryHref: string | null; more: DiscoverCard[] }) {
   const t = await getTranslations("ProductPage");
   const others = more.slice(0, 4);
-  const files = await Promise.all(others.map((entry) => entry.type === "product" ? landingFiles(getDb(), entry.slug).then((list) => list.length) : 0));
+  const files = await Promise.all(others.map((entry) => entry.type === "product" ? landingFiles(getDb(), entry.slug) : []));
+  // Pages where every file has a count, else how many files.
+  const freeLine = (list: { pages: number | null }[]) => list.every((file) => file.pages)
+    ? t("morePages", { count: list.reduce((sum, file) => sum + (file.pages ?? 0), 0) }) : t("moreFiles", { count: list.length });
   // Two books side by side never share a landscape.
   const covers = others.reduce<CalmCoverVariant[]>((chosen, entry) => {
     const own = calmCoverVariant(entry.slug);
@@ -64,7 +67,7 @@ export async function ProductMore({ ministry, ministryHref, more }: { ministry: 
         className="min-w-0 rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <ProductBook size="fill" variant={covers[index]} slug={entry.slug} title={entry.name} cover={entry.coverUrl ?? null} />
         <span className="mt-3 block truncate text-[15px] font-semibold">{entry.name}</span>
-        <span className="block truncate text-sm text-muted-foreground">{entry.free && files[index] ? t("moreFiles", { count: files[index] }) : t("moreKind", { kind: entry.type, free: entry.free ? "yes" : "no" })}</span>
+        <span className="block truncate text-sm text-muted-foreground">{entry.free && files[index].length ? freeLine(files[index]) : t("moreKind", { kind: entry.type, free: entry.free ? "yes" : "no" })}</span>
       </Link>)}
       <div className={`${card} col-span-2 flex h-62 min-w-0 flex-col items-center justify-center p-4 text-center`} data-product-ministry="">
         <Avatar aria-hidden="true" className="size-17"><AvatarFallback className={cn(noPhoto, "text-[22px]")}>{initials(ministry)}</AvatarFallback></Avatar>

@@ -6,6 +6,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { discoverAdmin } from "./helpers/discover";
 import { publishHost } from "./helpers/public-events";
+import { webkitNoise } from "./helpers/webkit";
 
 // What a guest sees (drawings: docs/design/reference/missing-screens): join online only when Going, their registration with its code, the waiting list and a cancellation.
 const expect = check.configure({ timeout: 30_000 });
@@ -58,7 +59,7 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: 2, extraHTTPHeaders: { "x-forwarded-for": `10.${a}.${b}.${c}` } });
   const guest = await context.newPage();
   const errors: string[] = [];
-  guest.on("pageerror", (error) => errors.push(error.message));
+  guest.on("pageerror", (error) => { if (!webkitNoise(guest, error.message)) errors.push(error.message); });
   try {
     await signIn(guest, email);
     expect((await guest.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Maria Ochoa", locale: null, cityRegion: null } })).ok()).toBe(true);

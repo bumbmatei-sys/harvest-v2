@@ -43,7 +43,7 @@ const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().op
 // A link a lesson cannot keep refuses the save; it is never dropped behind the author's back.
 const lessonBody = (input: unknown) => { try { return refusedLessonLink(input) === null ? sanitizeDocContent(input, undefined, safeLessonHref) as unknown as RichDoc : null; } catch { return null; } };
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
-  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
+  scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional(), videoLesson: z.boolean().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
     // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
     const body = lessonBody(input.body);
@@ -81,7 +81,7 @@ const course = z.object({ ...fields, kind: z.literal("course"), labels: labels.o
 const draft = z.discriminatedUnion("kind", [
   course,
   z.object({ ...fields, kind: z.literal("download"), fileIds: z.array(uuid).max(20)
-    .refine((ids) => new Set(ids).size === ids.length).default([]) }).strict(),
+    .refine((ids) => new Set(ids).size === ids.length).default([]), fileTitles: z.record(uuid, z.string().trim().max(120)).default({}) }).strict(),
 ]);
 // `live`: the owner's deliberate "Save changes" to a published item; drafts need no flag.
 const edit = z.object({ version, draft, live: z.boolean().optional() }).strict();
@@ -195,7 +195,7 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
     if (!author) return catalogView(item);
     const rows = await tx.select({ id: catalogLessons.id, title: catalogLessons.title, body: catalogLessons.body, published: catalogLessons.published,
       sectionId: catalogLessons.sectionId, videoProvider: catalogLessons.videoProvider, videoId: catalogLessons.videoId,
-      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+      scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id))).orderBy(asc(catalogLessons.position));
     const attachments = await tx.select({ lessonId: catalogLessonAttachments.lessonId, fileId: catalogLessonAttachments.fileId })
       .from(catalogLessonAttachments).where(and(eq(catalogLessonAttachments.tenantId, scope), eq(catalogLessonAttachments.itemId, id)))
@@ -208,12 +208,12 @@ export function getCatalogDraft(db: Database, user: string, tenant: string, id: 
       .where(and(eq(catalogSections.tenantId, scope), eq(catalogSections.itemId, id))).orderBy(asc(catalogSections.position));
     const [named] = await tx.select({ level: catalogItems.levelLabel, section: catalogItems.sectionLabel, lesson: catalogItems.lessonLabel })
       .from(catalogItems).where(itemScope(scope, id));
-    const downloads = await tx.select({ id: catalogFiles.fileId }).from(catalogFiles)
+    const downloads = await tx.select({ id: catalogFiles.fileId, title: catalogFiles.title }).from(catalogFiles)
       .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).orderBy(asc(catalogFiles.position));
     // The communities that show this item on their shelf (a link confers no access). Authors only, like the lessons.
     const shelves = await tx.select({ id: communityProductLinks.communityId }).from(communityProductLinks)
       .where(and(eq(communityProductLinks.tenantId, scope), eq(communityProductLinks.itemId, id))).orderBy(asc(communityProductLinks.communityId));
-    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), communityIds: shelves.map((link) => link.id) };
+    return { ...catalogView(item), lessons, levels, sections, labels: named, fileIds: downloads.map((file) => file.id), fileTitles: Object.fromEntries(downloads.flatMap((file) => file.title ? [[file.id, file.title]] : [])), communityIds: shelves.map((link) => link.id) };
   });
 }
 async function writeDraft(tx: Transaction, item: Item, input: Draft) {
@@ -241,21 +241,22 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
       ({ ...owner, id: row.key, levelId: row.level, title: row.title, position })))
       .onConflictDoUpdate(upsert(catalogSections, { title: sql`excluded.title`, position: sql`excluded.position`, levelId: sql`excluded.level_id` }));
     // Omitted lesson metadata keeps its stored values (like attachmentFileIds); null clears them.
-    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined)).map((row) => row.id as string);
-    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes })
+    const omitted = lessons.filter((row) => row.id && (row.scripture === undefined || row.outline === undefined || row.durationMinutes === undefined || row.videoLesson === undefined)).map((row) => row.id as string);
+    const stored = new Map(omitted.length ? (await tx.select({ id: catalogLessons.id, scripture: catalogLessons.scripture, outline: catalogLessons.outline, durationMinutes: catalogLessons.durationMinutes, videoLesson: catalogLessons.videoLesson })
       .from(catalogLessons).where(and(scope, inArray(catalogLessons.id, omitted)))).map((row) => [row.id, row] as const) : []);
     for (const row of lessons) {
       const kept = row.id ? stored.get(row.id) : undefined;
       if (row.scripture === undefined) row.scripture = kept?.scripture ?? null;
       if (row.outline === undefined) row.outline = kept?.outline ?? null;
       if (row.durationMinutes === undefined) row.durationMinutes = kept?.durationMinutes ?? null;
+      if (row.videoLesson === undefined) row.videoLesson = kept?.videoLesson ?? false;
     }
     const lessonRows = lessons.map(({ section: sectionId, video, id, attachmentFileIds, ...row }, position) =>
       ({ record: { ...row, ...owner, id: id ?? randomUUID(), position, sectionId, videoProvider: video?.provider ?? null, videoId: video?.id ?? null }, attachmentFileIds }));
     if (lessonRows.length) await tx.insert(catalogLessons).values(lessonRows.map(({ record }) => record))
       .onConflictDoUpdate(upsert(catalogLessons, { title: sql`excluded.title`, body: sql`excluded.body`, published: sql`excluded.published`, position: sql`excluded.position`,
         sectionId: sql`excluded.section_id`, videoProvider: sql`excluded.video_provider`, videoId: sql`excluded.video_id`,
-        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes` }));
+        scripture: sql`excluded.scripture`, outline: sql`excluded.outline`, durationMinutes: sql`excluded.duration_minutes`, videoLesson: sql`excluded.video_lesson` }));
     const configured = lessonRows.filter(row => row.attachmentFileIds !== undefined);
     const requested = [...new Set(configured.flatMap(row => row.attachmentFileIds ?? []))];
     await requireCatalogAssets(tx, item.tenantId, requested);
@@ -279,7 +280,7 @@ async function writeDraft(tx: Transaction, item: Item, input: Draft) {
     }
     await tx.delete(catalogFiles).where(and(eq(catalogFiles.tenantId, item.tenantId), eq(catalogFiles.itemId, item.id)));
     if (input.fileIds.length) await tx.insert(catalogFiles).values(input.fileIds.map((fileId, position) =>
-      ({ fileId, position, tenantId: item.tenantId, itemId: item.id })));
+      ({ fileId, position, title: input.fileTitles[fileId] ?? "", tenantId: item.tenantId, itemId: item.id })));
   }
 }
 async function requireCatalogAssets(tx: Transaction, tenant: string, ids: string[], image = false) {

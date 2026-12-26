@@ -74,7 +74,7 @@ export async function ministryActivity(db: Database, actor: string, workspace: s
       from public.community_memberships m
         join public.communities c on c.tenant_id = m.tenant_id and c.id = m.community_id
         join public.users u on u.id = m.user_id
-      where m.tenant_id = ${tenant}::uuid and m.status = 'active' and m.role <> 'owner' and m.joined_at is not null and c.status <> 'archived'`);
+      where m.tenant_id = ${tenant}::uuid and m.status = 'active' and m.role <> 'owner' and m.joined_at is not null and c.status <> 'archived' and c.archived_at is null`);
     if (kinds.newsletter_sent) branches.push(sql`
       select 'newsletter_sent', id::text, id::text, frozen_at, name, null, null, null from public.newsletter_campaigns
       where tenant_id = ${tenant}::uuid and state in ('sent', 'partial') and frozen_at is not null`);

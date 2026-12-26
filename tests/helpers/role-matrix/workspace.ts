@@ -54,7 +54,7 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
   },
   {
     path: "/automatic-steps", method: "GET", ...manageMembers,
-    verify: (text) => expect(JSON.parse(text).steps).toHaveLength(2),
+    verify: (text) => expect(JSON.parse(text).steps).toHaveLength(3),
   },
   { path: "/automatic-steps", method: "POST", ...manageMembers, tables: [automationRuns] },
   {

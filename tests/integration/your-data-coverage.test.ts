@@ -8,6 +8,11 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    // Book a meeting (0410): the meetings a person booked, and a member's own settings, meetings and days off.
+    booking_days_off: "user_id",
+    booking_kinds: "host_user_id",
+    booking_members: "user_id",
+    bookings: "user_id",
     blog_album_photos: "added_by",
     blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
@@ -102,6 +107,8 @@ const reviewedNotExported = {
     help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
+    // Which member is met (0410): the row is the visitor's booking; the member sees their meetings in the app.
+    bookings: "host_user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
     // Who sent an invitation is staff accountability.
@@ -124,6 +131,8 @@ const reviewedNotExported = {
     platform_second_checks: "user_id",
     // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
     reading_plans: "created_by",
+    // One-time keys of forms already saved: an id and a hash, no content, cleared after a day (done-twice).
+    request_repeats: "user_id",
     workspace_member_access: "granted_by user_id",
     // Replay receipts duplicate attendance data and are kept for idempotency.
     event_checkin_actions: "user_id",
@@ -230,6 +239,8 @@ const reviewedNotExported = {
     giving_methods: "created_by",
     // Operational bell state for ministry staff, erased with the recipient membership.
     giving_reminders: "recipient_user_id",
+    // The owner's Free plan notices (0404), deleted with the account.
+    ministry_intake_notices: "recipient_user_id",
     giving_reports: "resolved_by",
     giving_standing: "changed_by",
     privacy_notice_versions: "created_by",
@@ -370,6 +381,8 @@ const tablesWithoutClassifiedUserColumns = [
   "help_pictures",
   "help_issues",
   "help_news",
+  // Book a meeting (0410): what is to be sent for a booking and when; the addresses are read from the accounts at sending.
+  "booking_mails",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",
@@ -539,6 +552,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_templates",
   "retention_rule_runs",
   "retention_rule_status",
+  // The Free plan's one period per ministry (0404): dates and counts, no person.
+  "ministry_intake_grace",
   "roles",
   "social_analytics_accounts",
   "social_analytics_posts",

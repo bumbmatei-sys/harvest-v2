@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, sum, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, files, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaceMembers, workspaces } from "../db/schema";
@@ -68,8 +68,8 @@ export function getService(db: Database, user: string, tenant: string, id: strin
     // The service's date where the ministry is: who is on a team that day can be asked.
     const day = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace!.zone }).format(new Date(record.startsAt));
     const attached = record.parts.map((part) => part.fileId).filter((file): file is string => file !== null);
-    const named = attached.length ? await tx.select({ id: files.id, name: files.name }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, attached))) : [];
-    return { service: record, roles, members, day, files: named };
+    const named = attached.length ? await tx.select({ id: files.id, name: files.name, status: files.status }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, attached))) : [];
+    return { service: record, roles, members, day, files: named.map(({ id, name, status }) => status === "deleted" ? { id, name: "", deleted: true } : { id, name }) };
   });
 }
 
@@ -97,7 +97,7 @@ export function createService(db: Database, user: string, tenant: string, raw: u
     parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
     // The same for a file that has left Files since.
     const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
-    const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept)))).map((file) => file.id) : []);
+    const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept), ne(files.status, "deleted")))).map((file) => file.id) : []);
     parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
     const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
     await writeParts(tx, tenantId, made!.id, parts);

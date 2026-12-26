@@ -51,11 +51,14 @@ export type CampaignLanding = Readonly<{
   definition?: LandingDefinition;
   /** C20: the ministry's recommended community (public fields only), shown after the free resources. */
   community?: LandingCommunity;
+  /** Whose page this is: the ministry's public name, with its public page and logo where that page is published. */
+  ministry?: LandingMinistry;
 }>;
+export type LandingMinistry = Readonly<{ name: string; logoUrl: string | null; href?: string }>;
 export type LandingView = PublicLanding | CampaignLanding;
-export function campaignLanding(locale: Locale, title: string | null, definition?: LandingDefinition, community?: LandingCommunity): CampaignLanding {
+export function campaignLanding(locale: Locale, title: string | null, definition?: LandingDefinition, community?: LandingCommunity, ministry?: LandingMinistry): CampaignLanding {
   return Object.freeze({ version: 1, source: "campaign-link", publication: "published", locale, title,
-    resourceIds: Object.freeze(starterResources.map(({ id }) => id)), acceptsResponses: false, ...(definition ? { definition } : {}), ...(community ? { community } : {}) });
+    resourceIds: Object.freeze(starterResources.map(({ id }) => id)), acceptsResponses: false, ...(definition ? { definition } : {}), ...(community ? { community } : {}), ...(ministry ? { ministry } : {}) });
 }
 
 export function getStarterResource(id: string) {

@@ -9,6 +9,7 @@ import {
   pledgeUpdateInput, type FundraisingCurrency, type FundraisingRow, type FundraisingStatus, type FundraisingTotals, type GiftRow, type PledgeRow,
 } from "../lib/fundraising";
 import { can } from "../lib/permissions";
+import { campaignIncome } from "./ministry-ledger";
 import { message, type MessageKey } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -124,9 +125,12 @@ export async function campaignFundraisingOf(tx: Transaction, tenantId: string, c
     .where(and(eq(fundraisingCampaigns.tenantId, tenantId), eq(fundraisingCampaigns.campaignId, campaignId), ne(fundraisingCampaigns.status, "archived")));
   if (linked) {
     const row = await campaignRow(tx, tenantId, linked.id);
-    return { fundraising: present(row, can(access, "giving:record") ? (await totalsFor(tx, tenantId, [row.id])).get(row.id)! : null), defaults: null };
+    const totals = can(access, "giving:record") ? (await totalsFor(tx, tenantId, [row.id])).get(row.id)! : null;
+    // The project's "Funds raised" in the fundraiser's currency, as Budget and report count it: the fundraiser and the gifts given straight to the project.
+    const projectRaisedCents = totals ? await campaignIncome(tx, tenantId, campaignId, row.currency) : null;
+    return { fundraising: present(row, totals), projectRaisedCents, defaults: null };
   }
-  return { fundraising: null, defaults: await budgetDefaults(tx, tenantId, campaignId) };
+  return { fundraising: null, projectRaisedCents: null, defaults: await budgetDefaults(tx, tenantId, campaignId) };
 }
 
 export async function createFundraising(db: Database, userId: string, workspace: string, data: unknown, key: unknown) {

@@ -9,13 +9,14 @@ const SINK = Symbol.for("harvest.newsletterConfirmationSink");
 const MAX = 200;
 const sink = () => ((globalThis as Record<symbol, ConfirmationMessage[] | undefined>)[SINK] ??= []);
 
-export function confirmationPath(to: string, token: string) {
-  return `/newsletter/confirm?${new URLSearchParams({ email: to, token }).toString()}`;
+/** `form` is the sign-up form's public address, so the page the link opens can say whose it is. */
+export function confirmationPath(to: string, token: string, form: string) {
+  return `/newsletter/confirm?${new URLSearchParams({ email: to, token, form }).toString()}`;
 }
 
-export function deliverNewsletterConfirmation({ to, token, ministryName, formTitle }: { to: string; token: string; ministryName: string | null; formTitle: string }) {
+export function deliverNewsletterConfirmation({ to, token, slug, ministryName, formTitle }: { to: string; token: string; slug: string; ministryName: string | null; formTitle: string }) {
   if (!syntheticCrmFormsKey()) return false;
-  const path = confirmationPath(to, token);
+  const path = confirmationPath(to, token, slug);
   const ministry = ministryName?.trim() || message("NewsletterForms.confirmationEmail.fallbackMinistry");
   const messages = sink();
   messages.push({ to, path, at: new Date().toISOString(), subject: message("NewsletterForms.confirmationEmail.subject", { ministry }),

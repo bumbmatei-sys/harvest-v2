@@ -63,6 +63,7 @@ async function swipeTo(page: Page, cdp: CDPSession, dy: number, title: string) {
 
 test("reading plans: find, save, start, read a day, settings and stop", async ({ page, browser }) => {
   test.setTimeout(420_000);
+  test.skip(browser.browserType().name() !== "chromium", "Its finger swipes go through Chromium's touch protocol, which only Chromium has.");
   await mkdir(dir, { recursive: true });
   const mark = randomUUID().slice(0, 4), ids = await seed(mark), title = `Peace in the storm ${mark}`, planId = ids["Peace in the storm"];
 

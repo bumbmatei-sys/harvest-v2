@@ -14,6 +14,7 @@ import { ministryTimeZone } from "./ministry-time-zone";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
 import { z } from "zod";
+import { foldedLike } from "./search-fold";
 
 const missingDeal = () => new AccessError(404, message("Errors.thisDealIsNotAvailable"));
 const missingPipeline = () => new AccessError(404, message("Errors.thisPipelineIsNotAvailable"));
@@ -270,8 +271,8 @@ export function listDeals(db: Database, userId: string, workspace: string, pipel
     const base = and(eq(opportunities.tenantId, tenantId), eq(opportunities.pipelineId, current.id), isNull(opportunities.archivedAt), stageIds.length ? inArray(opportunities.stageId, stageIds) : sql`false`);
     const filters: (SQL | undefined)[] = [
       query.q ? or(ilike(opportunities.name, pattern),
-        exists(tx.select({ one: sql`1` }).from(companies).where(and(eq(companies.tenantId, tenantId), sql`${companies.id} = opportunities.company_id`, ilike(companies.name, pattern)))),
-        exists(tx.select({ one: sql`1` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), sql`${contacts.id} = opportunities.contact_id`, isNull(contacts.erasedAt), ilike(contacts.name, pattern))))) : undefined,
+        exists(tx.select({ one: sql`1` }).from(companies).where(and(eq(companies.tenantId, tenantId), sql`${companies.id} = opportunities.company_id`, foldedLike(companies.name, pattern)))),
+        exists(tx.select({ one: sql`1` }).from(contacts).where(and(eq(contacts.tenantId, tenantId), sql`${contacts.id} = opportunities.contact_id`, isNull(contacts.erasedAt), foldedLike(contacts.name, pattern))))) : undefined,
       query.stage ? eq(opportunities.stageId, query.stage) : undefined,
       query.owner === "none" ? isNull(opportunities.ownerUserId) : query.owner ? eq(opportunities.ownerUserId, query.owner) : undefined,
       query.stale ? and(openStages.length ? inArray(opportunities.stageId, openStages) : sql`false`, sql`${opportunities.expectedCloseDate} < ${today}::date`) : undefined,

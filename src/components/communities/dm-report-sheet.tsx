@@ -53,7 +53,7 @@ function Content({ slug, report, onDone }: { slug: string; report: DmReport; onD
   };
   const options: { value: Choice; label: string }[] = [{ value: "warn", label: t("dm.warn", { name: subject }) },
     { value: "mute", label: t("dm.mute") }, { value: "ban", label: t("dm.ban") }];
-  return <PhoneSheetContent fit title={t("dm.title")} closeLabel={t("dm.close")} className="overflow-y-auto" data-dm-report="">
+  return <PhoneSheetContent data-discard-guard="" fit title={t("dm.title")} closeLabel={t("dm.close")} className="overflow-y-auto" data-dm-report="">
     <div className={cn("flex flex-col gap-4", builderFields)}>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       {!evidence ? !error && <div className="grid min-h-32 place-items-center"><Spinner aria-label={t("dm.loading")} /></div> : <>

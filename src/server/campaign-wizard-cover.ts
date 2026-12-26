@@ -12,6 +12,7 @@ import { holdForScan } from "./files/scan-gate";
 import { noOpScanner, type FileScanner } from "./files/scanner";
 import { AccessError } from "./permissions";
 import type { StorageAdapter } from "./storage/adapter";
+import { checkCapacity } from "./plans";
 import { withTenant } from "./tenancy";
 import { screensOpen } from "./staging-screens";
 
@@ -44,6 +45,7 @@ export async function createDraftCoverUpload(db: Database, user: string, scope: 
   const file = await withTenant(db, user, uuidInput.parse(scope.tenantId), "campaigns:write", async (tx, tenantId) => {
     await openDraft(tx, tenantId, draftId);
     const id = randomUUID();
+    await checkCapacity(tx, tenantId, "storageBytes", input.size);
     const [row] = await tx.insert(campaignFiles).values({ id, tenantId, draftId, uploaderId: user, key: `workspaces/${tenantId}/campaign-drafts/${draftId}/files/${id}`,
       kind: "cover", name: input.name, mime: input.mime as FileRow["mime"], size: input.size, checksum: input.checksum }).returning();
     return row;

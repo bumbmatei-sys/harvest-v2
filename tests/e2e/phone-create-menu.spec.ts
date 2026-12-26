@@ -4,6 +4,7 @@ import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
 import { unifiedNavOn } from "./helpers/unified-nav";
+import { webkitNoise } from "./helpers/webkit";
 
 // Phone create menu (founder's prototype, 3 Dec 2026): the + sheet lists everything the viewer can create, from any tab, grouped like the
 // prototype with the current tab's group first. The default phone layout. Synthetic data and the local test database only.
@@ -26,7 +27,7 @@ test("phone create menu: every kind from any tab, search, create intent and role
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => { if (!webkitNoise(page, error.message)) errors.push(error.message); });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;

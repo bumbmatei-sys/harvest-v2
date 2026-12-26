@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useCrmRequest } from "@/components/crm/request";
 import { PassButton } from "@/components/events/check-in/pass-dialog";
+import { cn } from "@/lib/utils";
 import type { RsvpWay } from "@/server/personal-rsvp";
 import { eventPhase, mayAskForJoinLink, type EventItem, type EventState } from "@/lib/event-view";
 
@@ -20,8 +21,9 @@ type RsvpResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
  * Everything shown follows the event the server returned; the join link is requested only on a click and kept in memory, and the
  * server decides whether the window is open (an answer of "not found" is shown as unavailable, never as a reason).
  */
-export function EventActions({ tenantId, initial, now, calendarHref, passes = false, way = { kind: "community" } }: { tenantId: string; initial: EventItem; now: number; calendarHref: string; passes?: boolean;
-  /** How this person can answer (see `withRsvpWays`); null hides the answer buttons. */ way?: RsvpWay }) {
+export function EventActions({ tenantId, initial, now, calendarHref, passes = false, way = { kind: "community" }, drawn = false }: { tenantId: string; initial: EventItem; now: number; calendarHref: string; passes?: boolean;
+  /** How this person can answer (see `withRsvpWays`); null hides the answer buttons. */ way?: RsvpWay;
+  /** As on the drawn visitor page: two large round answers, Going first in blue; the page's date row holds the calendar file. */ drawn?: boolean }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter();
   const ready = useHydrated();
   const [event, setEvent] = useState(initial), [busy, setBusy] = useState<string | null>(null);
@@ -60,7 +62,8 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
   // wait visibly instead.
   const choice = (state: EventState, label: string, primary = false) => {
     const leaving = state === "not_going" && (event.rsvp === "waitlisted" || (event.rsvp === "going" && full));
-    const button = <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 sm:flex-none" disabled={leaving && !ready} aria-busy={(leaving && !ready) || undefined}
+    const main = event.rsvp === state || primary || (drawn && event.rsvp === null && state !== "not_going");
+    const button = <Button type="button" variant={main ? "default" : "outline"} {...(drawn ? { "data-accent-action": "", "data-round": "" } : {})} className={drawn ? cn("min-h-12 flex-1 rounded-full text-base font-semibold", !main && "border-transparent bg-card shadow-soft") : "min-h-11 flex-1 sm:flex-none"} disabled={leaving && !ready} aria-busy={(leaving && !ready) || undefined}
       aria-pressed={event.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && event.rsvp !== state) void respond(state); }}>
       {busy === state || (leaving && !ready) ? <Spinner decorative size="sm" /> : event.rsvp === state && <Check aria-hidden="true" />}{label}</Button>;
     return leaving ? button : <EarlyTap key={state}>{button}</EarlyTap>;
@@ -85,7 +88,7 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
     </div>}
     <p role="status" aria-live="polite" className={notice ? "text-sm" : "sr-only"}>{notice}</p>
     <div className="flex flex-wrap gap-2">
-      {open && <Button asChild variant="outline" className="min-h-11"><a href={calendarHref} download><CalendarPlus aria-hidden="true" />{t("addToCalendar")}</a></Button>}
+      {open && !drawn && <Button asChild variant="outline" className="min-h-11"><a href={calendarHref} download><CalendarPlus aria-hidden="true" />{t("addToCalendar")}</a></Button>}
       {passes && way?.kind === "community" && open && event.rsvp === "going" && <PassButton tenantId={tenantId} eventId={event.id} title={event.title} timeZone={event.timeZone} />}
       {event.rsvp === "going" && mayAskForJoinLink(event, now) && <Button type="button" variant="outline" className="min-h-11" aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null) void join(); }}>
         {busy === "join" ? <Spinner decorative size="sm" /> : <Video aria-hidden="true" />}{t("joinOnline")}</Button>}

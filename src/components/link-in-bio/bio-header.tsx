@@ -4,8 +4,9 @@ import { useTranslations } from "next-intl";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import type { BioView } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
+import { initials as nameInitials } from "@/lib/initials";
 
-const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0] ?? "").join("").toUpperCase() || "·";
+const initials = (name: string) => nameInitials(name, 2, "·");
 
 /**
  * The top of a link in bio page (founder decision 27 Nov): the round profile photo (left or centre, overlapping the cover band `BioCover` when there is one),

@@ -28,13 +28,22 @@ async function phone(storageState?: Awaited<ReturnType<Awaited<ReturnType<typeof
   await context.addInitScript("globalThis.__name = (value) => value;");
   // Collected from the first moment of every document.
   await context.addInitScript(() => {
-    const seen = { lcp: 0, cls: 0, events: [] as number[], lcpElement: "", shifted: "" };
+    const seen = { lcp: 0, content: 0, ready: 0, cls: 0, events: [] as number[], lcpElement: "", shifted: "" };
     // Names an element by its tag, test id or classes: enough to find it in the code, and no page text.
     const name = (node?: Node | null) => node instanceof Element
       ? `${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}${[...node.attributes].filter((a) => a.name.startsWith("data-")).slice(0, 2).map((a) => `[${a.name}]`).join("")} .${[...node.classList].slice(0, 4).join(".")}` : "";
     let largestShift = 0;
     Object.assign(window, { __vitals: seen });
-    new PerformanceObserver((list) => { for (const entry of list.getEntries() as unknown as { startTime: number; element?: Element }[]) { seen.lcp = entry.startTime; seen.lcpElement = name(entry.element); } }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as unknown as { startTime: number; element?: Element }[]) { seen.lcp = entry.startTime; seen.lcpElement = name(entry.element);
+      // The glass material's own picture arrives after the scripts and is larger than any text; `content` is the largest paint without it.
+      if (!entry.element?.classList.contains("lg-glass")) seen.content = entry.startTime; } }).observe({ type: "largest-contentful-paint", buffered: true });
+    // When the controls answer: React has attached to a control of the bottom bar or the page.
+    const poll = () => {
+      const control = document.querySelector("[data-phone-dock] button, [data-phone-tabs] button, #main-content button, main button");
+      if (control && Object.keys(control).some((key) => key.startsWith("__reactProps"))) seen.ready = performance.now();
+      else requestAnimationFrame(poll);
+    };
+    requestAnimationFrame(poll);
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] }[]) {
         if (entry.hadRecentInput) continue;
@@ -53,7 +62,7 @@ async function phone(storageState?: Awaited<ReturnType<Awaited<ReturnType<typeof
   await session.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
   return { context, page, session };
 }
-const vitals = (page: Page) => page.evaluate(() => (window as unknown as { __vitals: { lcp: number; cls: number; events: number[]; lcpElement: string; shifted: string } }).__vitals);
+const vitals = (page: Page) => page.evaluate(() => (window as unknown as { __vitals: { lcp: number; content: number; ready: number; cls: number; events: number[]; lcpElement: string; shifted: string } }).__vitals);
 const settle = async (page: Page) => { await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => undefined); await page.waitForTimeout(1_000); };
 const percentile = (values: number[], share: number) => {
   if (!values.length) return null;
@@ -82,11 +91,14 @@ try {
   const screens: [string, string][] = [["Home", ministry("home")], ["People", ministry("crm/people")], ["Giving", ministry("giving/fundraising")],
     ["Campaigns", ministry("campaigns")], ["Calendar", ministry("calendar")], ["Social", ministry("social/dashboard")], ["Newsletter", ministry("newsletter/dashboard")],
     ["Store", ministry("store")], ["Tasks", ministry("crm/tasks")], ["Communities", ministry("communities")],
-    ["Community feed", `/communities/${community.slug}/forum`], ["Free app home", "/account/welcome"]];
+    ["Community feed", `/communities/${community.slug}/forum`], ["Free app home", "/account/welcome"],
+    // Added for the testing before main (26 Dec): money, documents, events, inbox, files and settings.
+    ["Gifts", ministry("giving/gifts")], ["Givers", ministry("giving/donors")], ["Finance", ministry("giving/ledger")], ["Docs", ministry("docs")],
+    ["Events", ministry("events")], ["Inbox", ministry("social/inbox")], ["Files", ministry("files")], ["Settings", ministry("settings")]];
 
   const results = [];
   for (const [name, path] of screens) {
-    const loads: { ttfb: number; lcp: number; cls: number; kb: number; lcpElement: string; shifted: string }[] = [];
+    const loads: { ttfb: number; content: number; ready: number; lcp: number; cls: number; kb: number; lcpElement: string; shifted: string }[] = [];
     let frames: number[] = [], status = 0, landed = path, scrolled = 0;
     for (let run = 0; run < runs; run++) {
       const { context, page, session } = await phone(state);
@@ -98,7 +110,7 @@ try {
       landed = new URL(page.url()).pathname;
       const measured = await vitals(page);
       const ttfb = await page.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).responseStart);
-      loads.push({ ttfb, lcp: measured.lcp, cls: measured.cls, kb: bytes / 1024, lcpElement: measured.lcpElement, shifted: measured.shifted });
+      loads.push({ ttfb, content: measured.content, ready: measured.ready, lcp: measured.lcp, cls: measured.cls, kb: bytes / 1024, lcpElement: measured.lcpElement, shifted: measured.shifted });
       if (run === 0) {
         // One finger scroll to the bottom, recording the time between frames.
         const distance = await page.evaluate(() => {
@@ -121,7 +133,7 @@ try {
     }
     results.push({ name, path: path.replace(app.tenantId, "[tenantId]").replace(`/${community.slug}/`, "/[slug]/"), status,
       redirected: landed === path ? null : landed.replace(app.tenantId, "[tenantId]"),
-      ttfbMs: median(loads.map((l) => l.ttfb)), lcpMs: median(loads.map((l) => l.lcp)), cls: Math.max(...loads.map((l) => l.cls)), transferKb: median(loads.map((l) => l.kb)),
+      ttfbMs: median(loads.map((l) => l.ttfb)), lcpMs: median(loads.map((l) => l.lcp)), contentMs: median(loads.map((l) => l.content)), readyMs: median(loads.map((l) => l.ready)), cls: Math.max(...loads.map((l) => l.cls)), transferKb: median(loads.map((l) => l.kb)),
       lcpElement: loads[loads.length - 1].lcpElement, shifted: loads[loads.length - 1].shifted, scrolledPx: scrolled, frameP95Ms: percentile(frames, 0.95), slowFrameShare: frames.length ? Math.round((frames.filter((gap) => gap > 25).length / frames.length) * 100) : null });
     console.log(name, JSON.stringify(results[results.length - 1]));
   }
@@ -154,8 +166,8 @@ try {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "vitals.json"), JSON.stringify({ measuredAt, commit, runs, cpuRate, network, device: "Pixel 7", screens: results, feedback }, null, 2));
   const lines = [`Commit ${commit}, ${measuredAt}. Pixel 7, processor ${cpuRate}x slower, ${network.latency} ms latency, 1.6 Mbps down. Median of ${runs} cold loads. Targets: LCP < 2500 ms, CLS < 0.1.`, "",
-    "| Screen | TTFB ms | LCP ms | CLS | kB | Scroll: frame p95 ms | frames over 25 ms |", "|---|---|---|---|---|---|---|",
-    ...results.map((r) => `| ${r.name}${r.status !== 200 ? ` (${r.status})` : ""}${r.redirected ? ` → \`${r.redirected}\`` : ""} | ${r.ttfbMs} | ${r.lcpMs} | ${r.cls.toFixed(3)} | ${r.transferKb} | ${r.frameP95Ms ?? "–"} | ${r.slowFrameShare === null ? "–" : `${r.slowFrameShare}%`} |`), "",
+    "| Screen | TTFB ms | LCP ms | without the glass picture | controls answer ms | CLS | kB | Scroll: frame p95 ms | frames over 25 ms |", "|---|---|---|---|---|---|---|---|---|",
+    ...results.map((r) => `| ${r.name}${r.status !== 200 ? ` (${r.status})` : ""}${r.redirected ? ` → \`${r.redirected}\`` : ""} | ${r.ttfbMs} | ${r.lcpMs} | ${r.contentMs} | ${r.readyMs} | ${r.cls.toFixed(3)} | ${r.transferKb} | ${r.frameP95Ms ?? "–"} | ${r.slowFrameShare === null ? "–" : `${r.slowFrameShare}%`} |`), "",
     `Warm bottom-tab taps (${feedback.taps} taps): next paint p75 ${feedback.nextPaintP75Ms ?? "< 16"} ms, p95 ${feedback.nextPaintP95Ms ?? "< 16"} ms; new address p75 ${feedback.addressChangeP75Ms} ms, p95 ${feedback.addressChangeP95Ms} ms (${feedback.changes} changes). Targets: warm feedback p95 < 100 ms, INP about 200 ms.`];
   for (const r of results) if (r.lcpMs >= 2_500 || r.cls >= 0.1) lines.push("", `${r.name} misses a target. Largest paint: \`${r.lcpElement}\`. Largest shift: \`${r.shifted || "none"}\`.`);
   writeFileSync(join(out, "vitals.md"), lines.join("\n") + "\n");

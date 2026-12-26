@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Building } from "lucide-react";
-import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
+import { communityPointsHref, contextExit, groupsByMode, modeAvailability, navEntries, visibleTo, navModes, resolveMode, resolveModeNavigation, resolveNavigation, resolveSidebarTop, sectionLabel, type NavEntry, type NavMode } from "../../src/lib/navigation";
 import { audiences } from "../../src/lib/audience";
 import before from "./fixtures/navigation-before-modes.json";
 
@@ -108,7 +108,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "forms", "spreadsheets", "givingOverview", "donations", "funds", "givingPage"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "services", "livestream", "campaigns", "followUp", "waiting", "referrals", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "pledges", "donors", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "readingPlans", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "services", "livestream", "campaigns", "followUp", "waiting", "referrals", "bookings", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "pledges", "donors", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "readingPlans", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -355,5 +355,13 @@ describe("approved sidebar structure (20 Nov)", () => {
     const top = (pathname: string) => resolveSidebarTop({ tenantId, role: "member", pathname, features: ["communities", "discover"] })?.items.filter((item) => item.active).map((item) => item.id);
     expect(top(`${root}/discover/communities/grace/forum`)).toEqual(["discoverBrowse"]);
     expect(top(`${root}/communities/joined/grace/forum`)).toEqual(["communities"]);
+  });
+});
+
+describe("Bookings entry", () => {
+  const entry = navEntries.find((row) => row.id === "bookings")!;
+  it("shows to the team and never to a guest, whose page the server refuses", () => {
+    for (const role of ["owner", "admin", "member"]) expect(visibleTo(entry, role, "church", ["bookings"]), role).toBe(true);
+    for (const role of ["guest", "campaign_guest"]) expect(visibleTo(entry, role, "church", ["bookings"]), role).toBe(false);
   });
 });

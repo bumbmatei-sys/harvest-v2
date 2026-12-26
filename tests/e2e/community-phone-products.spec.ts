@@ -66,7 +66,8 @@ test("community phone screens, stage 2: Products, product sheets and Manage", as
     await member.goto(`/communities/${slug}/products`);
     const screen = member.locator("[data-community-products]");
     await expect(screen.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
-    await expect(screen.getByText("Learn and grow with Harvest Community.")).toBeVisible();
+    // No line under the heading (as drawn).
+    await expect(screen.getByText("Learn and grow with Harvest Community.")).toHaveCount(0);
     await expect(screen.getByRole("button", { name: "Manage" })).toHaveCount(0);
     await expect(screen.getByRole("button", { name: "Foundations of faith" })).toContainText("Included");
     await expect(screen.getByRole("button", { name: "Bible study guide" })).toHaveCount(0);

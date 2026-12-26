@@ -129,8 +129,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     </div>
     <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
-  // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
-  if (base && !(kind === "download" && !paid)) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
+  // In the ministry app a course and a free product are the same pages as at their public address, below. A priced product keeps the landing,
+  // where the title block leads (founder, 6 Dec 2026).
+  if (base && kind === "download" && paid) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
   if (kind === "course") {
     const cp = await getTranslations("CoursePage");
@@ -159,7 +160,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
         {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}
         <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
-    if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
+    if (base) return <div className="min-w-0" data-catalog-ministry="" data-own-bar="" data-density="comfortable">{course}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
       footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
@@ -181,7 +182,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       reviewForm={landing.viewer.canReview || landing.viewer.review ? <ReviewForm sheet row={!landing.reviews.length} slug={slug} initial={landing.viewer.review} signInHref={null} />
         : landing.reviews.length && !session ? reviewForm : undefined} signedIn={Boolean(session)} signInHref={signIn} facts={facts} owned={content ? content.files : null} save={save}
       lookInside={samplePages > 0 ? <LookInside slug={slug} pages={samplePages} /> : undefined} />;
-    if (base) return <div className="min-w-0" data-catalog-ministry="">{product}</div>;
+    if (base) return <div className="min-w-0" data-catalog-ministry="" data-own-bar="" data-density="comfortable">{product}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={content ? "library" : "discover"} brand={brand} // Signed in, the computer page stands beside the side menu with no bar of its own (the drawing); signed out it keeps the public header.
       pageHeader={session ? undefined : <LandingNav host={landing.host} signInHref={signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8"

@@ -8,6 +8,8 @@ import { users, workspaceInvitations, workspaceMemberAccess, workspaceMembers } 
 import { accessAreas, accessLevels, type AccessGrants } from "../lib/access-areas";
 import { workspaceInvitationLink } from "../lib/site-address";
 import { message } from "../i18n/messages";
+import type { Locale } from "../i18n/locale";
+import { deliverTeamInvitation } from "./team-invitation-email";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
 
@@ -70,18 +72,31 @@ export function leaveMinistry(db: Database, userId: string, workspace: string) {
 
 const hashInvitationToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+// The mail's facts are read in the same transaction as the invitation: who invites, to which ministry, and until when it really works.
+async function invitationFacts(tx: Transaction, actorId: string, tenantId: string, invitationId: string) {
+  const [row] = (await tx.execute<{ ministry: string; inviter: string | null; expires: string; now: string }>(sql`
+    select w.name as ministry, u.name as inviter, i.expires_at as expires, now() as now from public.workspace_invitations i
+      join public.workspaces w on w.tenant_id = i.tenant_id left join public.users u on u.id = ${actorId}
+      where i.tenant_id = ${tenantId}::uuid and i.id = ${invitationId}::uuid`)).rows;
+  return row && { ministry: row.ministry, inviter: row.inviter ?? "", days: Math.max(1, Math.round((Date.parse(row.expires) - Date.parse(row.now)) / 86_400_000)) };
+}
+
 /** Creates an invitation carrying the intended role and areas. Membership changes only on acceptance. */
-export function inviteMember(db: Database, actorId: string, workspace: string, data: unknown) {
+export async function inviteMember(db: Database, actorId: string, workspace: string, data: unknown, locale: Locale = "en") {
   const input = invitationSchema.parse(data);
-  return withTenant(db, actorId, workspace, "members:write", async (tx, tenantId) => {
+  const { facts, ...result } = await withTenant(db, actorId, workspace, "members:write", async (tx, tenantId) => {
     if (input.role === "collaborator") await requireFeature(tx, tenantId, "customRoles");
     const token = randomBytes(32).toString("base64url");
     const tokenHash = hashInvitationToken(token);
     const acceptUrl = workspaceInvitationLink(token);
     const out = await call(tx, sql`select public.workspace_invitation_create(${input.email}, ${input.role}, ${JSON.stringify(input.grants)}::jsonb, ${tokenHash}, ${input.canManageAdmins}::boolean) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
-    return { id: out.id as string, delivered: INVITATION_DELIVERY_LIVE, acceptUrl };
+    return { id: out.id as string, delivered: INVITATION_DELIVERY_LIVE, acceptUrl, facts: await invitationFacts(tx, actorId, tenantId, out.id as string) };
   });
+  // After the invitation is kept: a mail that fails never undoes it, and the link can still be copied.
+  if (facts) await deliverTeamInvitation({ ...facts, to: input.email, role: input.role, url: result.acceptUrl }, locale, INVITATION_DELIVERY_LIVE)
+    .catch(() => console.error("team_invitation_email_failed"));
+  return result;
 }
 
 /** Rotates the link for a pending invitation without extending its lifetime or changing its grant. */

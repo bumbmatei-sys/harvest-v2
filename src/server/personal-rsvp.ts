@@ -5,7 +5,7 @@ import { bioPages } from "../db/schema";
 import type { EventItem } from "../lib/event-view";
 import { listMyRegistrations } from "./my-events";
 import type { PersonalEvent } from "./personal-events";
-import { getEventPublicPage } from "./public-events";
+import { getEventPublicPages } from "./public-events";
 import { withTenant, withUser } from "./tenancy";
 
 /** How the person can answer from their own Events list: the community RSVP, the event's public page, or not at all. */
@@ -30,18 +30,22 @@ export async function withRsvpWays(db: Database, userId: string, rows: PersonalE
     const { rows: [row] } = await withUser(db, userId, (tx) => tx.execute<{ found: string[] }>(sql`select public.events_answerable(${tenantId}::uuid, array[${sql.join(events.map((id) => sql`${id}::uuid`), sql`, `)}]) as found`));
     return row?.found ?? [];
   }))).flat());
-  const listedPage = async (tenantId: string, eventId: string): Promise<RsvpWay> => {
-    const page = await getEventPublicPage(db, userId, tenantId, eventId).catch(() => null);
-    if (!page?.listed || !page.slug) return null;
+  // The rest answer through the event's public page: looked up once per ministry, never once per event.
+  const rest = new Map<string, string[]>();
+  for (const row of rows) if (row.member && !admitted.has(row.event.id)) rest.set(row.tenantId, [...(rest.get(row.tenantId) ?? []), row.event.id]);
+  const listed = new Map<string, RsvpWay>();
+  for (const [tenantId, events] of rest) {
+    const pages = await getEventPublicPages(db, userId, tenantId, events).catch(() => null);
+    const slugs = [...(pages ?? [])].filter(([, page]) => page.listed && page.slug);
+    if (!slugs.length) continue;
     const [bio] = await withTenant(db, userId, tenantId, "bio:manage", (tx, tenant) => tx.select({ handle: bioPages.handle, status: bioPages.status }).from(bioPages).where(eq(bioPages.tenantId, tenant))).catch(() => []);
-    return bio?.status === "published" ? { kind: "public", handle: bio.handle, slug: page.slug } : null;
-  };
-  return Promise.all(rows.map(async (row): Promise<AnswerableEvent> => {
-    const { event, tenantId } = row;
+    if (bio?.status !== "published") continue;
+    for (const [id, page] of slugs) listed.set(id, { kind: "public", handle: bio.handle, slug: page.slug! });
+  }
+  return rows.map((row): AnswerableEvent => {
     if (!row.member) return { ...row, way: publicWay(row.href) };
-    if (admitted.has(event.id)) return { ...row, way: { kind: "community" } };
-    return { ...row, way: await listedPage(tenantId, event.id) };
-  }));
+    return { ...row, way: admitted.has(row.event.id) ? { kind: "community" } : listed.get(row.event.id) ?? null };
+  });
 }
 
 /**

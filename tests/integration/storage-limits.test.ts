@@ -96,3 +96,18 @@ it("counts the trip team's photos, which are stored in the database", async () =
   expect((await refused(upload("sl-one", tenant, 101)))[0]).toBe(409);
   await upload("sl-one", tenant, 100);
 });
+
+it("counts a person's never-finished uploads until they are finished or a month old", async () => {
+  await limits(10_000_000, 1000);
+  await f.admin.query("delete from files");
+  await f.admin.query(`insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility, created_at)
+    select n, $1::uuid, 'sl-one', 'workspaces/' || $1 || '/files/' || n, 'f', 'text/plain', 1, repeat('a', 64), 'pending', 'private', now() - interval '2 days'
+    from (select gen_random_uuid() as n from generate_series(1, 100)) as made`, [tenant]);
+  expect(await refused(upload("sl-one", tenant))).toEqual([429, "Too many uploads were started and not finished. Please try again later."]);
+  // Somebody else is not touched, and finishing or a month's age frees the room.
+  await upload("sl-two", other);
+  await f.admin.query("update files set status = 'ready' where id = (select id from files where owner_id = 'sl-one' and status = 'pending' limit 1)");
+  const made = await upload("sl-one", tenant);
+  await age(made.file.id, 31, "pending");
+  await upload("sl-one", tenant);
+});

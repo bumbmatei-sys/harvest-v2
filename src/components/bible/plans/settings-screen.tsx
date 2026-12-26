@@ -1,5 +1,6 @@
 /** Harvest-owned composition: the shared PhoneDetailHeader, shadcn Item, Switch, Input, Progress and Button. Notes: docs/ui-sources. */
 "use client";
+import { printableDay } from "@/lib/calendar-day";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
@@ -12,7 +13,6 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { addDays, nextDay } from "@/lib/reading-plan";
 import { PlanCover } from "./plan-cover";
-import { asDate } from "./plan-dates";
 import { StopDialog } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { usePlanRequest } from "./use-plan-request";
@@ -25,7 +25,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
   const [on, setOn] = useState(plan.reminderAt !== null), [time, setTime] = useState(plan.reminderAt ?? "08:00"), [confirm, setConfirm] = useState(false);
   const url = `/api/account/reading-plans/${plan.id}`;
   const read = plan.done.filter((day) => day <= plan.total).length;
-  const date = (day: string) => format.dateTime(asDate(day), { day: "numeric", month: "short", year: "numeric" });
+  const date = (day: string) => format.dateTime(printableDay(day), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
   // The last value the server took and the last one the person chose (a time, or null for no reminder), kept here: the page's own refresh never
   // decides what still needs saving. One save runs at a time and a later choice is sent when it ends, so the field is never turned off.
   const saved = useRef(plan.reminderAt), wanted = useRef(plan.reminderAt), saving = useRef(false), pause = useRef<ReturnType<typeof setTimeout>>(undefined);

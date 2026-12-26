@@ -340,3 +340,13 @@ it("lists every coming event, however far ahead, once each", async () => {
   expect(ids.filter((id) => id === across)).toEqual([across]);
   expect(await listComingEvents(fixture.db, "other-owner", tenant, Date.now())).toEqual([]);
 });
+
+it("lists every event of a date range, past the first hundred", async () => {
+  const id = await create({ times: { startsAt: when(60 * 24 * 40), endsAt: when(60 * 24 * 40 + 60) } });
+  await fixture.admin.query(`insert into events select (jsonb_populate_record(e, jsonb_build_object('id', gen_random_uuid()))).*
+    from events e, generate_series(1, 219) where e.id = $1`, [id]);
+  const range = { from: when(60 * 24 * 39), to: when(60 * 24 * 41) };
+  const listed = await listEvents(fixture.db, "event-owner", tenant, range) as { id: string }[];
+  expect(new Set(listed.map((event) => event.id)).size).toBe(220);
+  expect((await listComingEvents(fixture.db, "event-owner", tenant, Date.now())).filter((event) => event.id && listed.some((other) => other.id === event.id))).toHaveLength(220);
+}, 60_000);

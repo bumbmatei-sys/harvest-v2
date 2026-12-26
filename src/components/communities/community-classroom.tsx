@@ -58,7 +58,8 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
 
   return (
     <div className="min-w-0 p-4 lg:p-6">
-      <Card className="w-full">
+      {/* Nothing yet: the drawing alone, no card around it. */}
+      {items.length === 0 ? <div className="space-y-4"><h2 id="shelf-title" className="text-xl font-semibold">{title}</h2><EmptyState illustration="emptyCourses" title={t("emptyClassroom")} /></div> : <Card className="w-full">
         <CardHeader>
           <CardTitle><h2 id="shelf-title" className="text-xl font-semibold">{title}</h2></CardTitle>
           {items.length > 0 && <CardDescription>
@@ -90,7 +91,7 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          {items.length === 0 ? <EmptyState illustration="emptyCourses" title={t("emptyClassroom")} /> : <>
+          <>
             {items.length > 1 && <ToggleGroup
               type="single"
               variant="outline"
@@ -138,9 +139,9 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
               ))}
             </ul>
             {visible.length === 0 && <p className="text-muted-foreground pt-4 text-center text-sm">{t("noMatches")}</p>}
-          </>}
+          </>
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   );
 }

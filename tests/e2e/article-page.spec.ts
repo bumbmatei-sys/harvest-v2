@@ -64,7 +64,44 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     await expect(view.locator("[data-blog-cover] [data-calm-cover]")).toBeVisible({ timeout: 180_000 });
     await expect(view.getByText("Every Sunday in December")).toHaveCount(1);
     await expect(view.locator("[data-blog-byline]")).toHaveText("1 min read");
+    // Whose article it is stands above the title; without a published page it links nowhere.
+    await expect(view.locator("div[data-ministry-host]")).toHaveText("GGrace Community Church");
     await expect(page.getByRole("banner")).toHaveCount(0);
+    const link = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json();
+    const bioHandle = `candle-${Date.now().toString(36)}`;
+    const kept = await (await send(page, "put", `/api/workspaces/${tenant}/link-in-bio`, { version: link.version, handle: bioHandle, definition: { ...link.draft, name: "Grace Community Church",
+      blocks: [{ type: "articles", id: "block001", hidden: false, tab: "home", title: "Articles", mode: "latest", slugs: [], seeAll: true }] } })).json() as { version: number };
+    // A page needs a picture before it can be published.
+    await page.goto(`/workspaces/${tenant}/link-in-bio`);
+    await page.locator('[data-image-slot="circle"] input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from((await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 }), c = canvas.getContext("2d")!;
+      c.fillStyle = "#1d455a"; c.fillRect(0, 0, 600, 600);
+      return canvas.toDataURL("image/png");
+    })).split(",")[1], "base64") });
+    await page.getByRole("button", { name: "Use picture" }).click();
+    await expect(page.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+    expect(kept.version).toBeGreaterThan(0);
+    const now = await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json() as { version: number };
+    const published = await send(page, "post", `/api/workspaces/${tenant}/link-in-bio/publication`, { action: "publish", version: now.version });
+    expect(published.status(), await published.text()).toBe(200);
+    // Reading an article is not a visit of the ministry's page: its count stays. A visit of the page itself does count, so the count is live.
+    const visits = async () => Number((await admin.query("select coalesce(sum(views), 0) as n from bio_page_views where tenant_id = $1", [tenant])).rows[0].n);
+    const reader = await page.context().browser()!.newContext({ baseURL: new URL(page.url()).origin, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36", extraHTTPHeaders: { "x-forwarded-for": "198.51.100.61" } });
+    const visitor = await reader.newPage();
+    const before = await visits();
+    await visitor.goto(address);
+    await expect(visitor.locator("a[data-ministry-host]")).toBeVisible({ timeout: 90_000 });
+    await visitor.waitForTimeout(3_000);
+    expect(await visits()).toBe(before);
+    await visitor.goto(`/@${bioHandle}`);
+    await expect.poll(visits, { timeout: 30_000 }).toBe(before + 1);
+    await reader.close();
+    await page.goto(address);
+    const host = view.locator("a[data-ministry-host]");
+    await expect(host).toContainText("Grace Community Church");
+    await expect(host).toHaveAttribute("href", `/@${bioHandle}`);
+    await expect(host.locator("img")).toHaveAttribute("src", `/@${bioHandle}/photo`);
+    expect((await host.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
     const back = page.getByRole("link", { name: /^Back to/ });
     const box = (await back.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
@@ -109,9 +146,10 @@ test("the public article: cover, writer only after their yes, the linked fundrai
     const closing = view.locator("[data-blog-closing]");
     await expect(closing).toContainText("Kitchen for winter");
     await expect(closing.getByRole("link", { name: "Give" })).toHaveAttribute("href", `/give/kitchen-${tenant.slice(0, 8)}`);
-    // The closing card follows the text closely.
-    const gap = (await closing.boundingBox())!.y - (await view.locator("[data-rich-text]").boundingBox())!.y - (await view.locator("[data-rich-text]").boundingBox())!.height;
-    expect(gap).toBeLessThan(48);
+    // The heart follows the text closely, and the closing card follows the heart.
+    const text = (await view.locator("[data-rich-text]").last().boundingBox())!, heart = (await view.locator("[data-blog-heart]").boundingBox())!;
+    expect(heart.y - (text.y + text.height)).toBeLessThan(48);
+    expect((await closing.boundingBox())!.y - (heart.y + heart.height)).toBeLessThan(48);
     await audit(page, "full");
   } finally { await admin.end(); }
 });

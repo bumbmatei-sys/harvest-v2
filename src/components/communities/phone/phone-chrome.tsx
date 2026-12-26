@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
 import type { CommunityPhone } from "@/server/community-phone";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
@@ -63,6 +64,17 @@ export function PhoneHeader({ section }: { section: string | null }) {
   if (!phone) return null;
   const tabs = [["home", t("tabs.overview")], ["products", t("tabs.products")], ["about", t("tabs.about")]] as const;
   const onHome = homePaths.includes(section ?? "");
+  // Moderation and Points (drawn): one title beside Back, with search or the bell.
+  if (section === "moderation" || section === "points") return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
+    <div className="cp-head">
+      <Link href={`${phone.base}/home`} prefetch={false} className="cp-btn cp-icon" aria-label={t("menuPage")}><Ic name="back" /></Link>
+      <h1 className="cp-grow cp-h2">{t(section === "points" ? "sheet.points" : "sheet.moderation")}</h1>
+      <PhoneHeaderActions>
+        {section === "moderation" ? <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
+          : phone.notifications && <button type="button" className="cp-btn cp-icon" aria-label={t("sheet.activity")} onClick={() => phone.open("activity")}><Ic name="bell" /></button>}
+      </PhoneHeaderActions>
+    </div>
+  </header>;
   return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
     <div className="cp-head">
       <Link href={phone.back.href} prefetch={false} className="cp-btn cp-icon" aria-label={phone.back.label}><Ic name="back" /></Link>
@@ -157,7 +169,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
 
   const productId = sheet?.startsWith("product:") ? sheet.slice(8) : null, product = productId ? phone.products.find((item) => item.id === productId) : null;
   const profileId = sheet?.startsWith("profile:") ? sheet.slice(8) : null, person = profileId ? phone.members.find((member) => member.userId === profileId) : null;
-  const rows = phone.members.filter((member) => member.name.toLowerCase().includes(filter.toLowerCase()));
+  const rows = phone.members.filter((member) => searchIncludes(member.name, filter));
   const roleLabel = (role: string) => roles(role as "owner");
   const notificationsOn = prefs ? prefs.announcements && !prefs.muted : false;
   const link = phone.link && !invites.on ? phone.link : null;

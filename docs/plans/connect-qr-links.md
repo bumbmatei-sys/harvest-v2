@@ -74,6 +74,7 @@ Decided 13 Dec: each ministry builds its Connect page the way it wants, in its o
 - **Publishing:** drafts are private. Publish makes the new version live on every link that uses the page. Paused, expired and retired links stay unavailable.
 - **Who:** campaign editors build; owners and admins publish, as in today's landing editor.
 - **Preview:** the guest view. Blocks that can't work yet show "Off until launch" to staff only.
+- **Updated 26 Dec 2026:** a preview shows only what visitors get, so blocks that can't work yet are left off it too (no "Off until launch" cards).
 
 ### Built once, reused everywhere
 

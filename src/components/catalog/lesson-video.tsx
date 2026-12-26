@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Play } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { videoEmbedUrl, type LessonVideo } from "@/lib/lesson-video";
 
 /**
@@ -9,11 +10,12 @@ import { videoEmbedUrl, type LessonVideo } from "@/lib/lesson-video";
  * play. The frame then loads the privacy-friendly embed address built from the stored provider and id only, with autoplay, a sandbox and the origin
  * as the only referrer.
  */
-export function LessonVideoPlayer({ video, title, embedSrc, opened = false, poster, art, caption }: { video: LessonVideo; title: string; /** Words shown under the picture, before the note. */ caption?: React.ReactNode;
+export function LessonVideoPlayer({ video, title, embedSrc, opened = false, poster, art, caption, quiet = false }: { video: LessonVideo; title: string; /** Words shown under the picture, before the note. */ caption?: React.ReactNode;
   /** Show the frame at once: the editor's preview of a link its author has just pasted. */ opened?: boolean;
   /** Our own picture behind the play button (a livestream's cover); nothing from the video's host. */ poster?: string; /** A drawing behind the play button where there is no picture. */ art?: React.ReactNode;
   /** A caller-built embed address (Community Live: no autoplay parameter, per the Live spec); the frame then does not request autoplay either. */
-  embedSrc?: string }) {
+  embedSrc?: string;
+  /** The builder's drawing: a dark play mark on the cover, no words under it. */ quiet?: boolean }) {
   const t = useTranslations("CatalogPublic");
   const [playing, setPlaying] = useState(opened);
   const src = embedSrc ?? (opened ? videoEmbedUrl(video)?.replace(/([?&])autoplay=1&?/, "$1") : videoEmbedUrl(video));
@@ -29,10 +31,9 @@ export function LessonVideoPlayer({ video, title, embedSrc, opened = false, post
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {poster && <img src={poster} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
       {!poster && art && <span aria-hidden="true" className="absolute inset-0 -z-10">{art}</span>}
-      <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"><Play className="size-7 translate-x-0.5" /></span>
-      <span className={poster || art ? "rounded-full bg-background/80 px-3 py-1 text-sm font-medium" : "text-sm font-medium"}>{t("playVideo")}</span>
+      <span aria-hidden="true" className={cn("flex size-16 items-center justify-center rounded-full shadow-sm", quiet ? "bg-foreground/60 text-background" : "bg-primary text-primary-foreground")}><Play className="size-7 translate-x-0.5" fill={quiet ? "currentColor" : "none"} /></span>
+      <span className={quiet ? "sr-only" : poster || art ? "rounded-full bg-background/80 px-3 py-1 text-sm font-medium" : "text-sm font-medium"}>{t("playVideo")}</span>
     </button>
     {caption}
-    <p className="text-xs text-muted-foreground">{t("videoNotice")}</p>
   </div>;
 }

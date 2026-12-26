@@ -5,6 +5,8 @@ Approved by the founder on 25 December 2026 ("Yes, I approve the log-in emails a
 Open `team.html?s=<screen>`, with `&theme=dark` for dark.
 Phone: `setup`, `lock`, `home`, `team`, `add`, `person`, `mins`, `min`, `hist`. Computer: `dhome`, `dteam`, `dmins`, `dlock`.
 
+Added on 26 December 2026: `pause`, `pausew`, `paused`, `acc` (approved: "I approve go"), and no small "Harvest team" line above the title on the computer; the title stands at the top.
+
 ## Who
 | Role | May |
 |---|---|
@@ -37,3 +39,10 @@ Phone: `setup`, `lock`, `home`, `team`, `add`, `person`, `mins`, `min`, `hist`. 
 - "At least one owner" is held under a lock, so two owners can't remove each other at the same moment. An owner who is the last one can't delete their account before naming another.
 - Searching ministries is logged and limited; there is no export.
 - The decision behind this is `docs/decisions/2026-12-25-harvest-team-area.md`.
+
+## Pausing a ministry or an account
+- For the Owner and Admins, with a second check from the last 15 minutes and a reason; everything is in History. Nobody pauses themselves or an Owner; only an Owner pauses another member of the team.
+- A ministry is paused on its page in the Ministries list. Everything public closes, and nothing is sent. Its team can sign in, read and export, but not change or publish; a line on top says that it is paused and where to write. People keep the courses and downloads they have; gift records and receipts stay.
+- An account is found only by its exact email address; there is no list. All its sessions end. Only after a correct code the person reads "Your account is paused. Write to hello@theharvest.io and a person looks at it." A ministry they own is named, and not paused along with the account.
+- "End the pause" puts back what was there. Posts and emails whose time has passed go back to drafts and are not sent late.
+- On a computer the question is a centred window and the ministry opens as on the phone, in the frame of `dmins`.

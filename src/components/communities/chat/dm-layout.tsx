@@ -1,5 +1,9 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+
+import { heldPoll } from "@/lib/session-held";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { LeaveGuard } from "@/components/leave-guard";
 import { DockCreate } from "@/components/communities/phone/dock-create";
 
 import { useEffect, useRef, useState } from "react";
@@ -96,7 +100,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
     onProfile={person => { const member = members.find(entry => entry.userId === person.id); setProfileMessage(true); setProfile({ userId: person.id, name: person.name, role: person.role, joinedAt: member?.joinedAt }); }} />;
 
   async function loadList(signal?: AbortSignal) {
-    const response = await fetch(base, { signal, cache: "no-store" });
+    const response = await heldPoll(base, { signal, cache: "no-store" });
     if (response.ok) {
       const result: DmListData & { outcome: string } = await response.json();
       if (!signal?.aborted && result.outcome === "ok") setData(result);
@@ -104,6 +108,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
     return response;
   }
   const refreshList = usePolling({ resource: base, mode: "rail", poll: signal => loadList(signal), onStop: setStopped });
+  useSignedInAgain(refreshList);
 
   function select(id: string) {
     setSelected(id);
@@ -153,8 +158,10 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   // (`data-community-chrome`), its own back row and tabs give way to them and the round + button above the dock starts a message; an open conversation is
   // full screen. Without that shell the list keeps its own full-screen header. The list beside the conversation starts at lg, as the channel list's.
   const chrome = dock;
+  const unsent = Object.values(drafts).some((draft) => draft.text.trim());
   return <div ref={root} data-community-chrome="" data-density="compact"
     className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-4.5rem-20px-env(safe-area-inset-top))]">
+    <LeaveGuard dirty={unsent} />
     <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", showMobilePane ? "hidden" : "flex")}>
       <div className={cn("flex min-h-16 shrink-0 items-center gap-2 px-4", chrome && "max-lg:sr-only")}>
         <Button asChild variant="ghost" size="icon" className={cn("-ms-2 size-11 lg:hidden", chrome && "hidden")}><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>

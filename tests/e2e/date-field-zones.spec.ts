@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { attached } from "./helpers/webkit";
 
 // The one date field prints the day it holds, east and west of Greenwich (a local midnight printed in UTC is the day before).
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
@@ -44,6 +45,7 @@ test.describe("a new event", () => {
       const row = page.locator("[data-event-builder] [data-event-row=when]");
       await expect(row).toBeVisible();
       if (named) await expect(row).toContainText(timeZone); else await expect(row).not.toContainText(timeZone);
+      await attached(page.locator("#event-title"));
       await page.locator("#event-title").fill("Prayer evening");
       await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit$/);
       const id = page.url().split("/").at(-2)!;

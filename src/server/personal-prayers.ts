@@ -5,6 +5,7 @@ import type { Database } from "../db/client";
 import { personalPrayers as prayers } from "../db/schema";
 import { message } from "../i18n/messages";
 import { requireAccount } from "./account-lock";
+import { chargeNewItem, requireRoom } from "./personal-limits";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
@@ -42,11 +43,15 @@ export function listPrayedBetween(db: Database, userId: string, range: { from: s
     .orderBy(asc(prayers.lastPrayedOn), asc(prayers.id)).limit(500)).flatMap((row) => row.day ? [{ id: row.id, title: row.title, day: row.day }] : []));
 }
 
-export function writePrayer(db: Database, userId: string, raw: unknown) {
+export async function writePrayer(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
+  if (input.action === "create") await chargeNewItem(db, userId, "prayers");
   return withUser(db, userId, async (tx) => {
     await requireAccount(tx, userId);
-    if (input.action === "create") return (await tx.insert(prayers).values({ userId, title: input.title, body: input.body }).returning(columns))[0];
+    if (input.action === "create") {
+      await requireRoom(tx, userId, "prayers");
+      return (await tx.insert(prayers).values({ userId, title: input.title, body: input.body }).returning(columns))[0];
+    }
     const match = and(eq(prayers.userId, userId), eq(prayers.id, input.id), eq(prayers.version, input.version));
     if (input.action === "delete") {
       const [row] = await tx.delete(prayers).where(match).returning({ id: prayers.id });

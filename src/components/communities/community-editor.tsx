@@ -1,4 +1,5 @@
 "use client";
+import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { ArchiveSheet } from "./archive-community";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -333,7 +334,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       </header>}
     {harvestPause && <HarvestPauseNotice pause={harvestPause} endpoint={endpoint} writable={writable} />}
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
-    {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
+    <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">

@@ -1,6 +1,7 @@
 import { message } from "../i18n/messages";
+import { once } from "./once";
 import { checkCapacity } from "./plans";
-import { and, asc, count, desc, eq, exists, getTableColumns, gt, ilike, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, getTableColumns, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database, Transaction } from "../db/client";
@@ -18,6 +19,7 @@ import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
 import { starredAmong, topPersonTags, type PersonTag } from "./crm-stars";
+import { foldedLike } from "./search-fold";
 
 const kinds = ["email", "phone", "social"] as const;
 type Kind = typeof kinds[number];
@@ -126,10 +128,10 @@ export async function peopleQuery(tx: Transaction, tenantId: string, state: Retu
   // HC-DEC5: contact details are found by fingerprint only (whole value, email domain or last four phone digits).
   const hashes = await identifierFilterHashes(tenantId, state.filters);
   const where = and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt),
-    state.q ? or(ilike(contacts.name, pattern),
+    state.q ? or(foldedLike(contacts.name, pattern),
       searchByNameOnly ? undefined : await identifierSearch(tenantId, sql.raw("contacts.id"), state.q),
       searchByNameOnly ? undefined : exists(tx.select({ one: sql`1` }).from(contactCompanyLinks).innerJoin(companies, and(eq(companies.tenantId, contactCompanyLinks.tenantId), eq(companies.id, contactCompanyLinks.companyId)))
-        .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.contactId, contacts.id), ilike(companies.name, pattern))))) : undefined,
+        .where(and(eq(contactCompanyLinks.tenantId, tenantId), eq(contactCompanyLinks.contactId, contacts.id), foldedLike(companies.name, pattern))))) : undefined,
     ...state.filters.map((filter) => compileFilter(tenantId, "person", filter, definitions, hashes)),
     compileSourceRules(tenantId, state.sources, sourceAccess));
   const order = sortOrder("person", state.sort, tenantId, definitions, { name: sql.raw("contacts.normalized_name"), created: sql.raw("contacts.created_at"), updated: sql.raw("contacts.updated_at") }, sql.raw("contacts.id"));
@@ -188,7 +190,7 @@ export function getContact(db: Database, userId: string, workspace: string, cont
       .orderBy(desc(contactCompanyLinks.isPrimary), asc(contactCompanyLinks.createdAt), asc(companies.id));
     // Suggestions only: same display name never implies the same person.
     const possibleDuplicates = row.normalizedName.length >= DUPLICATE_MIN_LENGTH ? await tx.select({ id: contacts.id, name: contacts.name, createdAt: contacts.createdAt }).from(contacts)
-      .where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), eq(contacts.normalizedName, row.normalizedName), ne(contacts.id, id)))
+      .where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), sql`public.search_fold(${contacts.normalizedName}) = public.search_fold(${row.normalizedName})`, ne(contacts.id, id)))
       .orderBy(asc(contacts.createdAt), asc(contacts.id)).limit(5) : [];
     const sourceHistory = can(access, "contacts:sources_read") ? await tx.select({ id: contactSourceEvents.id, kind: contactSourceEvents.kind, outcome: contactSourceEvents.outcome, sourceLabel: sql<string|null>`case when ${contactSourceEvents.kind} = 'form' then (
       select p.definition->>'title' from crm_form_responses r join crm_form_publications p
@@ -227,10 +229,10 @@ async function requireCompany(tx: Transaction, tenantId: string, companyId: stri
   if (!company) throw companyMissing();
 }
 
-export function createContact(db: Database, userId: string, workspace: string, data: ContactInput | NewContactInput) {
+export function createContact(db: Database, userId: string, workspace: string, data: ContactInput | NewContactInput, key?: unknown) {
   const { companyId, title, kinds: chosen, ...rest } = newContactInput.parse(data);
   const input = contactInput.parse(rest);
-  return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
+  return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", (tx, tenantId) => once(tx, { tenantId, userId, kind: "crm.contact", key, input: { ...input, companyId, title, kinds: chosen } }, async () => {
     if (companyId) await requireCompany(tx, tenantId, companyId);
     await checkCapacity(tx, tenantId, "contacts", 1);
     const [row] = await tx.insert(contacts).values({ tenantId, name: input.name, notes: input.notes, kinds: chosen }).returning();
@@ -242,7 +244,7 @@ export function createContact(db: Database, userId: string, workspace: string, d
       await recordActivity(tx, { tenantId, actorId: userId, action: "contact.company_link", targetId: row.id, metadata: { companyId } });
     }
     return row;
-  }));
+  })));
 }
 /** Full replacement used by the original contact form contract. */
 export function updateContact(db: Database, userId: string, workspace: string, contact: string, data: ContactInput) {

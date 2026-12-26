@@ -278,7 +278,7 @@ export async function changeOwnServing(db: Database, userId: string, raw: unknow
 }
 
 export type VolunteerService = { title: string; startsAt: string; arriveMinutes: number | null; timeZone: string;
-  parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean; /** Sheet music or slides shared with the team, read in Harvest. */ file: { name: string; mime: string; position: number } | null }[];
+  parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean; /** Sheet music or slides shared with the team, read in Harvest. */ file: { name: string; mime: string; position: number; deleted?: boolean } | null }[];
   /** The reader's own coming shifts in this service, to answer here. */
   shifts: { slotId: string; startsAt: string; confirmed: boolean; timeChanged: boolean; newDate: boolean; declineRequested: boolean }[];
   /** Who else serves in it. */

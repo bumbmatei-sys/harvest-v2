@@ -33,7 +33,7 @@ export function DmComposeDialog({ slug, targetUserId, name }: { slug: string; ta
   }
   return <Dialog open={open} onOpenChange={next => { if (busy) return; setOpen(next); if (!next) { setBody(""); setFailure(undefined); } }}>
     <DialogTrigger asChild><Button className="mt-4 min-h-11"><MessageSquare aria-hidden="true" />{t("message")}</Button></DialogTrigger>
-    <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+    <DialogContent data-discard-guard="" className="sm:max-w-md" aria-describedby={undefined}>
       <DialogHeader><DialogTitle>{t("messageTo", { name })}</DialogTitle></DialogHeader>
       <Textarea value={body} maxLength={2000} rows={4} className="resize-none text-base" aria-label={t("writeTo", { name })} placeholder={t("writeTo", { name })}
         disabled={busy} onChange={event => { setBody(event.target.value); setFailure(undefined); }} />

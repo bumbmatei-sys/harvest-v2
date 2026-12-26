@@ -2,6 +2,28 @@
 
 Status: prepared 11 Nov 2026. **Nothing here is authorized to run.** Applying migrations to staging or production needs Matei's explicit approval for that environment and that run. Applying the schema does not activate any feature: Harvest Connect intake and invitation delivery stay hard-disabled, and the five HC-02 activation decisions (`docs/decisions/hc-02-activation-gates.md`) are separate.
 
+## Staging from 0256 (`cf-staging`)
+
+Tool: `scripts/staging-migrate.ts`, built and tested on a local database only. It has not been run against Neon. A person runs it; approval and the restore branch come first.
+
+**Where it can run.** Only `cf-staging`'s direct endpoint (the host in `docs/setup/qa-preview.md`, branch `br-dry-cell-bau25uuk`), database `harvest`, as `harvest_owner`. Any other host, database or user is refused before connecting, so it cannot reach production. It reaches the database over HTTPS (Neon's `/sql`), for machines that cannot open a database connection.
+
+**How it stays all or nothing.** Every pending migration, the journal rows and the row counts travel as one `DO` statement. One statement either completes or leaves nothing, whatever happens to the connection. Inside it: a 10 second lock wait limit, an advisory lock, and a check that the database still stands where the look saw it. Staging requests that touch a table wait while it runs.
+
+**Steps.** From a checkout of the exact commit to be deployed (`npm ci` first), with `STAGING_OWNER_DATABASE_URL` set in the shell (never in a file in the repository):
+
+1. In Neon, create the restore branch `cf-staging-pre-migrate-<YYYYMMDD>` from `cf-staging`.
+2. `npx tsx scripts/staging-migrate.ts`: the look. It changes nothing and stops with a plain sentence when the journal is not at 248 rows / `1797679399379`, the owner does not own every table and function or may not create in the database, `harvest_app` or `harvest_worker` is not as expected, `btree_gist` is unavailable, or the encoding is not UTF8. It prints the collation.
+3. `npx tsx scripts/staging-migrate.ts --rehearse`: runs everything on staging and rolls it back, then prints the rows per table before and after. This also shows that the run fits within Neon's limits. Read any line marked `FEWER ROWS`.
+4. `npx tsx scripts/staging-migrate.ts --apply`: the same run, kept. It then checks the journal, function owners and forced row security.
+5. Deploy the matching app code, then smoke test (step 7 below).
+
+**If something goes wrong.** A database error means nothing was kept. If no answer comes back, run the look: 248 rows means nothing changed; the checkout's full count means it was applied. To go back after a successful run, restore from the branch made in step 1.
+
+**Limits known.** Neon documents 64 MB per HTTP request and response (this run sends about 1.3 MB). It documents no time limit for one HTTP query, so the rehearsal is the test of that. Locally the run takes about 2 seconds; `cf-staging` runs on a 0.25 CU compute and will take longer. If Neon cuts the request off, use a direct connection from another machine instead of retrying.
+
+**Earlier migrations.** 0115 to 0256 were applied to `cf-staging` by the owner one batch at a time before deploys; no tool or job for it was checked in.
+
 ## What is pending
 
 | Migration | PR | Change | Notes |

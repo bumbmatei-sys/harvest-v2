@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { channelInput } from "@/lib/chat";
 import type { ChatChannelSetting } from "@/lib/chat-view";
 import { communityRoles } from "@/lib/community-permissions";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type ChannelSheetMember = { userId: string; name: string; role: string; status?: string };
 type Options = ChatChannelSetting["accessMode"];
@@ -110,7 +111,7 @@ export function ChannelSheet({ base, channel, members, open, onOpenChange, onSav
               <Input id="chat-channel-members" className="min-h-11" type="search" value={query} onChange={event => setQuery(event.target.value)} />
             </Field>
             <MemberList label={t("invitedMembers")} audience="member" unnamedLabel={t("formerMember")}
-              members={activeMembers.filter(member => member.name.toLowerCase().includes(query.toLowerCase())).map(member => ({
+              members={activeMembers.filter(member => searchIncludes(member.name, query)).map(member => ({
                 id: member.userId, name: member.name, role: member.role,
                 action: <label className="flex min-h-11 items-center gap-2 px-2 text-sm">
                   <Checkbox aria-label={t("inviteNamed", { name: member.name })} checked={draft.userIds.includes(member.userId)}

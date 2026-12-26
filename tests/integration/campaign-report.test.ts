@@ -100,8 +100,15 @@ it("counts reach, registrations, team joins and pledges apart, hides small group
   await f.admin.query("insert into campaign_event_links (tenant_id, campaign_id, event_id, created_by) values ($1,$2,$3,$4)", [tenant, wide, event, owner]);
   for (let n = 0; n < 6; n++) {
     await f.admin.query("insert into users (id, name, email) values ($1,$1,$1 || '@example.invalid')", [`counted-${n}`]);
-    await f.admin.query("insert into event_rsvps (tenant_id, event_id, user_id, state, sources) values ($1,$2,$3,'going','{}')", [tenant, event, `counted-${n}`]);
+    await f.admin.query("insert into event_rsvps (tenant_id, event_id, user_id, state, sources) values ($1,$2,$3,'going','{\"public\":true}')", [tenant, event, `counted-${n}`]);
   }
+  // Neither counts: a registration that no longer has a seat (they left the community that admitted them), and a cancelled event with its registrations.
+  const cancelled = randomUUID();
+  await f.admin.query("insert into users (id, name, email) values ('left-behind','left-behind','left-behind@example.invalid')");
+  await f.admin.query("insert into event_rsvps (tenant_id, event_id, user_id, state, sources) values ($1,$2,'left-behind','going','{}')", [tenant, event]);
+  await f.admin.query("insert into events (tenant_id, id, title, description, time_zone, starts_at, ends_at, status, created_by) values ($1,$2,'Off','','UTC', now(), now() + interval '1 hour','cancelled',$3)", [tenant, cancelled, owner]);
+  await f.admin.query("insert into campaign_event_links (tenant_id, campaign_id, event_id, created_by) values ($1,$2,$3,$4)", [tenant, wide, cancelled, owner]);
+  await f.admin.query("insert into event_rsvps (tenant_id, event_id, user_id, state, sources) values ($1,$2,'counted-0','going','{\"public\":true}')", [tenant, cancelled]);
   await f.admin.query("insert into volunteer_roles (tenant_id, id, name, campaign_id, department) values ($1,$2,'Hosts',$3,'volunteers')", [tenant, team, wide]);
   for (let n = 0; n < 2; n++) await f.admin.query("insert into volunteer_invitations (tenant_id, role_id, email, token_hash, status, expires_at, created_by) values ($1,$2,$3,repeat($4,64),'pending', now() + interval '7 days', $5)",
     [tenant, team, `invitee-${n}@example.invalid`, n === 0 ? "a" : "b", owner]);
@@ -109,7 +116,7 @@ it("counts reach, registrations, team joins and pledges apart, hides small group
   await changeCampaignReport(f.db, owner, tenant, wide, { action: "submit", revision: 1, summary: "Counted." });
   const done = await changeCampaignReport(f.db, owner, tenant, wide, { action: "finish", revision: 2 });
   // Six registered and nobody checked in; two invitations are too few to show.
-  expect(done.finished[0].figures).toMatchObject({ registrations: 6, attendance: 0, invited: null, joined: null, scans: 0, responses: 0 });
+  expect(done.finished[0].figures).toMatchObject({ events: 1, registrations: 6, attendance: 0, invited: null, joined: null, scans: 0, responses: 0 });
   expect(done.finished[0].pledged).toEqual([]);
   expect((await getCampaignReport(f.db, viewer, tenant, wide)).finished[0].figures).toMatchObject({ registrations: null, attendance: null, invited: null, scans: null, responses: null });
 });

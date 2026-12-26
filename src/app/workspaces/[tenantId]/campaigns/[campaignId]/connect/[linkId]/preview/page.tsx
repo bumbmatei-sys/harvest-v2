@@ -37,7 +37,7 @@ export default async function LinkPreview({ params, searchParams }: { params: Pr
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground lg:min-h-0"><Link href={(await searchParams).from === "link" ? `/workspaces/${tenantId}/connect/links/${linkId}` : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`}><ArrowLeft className="size-4" aria-hidden="true" />{t("title")}</Link></Button>
     <Alert><Eye aria-hidden="true" /><AlertTitle><h1>{t("previewHeading", { name: data.link.label ?? t("untitled") })}</h1></AlertTitle>
       <AlertDescription><p>{t("previewNotice")}</p><p>{t("previewStatus", { status: t(`statuses.${status}`) })}</p></AlertDescription></Alert>
-    <section aria-label={t("previewTitle")} className="rounded-xl border bg-background px-4 py-10 sm:px-8 sm:py-14">
+    <section data-page-preview="" aria-label={t("previewTitle")} className="rounded-xl border bg-background px-4 py-10 sm:px-8 sm:py-14">
       <LandingContent landing={campaignLanding("en", data.link.publicTitle, draft.revision ? draft.definition : undefined)} responseHref={manifest ? "#response-form" : undefined} invitationAvailable={Boolean(manifest?.purposes.includes("account_communications"))} preview />
       {manifest && <ResponseForm manifest={manifest} endpoint="" preview />}
     </section>

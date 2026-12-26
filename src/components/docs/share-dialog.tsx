@@ -16,6 +16,7 @@ import { shareRoles, type ShareRole } from "@/lib/docs";
 import { notify } from "@/lib/toast";
 import { exportHref, printHref } from "@/components/docs/panels/export-panel";
 import type { Sharing } from "@/server/docs-sharing";
+import { searchIncludes } from "@/lib/search-fold";
 
 /** Sharing and permissions: invite members by name at view, comment or edit, share with every member of the ministry, the private link, export, protect, and (only where the deployment allows it, behind an explicit approval) the public link. */
 export function ShareDialog({ origin, open, onOpenChange, tenantId, docId, pageId, docTitle, protectedDoc, onProtect, onChanged }: { origin: string; open: boolean; onOpenChange: (o: boolean) => void; tenantId: string; docId: string; pageId: string; docTitle: string; protectedDoc: boolean; onProtect: (on: boolean) => void; onChanged: () => void }) {
@@ -25,7 +26,7 @@ export function ShareDialog({ origin, open, onOpenChange, tenantId, docId, pageI
   useEffect(() => { if (!open) return; let live = true; call<Sharing>("GET", "/sharing").then((r) => { if (!live) return; if (r.ok) setData(r.data); else setError(r.error); }); return () => { live = false; }; }, [open, call]);
   async function act(method: string, path: string, body?: unknown) { setError(""); const r = await call<{ token?: string | null }>(method, path, body); if (!r.ok) { setError(r.error); return null; } await load(); onChanged(); return r.data; }
   const manage = data?.canManage ?? false;
-  const matches = data && query.trim() ? data.people.filter((p) => p.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6) : [];
+  const matches = data && query.trim() ? data.people.filter((p) => searchIncludes(p.name, query)).slice(0, 6) : [];
   const row = (Icon: typeof Globe, label: string, control: React.ReactNode, hint?: string) => <div className="flex min-h-11 items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><div className="min-w-0"><p className="text-sm">{label}</p>{hint && <p className="text-xs text-muted-foreground">{hint}</p>}</div></div>{control}</div>;
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-share-dialog>
     <DialogHeader><DialogTitle>{t("shareThisDoc")}</DialogTitle><p className="text-sm text-muted-foreground">{t("sharingAsSingleView", { name: docTitle || t("untitled") })}</p></DialogHeader>

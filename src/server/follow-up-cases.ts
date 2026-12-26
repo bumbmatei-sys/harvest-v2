@@ -89,7 +89,7 @@ export async function listFollowUpCases(db: Database, userId: string, workspace:
       where tenant_id = ${tenantId}::uuid ${page.state ? sql`and state = ${page.state}` : sql``}
       ${page.view === "new" ? sql`and state in ('requested', 'awaiting_assignment')` : page.view === "done" ? sql`and state in ('connected', 'closed')`
         : page.view === "mine" ? sql`and assignee_id = ${userId} and state not in ('closed', 'withdrawn')` : sql``}
-      ${name ? sql`and contact_id in (select c.id from public.contacts c where c.tenant_id = ${tenantId}::uuid and c.erased_at is null and c.name ilike ${name})` : sql``}
+      ${name ? sql`and contact_id in (select c.id from public.contacts c where c.tenant_id = ${tenantId}::uuid and c.erased_at is null and public.search_fold(c.name) like public.search_fold(${name}))` : sql``}
       ${after ? sql`and (created_at, id) > (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
       order by created_at, id limit ${limit + 1}`);
     const rows = result.rows as (Row & { cursor_key: string })[], items = rows.slice(0, limit), last = items.at(-1);

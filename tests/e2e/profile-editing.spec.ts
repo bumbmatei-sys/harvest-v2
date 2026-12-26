@@ -159,7 +159,8 @@ test("profile editing in Settings: every field, links, visibility on the profile
 
     // ---- A save the server fails: the footer says so, closing asks, Enter tries again ------------------------------------------------------------
     let fail = true;
-    await ruth.route("**/api/communities/*/profile", async (route) => { if (route.request().method() === "PUT" && fail) { fail = false; await route.fulfill({ status: 500, json: { error: "unavailable" } }); return; } await route.continue(); });
+    await ruth.route("**/api/communities/*/profile", async (route) => { // The save that carries the new words fails: one still waiting from the step before may leave first, as the cursor moves into Bio.
+      if (route.request().method() === "PUT" && fail && route.request().postDataJSON().bio === "Kept after a failed save.") { fail = false; await route.fulfill({ status: 500, json: { error: "unavailable" } }); return; } await route.continue(); });
     await panel(ruth).getByLabel("Bio").fill("Kept after a failed save.");
     await expect(panel(ruth).getByText("Changes not saved")).toBeVisible();
     await ruth.keyboard.press("Escape");

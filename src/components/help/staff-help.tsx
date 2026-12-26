@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, Ellipsis, Flag, Lightbulb, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { staffBack } from "@/components/platform/staff-shell-context";
 import { StaffTitle } from "@/components/platform/staff-side-frame";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -12,6 +14,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { helpLimits, helpStates, type HelpKind, type HelpState } from "@/lib/help";
 import { cn } from "@/lib/utils";
 import { choice, helpCard, StateBadge, Tile, useWhen } from "./help-parts";
@@ -32,10 +35,20 @@ function More({ label, onRemove, className }: { label: string; onRemove: () => v
 }
 
 export function StaffHelp({ publish }: { publish: boolean }) {
-  const t = useTranslations("StaffHelp"), h = useTranslations("Help"), when = useWhen(), request = useRequest();
+  const t = useTranslations("StaffHelp"), h = useTranslations("Help"), leave = useTranslations("ComponentsStickySaveBar"), when = useWhen(), request = useRequest();
   const [rows, setRows] = useState<Row[] | null>(null), [filter, setFilter] = useState<"open" | "fixed" | "all">("open"), [report, setReport] = useState<Report | null>(null);
   const [answer, setAnswer] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // An answer with words is not thrown away without asking: leaving the page, or closing the report it belongs to.
+  const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false);
+  const closeReport = useCallback(() => { setClosing(false); setAnswer(""); setReport(null); }, []);
+  const askToClose = useCallback(() => { if (answer.trim()) setClosing(true); else closeReport(); }, [answer, closeReport]);
+  useEffect(() => {
+    if (!report) return;
+    const back = (event: Event) => { event.preventDefault(); askToClose(); };
+    window.addEventListener(staffBack, back);
+    return () => window.removeEventListener(staffBack, back);
+  }, [report, askToClose]);
   const load = useCallback(async () => {
     const list = await request<Row[]>(`${api}/reports`, { method: "GET" });
     if (list.ok) setRows(list.data); else setError(list.status === 401 ? t("signInAgain") : list.error);
@@ -82,7 +95,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
               <span className="flex shrink-0 justify-end sm:w-[120px]"><StateBadge state={row.state} label={state(row.kind, row.state)} /></span></button></li>)}</ul>}
       </div>
       {report && <div key={report.id} className="flex min-w-0 flex-col gap-3 max-lg:max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:max-h-full lg:min-h-0 lg:p-2">
-        <Button type="button" variant="secondary" className="min-h-11 shrink-0 self-start rounded-full shadow-soft xl:hidden" onClick={() => setReport(null)}><ChevronLeft aria-hidden="true" className="rtl:rotate-180" />{t("back")}</Button>
+        <Button type="button" variant="secondary" className="hidden min-h-11 shrink-0 self-start rounded-full shadow-soft lg:inline-flex xl:hidden" onClick={askToClose}><ChevronLeft aria-hidden="true" className="rtl:rotate-180" />{t("back")}</Button>
         {/* The answer stays at the foot of the card; only what is above it scrolls. */}
         <section aria-label={title(report.body)} className={`flex min-h-0 flex-col ${helpCard}`} data-staff-open="">
           <div tabIndex={0} role="group" aria-label={t("reportText")} className="space-y-4 rounded-t-[20px] p-[18px] pb-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset min-h-0 overflow-y-auto" data-staff-scroll="">
@@ -112,6 +125,8 @@ export function StaffHelp({ publish }: { publish: boolean }) {
         </section>
       </div>}
     </div>
+    <ConfirmDialog tone="neutral" open={closing || guard.destination !== null} onOpenChange={(next) => { if (!next) { setClosing(false); guard.setDestination(null); } }}
+      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (closing) closeReport(); else guard.leave(); }} />
     <PublishedEditor draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
     <p className="sr-only" role="status">{busy ? t("saving") : ""}</p>
   </div>;

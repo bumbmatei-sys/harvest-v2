@@ -29,6 +29,7 @@ export function requestError(error: { message?: string; code?: string } | string
   if (typeof error === "object" && error) {
     if (error.code === "INVALID_OTP") return sharedMessage("Errors.invalidCode");
     if (error.code === "OTP_EXPIRED") return sharedMessage("Errors.expiredCode");
+    if (error.code === "TOO_MANY_ATTEMPTS") return sharedMessage("Errors.codeNoLongerWorks");
   }
   return typeof fallback === "string" ? sharedMessage(fallback) : fallback.text;
 }

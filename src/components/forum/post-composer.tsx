@@ -1,5 +1,6 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
 "use client";
+import { MemberInitials } from "@/components/communities/member-initials";
 import { DockCreate } from "@/components/communities/phone/dock-create";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -61,8 +62,8 @@ type Panel = "location" | "feeling" | "people" | "attach" | "video" | "pick" | n
 type Start = "compose" | "photo" | "attach" | "event";
 
 /** The kit's "Create Post" window for the forum. New posts open from the card at the top of the feed; edits open from a post's menu (defaultOpen and onClose, no card). */
-export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn, seed }: { slug: string;
-  categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string;
+export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, unnamed = false, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn, seed }: { slug: string;
+  categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string; /** The viewer has not written a name, so `author` is the fallback word. */ unnamed?: boolean;
   defaultOpen?: boolean; onClose?: () => void; /** Active members the viewer can tag (not the viewer). */ people?: ComposerPerson[];
   /** Hosts (owner, admin, moderator) link articles, products, courses, events and forms; the server enforces it too. */ canLink?: boolean;
   /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window, from the round place beside the community dock (no feed card). */ phoneWrite?: boolean;
@@ -171,7 +172,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         <Card className="gap-0 py-0 max-lg:hidden">
           <div className="flex items-center gap-3 p-4 pb-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={unnamed ? "" : author} /></AvatarFallback>
             </Avatar>
             <DialogTrigger asChild>
               <Button variant="ghost" className="bg-muted text-muted-foreground hover:bg-accent hover:text-foreground min-h-11 min-w-0 flex-1 justify-start rounded-full px-4 font-normal">
@@ -193,12 +194,12 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         onChange={(e) => { void uploadAll(e.target.files, "photo"); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={`${imageTypes},application/pdf,text/plain`} className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { void uploadAll(e.target.files, "attachment"); e.target.value = ""; }} />
-      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined}
+      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined} data-discard-guard="" dirty={seed && !initial ? false : undefined}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-sm:top-[var(--composer-top,0px)] max-sm:left-0 max-sm:h-[var(--composer-vh,100dvh)] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0">
         {/* Phone: close at the top left, Post at the top right. Desktop: the title with close at the right; Post stays at the bottom. */}
         <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1 sm:px-4 sm:py-2">
           <DialogClose asChild>
-            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")}><X aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")} data-sheet-dismiss=""><X aria-hidden="true" /></Button>
           </DialogClose>
           <DialogTitle className="min-w-0 flex-1 truncate text-base">{t(initial ? "editPost" : "newPost")}</DialogTitle>
           <Button type="button" className="min-h-11 rounded-full px-5 sm:hidden" disabled={!canSubmit} onClick={() => void submit()}>{submitLabel}</Button>
@@ -209,7 +210,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
           {/* User Header */}
           <div className="flex items-center gap-3">
             <Avatar className="size-10">
-              <AvatarFallback aria-hidden="true">{memberInitials(author)}</AvatarFallback>
+              <AvatarFallback aria-hidden="true"><MemberInitials name={unnamed ? "" : author} /></AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-1">
               <p className="truncate font-semibold">{author}</p>

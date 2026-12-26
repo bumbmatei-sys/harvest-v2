@@ -12,6 +12,7 @@ import { pgCode, stale } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { readIdentifiers } from "./crm-identifiers";
+import { foldedLike } from "./search-fold";
 
 const missing = () => new AccessError(404, message("Errors.thisCompanyIsNotAvailableInThisWorkspace"));
 
@@ -62,7 +63,7 @@ export function searchCompaniesByName(db: Database, userId: string, workspace: s
 export function companiesQuery(tenantId: string, state: ReturnType<typeof resolveState>, definitions: Awaited<ReturnType<typeof loadDefinitions>>, searchByNameOnly = false) {
   const pattern = likePattern(state.q);
   const where = and(eq(companies.tenantId, tenantId),
-    state.q ? or(ilike(companies.name, pattern), searchByNameOnly ? undefined : ilike(companies.domain, pattern)) : undefined,
+    state.q ? or(foldedLike(companies.name, pattern), searchByNameOnly ? undefined : ilike(companies.domain, pattern)) : undefined,
     ...state.filters.map((filter) => compileFilter(tenantId, "company", filter, definitions)));
   const order = sortOrder("company", state.sort, tenantId, definitions, { name: sql.raw("companies.normalized_name"), created: sql.raw("companies.created_at"), people: peopleCountExpr(tenantId) }, sql.raw("companies.id"));
   return { where, order };

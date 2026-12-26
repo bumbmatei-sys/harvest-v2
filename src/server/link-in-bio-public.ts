@@ -1,3 +1,4 @@
+import { intakeClosed, openedAt, openedHeader, openingMark } from "./plan-intake";
 import { getDb } from "../db/client";
 import { handleProblem } from "../lib/link-in-bio";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
@@ -45,7 +46,7 @@ export async function respondToBioClick(request: Request, context: Context) {
 }
 
 /** GET /@:handle/message: a fresh ten-minute proof, only while the page is published with an enabled message block in a synthetic environment. */
-export async function respondToBioProof(_request: Request, context: Context) {
+export async function respondToBioProof(request: Request, context: Context) {
   try {
     const key = bioMessagesKey();
     if (!key || workerSettings.getStore()) return unavailable();
@@ -53,7 +54,9 @@ export async function respondToBioProof(_request: Request, context: Context) {
     if (handleProblem(handle)) return unavailable();
     const view = await lookupPublicBio(getDb(), handle);
     if (!view?.tabs.some((t) => t.blocks.some((block) => block.type === "message"))) return unavailable();
-    return json({ proof: issueBioProof(handle, key) });
+    const mark = request.headers.get(openedHeader), opened = openedAt(key, "bio", handle, mark);
+    if (await intakeClosed(getDb(), "bio", handle, opened)) return json({ error: "closed" }, 409);
+    return json({ proof: issueBioProof(handle, key), opened: opened ? mark! : openingMark(key, "bio", handle) });
   } catch (error) { return errorResponse(error); }
 }
 
@@ -71,6 +74,7 @@ export async function respondToBioMessage(request: Request, context: Context) {
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") return json({ error: "json_required" }, 415);
     if (Number(request.headers.get("content-length")) > bodyLimit) throw new BodyTooLarge();
     const input = await readBoundedJson(request, bodyLimit, () => new BodyTooLarge());
+    if (await intakeClosed(getDb(), "bio", handle, openedAt(key, "bio", handle, request.headers.get(openedHeader)))) return json({ error: "closed" }, 409);
     switch (await submitBioMessage(getDb(), handle, input, key, visitor)) {
       case "ok": return json({ accepted: true });
       case "not_found": return unavailable();

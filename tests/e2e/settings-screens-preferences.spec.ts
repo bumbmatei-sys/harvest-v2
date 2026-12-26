@@ -34,12 +34,14 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByLabel("Ministry time zone")).toHaveValue("UTC");
 
     // The reference's rows with nothing behind them yet keep their place, say so, and offer nothing to press.
-    for (const [id, label] of [["currency", "Default currency"], ["defaultLanguage", "Default language"], ["dateFormat", "Date format"], ["weekStart", "First day of the week"], ["landingPage", "Default landing page"], ["suggestions", "Getting started suggestions"]]) {
+    for (const [id, label] of [["currency", "Default currency"], ["defaultLanguage", "Default language"], ["dateFormat", "Date format"], ["weekStart", "First day of the week"], ["landingPage", "Default landing page"]]) {
       const row = content(page).locator(`[data-settings-row="soon-${id}"]`);
       await expect(row).toContainText(label);
       await expect(row).toContainText("Coming soon");
       expect(await row.evaluate((node) => node.tagName)).toBe("DIV");
     }
+    // Getting started is the "Show First steps" switch below, so no row says it is coming.
+    await expect(content(page).locator('[data-settings-row="soon-suggestions"]')).toHaveCount(0);
     for (const hidden of ["Push notifications", "Delete ministry"]) await expect(content(page).getByText(hidden, { exact: false })).toHaveCount(0);
 
     await settleForAxe(page);
@@ -108,7 +110,8 @@ test("module setup lists every module, and the finance, payment, legal and about
   await go(page, tenant, "modules/finance"); await soon(page, ["currency", "fiscalYear", "expenseCategories"]);
   await rowOf(page, "financialPreferences").click();
   await soon(page, ["defaultCurrency", "fiscalYear", "defaultFund", "emailReceipts"]);
-  await go(page, tenant, "help/soon/payments"); await soon(page, ["bankTransfer", "onlineGiving"]);
+  await go(page, tenant, "help/soon/payments");
+  for (const row of ["bankTransfer", "onlineGiving"]) await expect(rowOf(page, row)).toHaveAttribute("href", `/workspaces/${tenant}/giving/ways-to-give`);
   await go(page, tenant, "help/soon/legal"); await soon(page, ["termsOfService", "privacyPolicy", "guidelines"]);
   await go(page, tenant, "help/soon/about"); await soon(page, ["version"]);
 });
@@ -144,4 +147,22 @@ test("Notifications: one Email frequency row, which asks which community when th
   await expect(choice.getByRole("link")).toHaveCount(2);
   await expect(choice.getByRole("link", { name: "Youth Group" })).toHaveAttribute("href", /\?tab=settings$/);
   await page.screenshot({ path: "audit-shots/email-frequency-390.png" });
+});
+
+test("module rows lead to what exists instead of saying it is coming", async ({ page }) => {
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.patch(`/api/workspaces/${tenant}/people-features`, { headers, data: { pipelines: false } })).ok()).toBe(true);
+  const open = async (module: string) => {
+    await page.goto(`/workspaces/${tenant}/crm/people?settings=modules/${module}`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    await expect(content(page).locator(`[data-settings-screen="modules/${module}"]`)).toBeVisible();
+  };
+  await open("crm");
+  await content(page).getByRole("button", { name: /^Pipelines/ }).click();
+  await expect(page).toHaveURL(/settings=ministry(%2F|\/)general/);
+  await open("publishing");
+  await expect(content(page).getByRole("link", { name: /^Require approval/ })).toHaveAttribute("href", `/workspaces/${tenant}/social/accounts`);
+  await open("giving");
+  await expect(content(page).getByRole("link", { name: /^Bank transfer/ })).toHaveAttribute("href", `/workspaces/${tenant}/giving/ways-to-give`);
 });

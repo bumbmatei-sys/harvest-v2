@@ -1,5 +1,6 @@
 // The public ministry page (view model and pure helpers, client-safe). Built only from fields a visitor may see; nothing here is fetched.
 import type { SeriesFrequency } from "./event-series";
+import { initials } from "./initials";
 export type PublicEvent = {
   id: string; slug: string; title: string; description: string; startsAt: string; endsAt: string; timeZone: string;
   online: boolean; location: string | null; capacity: number | null; going: number | null;
@@ -32,4 +33,4 @@ export function taglineOf(description: string, max = 90) {
   const first = description.trim().split(/(?<=[.!?])\s/)[0] ?? "";
   return first.length <= max ? first : `${words(first).reduce((out, w) => (out + " " + w).length <= max - 1 ? (out + " " + w).trim() : out, "")}…`;
 }
-export const initialsOf = (name: string) => words(name).slice(0, 2).map(w => Array.from(w)[0] ?? "").join("").toUpperCase() || "·";
+export const initialsOf = (name: string) => initials(words(name).join(" "), 2, "·");

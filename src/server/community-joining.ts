@@ -1,3 +1,4 @@
+import { communityFull } from "./plan-intake";
 import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { sql } from "drizzle-orm";
@@ -62,8 +63,12 @@ export function cleanAnswers(answers: Record<string, string | string[]>): Answer
 export async function enterCommunity(db: Database, userId: string, slug: string, raw: unknown) {
   const input = enterInput.parse(raw), parsed = communitySlug.parse(slug), answers = JSON.stringify(cleanAnswers(input.answers));
   const outcome = await withUser(db, userId, async (tx) => {
+    // Asked first, so the lock is held while the join is made. Only a join that adds a member is refused: an application waits for the ministry.
+    const full = await communityFull(tx, parsed);
     const o = (await tx.execute<{ o: string }>(sql`select public.community_enter(${parsed}, ${input.rulesVersion},
     ${input.questionsVersion}, ${answers}::jsonb, ${input.adult}, ${input.invite ? communityInviteHash(input.invite) : null}, ${input.inviteId ?? null}::uuid) as o`)).rows[0].o;
+    // The join is undone with the transaction.
+    if (full && o === "joined") throw new AccessError(409, message("Errors.communityFull"), { reason: "full" });
     // C20: a new open join from a QR page's recommended community adds one to that page's count (no person is linked; a failure never blocks the join).
     if (o === "joined" && input.qr && !input.invite && !input.inviteId) await countLandingJoin(tx, input.qr, parsed);
     return o;

@@ -7,6 +7,7 @@ import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { noteSnippet } from "../lib/note-markdown";
 import { requireAccount } from "./account-lock";
+import { chargeNewItem, requireRoom } from "./personal-limits";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
@@ -31,8 +32,9 @@ const touch = { version: sql`${notes.version} + 1`, updatedAt: sql`clock_timesta
 const columns = { id: notes.id, title: notes.title, body: notes.body, updatedAt: notes.updatedAt,
   source: notes.source, pinned: notes.pinned, folderId: notes.folderId, version: notes.version };
 
-export function writeNote(db: Database, userId: string, raw: unknown) {
+export async function writeNote(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
+  if (input.action === "note") await chargeNewItem(db, userId, "notes");
   return withUser(db, userId, async tx => {
     await requireAccount(tx, userId);
     const folder = (key: string) => and(eq(folders.userId, userId), eq(folders.id, key));
@@ -56,9 +58,14 @@ export function writeNote(db: Database, userId: string, raw: unknown) {
     }
     if (input.action === "note") {
       const { title = "", body = "", source, folderId, pinned } = input;
+      // A repeat of a create that already happened finds its note, also when there is no room for another.
+      const existing = () => tx.select(columns).from(notes).where(and(eq(notes.userId, userId), eq(notes.id, input.id!)));
+      const [before] = input.id ? await existing() : [];
+      if (before) return before;
+      await requireRoom(tx, userId, "notes");
       const [made] = await tx.insert(notes).values({ userId, id: input.id, title, body, source, folderId, pinned }).onConflictDoNothing().returning(columns);
       // The browser chooses the ID, so a create whose answer was lost finds its own note again instead of making a second.
-      return made ?? (await tx.select(columns).from(notes).where(and(eq(notes.userId, userId), eq(notes.id, input.id!))))[0];
+      return made ?? (await existing())[0];
     }
     const match = and(eq(notes.userId, userId), eq(notes.id, input.id), eq(notes.version, input.version));
     const [row] = input.action === "delete"

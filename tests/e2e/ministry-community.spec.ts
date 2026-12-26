@@ -57,7 +57,7 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await admin.decide("community", community.id, "approve");
 
   // Discover: the card opens under the ministry address; the community's page and its join step sit in the ministry shell.
-  const base = `${root}/discover/communities/${slug}`, sidebar = viewer.locator('[data-sidebar="sidebar"]');
+  const base = `${root}/discover/communities/${slug}`, joined = `${root}/communities/joined/${slug}`, sidebar = viewer.locator('[data-sidebar="sidebar"]');
   await viewer.goto(`${root}/discover?type=community`);
   await hydrated(viewer);
   const card = viewer.locator("main").getByRole("link", { name: "Hope Bible Study" }).first();
@@ -74,12 +74,14 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await dialog.getByLabel("I accept the community rules").check();
   await dialog.getByLabel("I confirm I am 18 or older").check();
   await dialog.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(viewer).toHaveURL(new RegExp(`${base}/forum$`));
+  await expect(viewer).toHaveURL(new RegExp(`${joined}/forum$`));
   const pills = viewer.getByRole("navigation", { name: "Community" });
   await expect(pills.getByRole("link", { name: "Forum" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.getByRole("link", { name: "Discover", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Communities$/ })).toHaveCount(0);
+  // Once joined it is one of your communities: only that entry is marked, and the shell's bell is the only bell.
+  await expect(sidebar.getByRole("link", { name: "Communities", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.locator('a[aria-current="page"]').filter({ hasText: /^Discover$/ })).toHaveCount(0);
+  await expect(viewer.locator("[data-community-embed-header] [data-community-updates]")).toHaveText("Community updates");
   // The pill bar is only as wide as its pills (founder feedback, 10 Dec 2026): it ends just after the last one.
   const bar = (await pills.boundingBox())!, last = (await pills.getByRole("link").last().boundingBox())!;
   expect(bar.x + bar.width - (last.x + last.width), "space after the last pill").toBeLessThan(12);
@@ -93,18 +95,18 @@ test("another ministry's community opens inside the ministry shell on the deskto
   await viewer.getByRole("button", { name: "What's on your mind?", exact: true }).scrollIntoViewIfNeeded();
   await viewer.getByRole("button", { name: "What's on your mind?", exact: true }).locator("xpath=ancestor::*[@data-slot='card'][1]").screenshot({ path: `${shots}/composer-1440-light.png` });
   await audit(viewer, "community-forum");
-  // A member opening the community's page goes to its forum; the section pills stay in the shell.
+  // A member opening the community's Discover address goes to its forum under Communities; the section pills stay in the shell.
   await viewer.goto(base);
-  await expect(viewer).toHaveURL(new RegExp(`${base}/forum$`));
+  await expect(viewer).toHaveURL(new RegExp(`${joined}/forum$`));
   await hydrated(viewer);
   await pills.getByRole("link", { name: "Members" }).click();
-  await expect(viewer).toHaveURL(new RegExp(`${base}/members$`));
+  await expect(viewer).toHaveURL(new RegExp(`${joined}/members$`));
   await expect(pills.getByRole("link", { name: "Members" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar).toBeVisible();
   await hydrated(viewer);
   await audit(viewer, "community-members");
   await pills.getByRole("link", { name: "About" }).click();
-  await expect(viewer).toHaveURL(new RegExp(`${base}/about$`));
+  await expect(viewer).toHaveURL(new RegExp(`${joined}/about$`));
   // An address that is not one of the community's screens answers 404.
   expect((await viewer.goto(`${base}/nothing-here`))?.status()).toBe(404);
 
@@ -134,9 +136,9 @@ test("another ministry's community opens inside the ministry shell on the deskto
     viewer.goto(`${base}/forum`, { waitUntil: "commit" }).catch((error) => { if (!/ERR_ABORTED/.test(String(error))) throw error; }),
   ]);
   await expect(viewer.locator("[data-community-phone-bar]")).toBeVisible();
-  // 14 Dec: the community's back button returns to the ministry page it came from (here Discover), not to the free app.
+  // 14 Dec: the community's back button returns to the ministry, not to the free app (a member's address is under Communities).
   const back = (name: string) => viewer.locator("[data-community-phone-header]").getByRole("link", { name, exact: true });
-  await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/discover?type=community`);
+  await expect(back("Back to your ministry")).toHaveAttribute("href", `${root}/communities?view=joined`);
   await viewer.screenshot({ path: `${shots}/community-forum-phone-390-light.png`, fullPage: true });
   // The page forwards a phone while it loads; the forward can abort goto's own navigation, so wait for the new address alongside it.
   await Promise.all([

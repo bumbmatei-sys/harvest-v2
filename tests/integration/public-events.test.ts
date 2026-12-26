@@ -78,6 +78,18 @@ describe("public ministry events", () => {
     expect((await publicMinistryEvent(db(), handle, page.slug!))?.title).toBe("Sunday gathering");
   });
 
+  it("changes only the switch that was pressed, so a second admin's open screen never shows a hidden place again", async () => {
+    const id = await event("Two screens", { location: "A private room" });
+    // Both screens opened while the place was shown; one admin then hid it.
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: true });
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { only: "showLocation", on: false });
+    // The other screen still shows it, and only takes the event off the page and puts it back.
+    await setEventPublicPage(db(), people.admin, people.tenant, id, { only: "listed", on: false });
+    expect(await setEventPublicPage(db(), people.admin, people.tenant, id, { only: "listed", on: true })).toMatchObject({ listed: true, online: false, showLocation: false });
+    expect(await status(setEventPublicPage(db(), people.member, people.tenant, id, { only: "showLocation", on: true }))).toBe(404);
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { only: "listed", on: false });
+  });
+
   it("hides the place of an online event and keeps the slug when it is unlisted and listed again", async () => {
     const id = await event("Prayer night", { location: "A private room" });
     const first = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: true, showLocation: false });

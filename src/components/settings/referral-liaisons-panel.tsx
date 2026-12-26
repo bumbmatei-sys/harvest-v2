@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
+import { firstCharacter } from "@/lib/initials";
 
 type Loaded = { members: MemberAccess[]; liaisons: string[] };
 
@@ -69,7 +70,7 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
         {candidates.map((member) => {
           const on = chosen.has(member.userId), name = member.name || member.email;
           return <button key={member.userId} type="button" className="st-item" aria-pressed={on} data-liaison-candidate={member.email} onClick={() => toggle(member.userId)}>
-            <span className="st-tile"><span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span></span>
+            <span className="st-tile"><span aria-hidden="true">{firstCharacter(name.trim()).toUpperCase()}</span></span>
             <span className="st-grow"><span className="st-title">{name}</span><span className="st-detail">{member.email}</span></span>
             <Check aria-hidden="true" className={cn("size-[18px] shrink-0 text-[var(--st-accent)]", !on && "invisible")} />
             <span className="sr-only">{on ? t("chosen") : t("notChosen")}</span>

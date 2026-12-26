@@ -292,6 +292,12 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       setResult({ id: next.draft.id, version: next.draft.version, deliveries: next.draft.destinations }); } catch (cause) { setError(describe(cause)); } finally { setRetrying(null); }
   }
   async function duplicateDraft(summary: { id: string; version: number }) {
+    // The post being written is kept first: opening the copy replaces what is on the screen.
+    if (unsaved) {
+      if (uploading(stateRef.current)) { setDraftsOpen(false); setError(t("blockedUploading")); return; }
+      try { await persist(); } catch (cause) { notify.error(describe(cause)); return; }
+      notify.success(t("savedNotice"));
+    }
     try { const copy = await api.change(summary.id, { action: "duplicate", version: summary.version }); setDraftsOpen(false); router.push(`/workspaces/${tenantId}/social/compose?draft=${copy.draft.id}`); data.reload(); }
     catch (cause) { notify.error(describe(cause)); }
   }

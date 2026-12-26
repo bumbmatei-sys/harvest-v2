@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/item";
 
 const icons = { course: BookOpen, product: FileText, community: MessagesSquare } as const;
-export type StoreTopItem = { id: string; title: string; kind: keyof typeof icons; kindLabel: string; value: string; href: string };
+export type StoreTopItem = { id: string; title: string; kind: keyof typeof icons; kindLabel: string; /** Null when the server withholds a small count; `note` then says so under the name. */ value: string | null; note?: string; href: string };
 
 /** "Top products" on Store analytics: each course, download or community with its joins and enrolments in the period, most first; a row opens its editor. */
 export function StoreTopItems({ title, description, items }: { title: string; description: string; items: readonly StoreTopItem[] }) {
@@ -53,13 +53,14 @@ export function StoreTopItems({ title, description, items }: { title: string; de
                   <Icon className="size-4" aria-hidden="true" />
                 </ItemMedia>
                 <ItemContent className="min-w-0">
-                  <ItemTitle className="w-full truncate font-normal">{item.title}</ItemTitle>
+                  <ItemTitle className="w-full font-normal break-words line-clamp-none">{item.title}</ItemTitle>
                   <ItemDescription className="text-xs">{item.kindLabel}</ItemDescription>
+                  {item.value === null && <ItemDescription className="text-xs">{item.note}</ItemDescription>}
                 </ItemContent>
                 <ItemActions className="items-baseline gap-2">
-                  <span className="text-xl font-semibold tracking-tight tabular-nums">
+                  {item.value !== null && <span className="text-xl font-semibold tracking-tight tabular-nums">
                     {item.value}
-                  </span>
+                  </span>}
                   <ChevronRight className="text-muted-foreground size-4 self-center" aria-hidden="true" />
                 </ItemActions>
                 </Link>

@@ -20,6 +20,7 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { usePipelinesOn } from "@/components/crm/people-features";
 import { Skeleton } from "@/components/ui/skeleton";
+import { adsVisible } from "@/lib/navigation";
 import { reportSources, type ReportPeriod } from "@/lib/crm-reports";
 import type { CrmReport } from "@/server/crm-reports";
 
@@ -79,7 +80,8 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
   ];
   const stats = pipelines ? allStats : allStats.filter((stat) => !["deals", "conversion", "withDeal"].includes(stat.id));
   const quiet = (!pipelines || deals.created === 0) && tasks.completed === 0 && tasks.open === 0 && (!contacts || contacts.added === 0);
-  const sources = contacts ? reportSources.map((source) => contacts.sources.find((row) => row.source === source)!) : [];
+  // Ads are hidden until after launch: their row shows only where a person already came from one.
+  const sources = contacts ? reportSources.map((source) => contacts.sources.find((row) => row.source === source)!).filter((row) => row.source !== "ad_lead" || adsVisible || Boolean(row.added) || Boolean(row.withDeal)) : [];
   const [query, setQuery] = useState("");
 
   // Desktop: the phone's report search, over the report cards shown here.

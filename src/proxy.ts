@@ -18,6 +18,10 @@ export function proxy(request: NextRequest) {
     headers.set("x-harvest-website", "1");
   }
   headers.delete("x-harvest-workspace");
+  // Which screen was asked for, so a page that finds the session gone can send the person back to it after sign-in (server/page-session.ts).
+  const asked = new URLSearchParams(request.nextUrl.search);
+  asked.delete("_rsc");
+  headers.set("x-harvest-path", `${request.nextUrl.pathname}${asked.size ? `?${asked}` : ""}`);
   headers.delete(apiDenialRouteHeader);
   const denialRoute = apiDenialRoute(request.nextUrl.pathname);
   const originError = apiMutationOriginError(request, request.nextUrl.pathname);
@@ -36,7 +40,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 301);
   }
   const response = NextResponse.next({ request: { headers } });
-  if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|f|subscribe|give)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|newsletter\/unsubscribe|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
+  if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|f|subscribe|give|booking)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|newsletter\/unsubscribe|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }
 // Public pages and API reads also need legacy-origin redirects. The redirect helper handles the callback exceptions.

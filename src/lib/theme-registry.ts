@@ -3250,3 +3250,6 @@ export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
 })).concat(onPictureCss, pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, TYPE_PICTURE_STYLES, glisseCss, liveCss).join("\n");
+
+/** The video apps' own colours (Simple Icons 16.38.1 `hex`), behind their marks on the meeting editor. */
+export const videoBrandFill = { zoom: "#0B5CFF", googleMeet: "#00897B", onZoom: "#FFFFFF" } as const;

@@ -213,7 +213,7 @@ export async function landingSample(db: Database, slug: string) {
 export async function landingFiles(db: Database, slug: string) {
   ensureEnabled();
   if (!slugSchema.safeParse(slug).success) return [];
-  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number; name: string | null; pages: number | null }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
+  const result = await db.transaction((tx) => tx.execute<{ data: { mime: string; size: number; name: string | null; title: string | null; pages: number | null }[] }>(sql`select public.catalog_landing_files(${slug}) as data`));
   return result.rows[0]?.data ?? [];
 }
 

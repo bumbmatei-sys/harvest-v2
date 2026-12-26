@@ -111,7 +111,7 @@ export function RecurringGivers({ tenantId, list, names, today }: {
 
   const donor = (schedule: RecurrenceSchedule) => schedule.contactId ? names[schedule.contactId] ?? t("recurring.notNamed") : schedule.supporterName ?? t("recurring.notNamed");
   const getStatus = (schedule: RecurrenceSchedule): Status => summary.get(schedule.id)!.expected.length ? "expected" : recurrenceActive(schedule, today) ? "settled" : "ended";
-  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { timeZone: "UTC", dateStyle: "medium" });
   const record = (schedule: RecurrenceSchedule, due: RecurrenceOccurrence | null) => setRecording({
     person: schedule.contactId ? { id: schedule.contactId, label: donor(schedule) } : null, supporterName: schedule.supporterName,
     amountCents: schedule.amountCents, currency: schedule.currency, giftDate: due?.dueOn,

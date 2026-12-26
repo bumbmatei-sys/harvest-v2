@@ -1,13 +1,19 @@
 "use client"
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
+/** Back (browser or Android) closes it before it leaves the page, as a sheet, dialog or menu does. */
 function Popover({
+  open,
+  defaultOpen,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange })
+  return <PopoverPrimitive.Root data-slot="popover" {...props} {...layer} />
 }
 
 function PopoverTrigger({

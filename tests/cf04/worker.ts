@@ -34,9 +34,9 @@ async function checks(env: Bindings) {
   const sent: JobDispatch[] = [];
   const fakeJobs: JobPort = { async run(dispatch) { sent.push(dispatch); return "done"; } };
   await dispatchScheduled({ cron: "*/5 * * * *", scheduledTime: slot }, fakeJobs, allow);
-  assert.deepEqual(sent.map(dispatch => dispatch.job), ["social_publish", "social_inbox"]);
+  assert.deepEqual(sent.map(dispatch => dispatch.job), ["social_publish", "social_inbox", "file_scan", "newsletter_automations", "social_auto_dm"]);
   await dispatchScheduled({ cron: "unknown", scheduledTime: slot }, fakeJobs, allow);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 5);
 
   const poison = { ...connect, tenantId: "forged" };
   const production = { HARVEST_ENV: "production", ...Object.fromEntries(

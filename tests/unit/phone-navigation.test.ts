@@ -6,7 +6,7 @@ import { can } from "../../src/lib/permissions";
 
 const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
-const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising"];
+const features: NavFeature[] = ["communities", "catalog", "events", "social", "ads", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising"];
 const phone = (role: string | undefined, pathname = `${root}/crm/people`, on: readonly NavFeature[] = features) => resolvePhoneNavigation({ tenantId, role, pathname, features: on });
 const ids = (role: string | undefined, on?: readonly NavFeature[]) => phone(role, undefined, on).tabs.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.id))).sort();
 
@@ -46,6 +46,9 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(social.section?.items.find((item) => item.active)?.id).toBe("socialPublish");
     expect(social.dock).toBe(true);
     expect(phone("owner", `${root}/social/planner`).section?.items.find((item) => item.active)?.id).toBe("planner");
+    // Ads are hidden until after launch: the switches a ministry screen gets carry no "ads", and nothing of it is left.
+    const hidden = phone("owner", `${root}/social/publish`, features.filter((feature) => feature !== "ads"));
+    expect(hidden.section?.items.map((item) => item.id)).not.toContain("ads");
   });
   it("puts every section's Dashboard pill first (founder, 11 Dec 2026)", () => {
     for (const tab of phone("owner").tabs) for (const section of tab.sections) {

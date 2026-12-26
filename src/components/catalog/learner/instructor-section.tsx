@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
+import { firstCharacter } from "@/lib/initials";
 
 interface Instructor {
   name: string;
@@ -28,7 +29,7 @@ export function InstructorSection({ instructor, link }: InstructorSectionProps) 
       <CardContent>
         <div className="flex items-center gap-4">
           <Avatar className="size-12" aria-hidden="true">
-            <AvatarFallback>{instructor.name.charAt(0)}</AvatarFallback>
+            <AvatarFallback>{firstCharacter(instructor.name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold break-words">{instructor.name}</h3>

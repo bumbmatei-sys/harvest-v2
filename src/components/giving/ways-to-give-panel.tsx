@@ -17,7 +17,7 @@ export function GivingPanel({ title, onClose, onBack, busy, dirty, children, ...
     <div className="grid gap-4 px-[18px] pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{children}</div>
   </PhoneDrawer>;
   return <><Dialog open onOpenChange={(open) => { if (open || busy) return; if (dirty) setAsking(true); else onClose(); }}>
-    <DialogContent className="max-h-[90dvh] max-w-[470px] gap-4 overflow-y-auto rounded-[26px] p-[22px]" aria-describedby={undefined} {...rest}>
+    <DialogContent dirty={false} className="max-h-[90dvh] max-w-[470px] gap-4 overflow-y-auto rounded-[26px] p-[22px]" aria-describedby={undefined} {...rest}>
       <DialogHeader><DialogTitle className="text-center text-lg">{title}</DialogTitle></DialogHeader>
       <div className="grid gap-4">{children}</div>
     </DialogContent>

@@ -6,6 +6,7 @@ import { message } from "../i18n/messages";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { audit, id, loadDoc, needWrite, requireDocsEnabled } from "./docs-access";
+import { foldedLike } from "./search-fold";
 
 export type LinkKind = "contact" | "task" | "doc";
 export type LinkRow = { id: string; kind: LinkKind; targetId: string; label: string | null; detail: string | null; pageId: string | null; pageTitle: string | null; createdAt: string };
@@ -50,7 +51,7 @@ export async function searchTargets(db: Database, user: string, workspace: strin
   const q = z.object({ kind: z.enum(["contact", "task", "doc"]), q: z.string().trim().max(80).default("") }).strict().parse(query ?? {});
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role, access) => {
     const { row } = await loadDoc(tx, tenantId, id(docId), user, role);
-    if (q.kind === "contact") return !can(access, "contacts:read") ? [] : (await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), ilike(contacts.name, like(q.q)))).orderBy(asc(contacts.name)).limit(8)).map((c) => ({ kind: "contact" as const, id: c.id, label: c.name, detail: null }));
+    if (q.kind === "contact") return !can(access, "contacts:read") ? [] : (await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), isNull(contacts.erasedAt), foldedLike(contacts.name, like(q.q)))).orderBy(asc(contacts.name)).limit(8)).map((c) => ({ kind: "contact" as const, id: c.id, label: c.name, detail: null }));
     if (q.kind === "task") return !can(access, "tasks:read") ? [] : (await tx.select({ id: crmTasks.id, title: crmTasks.title, status: crmTasks.status }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), ilike(crmTasks.title, like(q.q)))).orderBy(asc(crmTasks.title)).limit(8)).map((t) => ({ kind: "task" as const, id: t.id, label: t.title, detail: t.status }));
     return (await tx.select({ id: docs.id, title: docs.title }).from(docs).where(and(eq(docs.tenantId, tenantId), isNull(docs.deletedAt), ne(docs.id, row.id), ilike(docs.title, like(q.q)))).orderBy(asc(docs.title)).limit(8)).map((d) => ({ kind: "doc" as const, id: d.id, label: d.title || message("Docs.untitled"), detail: null }));
   });

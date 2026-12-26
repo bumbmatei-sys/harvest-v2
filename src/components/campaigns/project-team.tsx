@@ -24,6 +24,7 @@ import { departmentKeys } from "@/lib/campaign-wizard";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { searchIncludes } from "@/lib/search-fold";
 
 export type TeamTask = { id: string; title: string; status: "todo" | "in_progress" | "done"; /** "May 1", worded by the server. */ due: string | null };
 export type TeamGroup = { key: string; /** The team's id, for an email invitation; absent for who may not change the team. */ roleId: string | null; placements: { userId: string; name: string; leader: boolean }[] };
@@ -144,7 +145,7 @@ function AddSomeone({ tenantId, campaignId, groups, candidates, canInvite, initi
   const [team, setTeam] = useState(initial), [search, setSearch] = useState(""), [email, setEmail] = useState<string | null>(null);
   const group = groups.find((item) => item.key === team), name = departmentNames(team as "volunteers");
   const wanted = search.trim().toLocaleLowerCase();
-  const free = candidates.filter((who) => !group?.placements.some((on) => on.userId === who.userId) && (!wanted || who.name.toLocaleLowerCase().includes(wanted))).slice(0, 50);
+  const free = candidates.filter((who) => !group?.placements.some((on) => on.userId === who.userId) && (!wanted || searchIncludes(who.name, wanted))).slice(0, 50);
   // A project with no team yet is invited into its volunteers, the team a first invitation makes.
   const invitable = canInvite && (group?.roleId || (groups.length === 0 && team === "volunteers"));
   async function invite(event: React.FormEvent) {

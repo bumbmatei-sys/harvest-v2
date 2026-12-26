@@ -158,7 +158,7 @@ test("automations: create, build steps, activate and pause, see people and their
   expect(errors).toEqual([]);
 });
 
-test("an automation asks before it is left with a change not yet saved, or refused", async ({ page }) => {
+test("an automation saves on the way out, and asks only when a change cannot be saved", async ({ page }) => {
   test.setTimeout(300000);
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -172,16 +172,21 @@ test("an automation asks before it is left with a change not yet saved, or refus
   await page.waitForLoadState("networkidle");
   const away = page.getByRole("navigation", { name: "Automations", exact: true }).getByRole("link", { name: "Automations" });
   const question = page.getByRole("alertdialog", { name: "Leave this automation?" });
-  // Left at once: the change is still waiting to be saved.
+  // Left at once: the change is saved on the way out, with no question.
   await page.getByLabel("Automation name").fill("Welcome");
   await away.click();
-  await expect(question).toBeVisible();
-  await question.getByRole("button", { name: "Stay" }).click();
-  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+  await expect(page).toHaveURL(/\/newsletter\/automations$/);
+  await expect(question).toHaveCount(0);
+  expect(((await (await page.request.get(`${api}/automations/${id}`)).json()) as { name: string }).name).toBe("Welcome");
+  await page.goto(`/workspaces/${tenant}/newsletter/automations/${id}`);
+  await page.waitForLoadState("networkidle");
   // Refused by the server: it says so, and leaving still asks.
   await page.route(`**/newsletter/automations/${id}`, (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "no" } }) : route.continue());
   await page.getByLabel("Automation name").fill("Welcome again");
   await expect(page.locator('[data-save-status="error"]')).toBeAttached();
+  await away.click();
+  await question.getByRole("button", { name: "Stay" }).click();
+  await expect(page).toHaveURL(new RegExp(`${id}$`));
   await away.click();
   await question.getByRole("button", { name: "Leave" }).click();
   await expect(page).toHaveURL(/\/newsletter\/automations$/);

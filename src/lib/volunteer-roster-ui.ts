@@ -1,5 +1,6 @@
 /** Pure helpers for the Volunteers screen (roles, the rota by day or week, requests and availability). No data fetching; the roster API decides who may do what. */
 import { fromLocalInput, toLocalInput } from "./event-view";
+import { initials as nameInitials } from "./initials";
 
 export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
 export type RosterSlot = { id: string; roleId: string; eventId: string | null; /** A service's shift: its name, team and time belong to the service. */ serviceId?: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number; /** Set once a leader calls the shift off; the people on it keep seeing it. */ cancelledAt?: string | null; cancelMessage?: string | null };
@@ -78,7 +79,7 @@ export function volunteerName(volunteer: RosterVolunteer, names: RosterNames): s
 /** Up to two initials for an avatar; "?" when the name is not known. */
 export function initials(name: string | null): string {
   const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  return parts.length ? parts.slice(0, 2).map((part) => part[0]!.toUpperCase()).join("") : "?";
+  return nameInitials(parts.join(" "), 2, "?");
 }
 
 /** The volunteers of one role who are still serving on `today` (no end date, or one not yet passed). */
