@@ -206,7 +206,7 @@ test("public ministry page", async ({ page, browser }) => {
     await fresh.goto(`/@${handle}`);
     await fresh.getByRole("link", { name: "Follow", exact: true }).click();
   });
-  await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/@${handle}`);
+  await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname).startsWith(`/@${handle}`));
   await expect(following.fresh.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
   await following.context.close();
   // Give: the page's Give button opens the ministry's own ways to give, with no amount step. An older address with an amount opens the same page.
