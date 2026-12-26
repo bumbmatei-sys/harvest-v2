@@ -9,7 +9,7 @@ import { seedPeople } from "./social-layer-fixture";
 
 vi.mock("server-only", () => ({}));
 
-// The gift ledger, its donor links and pledges: who reads them, as every role, with the person's access asked once per query (0437).
+// The gift ledger, its donor links and pledges: who reads them, as every role, with the person's access asked once per query (0423).
 let f: Awaited<ReturnType<typeof testDatabase>>;
 let p: Awaited<ReturnType<typeof seedPeople>>;
 const tables = ["giving_ledger_entries", "giving_contact_links", "fundraising_pledges"] as const;
