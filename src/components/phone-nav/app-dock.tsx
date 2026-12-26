@@ -31,8 +31,8 @@ export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone"
   return <span aria-hidden="true" data-app-tile="" style={{ "--tile": `var(--hv-tile-${app.tone})` } as CSSProperties} className={cn("grid size-8 shrink-0 place-items-center text-[var(--hv-tile-fg)]", toneBg[app.tone], className)}><Icon className="size-[20px] stroke-[2.25] text-[var(--hv-tile-fg)]" /></span>;
 }
 
-/** DRAWING ONLY: the Browser and Booking tiles another branch adds, so the pictures show them. Removed before any merge. */
-const draftExtra: DockApp[] = (["browser", "booking"] as const).map((id) => ({ id, label: id, icon: GridIcon, tone: id === "browser" ? "indigo" : "rose", href: "#", active: false, pinnable: false }));
+/** DRAWING ONLY: the Browser tile another branch adds, and Booking (today wrongly called More) under its own name. Removed before any merge. */
+const draftExtra: DockApp[] = (["browser"] as const).map((id) => ({ id, label: id, icon: GridIcon, tone: "indigo", href: "#", active: false, pinnable: false }));
 
 function subscribe(listener: () => void) {
   window.addEventListener(PHONE_MEMORY_EVENT, listener);
@@ -94,7 +94,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
           <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-2 pb-[13px]">
-            {[...apps.filter((app) => !app.offGrid), ...(mode === "ministry" ? draftExtra : [])].map((app) => {
+            {[...apps.filter((app) => !app.offGrid), ...(mode === "ministry" ? draftExtra : [])].map((app) => app.id === "more" ? { ...app, id: "booking", label: "booking", tone: "rose" as const } : app).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
               const slot = <span className={cn("relative grid size-[60px] place-items-center rounded-[17px]", selected && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]", on && "outline-[2.5px] outline-offset-2 outline-[var(--hv-blue)]")}>
                 <AppTile app={app} className="size-[60px]" />

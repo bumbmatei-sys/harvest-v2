@@ -100,6 +100,7 @@ const layered: Record<string, Layered> = {
 /** Kinds of thing (the + menu) whose symbol would be lost under their app's. */
 const badge = (k: string, x = 42, y = 41) => <>{dot(x, y, 10.500, k)}{dot(x, y, 8, "#fff")}{round(`M${x} ${y - 4}v8M${x - 4} ${y}h8`, k, 3)}</>;
 Object.assign(solid, {
+  gift: (w, k) => <>{box(10, 20, 40, 11, 4, w)}{box(13, 33, 34, 18, 5, w)}{box(27, 20, 6, 31, 0, k)}<path d="M30 20c-3-9-13-12-14-5-.700 4 3 5 7 5ZM30 20c3-9 13-12 14-5 .700 4-3 5-7 5Z" fill={w} /></>,
   personAdd: (w, k) => <>{person(25, 19, 1.35, w)}{badge(k)}</>,
   expense: (w, k) => <><path d="M15 12c0-3 2-5 5-5h20c3 0 5 2 5 5v40l-5-4-5 4-5-4-5 4-5-4-5 4Z" fill={w} />{[18, 26, 34].map((y) => <g key={y}>{box(21, y, y === 34 ? 11 : 18, 4, 2, k)}</g>)}</>,
   followUp: (w) => <>{round("M46 36c-2.500 8-10.500 13-19 11-9-2-14.500-11-12.500-20s11-14.500 20-12.500c4 1 7 3 9.500 6", w, 6.500)}<path d="M50 12v17H33Z" fill={w} stroke={w} strokeWidth="2" strokeLinejoin="round" /></>,
@@ -111,6 +112,7 @@ Object.assign(solid, {
 } satisfies Record<string, Solid>);
 const plus = (m: string, x = 42, y = 42) => <>{dot(x, y, 11, m)}{round(`M${x} ${y - 5}v10M${x - 5} ${y}h10`, W, 3.500)}</>;
 Object.assign(layered, {
+  gift: (m, d, l) => <>{box(13, 31, 34, 21, 5, m)}{box(10, 20, 40, 11, 4, d)}{box(27, 20, 6, 32, 0, W)}<path d="M30 20c-3-9-13-12-14-5-.700 4 3 5 7 5ZM30 20c3-9 13-12 14-5 .700 4-3 5-7 5Z" fill={l} stroke={d} strokeWidth="2" /></>,
   personAdd: (m, d) => <>{person(25, 19, 1.35, m)}{plus(d)}</>,
   expense: (m, d, l) => <><path d="M15 12c0-3 2-5 5-5h20c3 0 5 2 5 5v40l-5-4-5 4-5-4-5 4-5-4-5 4Z" fill={l} />{[18, 26].map((y) => <g key={y}>{box(21, y, 18, 4, 2, m)}</g>)}{box(21, 36, 9, 5, 2.500, d)}{box(32, 36, 7, 5, 2.500, d)}</>,
   followUp: (m, d, l) => <>{dot(30, 30, 22, l)}{round("M45 35c-2.500 8-10 12-18 10-8.500-2-13-10-11-18.500s10-13 18.500-11c4 1 6.500 3 8.500 5.500", m, 5.500)}<path d="M49 12v16H33Z" fill={d} stroke={d} strokeWidth="2" strokeLinejoin="round" /></>,
@@ -122,7 +124,7 @@ Object.assign(layered, {
 } satisfies Record<string, Layered>);
 
 const alias: Record<string, string> = {
-  learning: "courses", task: "tasks", gift: "finance", note: "docs", document: "docs", personalNote: "notes", message: "inbox", newMessage: "inbox", personalReminder: "reminder",
+  learning: "courses", task: "tasks", note: "docs", document: "docs", personalNote: "notes", message: "inbox", newMessage: "inbox", personalReminder: "reminder",
   person: "personAdd", campaign: "projects", event: "calendar", fundraiser: "giving", form: "forms",
 };
 export const appIconId = (id: string | undefined) => { const key = id && (alias[id] ?? id); return key && solid[key] ? key : null; };
