@@ -61,6 +61,10 @@ test("a visitor books, moves and cancels a meeting", async ({ page: owner, brows
   })).split(",")[1], "base64") });
   await owner.getByRole("button", { name: "Use picture" }).click();
   await expect(owner.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+  // The block's own controls in the page builder, as drawn.
+  await owner.goto(`/workspaces/${tenant}/link-in-bio`, { timeout: 120_000 });
+  await expect(async () => { await owner.getByText("Book a meeting").first().click(); await expect(owner.getByRole("radiogroup", { name: "How it looks" })).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
+  await check(owner, "block-settings");
   const now = await (await owner.request.get(`${api}/link-in-bio`)).json() as { version: number };
   const published = await owner.request.post(`${api}/link-in-bio/publication`, { headers, data: { action: "publish", version: now.version }, timeout: 120_000 });
   expect(published.status(), await published.text()).toBe(200);
