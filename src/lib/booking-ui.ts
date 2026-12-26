@@ -30,3 +30,8 @@ export function bookingHosts(kinds: readonly BookingKind[]): PublicHost[] {
   }
   return [...hosts.values()];
 }
+/** "10:00" and "10:30 AM" as drawn: the half of the day is said once when both share it. */
+export function hourSpan(from: string, to: string): [string, string] {
+  const half = /\s?[AP]\.?M\.?$/i, a = from.match(half)?.[0], b = to.match(half)?.[0];
+  return [a && a === b ? from.replace(half, "") : from, to];
+}

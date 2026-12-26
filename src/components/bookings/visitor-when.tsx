@@ -2,21 +2,25 @@
 "use client";
 import { useFormatter, useTranslations } from "next-intl";
 import { CalendarDays, MapPin, Phone, Video } from "lucide-react";
-import { AppTile } from "@/components/phone-nav/app-dock";
-import { Card, Row } from "@/components/bookings/row";
-import { dayPrint, zoneDay } from "@/lib/booking-ui";
+import { Card, Chevron, Lines, Row, Tile, rowBody, rowLine } from "@/components/bookings/row";
+import { mapsHref } from "@/lib/link-in-bio";
+import { dayPrint, hourSpan, zoneDay } from "@/lib/booking-ui";
 import type { VisitorBooking } from "@/lib/booking";
 
 export function VisitorWhen({ booking, zone, link = false }: { booking: VisitorBooking; zone: string; /** Video: offer the way in. */ link?: boolean }) {
   const t = useTranslations("Booking.visitor"), format = useFormatter();
   const clock = (iso: string) => format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit", timeZone: zone });
+  const [from, to] = hourSpan(clock(booking.startsAt), clock(booking.endsAt)), span = { from, to };
+  // The place in two lines: the ministry, then its address without the name said twice.
+  const street = booking.address.startsWith(`${booking.ministry}, `) ? booking.address.slice(booking.ministry.length + 2) : booking.address;
   return <Card className="text-start">
-    <Row lead={<AppTile app={{ icon: CalendarDays, tone: "blue" }} />} title={format.dateTime(dayPrint(zoneDay(booking.startsAt, zone)), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
-      line={`${clock(booking.startsAt)} – ${clock(booking.endsAt)}`} />
-    {booking.place === "in_person" && booking.address && <Row lead={<AppTile app={{ icon: MapPin, tone: "gold" }} />} title={booking.address} line={booking.directions || undefined} />}
-    {booking.place === "phone" && <Row lead={<AppTile app={{ icon: Phone, tone: "green" }} />} title={t("theyCall")} />}
+    <Row lead={<Tile icon={CalendarDays} tone="blue" />} title={format.dateTime(dayPrint(zoneDay(booking.startsAt, zone)), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
+      line={t("hours", span)} />
+    {booking.place === "in_person" && booking.address && <li className={rowLine}><a href={mapsHref(booking.address)} target="_blank" rel="noreferrer" className={rowBody}>
+      <Tile icon={MapPin} tone="orange" /><Lines title={booking.ministry} line={[street, booking.directions].filter(Boolean).join(" · ")} /><Chevron /></a></li>}
+    {booking.place === "phone" && <Row lead={<Tile icon={Phone} tone="green" />} title={t("theyCall")} />}
     {booking.place === "video" && (link && booking.join
-      ? <li><a href={booking.join} className="flex min-h-16 items-center gap-3 px-3.5 font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"><AppTile app={{ icon: Video, tone: "violet" }} />{t("join")}</a></li>
-      : <Row lead={<AppTile app={{ icon: Video, tone: "violet" }} />} title={t("videoCall")} />)}
+      ? <li className={rowLine}><a href={booking.join} className={rowBody}><Tile icon={Video} tone="violet" /><Lines title={t("videoCall")} line={t("join")} /><Chevron /></a></li>
+      : <Row lead={<Tile icon={Video} tone="violet" />} title={t("videoCall")} />)}
   </Card>;
 }

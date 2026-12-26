@@ -9,16 +9,17 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SlotPicker } from "@/components/bookings/slot-picker";
 import { VisitorWhen } from "@/components/bookings/visitor-when";
 import { Initials } from "@/components/bookings/row";
-import { monthStart, ownZone, zoneDay } from "@/lib/booking-ui";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { monthStart, zoneDay } from "@/lib/booking-ui";
+import { useOwnZone } from "@/hooks/use-own-zone";
 import type { ManageView, PublicSlots } from "@/lib/booking";
 
 export function BookingManage({ token, view, moved = false }: { token: string; view: ManageView | null; /** Just moved here by its new link. */ moved?: boolean }) {
   const t = useTranslations("Booking.visitor"), router = useRouter(), base = `/api/public/booking/${token}`;
   // The browser's zone is unknown while the server draws the page.
-  const [zone, setZone] = useState(view?.timeZone ?? "UTC"), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
+  const zone = useOwnZone(view?.timeZone), [moving, setMoving] = useState(false), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false);
   const [month, setMonth] = useState(() => monthStart(zoneDay(view ? Date.parse(view.startsAt) : 0, view?.timeZone ?? "UTC"))), [slots, setSlots] = useState<string[] | null>(null), [round, setRound] = useState(0);
   const [day, setDay] = useState<string | null>(null), [start, setStart] = useState<string | null>(null), [note, setNote] = useState<"taken" | "problem" | "moved" | null>(moved ? "moved" : null);
-  useEffect(() => { const timer = setTimeout(() => setZone(ownZone()), 0); return () => clearTimeout(timer); }, []);
   useEffect(() => {
     if (!moving) return;
     let current = true;
@@ -44,19 +45,22 @@ export function BookingManage({ token, view, moved = false }: { token: string; v
     if (!response?.ok) { setNote("problem"); return; }
     router.refresh();
   };
-  return <div className="space-y-5 py-4 text-center" data-booking-manage={view.state}>
-    <Initials name={view.hostName || view.ministry} className="mx-auto size-16 text-lg" />
-    <div><h1 className="text-2xl font-semibold tracking-tight">{t("manageTitle", { name: view.hostName || view.ministry })}</h1><p className="text-muted-foreground">{t("manageLine", { kind: view.kind, minutes: view.minutes })}</p></div>
+  return <div data-booking-manage={view.state} data-accent-action="">
+    <PhoneDetailHeader strong title={t("booking")} backLabel={t("back")} onBack={() => router.push(`/@${view.handle}`)} />
+    <div className="min-h-[calc(100dvh-4.5rem)] space-y-5 rounded-t-[26px] bg-background p-4 text-center">
+    <Initials name={view.hostName || view.ministry} className="mx-auto size-[72px] text-2xl" />
+    <div><h1 className="text-[23px] font-semibold tracking-tight">{t("manageTitle", { name: (view.hostName || view.ministry).split(/\s+/)[0] })}</h1><p className="text-muted-foreground">{t("manageLine", { kind: view.kind, minutes: view.minutes })}</p></div>
     {view.state === "cancelled" && <p role="status" className="rounded-2xl bg-muted p-3">{t("cancelled")}</p>}
     {note && <p role="status" className="rounded-2xl bg-muted p-3 text-sm">{t(note === "moved" ? "moved" : note)}</p>}
     <VisitorWhen booking={view} zone={zone} link={view.state === "booked"} />
     {view.state === "booked" && (moving ? <div className="space-y-4 text-start">
       <SlotPicker slots={slots ?? []} loading={slots === null} zone={zone} month={month} onMonth={(next) => { setSlots(null); setMonth(next); setDay(null); setStart(null); }} day={day} onDay={(next) => { setDay(next); setStart(null); }} value={start} onPick={setStart} />
-      <Button type="button" className="h-12 w-full rounded-full" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("saveTime")}</Button>
+      <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" disabled={!start || busy} onClick={() => void move()} data-booking-move-save="">{t("saveTime")}</Button>
     </div> : <div className="space-y-2">
-      <Button type="button" className="h-12 w-full rounded-full" onClick={() => { setNote(null); setMoving(true); }} data-booking-another="">{t("another")}</Button>
-      <Button type="button" variant="secondary" className="h-12 w-full rounded-full text-destructive" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancelMeeting")}</Button>
+      <Button type="button" className="h-[52px] w-full rounded-full text-base font-semibold" onClick={() => { setNote(null); setMoving(true); }} data-booking-another="">{t("another")}</Button>
+      <Button type="button" variant="secondary" className="h-[52px] w-full rounded-full text-base font-semibold text-destructive" onClick={() => setAsking(true)} data-booking-cancel="">{t("cancelMeeting")}</Button>
     </div>)}
     <ConfirmDialog tone="destructive" open={asking} onOpenChange={setAsking} title={t("cancelQuestion")} description={view.ministry} cancelLabel={t("keep")} confirmLabel={t("cancelMeeting")} onConfirm={cancel} />
+    </div>
   </div>;
 }

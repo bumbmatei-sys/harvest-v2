@@ -27,6 +27,8 @@ import { EmptyCheckIn } from "./art/empty-check-in";
 import { EmptyProducts } from "./art/empty-products";
 import { EmptyWaiting } from "./art/empty-waiting";
 import { EmptyBookings } from "./art/empty-bookings";
+import { EmptyTimes } from "./art/empty-times";
+import { SuccessBooked } from "./art/success-booked";
 import { Success } from "./art/success";
 import { ErrorArt } from "./art/error";
 import { NoAccess } from "./art/no-access";
@@ -85,6 +87,8 @@ export const illustrations = {
   emptyProducts: EmptyProducts,
   emptyWaiting: EmptyWaiting,
   emptyBookings: EmptyBookings,
+  emptyTimes: EmptyTimes,
+  successBooked: SuccessBooked,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
@@ -117,8 +121,8 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
-  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting", "emptyBookings"],
-  status: ["success", "error", "noAccess", "offline", "notFound"],
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting", "emptyBookings", "emptyTimes"],
+  status: ["success", "successBooked", "error", "noAccess", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
   newsletter: ["coverAnnouncement", "coverWeeklyUpdate", "coverEventInvite"],

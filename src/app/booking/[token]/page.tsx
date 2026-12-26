@@ -10,5 +10,5 @@ export async function generateMetadata() { return { title: (await getTranslation
 export default async function ManageBookingPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ moved?: string }> }) {
   const { token } = await params, { moved } = await searchParams;
   const view = await orNull((db) => manageBooking(db, token));
-  return <main id="main-content" className="mx-auto min-h-dvh w-full max-w-md p-4"><BookingManage key={view?.manage ?? "none"} token={token} view={view} moved={moved === "1"} /></main>;
+  return <main id="main-content" className="mx-auto min-h-dvh w-full max-w-md bg-[var(--hv-header)]"><BookingManage key={view?.manage ?? "none"} token={token} view={view} moved={moved === "1"} /></main>;
 }

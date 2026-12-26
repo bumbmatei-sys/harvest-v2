@@ -21245,7 +21245,7 @@
       "name": "Your name",
       "email": "Email",
       "phone": "Phone number",
-      "note": "What would you like to talk about? (optional)",
+      "note": "What would you like to talk about?",
       "noteHint": "Keep it short, without private details.",
       "bookTime": "Book this time",
       "use": "{ministry} uses your details only for this meeting.",
@@ -21266,8 +21266,8 @@
       "videoCall": "Video call",
       "join": "Join the video call",
       "kindLine": {
-        "in_person": "{minutes} minutes, in person",
-        "phone": "{minutes} minutes, by phone",
+        "in_person": "{minutes} minutes, at the church",
+        "phone": "{minutes} minutes",
         "video": "{minutes} minutes, by video"
       },
       "manageTitle": "Your meeting with {name}",
@@ -21286,7 +21286,12 @@
       "joinGo": "Open {site}",
       "when": "{day}, {time}",
       "limit": "You can't book more meetings with {ministry} right now.",
-      "expired": "The code ran out. Choose a time again."
+      "expired": "The code ran out. Choose a time again.",
+      "optional": "Optional",
+      "hours": "{from} to {to}",
+      "whenRange": "{day}, {from} to {to}",
+      "zoneTime": "{city} time",
+      "wait": "Wait a minute, then try again."
     },
     "emptyHint": "Share your link so people can pick a time.",
     "filter": "Which bookings",
