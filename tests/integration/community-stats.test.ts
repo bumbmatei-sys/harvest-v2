@@ -123,3 +123,20 @@ it("is read only", async () => {
   await stats(big, "last30");
   expect((await q("select (select count(*) from community_posts)::int p, (select count(*) from audit_logs)::int a, (select count(*) from community_memberships)::int m")).rows[0]).toEqual(before);
 });
+
+it("counts visits and periods in the ministry's time zone, not UTC", async () => {
+  await q("update workspaces set time_zone='Pacific/Auckland' where tenant_id=$1", [a]);
+  const found = await stats();
+  // 12:00 UTC on 25 Nov is 01:00 on 26 Nov in Auckland, so the last 30 days start at a midnight there.
+  expect(found.timeZone).toBe("Pacific/Auckland");
+  expect(new Intl.DateTimeFormat("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(found.window.start))).toBe("00:00");
+  await q("update communities set status='published', visibility='listed' where id=$1", [big]);
+  // A visit counted now lands on the ministry's date. These two zones are chosen by the hour so that date is never the UTC one.
+  const zone = new Date().getUTCHours() < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati";
+  await q("update workspaces set time_zone=$2 where tenant_id=$1", [a, zone]);
+  const dayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  expect(dayIn(zone)).not.toBe(dayIn("UTC"));
+  expect((await q("select public.community_count_event('stats-big','visit') as ok")).rows[0].ok).toBe(true);
+  expect((await q("select day::text as day from community_daily_counts where community_id=$1", [big])).rows).toContainEqual({ day: dayIn(zone) });
+  await q("update workspaces set time_zone='UTC' where tenant_id=$1", [a]);
+});
