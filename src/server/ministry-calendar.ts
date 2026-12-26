@@ -6,7 +6,7 @@ import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessError } from "@/server/permissions";
 import { withTenant } from "@/server/tenancy";
-import { listEvents, eventsEnabled } from "@/server/events";
+import { listEventsByWindow, eventsEnabled } from "@/server/events";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { fundraisingEnabled } from "@/server/fundraising";
 import { mayRead, overviewBlocks } from "@/server/home-overview";
@@ -52,12 +52,12 @@ export async function ministryCalendar(db: Database, actor: string, workspace: s
     return { timeZone, entries, truncated, events: blocks.events };
   });
   if (own.events) {
-    // Week by week, so a busy month is not cut at the list's limit; an event that crosses two weeks is kept once.
+    // Week by week, so a busy month is not cut at the list's limit, all weeks in one read; an event that crosses two weeks is kept once.
+    const windows = [];
+    for (let start = from.getTime(); start < to.getTime(); start += weekMs) windows.push({ from: new Date(start).toISOString(), to: new Date(Math.min(start + weekMs, to.getTime())).toISOString() });
+    const weeks = windows.length ? await listEventsByWindow(db, actor, tenantId, windows).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
     const seen = new Set<string>();
-    for (let start = from.getTime(); start < to.getTime(); start += weekMs) {
-      const events = await listEvents(db, actor, tenantId, { from: new Date(start).toISOString(), to: new Date(Math.min(start + weekMs, to.getTime())).toISOString() })
-        .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-      if (!events) break;
+    for (const events of weeks) {
       if (events.length >= eventPage) own.truncated = true;
       for (const event of events) {
         if (seen.has(event.id)) continue;
