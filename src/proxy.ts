@@ -18,6 +18,10 @@ export function proxy(request: NextRequest) {
     headers.set("x-harvest-website", "1");
   }
   headers.delete("x-harvest-workspace");
+  // Which screen was asked for, so a page that finds the session gone can send the person back to it after sign-in (server/page-session.ts).
+  const asked = new URLSearchParams(request.nextUrl.search);
+  asked.delete("_rsc");
+  headers.set("x-harvest-path", `${request.nextUrl.pathname}${asked.size ? `?${asked}` : ""}`);
   headers.delete(apiDenialRouteHeader);
   const denialRoute = apiDenialRoute(request.nextUrl.pathname);
   const originError = apiMutationOriginError(request, request.nextUrl.pathname);

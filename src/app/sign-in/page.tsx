@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
+import { forgetMinistryNames } from "@/lib/sign-out-keys";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { useSignInLimit } from "@/components/sign-in/use-sign-in-limit";
@@ -74,6 +75,8 @@ export default function SignIn() {
         // A shared device: delete other people's offline Library copies now, not only when this person opens the Library.
         await forgetOthersAfterSignIn(result.data);
         forgetBibleDataAfterSignIn(result.data);
+        // A session that ran out was never signed out: the names this tab kept may be another person's.
+        try { forgetMinistryNames(window.sessionStorage); } catch { /* blocked storage */ }
         // Start a fresh document after the session cookie changes. Overlapping
         // replace/refresh transitions can remount the signed-out route.
         if(new URLSearchParams(window.location.search).get("connect")==="1"){
