@@ -478,4 +478,27 @@ describe("the blocks that lead to an answer", () => {
     expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
     for (const block of made) expect((partOf(block.type).links?.(block as never) ?? []).length, block.type).toBe(0);
   });
+
+  it("makes every answer to a question open the form, and draws no button that leads nowhere", () => {
+    const ask = (url: string) => ({ id: "b-ask", type: "question", heading: "Which evening?", items: ["Tuesday", "Wednesday"], buttonLabel: "Answer", url }) as EmailDocument["blocks"][number];
+    const links = (html: string) => [...html.matchAll(/<a href="https:\/\/example\.org\/forms\/evening"[^>]*>([^<]*)<\/a>/g)].map((match) => match[1]);
+    expect(links(render([ask("https://example.org/forms/evening")]).html)).toEqual(["Tuesday", "Wednesday"]);
+    const bare = render([ask("")]).html;
+    expect(bare).toContain("Tuesday");
+    expect(bare).not.toContain('class="em-soft"');
+  });
+
+  it("leaves no lone address in the plain text where the words of an answer were emptied", () => {
+    const { text } = render([{ ...coming("https://example.org/@grace/events/supper"), declineLabel: "" } as EmailDocument["blocks"][number]]);
+    expect(text).toContain("Going: https://example.org/@grace/events/supper?answer=going");
+    expect(text).not.toContain("answer=not-going");
+  });
+
+  it("keeps a long number whole", () => {
+    const numbers = (value: string) => render([{ id: "b-num", type: "numbers", heading: "", items: [{ number: value, meaning: "meals" }, { number: "9", meaning: "baptisms" }] } as EmailDocument["blocks"][number]]).html;
+    const rows = (html: string) => (html.match(/white-space:nowrap">(?:9|1,000,000,000|640)<\/p><p[^>]*>[a-z]+<\/p><\/td><\/tr>/g) ?? []).length;
+    // One row each when long; one row for all when short.
+    expect(rows(numbers("1,000,000,000"))).toBe(2);
+    expect(rows(numbers("640"))).toBe(1);
+  });
 });

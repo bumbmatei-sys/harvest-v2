@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -172,6 +173,42 @@ test("public ministry page", async ({ page, browser }) => {
   // Signed out, the answer is kept through sign-in.
   await pub.goto(`/@${handle}/events/${slugs[0]}?answer=not-going`);
   await expect(pub.getByRole("link", { name: "Sign in to RSVP" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/events/${slugs[0]}?answer=not-going`)}`);
+  // A brand-new person, through the real sign-in: back on the event with the answer ready and nothing recorded (Skip), and back on the ministry's page (Continue).
+  const newcomer = async (open: (fresh: Page) => Promise<void>, profile: "Skip" | "Continue") => {
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const fresh = await context.newPage(), email = `newcomer-${randomUUID()}@example.test`;
+    await open(fresh);
+    await fresh.getByLabel("Email address").fill(email);
+    await fresh.getByRole("button", { name: "Continue" }).click();
+    let code = "";
+    await expect.poll(async () => {
+      const lines = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+      code = lines.map((line) => JSON.parse(line) as { to: string; text: string }).filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
+      return code.length;
+    }).toBe(6);
+    await fresh.getByLabel("Six-digit code").fill(code);
+    await expect(fresh.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
+    if (profile === "Continue") await fresh.getByRole("textbox").first().fill("Nora Newcomer");
+    await fresh.getByRole("button", { name: profile, exact: true }).click();
+    return { context, fresh };
+  };
+  const answering = await newcomer(async (fresh) => {
+    await fresh.goto(`/@${handle}/events/${slugs[0]}?answer=going`);
+    await fresh.getByRole("link", { name: "Sign in to RSVP" }).click();
+  }, "Skip");
+  const answers: string[] = [];
+  answering.fresh.on("request", (sent) => { if (sent.method() === "POST" && sent.url().endsWith("/rsvp")) answers.push(sent.url()); });
+  await answering.fresh.waitForURL(`**/@${handle}/events/${slugs[0]}?answer=going`);
+  await expect(answering.fresh.getByText("Press Going to confirm.")).toBeVisible();
+  expect(answers).toEqual([]);
+  await answering.context.close();
+  const following = await newcomer(async (fresh) => {
+    await fresh.goto(`/@${handle}`);
+    await fresh.getByRole("link", { name: "Follow", exact: true }).click();
+  }, "Continue");
+  await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname) === `/@${handle}`);
+  await expect(following.fresh.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
+  await following.context.close();
   // Give: the page's Give button opens the ministry's own ways to give, with no amount step. An older address with an amount opens the same page.
   await pub.goto(`/@${handle}/ministry`);
   await pub.getByRole("link", { name: "Give" }).first().click();

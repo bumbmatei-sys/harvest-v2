@@ -56,8 +56,10 @@ export const numbers = definePart(z.object({ ...base, type: z.literal("numbers")
     const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.number.trim());
     if (!items.length && !block.heading.trim()) return empty;
     const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em;margin-bottom:18px")}">${kit.esc(block.heading)}</h3>` : "";
-    const cells = items.map(({ item, at }) => `<td width="${Math.round(100 / items.length)}%" valign="top" style="padding:0 10px 0 0"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 46, 700, kit.colorText, "letter-spacing:-0.03em")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`).join("");
-    return { html: kit.card(`<div class="em-in" style="padding:24px 20px">${heading}${items.length ? kit.table(`<tr>${cells}</tr>`, "", "table-layout:fixed") : ""}</div>`),
+    // Long figures stand under each other, so that none is broken in the middle.
+    const stacked = items.reduce((length, { item }) => length + item.number.trim().length, 0) > 12;
+    const cells = items.map(({ item, at }) => `<td valign="top" style="padding:0 ${stacked ? 0 : 10}px ${stacked ? 10 : 0}px 0"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 46, 700, kit.colorText, "letter-spacing:-0.03em;white-space:nowrap")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`);
+    return { html: kit.card(`<div class="em-in" style="padding:24px 20px">${heading}${items.length ? kit.table(stacked ? cells.map((cell) => `<tr>${cell}</tr>`).join("") : `<tr>${cells.join("")}</tr>`) : ""}</div>`),
       text: [kit.merge(block.heading), ...items.map(({ item }) => `${kit.merge(item.number)} ${kit.merge(item.meaning)}`.trim())].filter(Boolean).join("\n") };
   },
 });
@@ -91,8 +93,10 @@ export const notice = definePart(z.object({ ...base, type: z.literal("notice"), 
     // The hosted glyphs are white, so the icon stands on a small tile of the ministry's colour.
     const glyph = kit.asset(rowIconFiles[block.icon]);
     const mark = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="em-mark" align="center" valign="middle" width="34" height="34" bgcolor="${kit.fill}" style="width:34px;height:34px;border-radius:17px;background:${kit.fill}">${glyph ? `<img src="${kit.esc(glyph)}" alt="" width="18" height="18" style="display:inline-block;width:18px;height:18px;border:0">` : ""}</td></tr></table>`;
+    // The clock is drawn with borders, so that it takes the ministry's colour; the other glyphs are hosted white pictures and need their tile.
+    const clock = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr><td class="em-line" width="18" height="18" valign="top" style="width:18px;height:18px;border:2px solid ${kit.colorText};border-radius:11px;font-size:0;line-height:0"><div class="em-line" style="width:4px;height:5px;margin:3px 0 0 8px;border-left:2px solid ${kit.colorText};border-bottom:2px solid ${kit.colorText};font-size:0;line-height:0">&nbsp;</div></td></tr></table>`;
     const words = `${block.title.trim() ? `<p class="em-ink"${kit.edit("title")} style="${kit.line(17, 23, 700)}">${kit.esc(block.title)}</p>` : ""}${kit.p(block.text, kit.line(15.5, 22, 400, kit.muted, "margin-top:2px"), "em-muted", "text")}`;
-    return { html: kit.fullRow(`<div style="margin:0 0 14px">${kit.table(`<tr><td class="em-soft" bgcolor="${kit.soft}" style="background:${kit.soft};border-radius:22px;padding:20px 20px">${kit.table(`<tr><td width="46" valign="top" style="width:46px">${mark}</td><td valign="top">${words}</td></tr>`)}</td></tr>`)}</div>`),
+    return { html: kit.fullRow(`<div style="margin:0 0 14px">${kit.table(`<tr><td class="em-soft" bgcolor="${kit.soft}" style="background:${kit.soft};border-radius:22px;padding:20px 20px">${kit.table(`<tr><td width="${block.icon === "clock" ? 36 : 46}" valign="top" style="width:${block.icon === "clock" ? 36 : 46}px">${block.icon === "clock" ? clock : mark}</td><td valign="top">${words}</td></tr>`)}</td></tr>`)}</div>`),
       text: [kit.merge(block.title), kit.merge(block.text)].filter(Boolean).join("\n") };
   },
 });

@@ -2,6 +2,10 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import type { listCatalog } from "@/server/free-catalog";
+import type { listCommunities } from "@/server/communities";
+import type { readMinistryProfile } from "@/server/ministry-profile";
+import type { listMinistryReadingPlans } from "@/server/reading-plans";
 import { useTranslations } from "next-intl";
 import { ChevronRight, List, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,7 +81,7 @@ function sample(key: Exclude<Key, Written>): { id: TemplateId; find: (block: Ema
 }
 
 /** A small card shows the whole block: pictures are drawn lower, so the title under them is in view. */
-const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-pic table td{height:122px!important}.em-play{height:70px!important}.em-verse-box,.em-verse-box-tall{height:210px!important}.em-verse-top,.em-verse-tall{height:130px!important}.em-h1,.em-title{font-size:30px!important;line-height:34px!important}.em-in{padding:16px 18px 18px!important}.em-bleed{margin:0!important}.em-bleed img{border-radius:22px!important}";
+const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-pic table td{height:122px!important}.em-top,.em-live{height:150px!important}.em-top td{height:122px!important}.em-live td{height:40px!important}.em-play{height:70px!important}.em-verse-box,.em-verse-box-tall{height:210px!important}.em-verse-top,.em-verse-tall{height:130px!important}.em-h1,.em-title{font-size:30px!important;line-height:34px!important}.em-in{padding:16px 18px 18px!important}.em-bleed{margin:0!important}.em-bleed img{border-radius:22px!important}";
 
 /** One block drawn alone, as the renderer draws it, made small. */
 function BlockPreview({ kind, ministryName }: { kind: Key; ministryName: string }) {
@@ -146,8 +150,7 @@ export type EventChoice = { id: string; title: string; startsAt: string; timeZon
 
 type Picked = "course" | "ebook" | "community" | "readings" | "coming" | "saveDate" | "place" | "live" | "question";
 type Pick = { id: string; title: string; block: () => Promise<EmailBlock | null> };
-type Passages = { days: { passages: { book: string; chapter: number; verse?: number; endVerse?: number }[] }[] };
-const reference = (ref: Passages["days"][number]["passages"][number]) => `${bookByCode(ref.book)?.name ?? ref.book} ${ref.chapter}${ref.verse ? `:${ref.verse}${ref.endVerse ? `-${ref.endVerse}` : ""}` : ""}`;
+const reference = (ref: { book: string; chapter: number; verse?: number; endVerse?: number }) => `${bookByCode(ref.book)?.name ?? ref.book} ${ref.chapter}${ref.verse ? `:${ref.verse}${ref.endVerse ? `-${ref.endVerse}` : ""}` : ""}`;
 
 /** What of the ministry's own an outsider can open, ready to copy into a block. The addresses must be secure ones, so none is written on a plain-HTTP app. */
 async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origin: string, tenantId: string, copy: () => Record<string, string>): Promise<Pick[] | null> {
@@ -165,14 +168,14 @@ async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origi
       const at = new Date(event.startsAt), part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: event.timeZone }).format(at);
       const made = { ...newBlock(kind, copy()), title: event.title.slice(0, 120), url: `${places.page}/events/${event.slug}` };
       // Dates are written out: an email cannot be changed after it is sent.
-      if (kind === "live") return { ...made, line: `${part({ month: "long", day: "numeric" })} at ${part({ hour: "numeric", minute: "2-digit" })}` } as EmailBlock;
+      if (kind === "live") return { ...made, kicker: `${copy().liveBadge} ${part({ weekday: "long" })}`.slice(0, 40), line: `${part({ month: "long", day: "numeric" })} at ${part({ hour: "numeric", minute: "2-digit" })}` } as EmailBlock;
       return { ...made, day: part({ day: "numeric" }), weekday: part({ weekday: kind === "coming" ? "short" : "long" }), ...(kind === "saveDate" ? { month: part({ month: "long" }) } : {}),
         line: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200) } as EmailBlock;
     } }));
   }
   if (kind === "place") {
-    const result = await request<{ locations?: { id: string; name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; visibility: string }[] }>(`${api}/profile`, { method: "GET" });
-    return result.ok ? (result.data.locations ?? []).filter((one) => one.visibility === "public").map((one) => {
+    const result = await request<Awaited<ReturnType<typeof readMinistryProfile>>>(`${api}/profile`, { method: "GET" });
+    return result.ok ? result.data.locations.filter((one) => one.visibility === "public").map((one) => {
       const line = [one.address1, one.address2, one.city, one.region, one.postalCode].filter(Boolean).join(", ");
       return { id: one.id, title: one.name, block: async () => ({ ...newBlock("place", copy()), title: one.name.slice(0, 120), line: line.slice(0, 200), url: mapSearch + encodeURIComponent(line) }) as EmailBlock };
     }) : null;
@@ -180,17 +183,17 @@ async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origi
   const offer = (type: "course" | "ebook" | "community", title: string, line: string, path: string, cover: string | null): EmailBlock =>
     ({ ...newBlock(type, copy()), title: title.slice(0, 120), line: line.slice(0, 200), url: address(path), imageUrl: cover ? address(cover) : "" }) as EmailBlock;
   if (kind === "course" || kind === "ebook") {
-    const result = await request<{ items: { id: string; slug: string; title: string; summary: string | null; coverFileId: string | null; publicationVisibility: string }[] }>(`${api}/catalog?kind=${kind === "course" ? "course" : "download"}`, { method: "GET" });
+    const result = await request<Awaited<ReturnType<typeof listCatalog>>>(`${api}/catalog?kind=${kind === "course" ? "course" : "download"}`, { method: "GET" });
     const path = kind === "course" ? "courses" : "products";
-    return result.ok ? result.data.items.filter((item) => item.publicationVisibility === "public" || item.publicationVisibility === "unlisted")
+    return result.ok ? result.data.filter((item) => item.publicationVisibility === "public" || item.publicationVisibility === "unlisted")
       .map((item) => ({ id: item.id, title: item.title, block: async () => offer(kind, item.title, item.summary ?? "", `/${path}/${item.slug}`, item.coverFileId ? `/api/catalog/${item.slug}/cover` : null) })) : null;
   }
   if (kind === "community") {
-    const result = await request<{ id: string; slug: string; name: string; tagline: string | null; status: string; visibility: string; coverFileId: string | null }[]>(`${api}/communities`, { method: "GET" });
+    const result = await request<Awaited<ReturnType<typeof listCommunities>>>(`${api}/communities`, { method: "GET" });
     return result.ok ? result.data.filter((one) => one.status === "published" && one.visibility !== "hidden")
       .map((one) => ({ id: one.id, title: one.name, block: async () => offer("community", one.name, one.tagline ?? "", `/communities/${one.slug}`, one.coverFileId ? `/communities/${one.slug}/cover` : null) })) : null;
   }
-  const result = await request<{ plans: { id: string; published: (Passages & { title: string }) | null }[] }>(`${api}/reading-plans`, { method: "GET" });
+  const result = await request<{ plans: Awaited<ReturnType<typeof listMinistryReadingPlans>> }>(`${api}/reading-plans`, { method: "GET" });
   return result.ok ? result.data.plans.flatMap(({ id, published }) => published ? [{ id, title: published.title, block: async () => ({ ...newBlock("readings", copy()), url: address(`/bible/plans/${id}`),
     // The first days of the plan, one line a day; the writer can change which.
     items: published.days.slice(0, 7).map((day, index) => ({ day: String(index + 1), passage: day.passages.map(reference).join(", ").slice(0, 60) })) }) as EmailBlock }] : []) : null;

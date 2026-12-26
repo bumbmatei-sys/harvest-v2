@@ -537,7 +537,7 @@ test("a blank at the start or end of a button's words leaves the cursor where it
 test("Add offers only what an outsider can open of the ministry's courses, communities and reading plans, and copies it into the email", async ({ page }) => {
   test.setTimeout(300_000);
   const item = (title: string, publicationVisibility: string) => ({ id: randomUUID(), slug: title.toLowerCase().replace(/ /g, "-"), title, summary: `About ${title}`, coverFileId: null, publicationVisibility });
-  await page.route("**/api/workspaces/*/catalog?kind=course", (route) => route.fulfill({ json: { items: [item("Open course", "public"), item("Members course", "community"), item("Draft course", "draft")] } }));
+  await page.route("**/api/workspaces/*/catalog?kind=course", (route) => route.fulfill({ json: [item("Open course", "public"), item("Members course", "community"), item("Draft course", "draft")] }));
   await page.route("**/api/workspaces/*/reading-plans", (route) => route.fulfill({ json: { plans: [{ id: randomUUID(), published: { title: "A week of psalms", days: [{ passages: [{ book: "PSA", chapter: 23 }] }] } }, { id: randomUUID(), published: null }] } }));
   await page.route("**/api/workspaces/*/link-in-bio?peek=1", (route) => route.fulfill({ json: { handle: "grace" } }));
   await page.route("**/api/workspaces/*/link-in-bio", (route) => route.fulfill({ json: { handle: "grace", status: "published", publicOrigin: "https://example.org" } }));
