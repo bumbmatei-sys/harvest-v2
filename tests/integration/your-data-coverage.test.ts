@@ -21,6 +21,10 @@ const exported = {
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
     legal_acceptances: "user_id",
+    // Help: the reports, their messages and "me too" go into the download; a staff answer's author is detached.
+    help_reports: "user_id",
+    help_issue_votes: "user_id",
+    help_messages: "author_id",
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     // The unfinished ministry questions of the account (deleted with it) and the "Tell me when it opens" it asked for (detached).
@@ -94,6 +98,8 @@ const exported = {
 };
 
 const reviewedNotExported = {
+  // Help's in-app notices say only that there is an answer or a new state; they leave with their report.
+    help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
     account_erase_grants: "user_id",
@@ -349,6 +355,10 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+  // Help: pictures belong to a report and leave with it; known issues and news are Harvest's own words.
+  "help_pictures",
+  "help_issues",
+  "help_news",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",

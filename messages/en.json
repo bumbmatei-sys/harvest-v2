@@ -1300,7 +1300,8 @@
     "ministryClosing": "This ministry is closing.",
     "communityArchived": "This community is archived.",
     "inviteAgainLater": "This invitation cannot be sent again yet.",
-    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved."
+    "thisFileIsTooLarge": "This file would have more than 50,000 rows, so nothing was saved.",
+    "helpLimit": "That is the most for today. Try again tomorrow."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -7860,7 +7861,13 @@
       "ministry/church": "Church profile",
       "ministry/automatic": "Automatic steps",
       "privacy/blocked": "Blocked people",
-      "security/devices": "Signed-in devices"
+      "security/devices": "Signed-in devices",
+      "help/report": "Report a problem",
+      "help/idea": "Suggest an improvement",
+      "help/sent": "Harvest",
+      "help/reports": "Your reports",
+      "help/news": "What's new",
+      "help/issues": "Known issues"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -8043,7 +8050,13 @@
         "ministry/church": "church profile pastor services denomination public",
         "ministry/automatic": "automatic steps automation follow-up task report draft stop",
         "privacy/blocked": "blocked people unblock messages",
-        "security/devices": "signed in devices sessions browser phone computer sign out"
+        "security/devices": "signed in devices sessions browser phone computer sign out",
+        "help/report": "report problem bug broken",
+        "help/idea": "suggest improvement idea",
+        "help/sent": "sent thank you",
+        "help/reports": "your reports problems ideas answers",
+        "help/news": "what's new changes",
+        "help/issues": "known issues"
       },
       "results": "Matching settings"
     },
@@ -8364,7 +8377,8 @@
       "confirmTitle": "Sign out everywhere else?",
       "confirm": "Sign out",
       "cancel": "Cancel"
-    }
+    },
+    "yourReport": "Your report"
   },
   "MembersSettings": {
     "listLabel": "Members",
@@ -14155,7 +14169,8 @@
       "title": "Discover review",
       "role": "Signed in as {role}",
       "roles": {
-        "reviewer": "reviewer",
+        "helper": "helper",
+        "owner": "owner",
         "admin": "admin"
       },
       "tabsLabel": "Review queue",
@@ -14943,7 +14958,8 @@
       "title": "Ways to give reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Ways to give reports",
@@ -16577,7 +16593,8 @@
       "title": "Community reports",
       "skip": "Skip to content",
       "roles": {
-        "reviewer": "Reviewer",
+        "helper": "Helper",
+        "owner": "Owner",
         "admin": "Admin"
       },
       "tableLabel": "Community reports",
@@ -18196,7 +18213,8 @@
       "docs": "Docs template covers",
       "forms": "Forms template covers",
       "newsletter": "Newsletter template covers",
-      "ads": "Ads objectives"
+      "ads": "Ads objectives",
+      "help": "Help"
     }
   },
   "NewsletterPhone": {
@@ -20073,14 +20091,16 @@
       "reading-plans": "Reading plans",
       "churches": "Church listings",
       "directory": "Directory reports",
-      "totals": "First week totals"
+      "totals": "First week totals",
+      "help": "Problems and ideas"
     }
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",
     "skip": "Skip to the reading plans",
     "roles": {
-      "reviewer": "Reviewer",
+      "helper": "Helper",
+      "owner": "Owner",
       "admin": "Admin"
     },
     "tableLabel": "Reading plans",
@@ -21035,6 +21055,142 @@
     "seePage": "See their page",
     "savedOffline": "Saved offline",
     "moreFiles": "Free, {count, plural, one {# file} other {# files}}"
+  },
+  "Help": {
+    "tellUs": "Tell us",
+    "report": "Report a problem",
+    "idea": "Suggest an improvement",
+    "yourReports": "Your reports",
+    "yourReport": "Your report",
+    "updates": "{count, plural, one {# update} other {# updates}}",
+    "whatsNew": "What's new",
+    "knownIssues": "Known issues",
+    "problemQuestion": "What went wrong?",
+    "ideaQuestion": "What would make Harvest better for you?",
+    "notOthers": "Please don't write about other people.",
+    "weightQuestion": "How much does it get in the way?",
+    "weights": {
+      "little": "A little",
+      "going": "I can go on",
+      "stuck": "I'm stuck"
+    },
+    "topicQuestion": "What is it about?",
+    "topics": {
+      "people": "People",
+      "services": "Services",
+      "events": "Events",
+      "giving": "Giving",
+      "newsletter": "Newsletter",
+      "community": "Community",
+      "other": "Something else"
+    },
+    "pictures": "Pictures",
+    "picture": "Picture {position}",
+    "addPicture": "Add a picture",
+    "removePicture": "Remove picture {position}",
+    "pictureRefused": "This picture could not be used. Try a JPG, PNG or WebP picture.",
+    "pictureLost": "Your report arrived, but a picture did not.",
+    "details": {
+      "title": "Details we add",
+      "summary": "Screen, app version, device",
+      "leftOut": "Left out",
+      "screen": "Screen",
+      "version": "App version",
+      "device": "Device",
+      "time": "Time",
+      "leaveOut": "Leave these out",
+      "addAgain": "Add them again"
+    },
+    "send": "Send",
+    "cancel": "Cancel",
+    "thanks": "Thank you, we have it",
+    "thanksBody": "You can follow it in Your reports. We tell you in the app when something changes.",
+    "done": "Done",
+    "noReports": "No reports yet",
+    "groups": {
+      "open": "Open",
+      "done": "Done"
+    },
+    "newAnswer": "New",
+    "states": {
+      "received": "Received",
+      "working": "Working on it",
+      "fixed": "Fixed",
+      "added": "Added"
+    },
+    "sentAt": "Sent {when}",
+    "conversation": "Conversation",
+    "writeMessage": "Write a message",
+    "fromHarvest": "Harvest:",
+    "removed": "Removed by Harvest",
+    "noNews": "Nothing new yet",
+    "alsoBetter": "Also better",
+    "allWell": "Everything works",
+    "noIssues": "No known issues right now.",
+    "since": "Since {day}",
+    "meToo": "This happens to me too",
+    "fixedLately": "Fixed lately",
+    "when": "{day}, {time}"
+  },
+  "StaffHelp": {
+    "title": "Problems and ideas",
+    "skip": "Skip to content",
+    "role": "Harvest staff",
+    "show": "Show",
+    "open": "Open, {count}",
+    "fixed": "Fixed",
+    "all": "All",
+    "none": "Nothing here.",
+    "idea": "Idea",
+    "ministries": "{count, plural, one {# ministry} other {# ministries}}",
+    "state": "State",
+    "wrote": "What they wrote",
+    "theyWrote": "They wrote",
+    "weWrote": "Harvest wrote",
+    "removePicture": "Remove picture {position}",
+    "removeMessage": "Remove this message",
+    "answer": "Answer them",
+    "send": "Send answer",
+    "showKnown": "Show in Known issues",
+    "add": "Add to {list}",
+    "nothing": "Nothing yet.",
+    "shownNow": "Shown",
+    "draft": "Draft",
+    "edit": "Edit",
+    "editNamed": "Edit {title}",
+    "ownWords": "In Harvest's own words: never a person's name or their report.",
+    "titleField": "Title",
+    "textField": "Text",
+    "drawing": "Drawing",
+    "noDrawing": "No drawing",
+    "drawings": {
+      "helpSent": "Message",
+      "helpOffline": "Book offline",
+      "helpServing": "Who serves",
+      "helpAllWell": "Check list"
+    },
+    "showIt": "Show it to everyone",
+    "save": "Save",
+    "saving": "Saving…",
+    "signInAgain": "Sign in again to open the staff list.",
+    "by": "from {name}",
+    "ministriesScreen": "{count, plural, one {# ministry} other {# ministries}}, {screen}",
+    "detailsLine": "{screen}, app {version}, {device}, {browser}",
+    "menu": {
+      "label": "Harvest staff pages",
+      "open": "Open the menu",
+      "listings": "Listings",
+      "churches": "Churches",
+      "reports": "Reports"
+    },
+    "back": "Back to the list",
+    "more": "More for this message",
+    "morePicture": "More for picture {position}",
+    "remove": "Remove",
+    "addShort": "Add",
+    "shownMeToo": "{count, plural, =0 {Shown} one {Shown, # person has this too} other {Shown, # people have this too}}",
+    "draftMeToo": "{count, plural, =0 {Draft} one {Draft, # person has this too} other {Draft, # people have this too}}",
+    "reportText": "The report and the conversation"
   },
   "SignInSteps": {
     "brand": "Harvest",

@@ -24,8 +24,13 @@ function picture(chunk: string, d: Uint8Array): { width: number; height: number 
 
 /** The picture's size when `input` is an acceptable photo; null for anything else. */
 export function parseProfileWebp(input: Uint8Array): WebpInfo | null {
+  return parsePlainWebp(input, { edge: photoMaxEdge, bytes: photoMaxBytes });
+}
+
+/** The same strict reading with a caller's own limits (a picture sent with a Help report is larger than a profile photo). */
+export function parsePlainWebp(input: Uint8Array, limits: { edge: number; bytes: number }): WebpInfo | null {
   const b = input, n = b.length;
-  if (n < 20 || n > photoMaxBytes || n % 2 !== 0) return null;
+  if (n < 20 || n > limits.bytes || n % 2 !== 0) return null;
   if (text(b, 0) !== "RIFF" || text(b, 8) !== "WEBP" || u32(b, 4) !== n - 8) return null;
   let at = 12, canvas: { width: number; height: number } | null = null, image: { width: number; height: number } | null = null, first = true;
   while (at < n) {
@@ -47,7 +52,7 @@ export function parseProfileWebp(input: Uint8Array): WebpInfo | null {
     at = next;
   }
   if (at !== n || !image) return null;
-  if (image.width < 1 || image.height < 1 || image.width > photoMaxEdge || image.height > photoMaxEdge) return null;
+  if (image.width < 1 || image.height < 1 || image.width > limits.edge || image.height > limits.edge) return null;
   if (canvas && (canvas.width !== image.width || canvas.height !== image.height)) return null;
   return { ...image, bytes: n };
 }

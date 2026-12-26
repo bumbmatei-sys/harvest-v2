@@ -4,6 +4,7 @@ import type { Database } from "../../db/client";
 import { linkInBioEnabled } from "../link-in-bio-mode";
 import { staffRole } from "./staff";
 import { asStaff, staffAreaBody, staffAreaResponse, staffInvalid, staffNotFound } from "./staff-area";
+import { roleAllows } from "../../lib/staff-roles";
 
 // Harvest staff review of Ways to give reports (CW-10): the same platform_staff role and fresh-sign-in rule as Discover review. Reviewers and admins list and
 // resolve reports; admins only hide or restore a ministry's public giving details at once. Every database function re-checks the active staff role and writes a staff audit row.
@@ -35,7 +36,7 @@ export async function staffResolveGivingReport(db: Database, user: string, id: s
 export async function staffGivingStanding(db: Database, user: string, tenant: string, raw: unknown) {
   const body = z.object({ hidden: z.boolean(), reason: z.string().trim().min(1).max(500).optional() }).strict().refine((v) => !v.hidden || v.reason !== undefined).safeParse(raw), id = z.uuid().safeParse(tenant);
   if (!body.success || !id.success) throw invalid();
-  if ((await staffRole(db, user)) !== "admin") throw notFound();
+  if (!roleAllows(await staffRole(db, user), "publish")) throw notFound();
   const done = await staff(db, user, async (tx) => (await tx.execute<{ r: boolean }>(sql`select public.platform_giving_standing(${id.data}::uuid, ${body.data.hidden}, ${body.data.reason ?? null}) as r`)).rows[0].r);
   if (!done) throw notFound();
   return { hidden: body.data.hidden };
