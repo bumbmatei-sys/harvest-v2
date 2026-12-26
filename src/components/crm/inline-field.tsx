@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useRecord } from "./record-context";
 import { ChangedMeanwhile } from "./changed-meanwhile";
+import { LeaveGuard } from "@/components/leave-guard";
 
 /**
  * Twenty-style inline cell: a labelled value that becomes an input in place.
@@ -35,7 +36,8 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
   // Someone else's value that arrived over an open edit: the typed words are not saved over it until the person says so.
   const [clashed, setClashed] = useState(false);
   // Adopt fresh server values (after a refresh or another tab's change).
-  if (value !== base) { setBase(value); setShown(value); if (editing && value.trim() !== draft.trim()) { setClashed(true); setError(""); } }
+  if (value !== base) { setBase(value); setShown(value); // The read-back of this field's own save brings what it already shows: that is nobody else's change.
+    if (editing && value.trim() !== shown.trim() && value.trim() !== draft.trim()) { setClashed(true); setError(""); } }
   function start() { if (!writable) return; setDraft(shown); setError(""); setClashed(false); setEditing(true); }
   function close() { setEditing(false); setError(""); setClashed(false); setDraft(shown); }
   async function commit(chosen = false) {
@@ -73,6 +75,7 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
         {multiline && !error && <p id={`${id}-hint`} className="text-xs text-muted-foreground">{t("saveWithCtrlEnter")}</p>}
         {busy && <p role="status" className="text-xs text-muted-foreground">{t("saving")}</p>}
         {error && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</p>}
+        {clashed && <LeaveGuard dirty />}
         {clashed && !busy && <ChangedMeanwhile theirs={display && shown ? display(shown) : shown} onMine={() => void commit(true)} onTheirs={close} />}
       </div> : href && !empty ? <div className={cn("flex min-h-8 min-w-0 items-center justify-end gap-1 phone-page:min-h-11", type === "email" && "phone-page:justify-between")}>
         <a href={href} className="min-w-0 rounded-sm px-2 py-1 text-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" rel="noreferrer" target={href.startsWith("http") ? "_blank" : undefined}><span className="block truncate">{shown}</span></a>

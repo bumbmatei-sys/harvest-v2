@@ -39,9 +39,37 @@ test("an open field on a person keeps the typed words and does not save over the
   const stored = async () => JSON.stringify(await send("get", `/contacts/${id}`));
   expect(await stored()).toContain("@theirs");
   expect(await stored()).not.toContain("@mine");
+  // While theirs stands over the typed words, leaving asks first.
+  await page.locator('a[href$="/crm/people"]:visible').first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(field).toHaveValue("@mine");
   await clash.getByRole("button", { name: "Save mine" }).click();
   await expect(page.getByRole("button", { name: "Edit Social handle: @mine" })).toBeVisible();
   expect(await stored()).toContain("@mine");
+});
+
+test("a field opened again before its own save is read back keeps the typed words and says nothing", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, send } = await ministry(page);
+  const { id } = await send("post", "/contacts", { name: "Nora Synthetic" });
+  await page.goto(`/workspaces/${tenant}/crm/people/${id}`);
+  await page.waitForLoadState("networkidle");
+  // The page's read-back after the save is held until the field has been opened and typed in again.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/crm/people/${id}*`, async (route) => { if (route.request().headers()["rsc"]) await held; await route.continue(); });
+  await page.getByRole("button", { name: "Edit Social handle: Add" }).click();
+  const field = page.getByRole("textbox", { name: "Social handle" });
+  await field.fill("@first");
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Edit Social handle: @first" }).click();
+  await field.fill("@first-and-more");
+  release();
+  await page.waitForLoadState("networkidle");
+  await expect(field).toHaveValue("@first-and-more");
+  await expect(page.locator("[data-changed-meanwhile]")).toHaveCount(0);
+  await field.press("Enter");
+  await expect(page.getByRole("button", { name: "Edit Social handle: @first-and-more" })).toBeVisible();
 });
 
 test("a refused campaign task reloads with the typed words kept and the other person's change in place", async ({ page }) => {
@@ -60,6 +88,10 @@ test("a refused campaign task reloads with the typed words kept and the other pe
   await dialog.getByRole("button", { name: "Reload" }).click();
   await expect(dialog.getByLabel("Title")).toHaveValue("Book the big hall");
   await expect(dialog.getByLabel("Notes")).toHaveValue("Ask for the side door");
+  // Reloaded, the typed words are still unsaved: closing asks.
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog.getByLabel("Title")).toHaveValue("Book the big hall");
   await dialog.getByRole("button", { name: "Save task" }).click();
   await expect(dialog).toBeHidden();
   const view = await send("get", `/campaigns/${id}/boards`);

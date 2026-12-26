@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { useRecord } from "./record-context";
 import { ChangedMeanwhile } from "./changed-meanwhile";
+import { LeaveGuard } from "@/components/leave-guard";
 
 /** The record name as an inline-editable page heading (Twenty's show-page title). */
 export function RecordTitle({ field, value, label, maxLength, phoneProfile = false }: { field: string; value: string; label: string; maxLength: number; /** Shown large and centred on a phone (the record's phone profile, M4); the header pill then names the record kind. */ phoneProfile?: boolean }) {
@@ -14,7 +15,7 @@ export function RecordTitle({ field, value, label, maxLength, phoneProfile = fal
   const [shown, setShown] = useState(value), [base, setBase] = useState(value);
   const pending = useRef(false), hint = useId();
   const [clashed, setClashed] = useState(false);
-  if (value !== base) { setBase(value); setShown(value); if (editing && value !== draft.trim()) { setClashed(true); setError(""); } }
+  if (value !== base) { setBase(value); setShown(value); if (editing && value !== shown && value !== draft.trim()) { setClashed(true); setError(""); } }
   function close() { setEditing(false); setDraft(shown); setError(""); setClashed(false); }
   async function commit(chosen = false) {
     if (pending.current || (clashed && !chosen)) return;
@@ -37,6 +38,7 @@ export function RecordTitle({ field, value, label, maxLength, phoneProfile = fal
         : shown}</h1>}
     {writable && !editing && <span id={hint} className="sr-only">{t("editField", { field: label })}</span>}
     {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+    {editing && clashed && <LeaveGuard dirty />}
     {editing && clashed && !busy && <ChangedMeanwhile theirs={shown} onMine={() => void commit(true)} onTheirs={close} />}
   </div>;
 }

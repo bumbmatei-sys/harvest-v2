@@ -160,7 +160,7 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
     <Milestones tenantId={tenantId} campaignId={campaignId} view={view} boardName={boardName} date={date} send={send} />
 
     <Dialog open={editing !== null} onOpenChange={(open) => { if (!open && !busy) setEditing(null); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[520px]" data-task-sheet="">
+      <DialogContent dirty={editing?.typed && Object.keys(editing.typed).length > 0 ? true : undefined} className="max-h-[90dvh] overflow-y-auto rounded-xl max-sm:top-auto max-sm:bottom-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-[520px]" data-task-sheet="">
         <DialogHeader><DialogTitle>{editing?.task ? (writable ? t("editTask") : editing.task.title) : t("newTask")}</DialogTitle>
           <DialogDescription>{t("taskDialogDescription", { board: boardName(board) })}</DialogDescription></DialogHeader>
         {editing && <form key={`${editing.task?.id ?? "new"}-${editing.task?.version ?? 0}`} onSubmit={submitTask} className="space-y-4">
