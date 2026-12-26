@@ -3,7 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { requestError, sharedMessage, type ErrorFallback } from "@/i18n/errors";
 import { reserveKeepalive } from "@/lib/keepalive";
-import { heldForSignIn, rememberPerson } from "@/lib/session-held";
+import { afterRefusal, rememberPerson, savingByItself } from "@/lib/session-held";
 
 export type RequestResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; details?: Record<string, string | number> };
 
@@ -25,19 +25,20 @@ export async function request<T>(path: string, init: { method: string; body?: un
 }
 
 /**
- * request that deals with an ended session. A signed-in person keeps the page and what they wrote: they sign in again in another tab and the request is sent
- * once more (lib/session-held). Anyone else goes to sign-in.
+ * request that deals with an ended session. A signed-in person keeps the page and what they wrote: a pressed save waits while they sign in again and is
+ * then sent once more (lib/session-held). A visitor goes to sign-in.
  */
 export function useRequest() {
   const router = useRouter();
   useEffect(() => { rememberPerson(); }, []);
   return useCallback(async <T,>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback?: ErrorFallback) => {
+    const quiet = savingByItself();
     for (;;) {
       const result = await request<T>(path, init, fallback);
       if (result.ok || result.status !== 401) return result;
-      const held = await heldForSignIn();
-      if (held === "back" && !init.signal?.aborted) continue;
-      if (held === "leave") router.replace("/sign-in");
+      const next = await afterRefusal(init.method !== "GET", quiet);
+      if (next === "again" && !init.signal?.aborted) continue;
+      if (next === "leave") router.replace("/sign-in");
       return result;
     }
   }, [router]);

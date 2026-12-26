@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -69,24 +71,73 @@ test("A2: what is typed while a save runs is kept, and still asks to be saved", 
   expect(await stored(page, api)).toContain("Newer title");
 });
 
-test("A13: signed out while writing keeps the page, asks to sign in again, then saves", async ({ page }) => {
+const window_ = (page: Page) => page.getByRole("alertdialog").filter({ hasText: "Sign in again to save" });
+const line = (page: Page) => page.locator("[data-sign-in-line]:visible");
+/** The code, typed in the window. The person signed in a moment ago, so the one-a-minute rule for their address is cleared first. */
+async function signInThere(page: Page, email: string) {
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  await admin.query("delete from otp_cooldowns where email=$1", [email]);
+  await admin.end();
+  const codes = async () => (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8")).trim().split("\n").map((entry) => JSON.parse(entry) as { to: string; text: string }).filter((mail) => mail.to === email);
+  const before = (await codes()).length;
+  await window_(page).getByRole("button", { name: "Send code" }).click();
+  await expect.poll(async () => (await codes()).length).toBeGreaterThan(before);
+  await window_(page).getByLabel("Code").fill((await codes()).at(-1)!.text.match(/\b\d{6}\b/)![0]);
+}
+
+test("A13: signed out, a pressed Save asks for a code over the page, then saves", async ({ page }) => {
   test.setTimeout(600_000);
-  const { api } = await article(page);
+  const { api, email } = await article(page);
   const address = page.url();
   await title(page).fill("Written while signed out");
-  const cookies = await page.context().cookies();
   await page.context().clearCookies();
   await saveButton(page).click();
-  const asked = page.getByRole("alertdialog");
-  await expect(asked).toContainText("Sign in again to save");
-  await expect(asked.getByRole("link", { name: "Sign in" })).toHaveAttribute("target", "_blank");
-  expect(page.url()).toBe(address);
-  // Signing in happens elsewhere in the same browser; coming back saves what was waiting.
-  await page.context().addCookies(cookies);
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await expect(asked).toBeHidden();
-  await expect.poll(() => stored(page, api)).toContain("Written while signed out");
+  await expect(window_(page)).toBeVisible();
+  // No button holds the focus: typing on cannot answer it.
+  await expect(window_(page)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(window_(page)).toBeVisible();
+  // "Not now" holds, the words stay, the line says so; saving again asks again.
+  await window_(page).getByRole("button", { name: "Not now" }).click();
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
   await expect(title(page)).toHaveValue("Written while signed out");
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await expect(window_(page)).toBeVisible();
+  await window_(page).getByRole("button", { name: "Not now" }).click();
+  await saveButton(page).click();
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+  expect(page.url()).toBe(address);
+  await expect.poll(async () => { const response = await page.request.get(api); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("Written while signed out");
+});
+
+test("A13: a save that runs by itself opens nothing, and a session question that fails never throws the page away", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant, email } = await ministry(page);
+  const api = `/api/workspaces/${tenant}/docs`;
+  const doc = await (await page.request.post(api, { headers, data: { title: "Signed out" } })).json() as { id: string; pageId: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`, { timeout: 180_000 });
+  const editor = page.locator(".docs-prose");
+  await expect(editor).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator('[data-save-state="saved"]:visible')).toBeVisible();
+  await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 429, body: "{}" }));
+  await page.context().clearCookies();
+  await editor.click();
+  await page.keyboard.type("First words ");
+  await expect(line(page)).toContainText("Not saved. Sign in to continue.");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await page.keyboard.type("typed on");
+  await expect(editor).toContainText("First words typed on");
+  await expect(page).toHaveURL(new RegExp(`/docs/${doc.id}`));
+  await page.unroute("**/api/auth/get-session");
+  await line(page).getByRole("button", { name: "Sign in" }).click();
+  await signInThere(page, email);
+  await expect(window_(page)).toBeHidden();
+  await expect.poll(async () => { const response = await page.request.get(`${api}/${doc.id}/pages/${doc.pageId}`); return response.ok() ? JSON.stringify(await response.json()) : ""; }).toContain("First words typed on");
+  // The cursor is back in the text.
+  await page.keyboard.type(" more");
+  await expect(editor).toContainText("First words typed on more");
 });
 
 test("A4: the page builder keeps a colleague's saved text", async ({ page }) => {
