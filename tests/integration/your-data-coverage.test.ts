@@ -110,6 +110,8 @@ const reviewedNotExported = {
     platform_staff: "granted_by user_id",
     // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
     reading_plans: "created_by",
+    // One-time keys of forms already saved: an id and a hash, no content, cleared after a day (done-twice).
+    request_repeats: "user_id",
     workspace_member_access: "granted_by user_id",
     // Replay receipts duplicate attendance data and are kept for idempotency.
     event_checkin_actions: "user_id",

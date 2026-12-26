@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { once } from "./once";
 import { z } from "zod";
 import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
@@ -22,16 +23,15 @@ const recurrenceInput = z.object({
 }).strict().refine((value) => Boolean(value.contactId) !== Boolean(value.supporterName))
   .refine((value) => !value.endsOn || value.endsOn >= value.startsOn, { path: ["endsOn"] });
 
-export function createGivingRecurrence(db: Database, user: string, workspace: string, data: unknown) {
+export function createGivingRecurrence(db: Database, user: string, workspace: string, data: unknown, key?: unknown) {
   const input = recurrenceInput.parse(data);
   return withTenant(db, user, uuidInput.parse(workspace), "giving:record", async (tx, tenantId, _role, access) => {
     if (input.contactId) {
       requireGivingContactAccess(access);
       await loadLiveContact(tx, tenantId, input.contactId, "share");
     }
-    const [row] = await tx.insert(givingRecurrences).values({ ...input, tenantId, amountCents: BigInt(input.amountCents) })
-      .returning({ id: givingRecurrences.id });
-    return row;
+    return once(tx, { tenantId, userId: user, kind: "giving.recurrence", key, input }, async () => (await tx.insert(givingRecurrences)
+      .values({ ...input, tenantId, amountCents: BigInt(input.amountCents) }).returning({ id: givingRecurrences.id }))[0]!);
   });
 }
 

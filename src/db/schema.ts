@@ -6743,3 +6743,16 @@ export const legalAcceptances = pgTable("legal_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.document, t.version] }),
   check("legal_acceptance_document", sql`${t.document} in ('terms','privacy','guidelines')`)]);
+
+/** What a form already made (docs/plans/done-twice.md): the one-time key of a filled-in form and the record it created, so pressing again after a lost
+ *  answer gets that record instead of a second one. No content is kept, only a hash of it; a row is cleared after a day. */
+export const requestRepeats = pgTable("request_repeats", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  key: uuid("key").notNull(),
+  kind: text("kind").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  resultId: uuid("result_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.key] }), index("request_repeats_age_idx").on(t.createdAt),
+  check("request_repeats_words", sql`length(${t.kind}) between 1 and 60 and length(${t.fingerprint}) = 64`)]);
