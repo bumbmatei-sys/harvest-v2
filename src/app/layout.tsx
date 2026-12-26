@@ -13,6 +13,7 @@ import { themeBootstrap } from "@/lib/theme";
 import { headers } from "next/headers";
 import { ReaderZoneProvider } from "@/components/reader-zone";
 import { hasSignInCookie, narrowScreen, readerZone } from "@/server/reader-zone";
+import { chosenZone } from "@/server/page-zone";
 import { NarrowProvider } from "@/components/phone-nav/narrow";
 import { requestSession } from "@/server/request-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -27,6 +28,7 @@ import { appVersion, webVitalsEnabled } from "@/server/web-vitals";
 import { Toaster } from "@/components/ui/sonner";
 import { SignOutConfirmHost } from "@/components/sign-out-confirm";
 import { SignInAgainHost } from "@/components/sign-in-again";
+import { DevicePerson } from "@/components/device-person";
 import { ThemeRestore } from "@/components/theme-restore";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase, publicAppBase } from "@/lib/site-address";
@@ -64,5 +66,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const onWebsite = requestHeaders.get("x-harvest-website") === "1";
   // Whose page this is: what is written on it is only ever saved in that name.
   const signedIn = !onWebsite && await hasSignInCookie() ? (await requestSession().catch(() => null))?.user ?? null : null;
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /><SignInAgainHost person={signedIn ? { id: signedIn.id, email: signedIn.email } : null} /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><DevicePerson id={signedIn?.id ?? null} /><MotionProvider><ReaderZoneProvider initial={await readerZone()} chosen={await chosenZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /><SignInAgainHost person={signedIn ? { id: signedIn.id, email: signedIn.email } : null} /></NextIntlClientProvider></body></html>;
 }

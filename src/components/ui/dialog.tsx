@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 
 import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
+import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
+import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -18,8 +20,9 @@ function Dialog({
   backCloses,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root> & { backCloses?: boolean }) {
-  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses })
-  return <DialogPrimitive.Root data-slot="dialog" {...props} {...layer} />
+  const guard = React.useRef<(() => boolean) | null>(null)
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
+  return <DiscardGuard.Provider value={guard}><DialogPrimitive.Root data-slot="dialog" {...props} {...layer} /></DiscardGuard.Provider>
 }
 
 function DialogTrigger({
@@ -60,12 +63,30 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  busy = false,
+  dirty,
+  ref,
+  onEscapeKeyDown,
   onInteractOutside,
+  onClickCapture,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** Something is being saved, so the window cannot be dismissed. */
+  busy?: boolean
+  /** Whether closing would lose work. Left out, it is worked out from what was typed into its forms; `false` where the screen asks itself. */
+  dirty?: boolean
 }) {
   const t = useTranslations("ComponentsUiDialog");
+  // Only what a sheet remembers of typing: a dialog is not swiped.
+  const { ref: typedRef, changed } = useSheetSwipe(false, () => {})
+  const { escape, mayLeave, click, question, closerRef, keepNode } = useDiscardGuard({ on: true, busy, dirty, changed })
+  const content = React.useCallback((element: HTMLDivElement | null) => {
+    keepNode(element)
+    typedRef(element)
+    if (typeof ref === "function") ref(element)
+    else if (ref) ref.current = element
+  }, [typedRef, ref, keepNode])
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -77,18 +98,24 @@ function DialogContent({
           className
         )}
         {...props}
-        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event) }}
+        ref={content}
+        onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
+            data-sheet-dismiss=""
             className="absolute top-1 right-1 flex min-h-11 min-w-11 items-center justify-center rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">{t("close")}</span>
           </DialogPrimitive.Close>
         )}
+        <DialogPrimitive.Close ref={closerRef} data-sheet-closer="" tabIndex={-1} aria-hidden="true" className="hidden" />
+        {question}
       </DialogPrimitive.Content>
     </DialogPortal>
   )

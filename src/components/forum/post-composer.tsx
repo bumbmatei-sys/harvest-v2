@@ -194,12 +194,12 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         onChange={(e) => { void uploadAll(e.target.files, "photo"); e.target.value = ""; }} />
       <input ref={fileInput} type="file" accept={`${imageTypes},application/pdf,text/plain`} className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => { void uploadAll(e.target.files, "attachment"); e.target.value = ""; }} />
-      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined}
+      <DialogContent showCloseButton={false} style={viewport} aria-describedby={undefined} data-discard-guard="" dirty={seed && !initial ? false : undefined}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-sm:top-[var(--composer-top,0px)] max-sm:left-0 max-sm:h-[var(--composer-vh,100dvh)] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0">
         {/* Phone: close at the top left, Post at the top right. Desktop: the title with close at the right; Post stays at the bottom. */}
         <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1 sm:px-4 sm:py-2">
           <DialogClose asChild>
-            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")}><X aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full sm:order-last" aria-label={t("close")} data-sheet-dismiss=""><X aria-hidden="true" /></Button>
           </DialogClose>
           <DialogTitle className="min-w-0 flex-1 truncate text-base">{t(initial ? "editPost" : "newPost")}</DialogTitle>
           <Button type="button" className="min-h-11 rounded-full px-5 sm:hidden" disabled={!canSubmit} onClick={() => void submit()}>{submitLabel}</Button>

@@ -199,7 +199,9 @@ export async function chatStaffPage(db: Database, user: string, slug: string) {
       .where(and(eq(communityMemberships.tenantId, tenant), eq(communityMemberships.communityId, scope.id), eq(communityMemberships.status, "active")))
       .orderBy(asc(communityMemberships.joinedAt), asc(users.id)).limit(2000);
     const members: DirectoryMember[] = rows.map(row => ({ ...row, joinedAt: row.joinedAt?.toISOString() ?? null }));
-    return { scope, members, hidden: [] as HiddenChatMember[] };
+    // The community's own count: the roster above stops at 2,000 rows.
+    const [community] = await tx.select({ memberCount: communities.memberCount }).from(communities).where(and(eq(communities.tenantId, tenant), eq(communities.id, scope.id)));
+    return { scope, members, memberCount: community?.memberCount ?? members.length, hidden: [] as HiddenChatMember[] };
   });
   if (staff) return staff;
   return withUser(db, user, async tx => {
@@ -216,6 +218,7 @@ export async function chatStaffPage(db: Database, user: string, slug: string) {
     return {
       scope: { id: member.id, name: member.name, slug: member.slug, role: member.role, muted: !!member.mutedUntil },
       members,
+      memberCount: (await tx.select({ memberCount: communities.memberCount }).from(communities).where(eq(communities.id, member.id)))[0]?.memberCount ?? members.length,
       hidden,
     };
   });

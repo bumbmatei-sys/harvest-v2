@@ -79,8 +79,10 @@ export function InvitationAccept({ email }: { email: string | null }) {
   /** Signing out keeps the link for the account that signs in next, in this tab only. */
   async function switchAccount() {
     if (token.current) holdInvitationToken(storage(), token.current);
-    // The shared helper asks first when something on this device is not sent yet; cancelling changes nothing.
-    if (await signOut(undefined, { force: true }).catch(() => undefined) === null) return;
+    // The shared helper asks first when something on this device is not sent yet; cancelling changes nothing. A sign-out that did not happen says so.
+    const result = await signOut().catch(() => undefined);
+    if (result === null) return;
+    if (!result || result.error) { notify.error(t("switchFailed")); return; }
     // A full load, so nothing of the signed-out account stays on the page.
     window.location.replace(signIn);
   }

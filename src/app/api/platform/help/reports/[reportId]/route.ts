@@ -9,14 +9,14 @@ type Context = { params: Promise<{ reportId: string }> };
 
 export async function GET(request: Request, context: Context) {
   try {
-    const { db, user } = await requireStaff(request, "answer");
-    return Response.json(await staffReport(db, user, (await context.params).reportId), { headers: noStore });
+    const gate = await requireStaff(request, "answer");
+    return Response.json(await gate.run(async () => staffReport(gate.db, gate.user, (await context.params).reportId)), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }
 /** An answer, a change of state, or both. */
 export async function POST(request: Request, context: Context) {
   try {
-    const { db, user } = await requireStaff(request, "answer");
-    return Response.json(await staffAnswer(db, user, (await context.params).reportId, await readBoundedJson(request, 32 * 1024)), { headers: noStore });
+    const gate = await requireStaff(request, "answer");
+    return Response.json(await gate.run(async () => staffAnswer(gate.db, gate.user, (await context.params).reportId, await readBoundedJson(request, 32 * 1024))), { headers: noStore });
   } catch (error) { return errorResponse(error); }
 }

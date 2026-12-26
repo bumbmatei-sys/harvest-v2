@@ -58,6 +58,12 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 
 Storage limit (migration 0397, no switch, the same everywhere): 10 GiB of files per ministry and 300 uploads per person per day, held by the database in `storage_limit_values()`. It wins over the 50 GB social upload total during the beta. **Before paid plans open it must follow the plan's file amount** (the Max plan includes 50 GB).
 
+## Keys
+
+| Name | Local | Staging | Production | Effect |
+| --- | --- | --- | --- | --- |
+| `HARVEST_STAFF_CHECK_KEY_V1` (and `HARVEST_STAFF_CHECK_KEY_V2` while rotating) | browser tests make one; else your `.env.local` | Worker secret, not set yet | Worker secret, not set | 32 random bytes in hex. Encrypts the Harvest team's authenticator secrets and hashes recovery codes. Without it nobody can set up or pass the second check by code, so the team area stays closed |
+
 ## Intake, sending, money
 
 Where live work is kept off by a constant, so that no variable can open it, the constant is named: `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `COMMUNITY_EMAIL_LIVE_DELIVERY`, `BOOKING_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK`, `LEGAL_PAGES_PUBLISHED` (all `false`).
@@ -68,6 +74,8 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_CHURCH_REFERRALS` | as above, `synthetic` | off | off | church referrals | referral gate |
 | `HARVEST_CRM_FORMS` | `synthetic`, as above | off (refused) | off (`CRM_FORMS_PRODUCTION_ENABLED = false`) | hosted forms | HC gates |
 | `HARVEST_LINK_IN_BIO_MESSAGES` | `synthetic`, as above | off (refused) | off (`BIO_MESSAGES_PRODUCTION_ENABLED = false`) | "Message me" | HC gates |
+| `HARVEST_BOOKING` | `synthetic`, as above, with `HARVEST_BOOKING_TEST_KEY` | off (refused) | off (`BOOKING_PRODUCTION_ENABLED = false`) | visitors booking a meeting | HC gates |
+| `HARVEST_BOOKING_MAIL` | `synthetic`, as above | off | off | booking mails; off, the page says nothing was emailed | HC gates |
 | `HARVEST_COMMUNITY_EMAIL` | `test` with a mailbox file, loopback | off | off (`COMMUNITY_EMAIL_LIVE_DELIVERY = false`) | community email job | provider choice |
 | `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
 | `HARVEST_NEWSLETTER_WORKER_ENABLED`, `HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED`, `HARVEST_NEWSLETTER_CALLBACK_ENABLED`, `HARVEST_NEWSLETTER_DOMAIN_RECHECK_ENABLED`, `HARVEST_NEWSLETTER_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
@@ -108,7 +116,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
 | `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `BOOKING_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
-| `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED` | collecting from real people |
+| `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `BOOKING_PRODUCTION_ENABLED` | collecting from real people |
 | `SERVING_INVITATION_LIVE_DELIVERY` | mailing serving invitations; the leader shares the link |
 | `CONNECT_LIVE_ENABLED` | real ministry payments |
 | `MANAGED_KEY_SERVICE_ENABLED` | a managed key service |

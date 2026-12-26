@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { StatSparkline, type SparkPoint } from "@/components/charts/lazy-charts";
 
 /** `trend`: the weekly line under the figure (the shared stat-card12 sparkline) in the figure's accent colour; absent, no line. */
-export type HomeFigure = { id: string; label: string; value: string; note: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string };
+export type HomeFigure = { id: string; label: string; value: string; note: string; /** A quiet line of its own under the note (giving in other currencies). */ also?: string; icon: LucideIcon; trend?: { points: SparkPoint[]; color: string };
   /** No data yet (founder rule, 4 Dec 2026): the card keeps its label and shows this short line instead of the figure, note and line. */ empty?: string };
 
 /**
@@ -30,6 +30,7 @@ export function HomeFigures({ figures }: { figures: readonly HomeFigure[] }) {
               {metric.value}
             </span>
             <span className="text-accent-sage text-xs">{metric.note}</span>
+            {metric.also && <span className="text-muted-foreground text-xs" data-home-also="">{metric.also}</span>}
             {metric.trend && <StatSparkline points={flat(metric.trend.points)} label={metric.label} color={metric.trend.color} className="pt-3" placeholder="" />}
           </>}
         </div>

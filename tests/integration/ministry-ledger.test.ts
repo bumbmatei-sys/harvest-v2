@@ -71,7 +71,9 @@ it("uses canonical gifts and reversals, separates currencies, and totals the ful
 
   const first = await listMinistryLedger(db, admin, tenant, { limit: "1" });
   const second = await listMinistryLedger(db, owner, tenant, { limit: "1", offset: "1" });
-  expect(first).toMatchObject({ count: 6, limit: 1, offset: 0, entries: [{ id: corrected.reversalId, kind: "reversal", correctionOf: original.id }] });
+  expect(first).toMatchObject({ count: 6, limit: 1, offset: 0 });
+  // The correction counts on the day of the gift it corrects.
+  expect((await listMinistryLedger(db, owner, tenant, {})).entries.find((row) => row.id === corrected.reversalId)).toMatchObject({ kind: "reversal", correctionOf: original.id, date: "2026-01-11" });
   expect(second.entries[0].id).not.toBe(first.entries[0].id);
   expect(first.totals).toEqual([
     { currency: "EUR", incomeCents: "500", expenseCents: "180", netCents: "320" },
@@ -81,8 +83,8 @@ it("uses canonical gifts and reversals, separates currencies, and totals the ful
 
   const period = { from: "2026-01-11", to: "2026-01-11" };
   const campaignPage = await listMinistryLedger(db, owner, tenant, { ...period, campaignId: campaign });
-  expect(campaignPage.entries.map((row) => row.id)).toEqual([eur.id, original.id]);
-  expect(campaignPage.totals).toEqual([{ currency: "EUR", incomeCents: "600", expenseCents: "180", netCents: "420" }]);
+  expect(campaignPage.entries.map((row) => row.id).sort()).toEqual([eur.id, original.id, corrected.reversalId].sort());
+  expect(campaignPage.totals).toEqual([{ currency: "EUR", incomeCents: "0", expenseCents: "180", netCents: "-180" }]);
   expect((await listMinistryLedger(db, owner, tenant, { fundraisingId: fundUsd })).entries).toMatchObject([{ kind: "gift", campaignId: null, amountCents: "300" }]);
 
   const filters = { ...period, type: "expense", category: "Supplies", campaignId: campaign };
@@ -221,7 +223,7 @@ it("sends chart figures under the list's filters, per currency, counting voids a
   const fundUsd = (await createFundraising(db, owner, ministry, { title: "Charts USD", goalCents: "1000", currency: "USD" }, randomUUID())).id;
   const spend = (overrides: object) => expense(overrides, owner, ministry);
   const gift = await recordGift(db, owner, ministry, fundEur, { amountCents: "1000", giftDate: "2026-02-10", confirmed: true }, randomUUID());
-  // The correction appends its reversal on the day it is made and the replacement on its own date.
+  // The correction's reversal counts on the day of the gift it corrects, the replacement on its own date.
   await correctGift(db, owner, ministry, fundEur, gift.id, { reason: "wrong_amount", replacementCents: "700", replacementDate: "2026-03-05", confirmed: true }, randomUUID());
   await recordGift(db, owner, ministry, fundUsd, { amountCents: "300", giftDate: "2026-03-20", confirmed: true }, randomUUID());
   await spend({ category: "Rent", amountCents: "400", date: "2026-02-15", campaignId: outreach });
@@ -237,7 +239,7 @@ it("sends chart figures under the list's filters, per currency, counting voids a
   const period = { from: "2026-02-01", to: "2026-03-31" };
   const page = await listMinistryLedger(db, owner, ministry, period);
   expect(page.monthly).toEqual([
-    month("EUR", "2026-02", "1000", "400"), month("EUR", "2026-03", "700", "250"),
+    month("EUR", "2026-02", "0", "400"), month("EUR", "2026-03", "700", "250"),
     month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "300", "50"),
   ]);
   expect(page.categories).toEqual([
@@ -259,10 +261,10 @@ it("sends chart figures under the list's filters, per currency, counting voids a
   expect(rent.categories).toEqual([{ currency: "EUR", category: "Rent", expenseCents: "400" }, { currency: "USD", category: "Rent", expenseCents: "50" }]);
   const income = await listMinistryLedger(db, owner, ministry, { ...period, type: "income" });
   expect(income.categories).toEqual([]);
-  expect(income.monthly).toEqual([month("EUR", "2026-02", "1000", "0"), month("EUR", "2026-03", "700", "0"), month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "300", "0")]);
+  expect(income.monthly).toEqual([month("EUR", "2026-02", "0", "0"), month("EUR", "2026-03", "700", "0"), month("USD", "2026-02", "0", "0"), month("USD", "2026-03", "300", "0")]);
   const campaignOnly = await listMinistryLedger(db, owner, ministry, { ...period, campaignId: outreach });
-  expect(campaignOnly.monthly).toEqual([month("EUR", "2026-02", "1000", "400"), month("EUR", "2026-03", "700", "0")]);
-  expect(campaignOnly.totals).toEqual([{ currency: "EUR", incomeCents: "1700", expenseCents: "400", netCents: "1300" }]);
+  expect(campaignOnly.monthly).toEqual([month("EUR", "2026-02", "0", "400"), month("EUR", "2026-03", "700", "0")]);
+  expect(campaignOnly.totals).toEqual([{ currency: "EUR", incomeCents: "700", expenseCents: "400", netCents: "300" }]);
   const march = await listMinistryLedger(db, owner, ministry, { from: "2026-03-01", to: "2026-03-31" });
   expect(march.monthly.map((row) => row.month)).toEqual(["2026-03", "2026-03"]);
   expect((await listMinistryLedger(db, owner, ministry, { from: "2030-01-01", to: "2030-12-31" }))).toMatchObject({ count: 0, totals: [], monthly: [], categories: [] });
@@ -272,8 +274,8 @@ it("sends chart figures under the list's filters, per currency, counting voids a
   const all = await listMinistryLedger(db, owner, ministry, {});
   const eurMonths = all.monthly.filter((row) => row.currency === "EUR");
   expect(eurMonths).toHaveLength(12);
-  // The reversal counts as negative income in the month it was made, as in the totals.
-  expect(eurMonths.at(-1)).toEqual(month("EUR", all.currentMonth, "-1000", "0"));
+  // The correction was made this month but counts in February, the month of its gift, so nothing shows here.
+  expect(eurMonths.at(-1)).toEqual(month("EUR", all.currentMonth, "0", "0"));
   expect(all.monthly.some((row) => row.month === "2020-01")).toBe(false);
   expect(all.categories).toContainEqual({ currency: "EUR", category: "Archive", expenseCents: "10" });
 
@@ -351,7 +353,8 @@ it("dates a ministry's own records by its time zone's day, not the server's", as
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-31T12:00:00Z"));
   try {
-    await correctGift(db, owner, ministry, fund, gift.id, { reason: "wrong_amount", confirmed: true }, randomUUID());
+    // A refund counts on the day it is made (a correction would count on its gift's day).
+    await correctGift(db, owner, ministry, fund, gift.id, { reason: "refunded", confirmed: true }, randomUUID());
     const page = await listMinistryLedger(db, owner, ministry, {});
     expect(page.entries.map((entry) => entry.date).sort()).toEqual(["2026-11-20", "2027-01-01"]);
     expect(page.currentMonth).toBe("2027-01");
@@ -372,7 +375,7 @@ it("names the giver on a gift row only for a reader of donors", async () => {
   expect(rows.find((row) => row.kind === "expense")).not.toHaveProperty("donorName");
 });
 
-it("lists this year's givers: the first gift over every currency, and no minus from correcting last year's gift", async () => {
+it("lists this year's givers: the first gift over every currency, a refund on its own day and a correction on its gift's", async () => {
   const db = fixture.db;
   const ministry = (await createLegacyWorkspace(db, owner, "Givers across years")).tenantId;
   const fund = async (currency: string) => (await createFundraising(db, owner, ministry, { title: `${currency} fund`, goalCents: "1000", currency }, randomUUID())).id;
@@ -383,7 +386,7 @@ it("lists this year's givers: the first gift over every currency, and no minus f
   // Gave in EUR before, and only in USD now: not a first gift.
   await give(eur, "700", `${year - 1}-06-15`, "Earlier Giver");
   await give(usd, "300", today, "Earlier Giver");
-  // Last year's gift refunded this year, next to a gift of this year.
+  // Last year's gift refunded this year, next to a gift of this year: the money went back this year.
   const old = await give(usd, "9000", `${year - 1}-06-15`, "Refunded Giver");
   await correctGift(db, owner, ministry, usd, old.id, { reason: "refunded", confirmed: true }, randomUUID());
   await give(usd, "5000", today, "Refunded Giver");
@@ -399,9 +402,9 @@ it("lists this year's givers: the first gift over every currency, and no minus f
   expect(list.year).toBe(year);
   expect(list.givers.map(({ name, currency, cents, firstOn }) => ({ name, currency, cents, firstOn }))).toEqual([
     { name: "Moved Forward", currency: "USD", cents: "10000", firstOn: today },
-    { name: "Refunded Giver", currency: "USD", cents: "5000", firstOn: today },
     { name: "Moved Back", currency: "USD", cents: "1000", firstOn: `${year - 1}-03-10` },
     { name: "Earlier Giver", currency: "USD", cents: "300", firstOn: `${year - 1}-06-15` },
+    { name: "Refunded Giver", currency: "USD", cents: "-4000", firstOn: today },
   ]);
   await expect(listGivers(db, member, ministry)).rejects.toThrow();
 });

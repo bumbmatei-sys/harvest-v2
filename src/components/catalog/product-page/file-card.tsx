@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils";
 const tones = ["bg-[var(--hv-tile-blue)]", "bg-[var(--hv-tile-violet)]", "bg-[var(--hv-tile-green)]"];
 export const fileKind = (mime: string | null) => mime === "application/pdf" ? "pdf" : mime?.startsWith("image/") ? "image" : "text";
 
-/** One file is called by the product's own title; several by their names, read as words. */
-export function fileTitle(name: string, title: string, count: number) {
+/** A name given in the editor stands as written. Else one file is called by the product's own title, several by their names, read as words. */
+export function fileTitle(name: string, title: string, count: number, given?: string | null) {
+  if (given) return given;
   const words = plainName(name).replace(/[-_]+/g, " ");
   return count === 1 ? title : words.charAt(0).toLocaleUpperCase() + words.slice(1);
 }

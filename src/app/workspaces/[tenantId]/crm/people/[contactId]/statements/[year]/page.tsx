@@ -29,7 +29,7 @@ export default async function GivingStatementPage({ params }: { params: Promise<
   const document = statement as GivingStatement;
   const names = await givingNames(db, user, tenantId, workspace.role);
   return <ReceiptDocument kind="statement" title={String(document.year)} date={null} ministry={document.ministry} donorName={document.donorName} message={document.message} footer={document.footer}
-    sections={document.statements.map((section) => ({ number: section.number, currency: section.currency, totalCents: section.amountCents, entries: section.entries }))}
+    sections={document.statements.map((section) => ({ number: section.number, currency: section.currency, totalCents: section.amountCents, entries: section.entries, giftCount: section.giftCount, refunds: section.refunds, refundedLater: section.refundedLater }))}
     names={{ campaigns: names.campaigns, fundraising: names.fundraising }}
     pdfHref={`/api/workspaces/${tenantId}/giving/donors/${contactId}/statements/${document.year}?format=pdf`}
     back={{ href: `/workspaces/${tenantId}/crm/people/${contactId}`, label: t("receipt.backToPerson") }} footerHref={`/workspaces/${tenantId}/giving/receipt-settings`} />;

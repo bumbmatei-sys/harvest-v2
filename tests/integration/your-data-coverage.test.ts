@@ -8,6 +8,11 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    // Book a meeting (0410): the meetings a person booked, and a member's own settings, meetings and days off.
+    booking_days_off: "user_id",
+    booking_kinds: "host_user_id",
+    booking_members: "user_id",
+    bookings: "user_id",
     blog_album_photos: "added_by",
     blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
@@ -102,6 +107,8 @@ const reviewedNotExported = {
     help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
+    // Which member is met (0410): the row is the visitor's booking; the member sees their meetings in the app.
+    bookings: "host_user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
     // Who sent an invitation is staff accountability.
@@ -115,8 +122,17 @@ const reviewedNotExported = {
     platform_staff_audit: "actor_id",
     workspace_ownership_grants: "actor_id",
     platform_staff: "granted_by user_id",
+  // Harvest team security records, like sign-in accounts: the second check's methods and state, and who invited. Removed with the staff role.
+    platform_authenticators: "user_id",
+    platform_check_attempts: "user_id",
+    platform_invitations: "invited_by",
+    platform_passkeys: "user_id",
+    platform_recovery_codes: "user_id",
+    platform_second_checks: "user_id",
     // A ministry's reading plan is the ministry's publishing record; the author reference is staff attribution.
     reading_plans: "created_by",
+    // One-time keys of forms already saved: an id and a hash, no content, cleared after a day (done-twice).
+    request_repeats: "user_id",
     workspace_member_access: "granted_by user_id",
     // Replay receipts duplicate attendance data and are kept for idempotency.
     event_checkin_actions: "user_id",
@@ -365,6 +381,8 @@ const tablesWithoutClassifiedUserColumns = [
   "help_pictures",
   "help_issues",
   "help_news",
+  // Book a meeting (0410): what is to be sent for a booking and when; the addresses are read from the accounts at sending.
+  "booking_mails",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",
@@ -488,6 +506,7 @@ const tablesWithoutClassifiedUserColumns = [
   "church_referral_retention_status",
   "community_categories",
   "community_challenges",
+  "platform_challenges",
   "community_chat_purge_runs",
   "community_chat_state",
   "community_daily_counts",

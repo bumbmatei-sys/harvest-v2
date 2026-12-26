@@ -113,7 +113,7 @@ describe("catalogue rules", () => {
     expect(formFromItem(item)).toEqual({ title: "T", slug: "tt", summary: "S", visibility: "listed", levels: [], sections: [{ key: "s1", id: "s1", title: "", level: null }],
       lessons: [{ key: "l1", id: "l1", title: "One", published: true, body: emptyBody(), section: "s1", videoUrl: "https://vkvideo.ru/video-1_2", attachmentFileIds: ["f1"],
         scripture: "John 1:1", outline: "One\nTwo" }],
-      labels: { level: "", section: "Week", lesson: "" }, fileIds: [] });
+      labels: { level: "", section: "Week", lesson: "" }, fileIds: [], fileTitles: {} });
     expect(formFromItem({ title: "T", slug: "tt", summary: "", visibility: "hidden" }).lessons).toEqual([]);
     // A read without sections still keeps its lessons in one new untitled section.
     const legacy = formFromItem({ title: "T", slug: "tt", summary: "", visibility: "hidden", lessons: [{ id: "l1", title: "One", body: emptyBody(), published: true }] });

@@ -9,6 +9,7 @@ import { createGivingMethod } from "../../src/server/ways-to-give";
 import { publicGiveData } from "../../src/server/public-give";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { passSecondCheck } from "../staff-check";
 
 // The public Give flow's data (migration 0251): published fundraising pages and enabled ways to give of a published link in bio page. Nothing else leaves.
 vi.mock("server-only", () => ({}));
@@ -26,6 +27,7 @@ async function fund(title: string, slug: string, showAmount: boolean, open: bool
 beforeAll(async () => {
   noNetwork();
   fixture = await testDatabase({ migrationOwner: true });
+  await passSecondCheck(fixture.admin);
   people = await seedPeople(fixture, "pubgive");
   const page = await getBioPage(db(), people.owner, people.tenant), file = randomUUID();
   const saved = await saveBioDraft(db(), people.owner, people.tenant, { version: page.version, handle, definition: { ...emptyBioDefinition("Open Fields Ministry"),

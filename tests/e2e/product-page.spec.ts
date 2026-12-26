@@ -63,7 +63,9 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
       ids.push(created.file.id);
     }
     const item = await send(owner, "post", `${api}/catalog`, { kind: "download", slug, title: "Family prayer guide", visibility: "public", fileIds: ids,
-      summary: "One page for every evening: a short reading, one question and a prayer your children can say with you. Print the cards, or read along on a phone." });
+      summary: "One page for every evening: a short reading, one question and a prayer your children can say with you. Print the cards, or read along on a phone.",
+      // A name given in the editor is shown as written; the file keeps its own.
+      fileTitles: { [ids[2]]: "Evening prayers, self-led" } });
     await send(owner, "put", `${api}/catalog/${item.id}/state`, { version: item.version, state: "published" });
 
     const page = await person(browser, width, mode), context = page.context();
@@ -99,6 +101,7 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     else await page.locator("[data-product-save]").click();
     await expect(page.locator("[data-file-line]").filter({ hasText: "saved offline" })).toHaveCount(3);
     await expect(page.getByRole("button", { name: "Open Cards to print" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Evening prayers, self-led" })).toBeVisible();
     // No public page for this ministry yet: it is named, and nothing to press.
     await expect(page.locator("[data-product-ministry]").filter({ visible: true })).toContainText("Grace Church");
     await expect(page.locator("a[data-product-ministry], [data-product-ministry] a")).toHaveCount(0);
@@ -183,7 +186,7 @@ for (const mode of ["light", "dark"] as const) {
     await expect(visitor.locator("[data-product-more-from] [data-product-ministry] a")).toHaveAttribute("href", `/creators/${tenant}`);
     await expect(visitor.locator("[data-product-more-from] a")).toHaveCount(5);
     await expect(visitor.locator("[data-product-card] a").filter({ hasText: "Grace Church" })).toHaveAttribute("href", `/creators/${tenant}`);
-    await expect(visitor.locator("[data-product-more-from]").getByText("Free, 1 file")).toHaveCount(4);
+    await expect(visitor.locator("[data-product-more-from]").getByText("Free, 24 pages")).toHaveCount(4);
     await look(reader, alone, "before");
     await reader.getByRole("button", { name: "Get it for free", exact: true }).filter({ visible: true }).click();
     await expect(reader.getByRole("dialog").locator("canvas[data-pdf-page]")).toHaveCount(24);

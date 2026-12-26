@@ -248,7 +248,7 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
 
     <Dialog open={!!confirming} onOpenChange={(open) => { if (!open) setConfirming(null); }}><DialogContent><DialogHeader><DialogTitle>{t("confirmTitle")}</DialogTitle><DialogDescription>{confirming?.address}</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void confirm(); }}>
-        <div className="space-y-2"><Label htmlFor="sender-code">{t("code")}</Label><Input id="sender-code" className="min-h-11" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" /></div>
+        <div className="space-y-2"><Label htmlFor="sender-code">{t("code")}</Label><Input id="sender-code" className="min-h-11" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" /></div>
         {testCode && <p className="flex flex-wrap items-center gap-2 text-sm" data-test-code><span className="text-muted-foreground">{t("testCode")}</span><Button type="button" variant="outline" className="min-h-11" onClick={() => setCode(testCode)}>{t("useCode")}</Button></p>}
         {codeError && <p role="alert" className="text-sm text-destructive">{codeError}</p>}
         <DialogFooter><Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirming(null)}>{t("cancel")}</Button><Button type="submit" className="min-h-11" disabled={!code.trim()}>{t("confirm")}</Button></DialogFooter>

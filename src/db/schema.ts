@@ -997,7 +997,9 @@ export const files = pgTable("files", {
   // 0379: a public PDF's pages, read on the server at upload.
   pageCount: integer("page_count"),
   // "sample": a "Look inside" page picture, set by the server only; it is in no picker or file list and no file address serves it.
-  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample"] }).notNull().default("pending"),
+  status: text("status", { enum: ["pending", "uploaded", "quarantined", "ready", "sample", "deleted"] }).notNull().default("pending"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  erasedAt: timestamp("erased_at", { withTimezone: true }),
   visibility: text("visibility", { enum: ["private", "public"] }).notNull().default("private"),
   socialUpload: boolean("social_upload").notNull().default(false),
   mediaMetadata: jsonb("media_metadata").$type<MediaMetadata>(),
@@ -1013,7 +1015,8 @@ export const files = pgTable("files", {
   check("files_page_count", sql`${t.pageCount} between 1 and 100000`),
   check("files_size", sql`${t.size} BETWEEN 1 AND (case when ${t.socialUpload} then ${sql.raw(String(socialUploadLimits.fileBytes))} else 10485760 end)`),
   check("files_checksum", sql`${t.checksum} ~ '^[a-f0-9]{64}$'`),
-  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample')`),
+  check("files_status", sql`${t.status} IN ('pending', 'uploaded', 'quarantined', 'ready', 'sample', 'deleted')`),
+  check("files_deleted_state", sql`(${t.status} = 'deleted') = (${t.deletedAt} is not null) and (${t.erasedAt} is null or ${t.status} = 'deleted')`),
   check("files_visibility", sql`${t.visibility} IN ('private', 'public')`),
   check("files_mime", sql`(${t.socialUpload} and ${t.mime} IN (${sql.raw(socialMediaMimes.map(mime => "'" + mime + "'").join(", "))}))
     or (not ${t.socialUpload} and ${t.mime} IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'text/plain'))`),
@@ -1754,16 +1757,16 @@ export const contactFormSources = pgTable("contact_form_sources", {
 // a merge keeps the earliest.
 export const contactFirstSources = pgTable("contact_first_sources", {
   tenantId: uuid("tenant_id").notNull(), contactId: uuid("contact_id").notNull(),
-  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead">().notNull(),
+  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead" | "booking">().notNull(),
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
 }, t => [primaryKey({ columns: [t.tenantId, t.contactId] }),
   foreignKey({ name: "contact_first_sources_contact_fk", columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade"),
-  check("contact_first_sources_kind", sql`${t.kind} in ('manual', 'csv_import', 'connect', 'form', 'ad_lead')`)]);
+  check("contact_first_sources_kind", sql`${t.kind} in ('manual', 'csv_import', 'connect', 'form', 'ad_lead', 'booking')`)]);
 
 // HC-06A: minimal provenance; trusted database writers own all mutations.
 export const contactSourceEvents = pgTable("contact_source_events", {
   id: uuid("id").primaryKey().defaultRandom(), tenantId: uuid("tenant_id").notNull(), contactId: uuid("contact_id").notNull(),
-  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead">().notNull(),
+  kind: text("kind").$type<"manual" | "csv_import" | "connect" | "form" | "ad_lead" | "booking">().notNull(),
   outcome: text("outcome").$type<"created" | "updated">().notNull(),
   occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
   importId: uuid("import_id"), rowNumber: integer("row_number"),
@@ -1780,7 +1783,7 @@ export const contactSourceEvents = pgTable("contact_source_events", {
   uniqueIndex("contact_sources_response_unique").on(t.tenantId, t.responseId).where(sql`${t.kind} = 'connect'`),
   uniqueIndex("contact_sources_import_unique").on(t.tenantId, t.importId, t.rowNumber).where(sql`${t.kind} = 'csv_import'`),
   index("contact_sources_history").on(t.tenantId, t.contactId, t.occurredAt, t.id),
-  check("contact_sources_contract", sql`(${t.kind} <> 'ad_lead' and (((${t.kind} = 'manual' and ${t.outcome} = 'created' and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'csv_import' and ${t.outcome} in ('created','updated') and ${t.importId} is not null and ${t.rowNumber} is not null and ${t.rowNumber} > 0 and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'connect' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is not null and ${t.entryRoute} is not null and ${t.entryRoute} in ('qr','short'))) and ${t.crmFormResponseId} is null or (${t.kind} = 'form' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is not null))) or (${t.kind} = 'ad_lead' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null)`),
+  check("contact_sources_contract", sql`(${t.kind} <> 'ad_lead' and (((${t.kind} = 'manual' and ${t.outcome} = 'created' and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'csv_import' and ${t.outcome} in ('created','updated') and ${t.importId} is not null and ${t.rowNumber} is not null and ${t.rowNumber} > 0 and ${t.responseId} is null and ${t.entryRoute} is null) or (${t.kind} = 'connect' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is not null and ${t.entryRoute} is not null and ${t.entryRoute} in ('qr','short'))) and ${t.crmFormResponseId} is null or (${t.kind} = 'form' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is not null))) or (${t.kind} = 'ad_lead' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null) or (${t.kind} = 'booking' and ${t.outcome} in ('created','updated') and ${t.importId} is null and ${t.rowNumber} is null and ${t.revertedAt} is null and ${t.responseId} is null and ${t.entryRoute} is null and ${t.crmFormResponseId} is null)`),
   check("contact_sources_ad_detail", sql`(${t.kind} = 'ad_lead') = (${t.adNetwork} is not null) and (${t.kind} = 'ad_lead' or (${t.adFormId} is null and ${t.adCampaignRef} is null)) and (${t.adCampaignRef} is null or length(${t.adCampaignRef}) <= 200)`)]);
 
 // HC-06B restricted persistence; app access goes through scoped capability services.
@@ -3535,6 +3538,8 @@ export const catalogFiles = pgTable("catalog_files", {
   tenantId: uuid("tenant_id").notNull(), itemId: uuid("item_id").notNull(), fileId: uuid("file_id").notNull(),
   kind: text("kind").notNull().default("download"),
   position: integer("position").notNull(),
+  /** The name shown to people; empty means the file's own. The file in Files keeps its name. */
+  title: text("title").notNull().default(""),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.itemId, t.fileId] }), unique().on(t.tenantId, t.itemId, t.position),
   foreignKey({ columns: [t.tenantId, t.itemId, t.kind], foreignColumns: [catalogItems.tenantId, catalogItems.id, catalogItems.kind] }),
@@ -4901,15 +4906,49 @@ export const communityDailyCounts = pgTable("community_daily_counts", {
 
 // Harvest staff (0103). A person who works for Harvest, not for a ministry. Rows are written only by the grant and revoke functions, which run from an ops script as the migration owner:
 // there is no self-serve path and no application role can read or write these tables. Staff reach only Discover review data, through definer functions that check this table.
-export const platformStaffRoles = ["reviewer", "admin"] as const;
+export const platformStaffRoles = ["owner", "admin", "helper"] as const;
 export const platformStaff = pgTable("platform_staff", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), grantedBy: text("granted_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), revokedAt: timestamp("revoked_at", { withTimezone: true }),
-}, (t) => [check("platform_staff_shape", sql`${t.role} in ('reviewer','admin') and length(${t.grantedBy}) between 1 and 200`)]);
+  /** 0406: set by a reset. Setting up again then needs the owner's one-time link as well as a new sign-in. */
+  setupTokenHash: text("setup_token_hash"), setupExpiresAt: timestamp("setup_expires_at", { withTimezone: true }),
+}, (t) => [check("platform_staff_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.grantedBy}) between 1 and 200`)]);
 /** 0374: one month of the first week totals, already suppressed. Written once by `platform_first_week_totals` and never changed; no application grant. */
 export const platformFirstWeekMonths = pgTable("platform_first_week_months", {
   month: date("month").primaryKey(), totals: jsonb("totals").notNull(), countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** 0405: the second check of Harvest staff (docs/decisions/2026-12-25-harvest-team-area.md). Written only by definer functions; no application grant. */
+export const platformSecondChecks = pgTable("platform_second_checks", {
+  sessionId: text("session_id").primaryKey().references(() => sessions.id, { onDelete: "cascade" }), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  method: text("method").notNull(), checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_second_checks_user_idx").on(t.userId), check("platform_second_checks_shape", sql`${t.method} in ('passkey','authenticator','recovery','setup')`)]);
+export const platformPasskeys = pgTable("platform_passkeys", {
+  credentialId: text("credential_id").primaryKey(), userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), publicKey: text("public_key").notNull(),
+  counter: bigint("counter", { mode: "number" }).notNull().default(0), transports: jsonb("transports").notNull().default([]), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("platform_passkeys_user_idx").on(t.userId), check("platform_passkeys_shape", sql`length(${t.credentialId}) between 1 and 1400 and length(${t.publicKey}) between 1 and 2000`)]);
+export const platformAuthenticators = pgTable("platform_authenticators", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), secret: text("secret").notNull(), lastStep: bigint("last_step", { mode: "number" }).notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [check("platform_authenticators_shape", sql`length(${t.secret}) between 1 and 500`)]);
+export const platformRecoveryCodes = pgTable("platform_recovery_codes", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }), codeHash: text("code_hash").notNull(), usedAt: timestamp("used_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.codeHash] })]);
+export const platformChallenges = pgTable("platform_challenges", {
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }), purpose: text("purpose").notNull(), challenge: text("challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.sessionId, t.purpose] }), check("platform_challenges_shape", sql`${t.purpose} in ('setup','check') and length(${t.challenge}) between 1 and 500`)]);
+export const platformCheckAttempts = pgTable("platform_check_attempts", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }), failures: integer("failures").notNull().default(0), locks: integer("locks").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});
+
+/** 0406: an owner's invitation to the Harvest team. Only the hash of the link's token is kept; 7 days, one use, for one verified address. The row goes when used or taken back. */
+export const platformInvitations = pgTable("platform_invitations", {
+  id: uuid("id").primaryKey().defaultRandom(), email: text("email").notNull(), role: text("role").$type<typeof platformStaffRoles[number]>().notNull(), tokenHash: text("token_hash").notNull().unique(),
+  invitedBy: text("invited_by").notNull().references(() => users.id, { onDelete: "cascade" }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (t) => [index("platform_invitations_email_idx").on(t.email), check("platform_invitations_shape", sql`${t.role} in ('owner','admin','helper') and length(${t.email}) between 3 and 320 and ${t.email} = lower(${t.email})`)]);
 
 export const platformStaffAudit = pgTable("platform_staff_audit", {
   id: uuid("id").primaryKey().defaultRandom(), actorId: text("actor_id").notNull(), action: text("action").notNull(), targetType: text("target_type"), targetId: text("target_id"),
@@ -6879,6 +6918,96 @@ export const helpNews = pgTable("help_news", {
 export const signupAllowlist = pgTable("signup_allowlist", {
   email: text("email").primaryKey(), addedBy: text("added_by").notNull(), addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [check("signup_allowlist_email", sql`${t.email} = lower(btrim(${t.email})) and length(${t.email}) between 3 and 320`)]);
+// ---- Book a meeting (0410). Free meetings with one person of the team; the database refuses two bookings of one time. ----
+export const bookingMembers = pgTable("booking_members", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  offered: boolean("offered").notNull().default(false),
+  timeZone: text("time_zone").notNull(),
+  hours: jsonb("hours").$type<{ from: string; to: string }[][]>().notNull(),
+  hideBusy: boolean("hide_busy").notNull().default(true),
+  videoProvider: text("video_provider").$type<"zoom" | "google_meet" | "other">(),
+  videoLink: text("video_link"),
+  waitingRoomSeen: boolean("waiting_room_seen").notNull().default(false),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
+export const bookingDaysOff = pgTable("booking_days_off", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fromDay: date("from_day").notNull(),
+  toDay: date("to_day").notNull(),
+  label: text("label").notNull().default(""),
+}, (t) => [index("booking_days_off_member_idx").on(t.tenantId, t.userId)]);
+export const bookingKinds = pgTable("booking_kinds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  hostUserId: text("host_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  noticeHours: integer("notice_hours").notNull(),
+  maxPerDay: integer("max_per_day").notNull(),
+  emailBooked: boolean("email_booked").notNull().default(true),
+  emailDayBefore: boolean("email_day_before").notNull().default(true),
+  emailHourBefore: boolean("email_hour_before").notNull().default(true),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("booking_kinds_host_idx").on(t.tenantId, t.hostUserId)]);
+export const bookings = pgTable("bookings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  kindId: uuid("kind_id").references(() => bookingKinds.id, { onDelete: "set null" }),
+  /** Null once the member left or deleted the account: an owner gives the booking to somebody else. */
+  hostUserId: text("host_user_id").references(() => users.id, { onDelete: "set null" }),
+  kindName: text("kind_name").notNull(),
+  minutes: integer("minutes").notNull(),
+  place: text("place").$type<"in_person" | "phone" | "video">().notNull(),
+  address: text("address").notNull().default(""),
+  directions: text("directions").notNull().default(""),
+  breakMinutes: integer("break_minutes").notNull(),
+  /** The signed-in person who booked; null for someone without an account. */
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id"),
+  /** A keyed fingerprint of the address, for the limit of open bookings. The address itself is the account's. */
+  addressHash: text("address_hash").notNull(),
+  name: text("name").notNull(),
+  /** The address the time was held for and the number to call, sealed by the server: a person without an account has them nowhere else. */
+  emailSealed: text("email_sealed"),
+  phoneSealed: text("phone_sealed"),
+  note: text("note"),
+  /** The six-digit code that confirms the address, hashed; it lives as long as the hold. */
+  codeHash: text("code_hash"),
+  codeTries: integer("code_tries").notNull().default(0),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+  /** The end plus the break, set by the database: what no other booking of this person may touch. */
+  busyUntil: timestamp("busy_until", { withTimezone: true }),
+  visitorZone: text("visitor_zone").notNull(),
+  status: text("status").$type<"held" | "booked" | "cancelled">().notNull(),
+  holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+  /** Raised by every move: an older signed link stops. */
+  linkVersion: integer("link_version").notNull().default(1),
+  requestId: uuid("request_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("bookings_request_key").on(t.tenantId, t.requestId), index("bookings_starts_idx").on(t.tenantId, t.startsAt),
+  check("bookings_status", sql`${t.status} in ('held','booked','cancelled')`), check("bookings_times", sql`${t.endsAt} > ${t.startsAt}`)]);
+export const bookingMails = pgTable("booking_mails", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<"booked" | "day_before" | "hour_before" | "moved" | "cancelled" | "team">().notNull(),
+  toWhom: text("to_whom").$type<"visitor" | "member">().notNull(),
+  linkVersion: integer("link_version").notNull(),
+  sendAfter: timestamp("send_after", { withTimezone: true }).notNull(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  sentAt: timestamp("sent_at", { withTimezone: true }),
+  /** The member's own rows are also the notice in the app. */
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("booking_mails_once").on(t.bookingId, t.kind, t.toWhom, t.linkVersion), index("booking_mails_due_idx").on(t.sendAfter)]);
 /** The Free plan's public ways in (0404): one period per ministry, written only by the database, and its notices to the owners. */
 export const ministryIntakeNotices = pgTable("ministry_intake_notices", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -6889,3 +7018,16 @@ export const ministryIntakeNotices = pgTable("ministry_intake_notices", {
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** What a form already made (docs/plans/done-twice.md): the one-time key of a filled-in form and the record it created, so pressing again after a lost
+ *  answer gets that record instead of a second one. No content is kept, only a hash of it; a row is cleared after a day. */
+export const requestRepeats = pgTable("request_repeats", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  key: uuid("key").notNull(),
+  kind: text("kind").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  resultId: uuid("result_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.key] }), index("request_repeats_age_idx").on(t.createdAt),
+  check("request_repeats_words", sql`length(${t.kind}) between 1 and 60 and length(${t.fingerprint}) = 64`)]);

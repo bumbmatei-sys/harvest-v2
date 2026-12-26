@@ -44,7 +44,7 @@ test("reading plan review: neutral 404, reject, approve and take down", async ({
   const email = await signIn(page);
   expect((await page.goto("/platform/reading-plans"))?.status()).toBe(404);
   expect((await page.request.get("/api/platform/reading-plans")).status()).toBe(404);
-  await admin.grantStaff(email, "reviewer");
+  await admin.grantStaff(email, "admin");
 
   await page.goto("/platform/reading-plans");
   await expect(page.getByText("Reading plan review", { exact: true }).filter({ visible: true })).toHaveCount(1);

@@ -65,7 +65,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   // Neutral 404: signed out, and a signed-in person who is not staff.
   const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } }), anon = await visitor.newPage();
   expect((await anon.goto("/platform/discover"))?.status()).toBe(404);
-  await expect(anon.getByRole("heading", { name: "Discover review" })).toHaveCount(0);
+  await expect(anon.getByRole("heading", { name: "Listings" })).toHaveCount(0);
   const plain = await person(browser);
   expect((await plain.page.goto("/platform/discover"))?.status()).toBe(404);
   expect((await plain.page.request.get("/api/platform/discover/queue")).status()).toBe(404);
@@ -75,11 +75,10 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   // Reviewer.
   const reviewer = await person(browser);
   reviewer.page.on("pageerror", (error) => errors.push(error.message));
-  await admin.grantStaff(reviewer.email, "reviewer");
+  await admin.grantStaff(reviewer.email, "admin");
   const r = reviewer.page;
   await r.goto("/platform/discover");
-  await expect(r.getByRole("heading", { name: "Discover review", level: 1 })).toBeVisible();
-  await expect(r.getByText("Signed in as helper")).toBeVisible();
+  await expect(r.getByRole("heading", { name: "Listings", level: 1 })).toBeVisible();
   await expect(r.getByRole("tab", { name: /Pending/ })).toContainText("3");
   await expect(r.getByRole("table", { name: "Listings to review" }).getByRole("row", { name: /Spammy Course/ })).toContainText("In review");
   await hydrated(r);
@@ -89,10 +88,19 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await expect(panel.getByText("Foundations of Prayer summary.")).toBeVisible();
   await expect(panel.getByText("Grace Community Church")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Approve" })).toBeVisible();
-  // A reviewer has no Suspend and no ministry standing.
-  await expect(panel.getByRole("button", { name: "Suspend", exact: true })).toHaveCount(0);
-  await expect(panel.getByText("Ministry in Discover")).toHaveCount(0);
   await audit(r, "staff-drawer-reviewer");
+  // A Helper looks and changes nothing.
+  await admin.grantStaff(reviewer.email, "helper");
+  await r.reload();
+  await hydrated(r);
+  await r.getByRole("button", { name: "Review Foundations of Prayer" }).click();
+  await expect(panel.getByText("Foundations of Prayer summary.")).toBeVisible();
+  for (const name of ["Approve", "Reject", "Suspend"]) await expect(panel.getByRole("button", { name, exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Ministry in Discover")).toHaveCount(0);
+  await admin.grantStaff(reviewer.email, "admin");
+  await r.reload();
+  await hydrated(r);
+  await r.getByRole("button", { name: "Review Foundations of Prayer" }).click();
   await panel.getByRole("button", { name: "Approve" }).click();
   await expect(r.getByRole("status").filter({ hasText: "Approved." })).toBeVisible();
   await expect(r.getByRole("tab", { name: /Pending/ })).toContainText("2");
@@ -101,7 +109,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await r.getByRole("button", { name: "Review Spammy Course" }).click();
   await r.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
   await expect(r.getByRole("dialog").getByText("Enter a reason.")).toBeVisible();
-  await r.getByLabel("Reason", { exact: true }).fill("Looks like an advertisement.");
+  await r.getByLabel("Reason", { exact: true }).first().fill("Looks like an advertisement.");
   await r.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
   const confirm = r.getByRole("alertdialog");
   await expect(confirm.getByText("Reject this listing?")).toBeVisible();
@@ -120,14 +128,16 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   const mine = await (await page.request.get(`/api/workspaces/${tenant}/discover/listings`)).json() as { items: { id: string; version: number }[] };
   await send("patch", `/api/workspaces/${tenant}/discover/listings/course/${suspendMe}`, { version: mine.items.find((entry) => entry.id === suspendMe)!.version, language: "es" });
   await r.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
-  await expect(r.getByRole("dialog").getByRole("alert")).toContainText("This listing changed. Refresh and review it again.");
+  await expect(r.getByRole("dialog").getByRole("alert")).toContainText("This listing changed. Close this and review it again.");
   await r.keyboard.press("Escape");
-  await r.getByRole("button", { name: "Refresh" }).click();
+  await r.reload();
+  await hydrated(r);
   // Reports: the member flags the approved course; the reviewer resolves it.
   const member = await person(browser);
   expect((await member.page.request.post("/api/discover/reports", { headers: { origin }, data: { type: "course", id: approveMe, reason: "misleading", note: "Not what it says." } })).status()).toBe(201);
   await member.context.close();
-  await r.getByRole("button", { name: "Refresh" }).click();
+  await r.reload();
+  await hydrated(r);
   await expect(r.getByRole("tab", { name: /Reports/ })).toContainText("1");
   await r.getByRole("tab", { name: /Reports/ }).click();
   await expect(r.getByRole("table", { name: "Open reports" }).getByRole("row", { name: /Foundations of Prayer/ })).toContainText("Misleading");
@@ -149,7 +159,7 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await expect(r.getByRole("table")).toHaveCount(0);
   await audit(r, "staff-reauth");
   await r.getByRole("button", { name: "Sign in again" }).click();
-  await expect(r).toHaveURL(/\/sign-in\?next=%2Fplatform%2Fdiscover/);
+  await expect(r).toHaveURL(/\/platform\/check\?next=%2Fplatform%2Fdiscover/);
   await reviewer.context.close();
 
   // Admin: suspend, reinstate and ministry standing.
@@ -158,7 +168,6 @@ test("staff review queue: neutral 404, reviewer and admin powers, reports, stand
   await admin.grantStaff(boss.email, "admin");
   const a = boss.page;
   await a.goto("/platform/discover");
-  await expect(a.getByText("Signed in as admin")).toBeVisible();
   await a.getByRole("tab", { name: /Approved/ }).click();
   await hydrated(a);
   await a.getByRole("button", { name: "Review Foundations of Prayer" }).click();

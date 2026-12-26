@@ -49,6 +49,8 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_CRM_FORMS: "synthetic", HARVEST_CRM_FORMS_TEST_KEY: formsKey,
   // Link in bio "Message me": synthetic mode against this disposable database only; nothing is ever sent.
   HARVEST_LINK_IN_BIO_MESSAGES: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: bioKey,
+  // Book a meeting: synthetic mode on this disposable database, with a throwaway key; no mail is ever sent.
+  HARVEST_BOOKING: "synthetic", HARVEST_BOOKING_TEST_KEY: randomBytes(32).toString("hex"),
   HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken, SUPPORT_EMAIL: "support@example.test",
   // The street map's tile file: the browser test answers this address from tests/fixtures/map/city.pmtiles; nothing is served otherwise.
   NEXT_PUBLIC_MAP_TILES: "/map-dev/city.pmtiles",
@@ -58,7 +60,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_NEWSLETTER_TOKEN_KEY: newsletterTokenKey,
   HARVEST_NEWSLETTER_SUPPRESSION_KEYS: JSON.stringify([randomBytes(32).toString("hex")]),
   // CRM contact details are stored only sealed (HC-DEC5): random, test-only encryption and fingerprint keys for this run.
-  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey,
+  CRM_CONTACT_KEK_V1: crmContactKey, CRM_LOOKUP_KEY_V1: crmLookupKey, HARVEST_STAFF_CHECK_KEY_V1: randomBytes(32).toString("hex"),
   HARVEST_E2E_MOCK_EMAIL: "1", NEXT_TELEMETRY_DISABLED: "1",
   // The dev server compiles routes on demand and holds them in memory for the whole run; give it room so a long shard is not killed or starved (ECONNRESET, "destination stream errored").
   NODE_OPTIONS: productionBuild ? process.env.NODE_OPTIONS : `${process.env.NODE_OPTIONS ?? ""} --max-old-space-size=3072`.trim(),

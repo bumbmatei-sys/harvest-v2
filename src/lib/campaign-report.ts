@@ -10,6 +10,8 @@ export type ReportFigures = {
   team: number | null;
   followUp: { opened: number | null; connected: number | null } | null;
   budget: { currency: string; plannedCents: string; spentCents: string } | null;
+  /** Expenses in other currencies; absent on reports finished before. */
+  otherSpent?: { currency: string; spentCents: string }[];
   /** WF-08: separate counts, never added together. Each is `null` when under five or not this reader's to see; absent on reports finished before. */
   scans?: number | null; responses?: number | null; registrations?: number | null; attendance?: number | null; invited?: number | null; joined?: number | null;
 };
@@ -24,7 +26,7 @@ export type ReportView = {
   /** The evidence files this reader may see. */
   evidence: ReportFile[];
 };
-export type ReportFile = { id: string; name: string };
+export type ReportFile = { id: string; name: string; /** Deleted in Files: its line stays, without the name. */ deleted?: true };
 export type CampaignReportView = { open: ReportView | null; finished: ReportView[]; write: boolean; finish: boolean;
   /** The project's files this person may see, to pick evidence from while a report is a draft. */
   files: ReportFile[] };

@@ -1,10 +1,12 @@
 import "server-only";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { auditLogs, campaigns, crmTasks, taskProjects, users, workspaceMembers } from "../db/schema";
+import { auditLogs, bookings, campaigns, crmTasks, taskProjects, users, workspaceMembers } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, csvLine } from "../lib/csv";
+import { unseal } from "./booking/crypto";
+import { bookingKey } from "./booking/mode";
 import { EXPORT_MAX_ROWS } from "./crm-export";
 import { exportAllCrmFormAnswerRows } from "./crm-form-publication";
 import { eventRoster, listEventsBetween } from "./events";
@@ -81,4 +83,19 @@ export async function exportFormAnswers(db: Database, userId: string, workspace:
   const result = file("form-answers", (["form", "submitted", "person", "question", "answer"] as const).map((key) => message(`Exports.columns.${key}`)), lines);
   await withTenant(db, userId, tenant, "crm:forms_manage", (tx, tenantId) => tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "forms.export.created", targetId: null, metadata: { rows: String(result.rows) } }));
   return result;
+}
+
+/** Every meeting booked with a member (0410), one row each, for owners and admins. The note stays out. */
+export function exportMeetings(db: Database, userId: string, workspace: string): Promise<MinistryExport> {
+  return withTenant(db, userId, uuidInput.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    if (role !== "owner" && role !== "admin") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    const rows = await tx.select({ meeting: bookings.kindName, member: users.name, name: bookings.name, email: bookings.emailSealed, phone: bookings.phoneSealed, start: bookings.startsAt, end: bookings.endsAt, status: bookings.status })
+      .from(bookings).leftJoin(users, eq(users.id, bookings.hostUserId)).where(and(eq(bookings.tenantId, tenantId), ne(bookings.status, "held")))
+      .orderBy(asc(bookings.startsAt), asc(bookings.id)).limit(EXPORT_MAX_ROWS + 1);
+    const key = bookingKey(), open = (value: string | null) => key ? unseal(key, value) ?? "" : "";
+    const result = file("meetings", (["meeting", "member", "name", "email", "phone", "start", "end", "status"] as const).map((column) => message(`Exports.columns.${column}`)),
+      rows.map((row) => [row.meeting, row.member, row.name, open(row.email), open(row.phone), moment(row.start), moment(row.end), message(`Exports.values.meeting.${row.status === "cancelled" ? "cancelled" : "booked"}`)]));
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "meetings.export.created", targetId: null, metadata: { rows: String(result.rows) } });
+    return result;
+  });
 }

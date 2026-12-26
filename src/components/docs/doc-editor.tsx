@@ -1,5 +1,6 @@
 /** Layout and flows follow the founder's reference for a document editor (pages tree, title and owner line, formatting toolbar, slash menu, page-styles rail), built from Harvest shared components in the Studio Admin style; no vendor markup, copy or imagery. Notes: docs/plans/docs-module.md. */
 "use client";
+import { LeaveGuard } from "@/components/leave-guard";
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -99,6 +100,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
   const pendingStyle = useRef<PageStyle | null>(null), pendingIcon = useRef<{ value: string | null } | null>(null);
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
+  // Archived by somebody else while this page was open.
+  const [archivedNow, setArchivedNow] = useState(false);
   const conflict = useRef(false), titleInput = useRef<HTMLTextAreaElement>(null), filePicker = useRef<HTMLInputElement>(null);
   const growTitle = useAutoGrow(title);
   const titleField = useCallback((node: HTMLTextAreaElement | null) => { titleInput.current = node; growTitle(node); }, [growTitle]);
@@ -114,7 +117,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     inFlight.current++;
     try {
       const body = { version: version.current, ...fields };
-      const result = await request<{ version: number; updatedAt: string }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
+      const result = await request<{ version: number; updatedAt: string; archived?: boolean }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
       if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
       return result;
     } finally { inFlight.current--; }
@@ -140,6 +143,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       return result.status === 0 ? "retry" : false;
     }
     savedEdits.current = sentEdits;
+    setArchivedNow(Boolean(result.data.archived));
     if (pendingStyle.current === sentStyle) pendingStyle.current = null;
     if (pendingIcon.current === sentIcon) pendingIcon.current = null;
     savedSubtitle.current = sentSubtitle;
@@ -339,7 +343,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     : panel === "export" ? <ExportPanel tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={editable} pageVersion={pageVersion} onImported={(id) => { setPanel(null); router.push(pageHref(id)); router.refresh(); }} onClose={closePanel} />
     : panel === "history" ? <HistoryPanel tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={editable} pageVersion={pageVersion} onRestored={() => location.reload()} onClose={closePanel} />
     : null;
-  const saveLabel = save === "saved" ? t("saved") : save === "saving" ? t("saving") : save === "unsaved" ? t("unsaved") : save === "conflict" ? t("conflict") : t("saveFailed");
+  const saveLabel = save === "saved" ? t(archivedNow ? "statusArchived" : "saved") : save === "saving" ? t("saving") : save === "unsaved" ? t("unsaved") : save === "conflict" ? t("conflict") : t("saveFailed");
 
   const peopleCache = useRef<Person[] | null>(null);
   const mentionSource = useCallback(async (query: string): Promise<MentionItem[]> => {
@@ -369,7 +373,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     </BreadcrumbList></Breadcrumb>
     <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" aria-pressed={favorite} aria-label={favorite ? t("unfavorite", { name: docName }) : t("favorite", { name: docName })} onClick={() => void menuAction("favorite")}><Star className={cn(favorite && "fill-current text-warning")} aria-hidden="true" /></Button>
     {wiki && <Badge variant="secondary" className="gap-1"><BadgeCheck className="size-3" aria-hidden="true" />{t("wiki")}</Badge>}
-    {doc.archivedAt && <Badge variant="secondary">{t("statusArchived")}</Badge>}
+    {(doc.archivedAt || archivedNow) && <Badge variant="secondary">{t("statusArchived")}</Badge>}
   </>;
   const menu = (variant: "popover" | "drawer") => <DocMenu variant={variant} tenantId={tenantId} docId={doc.id} pageId={page.id} canEdit={rights.write && !pageOnly} canManage={rights.manage} favorite={favorite} favoritePlacement={favoritePlacement} archived={Boolean(doc.archivedAt)} wiki={wiki} docProtected={allProtected} pageProtected={locked} publicOffered={false} blogOffered={blogOffered && !pageOnly} hasProjects={hasProjects} onAction={(a) => void menuAction(a)} onShare={(a, sc) => void shareAction(a, sc)} />;
   const trailing = <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -423,8 +427,9 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground max-lg:hidden" aria-hidden="true" />}
             {resolved.header.updated && <span>{t("lastUpdated", { when: moment(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
             {resolved.header.contributors && page.contributors.length > 0 && <span className="flex items-center gap-1 max-lg:hidden" data-docs-contributors><span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />{t("contributorsLine", { names: page.contributors.map((c) => c.name).join(", ") })}</span>}</p>}
-          {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs"><button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>
-            {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}
+          {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs">{a.deleted ? <span className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 text-muted-foreground lg:min-h-8" data-file-deleted=""><Paperclip className="size-3" aria-hidden="true" />{t("fileDeleted")}</span>
+              : <button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>}
+            {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.deleted ? t("fileDeleted") : a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}
           {resolved.sections.subpages !== "off" && children.length > 0 && <nav aria-label={t("subpages")} className="mt-4 rounded-lg border p-3 max-lg:hidden" data-docs-subpages><h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("subpages")}</h2>
             {resolved.sections.subpages === "table"
               ? <table className="w-full text-sm"><thead className="sr-only"><tr><th>{t("columns.name")}</th><th>{t("subpages")}</th></tr></thead><tbody>{children.map((c) => <tr key={c.id} className="border-t first:border-t-0"><td><button type="button" className="min-h-11 text-start underline-offset-2 hover:underline lg:min-h-8" onClick={() => void leaveTo(pageHref(c.id))}>{c.title || t("untitled")}</button></td><td className="text-end text-muted-foreground">{t("subpageCount", { count: pages.filter((p) => p.parentId === c.id && !p.archivedAt).length })}</td></tr>)}</tbody></table>
@@ -476,6 +481,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       }} />
     <MoveDialog open={dialog === "moveDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveDocTitle")} folders={detail.folders} current={doc.folderId}
       onMove={async (to) => { const r = await call("PATCH", "", { folderId: to }); if (r.ok) { router.refresh(); return undefined; } return r.error; }} />
+    {/* A save that did not go through (the document was put in the bin, say): the words are only here, so leaving asks. */}
+    <LeaveGuard dirty={save === "error" || save === "conflict"} />
     <ConfirmDialog open={dialog === "trashDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("trashTitle")} description={t("trashBody")} confirmLabel={t("moveToTrash")} cancelLabel={t("cancel")}
       onConfirm={async () => { await flush(); const r = await call("PATCH", "", { trashed: true }); if (!r.ok) return r.error; router.push(docsHref(tenantId, { folder: doc.folderId })); }} />
     <ConfirmDialog open={deleteTarget !== null || dialog === "deletePage"} onOpenChange={(o) => { if (!o) { setDeleteTarget(null); setDialog(null); } }} title={t("deletePageTitle", { name: deleting.title || t("untitled") })}
