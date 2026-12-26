@@ -14,8 +14,9 @@ import { challengePercent, challengePhase, levelProgress, type ChallengeRow } fr
 import { cn } from "@/lib/utils";
 import type { PointsSummary } from "@/server/community-points";
 
-const actions = ["post", "reply", "lesson", "event"] as const;
-const earn: Record<(typeof actions)[number], { icon: LucideIcon; tone: PhoneTone }> = {
+// Attending an event gives no points yet (no screen records it), so it has no tile: nobody sees what they cannot earn.
+const actions = ["post", "reply", "lesson"] as const;
+const earn: Record<(typeof actions)[number] | "event", { icon: LucideIcon; tone: PhoneTone }> = {
   post: { icon: Pencil, tone: "blue" }, reply: { icon: Reply, tone: "green" }, lesson: { icon: BookOpen, tone: "rose" }, event: { icon: CalendarDays, tone: "orange" },
 };
 const label = "px-1 text-sm font-semibold text-muted-foreground";
@@ -44,11 +45,10 @@ export function PointsOverview({ summary, rates, challenges, base, now }: {
     </PointsHowItWorks>
     <section className="space-y-2" aria-labelledby="points-earn">
       <h3 id="points-earn" className={label}>{o("earnTitle")}</h3>
-      <ul className="grid grid-cols-2 gap-3">{actions.map((key) => <li key={key} className={cn(eventCard, "flex min-w-0 items-center gap-3 p-3")} data-earn={key}>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{actions.map((key) => <li key={key} className={cn(eventCard, "flex min-w-0 items-center gap-3 p-3")} data-earn={key}>
         <AppTile app={earn[key]} className="size-10" />
         <span className="min-w-0"><span className="block truncate text-sm font-semibold">{t(`earn.${key}`)}</span>
-          {/* Event points stay empty until hosts have an attendance screen (founder, 5 Dec 2026); the host's setting is unchanged. */}
-          <span className="block truncate text-xs text-muted-foreground">{key === "event" ? t("earnPending") : t("points", { count: rates[key] })}</span></span>
+          <span className="block truncate text-xs text-muted-foreground">{t("points", { count: rates[key] })}</span></span>
       </li>)}</ul>
     </section>
     {mine && <section className="space-y-2" aria-labelledby="points-challenge">

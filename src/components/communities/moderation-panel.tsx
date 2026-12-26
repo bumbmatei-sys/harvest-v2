@@ -97,7 +97,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   // One of the two layouts is in the page at a time, so no field or button is there twice.
   const phoneReports = <div className="space-y-3" data-phone-reports="">
     {openReports === 0 ? emptyState("emptyReports", Flag) : <ul className="grid gap-3" aria-label={t("tabs.reports")}>
-      {queue.map((q) => { const who = q.authorId ? q.authorName?.trim() || t("unnamed") : t("formerMember"); return <PhoneItemCard key={q.reportId} name={who} where={where(q.targetType, q.firstReportedAt)}
+      {queue.map((q) => { const who = q.authorId ? q.authorName?.trim() || t("unnamed") : t("formerMember"); return <PhoneItemCard key={q.reportId} name={who} face={q.authorId ? q.authorName ?? "" : ""} where={where(q.targetType, q.firstReportedAt)}
         badge={t("reportBadge", { reason: q.reasons.map((r) => t(`reasonLabels.${r}`)).join(", "), count: q.reports })} text={itemLabel(q)}
         open={() => setReviewing(q.reportId)} openLabel={t("reviewNamed", { name: itemLabel(q) || t(`targets.${q.targetType}`) })}>
         {q.targetType === "member"
@@ -119,12 +119,12 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     </ul></>}
   </div>;
 
-  const waiting = [...held.map((h) => ({ id: h.id, name: h.authorId ? h.authorName?.trim() || t("unnamed") : t("formerMember"), where: where(h.targetType, h.heldAt), badge: t(`heldReasons.${h.reason}`), text: itemLabel(h),
+  const waiting = [...held.map((h) => ({ id: h.id, name: h.authorId ? h.authorName?.trim() || t("unnamed") : t("formerMember"), face: h.authorId ? h.authorName ?? "" : "", where: where(h.targetType, h.heldAt), badge: t(`heldReasons.${h.reason}`), text: itemLabel(h),
     send: (decision: "approve" | "reject") => act(`${base}/held`, { targetType: h.targetType, id: h.id, decision }) })),
-  ...(chatHeld ?? []).map((item) => ({ id: item.id, name: (item.author_id && members.find((member) => member.userId === item.author_id)?.name) || t("formerMember"), where: where("message", item.held_at), badge: t("heldReasons.banned_word"), text: item.excerpt,
+  ...(chatHeld ?? []).map((item) => ({ id: item.id, name: (item.author_id && members.find((member) => member.userId === item.author_id)?.name) || t("formerMember"), face: (item.author_id && members.find((member) => member.userId === item.author_id)?.name) || "", where: where("message", item.held_at), badge: t("heldReasons.banned_word"), text: item.excerpt,
     send: (decision: "approve" | "reject") => act(`/api/communities/${slug}/chat/messages/${item.id}/moderate`, { action: decision }) }))];
   const phoneHeld = <div data-phone-held="">{waiting.length === 0 ? emptyState("emptyHeld", Hourglass) : <ul className="grid gap-3" aria-label={t("tabs.held")}>
-    {waiting.map((item) => <PhoneItemCard key={item.id} name={item.name} where={item.where} badge={item.badge} text={item.text}>
+    {waiting.map((item) => <PhoneItemCard key={item.id} name={item.name} face={item.face} where={item.where} badge={item.badge} text={item.text}>
       <PhoneAnswer disabled={busy} label={t("rejectNamed", { name: item.text })} onClick={() => void item.send("reject")}>{t("reject")}</PhoneAnswer>
       <PhoneAnswer main disabled={busy} label={t("approveNamed", { name: item.text })} onClick={() => void item.send("approve")}>{t("approve")}</PhoneAnswer>
     </PhoneItemCard>)}
@@ -229,7 +229,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
           <InputGroup className="min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
             <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup>
           {visibleMembers.length === 0 ? emptyState("emptyMembers", Users) : <ul className={moderationCard} aria-label={t("tabs.members")}>
-            {visibleMembers.map((m) => { const name = m.name.trim() || t("unnamed"); return <PhoneMemberRow key={m.userId} name={name} detail={[t(`roles.${m.role}` as "roles.member"), standing(m)].filter(Boolean).join(" · ")}
+            {visibleMembers.map((m) => { const name = m.name.trim() || t("unnamed"); return <PhoneMemberRow key={m.userId} name={name} face={m.name} detail={[t(`roles.${m.role}` as "roles.member"), standing(m)].filter(Boolean).join(" · ")}
               label={t("actionsFor", { name })} onOpen={(m.status === "active" && mayActOn(m)) || mayUnban(m) ? () => setActing(m.userId) : undefined} />; })}
           </ul>}
         </div> : <DataTable label={t("tabs.members")} columns={memberColumns} rows={memberRows} empty={emptyState("emptyMembers", Users)}

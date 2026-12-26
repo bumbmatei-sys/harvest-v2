@@ -20,11 +20,11 @@ export const moderationCard = "overflow-hidden rounded-[18px] border border-bord
 const answer = "min-h-12 flex-1 rounded-full text-base font-semibold";
 
 /** One thing waiting for a host: who, where and what, then its two answers. `open` shows the rest. */
-export function PhoneItemCard({ name, where, badge, text, open, openLabel, children }: {
-  name: string; where: string; badge: string; text: string; open?: () => void; openLabel?: string; children: React.ReactNode;
+export function PhoneItemCard({ name, face, where, badge, text, open, openLabel, children }: {
+  name: string; /** The name as written, empty when there is none: the circle then shows a person, not the letters of the fallback word. */ face: string; where: string; badge: string; text: string; open?: () => void; openLabel?: string; children: React.ReactNode;
 }) {
   const body = <>
-    <span className="flex items-center gap-3"><InitialsCircle name={name} />
+    <span className="flex items-center gap-3"><InitialsCircle name={face} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span><span className="block truncate text-xs text-muted-foreground" suppressHydrationWarning>{where}</span></span>
       <Badge variant="secondary" className="h-auto shrink-0 whitespace-normal">{badge}</Badge></span>
     {text && <span className="line-clamp-3 text-base break-words">{text}</span>}
@@ -85,9 +85,9 @@ export function PhoneMemberSheet({ member, allowed, canUnban, note, busy, error,
   </PhoneSheet>;
 }
 
-export function PhoneMemberRow({ name, detail, label, onOpen }: { name: string; detail: string; label: string; onOpen?: () => void }) {
+export function PhoneMemberRow({ name, face, detail, label, onOpen }: { name: string; face: string; detail: string; label: string; onOpen?: () => void }) {
   return <li className="flex min-h-16 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 py-2 last:border-b-0" data-member-row="">
-    <InitialsCircle name={name} />
+    <InitialsCircle name={face} />
     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span><span className="block truncate text-xs text-muted-foreground" suppressHydrationWarning>{detail}</span></span>
     {onOpen && <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-full" aria-label={label} onClick={onOpen}><MoreHorizontal aria-hidden="true" /></Button>}
   </li>;

@@ -4696,7 +4696,6 @@
       "top": "Top level"
     },
     "earnTitle": "Points per action",
-    "earnPending": "—",
     "levelFrom": "{count, plural, one {From # point} other {From # points}}",
     "levelProgress": "{points} of {target}",
     "levelState": "{level}, {state}",

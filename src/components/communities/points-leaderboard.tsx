@@ -36,7 +36,7 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
     {podium.length > 0 && <ol className="grid grid-cols-3 items-end gap-2" data-podium="">
       {podium.map(({ entry, place }) => <li key={entry.userId} className="min-w-0">
         <Link href={entry.href} prefetch={false} aria-label={t("viewProfileOf", { name: person(entry) })} className="flex min-w-0 flex-col items-center gap-1 rounded-xl text-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <InitialsCircle name={person(entry)} className={place === 1 ? "size-18 text-xl" : "size-14"} />
+          <InitialsCircle name={entry.name} className={place === 1 ? "size-18 text-xl" : "size-14"} />
           <span className="w-full truncate text-sm font-semibold">{entry.self ? t("you") : person(entry)}</span>
           <span className="text-muted-foreground text-xs tabular-nums">{format.number(entry.points)}</span>
           <span className={cn("bg-muted flex w-full justify-center rounded-t-2xl pt-3 text-xl font-bold tabular-nums", place === 1 ? "h-22" : place === 2 ? "h-16" : "h-12")}>{format.number(place)}</span>
@@ -47,7 +47,7 @@ export function PointsLeaderboard({ entries, period, periodHref }: { entries: Le
       {entries.slice(podium.length).map((entry, index) => <li key={entry.userId} className={cn("border-b border-[var(--hv-row-line)] last:border-b-0", entry.self && "bg-primary/10")} data-self={entry.self || undefined}>
         <Link href={entry.href} prefetch={false} aria-label={t("viewProfileOf", { name: person(entry) })} className="flex min-h-16 items-center gap-3 px-4 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
           <span className="text-muted-foreground w-5 shrink-0 text-center text-sm font-semibold tabular-nums">{format.number(podium.length + index + 1)}</span>
-          <InitialsCircle name={person(entry)} className="size-10" />
+          <InitialsCircle name={entry.name} className="size-10" />
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{entry.self ? t("you") : person(entry)}</span><span className="text-muted-foreground block text-xs">{p("level", { level: entry.level })}</span></span>
           <span className="shrink-0 text-sm font-bold tabular-nums">{format.number(entry.points)}</span>
         </Link>

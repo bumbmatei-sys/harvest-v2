@@ -129,13 +129,19 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(overview.locator("[data-stat=points]")).toHaveText("2 points");
     await expect(overview.locator("[data-stat=next]")).toHaveText("8 more to level 2");
     await expect(overview.locator("[data-earn=post]")).toContainText("5 points");
-    // Event points show empty until hosts have an attendance screen (founder, 5 Dec 2026).
-    await expect(overview.locator("[data-earn=event]")).toContainText("—");
+    // Attending gives no points yet, so there is no Event tile.
+    await expect(overview.locator("[data-earn]")).toHaveCount(3);
     await expect(ruth.getByRole("heading", { name: "Community activity" })).toHaveCount(0);
     expect((await ruth.request.get(`${points}?view=days&scope=community`)).status()).toBe(404);
     await scene(ruth, "points-member", true);
 
-    // The ring card opens the community's levels from its thresholds (10, 20, 40).
+    // The ring card opens the community's levels from its thresholds (10, 20, 40): a window on a computer, the whole screen on a phone.
+    await overview.getByRole("button", { name: "How points work" }).click();
+    const window_ = ruth.getByRole("dialog", { name: "How points work" });
+    await expect(window_).toBeVisible();
+    expect((await window_.boundingBox())!.width).toBeLessThan(640);
+    await ruth.keyboard.press("Escape");
+    await expect(window_).toBeHidden();
     await ruth.setViewportSize({ width: 390, height: 844 });
     await overview.getByRole("button", { name: "How points work" }).click();
     const how = ruth.getByRole("dialog", { name: "How points work" });
