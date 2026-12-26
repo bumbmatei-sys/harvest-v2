@@ -30,6 +30,16 @@ export async function getEventPublicPage(db: Database, user: string, tenantId: s
   return result.data;
 }
 
+/** The same answer for many events of one ministry in one query. An event this person may not ask about is left out. */
+export async function getEventPublicPages(db: Database, user: string, tenantId: string, ids: readonly string[]): Promise<Map<string, EventPublicPage>> {
+  if (!eventsEnabled()) throw missing();
+  const tenant = uuid.safeParse(tenantId), events = z.array(uuid).safeParse(ids);
+  if (!tenant.success || !events.success) throw missing();
+  const rows = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ id: string; result: Outcome<EventPublicPage> }>(
+    sql`select w.id, public.event_public_page_state(${tenant.data}::uuid, w.id::uuid) as result from jsonb_array_elements_text(${JSON.stringify(events.data)}::jsonb) as w(id)`)).rows);
+  return new Map(rows.flatMap((row) => row.result.outcome === "ok" ? [[row.id, row.result.data] as const] : []));
+}
+
 export async function setEventPublicPage(db: Database, user: string, tenantId: string, id: string, raw: unknown): Promise<EventPublicPage> {
   if (!eventsEnabled()) throw missing();
   const input = eventPublicPageInput.parse(raw), tenant = uuid.safeParse(tenantId), event = uuid.safeParse(id);
