@@ -19,8 +19,8 @@ import { renderEmail } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { useAppDark } from "@/hooks/use-app-dark";
 import { safeHref } from "@/lib/rich-text";
-import { clip, maxLength } from "@/lib/email/limits";
-import { caretToEnd, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
+import { fit, maxLength } from "@/lib/email/limits";
+import { caretAt, caretToEnd, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
@@ -118,7 +118,7 @@ const stored = (block: EmailBlock, field: string) => block.type === "header" && 
 /** One block's HTML, as sent. It is not redrawn while the person types in it, so typing is never disturbed; it is redrawn at once when it becomes
  *  chosen (its words are then shown with the merge tags, not a reader's names) and when the stored words differ from the drawn ones (Undo). */
 function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { html: string; block: EmailBlock; chosen: boolean; labels: (field: string) => string; names: TagNames; onPatch: Patch; onPicture: (id: string) => void }) {
-  const node = useRef<HTMLDivElement>(null), shown = useRef({ html: "", chosen: false });
+  const node = useRef<HTMLDivElement>(null), shown = useRef({ html: "", chosen: false, words: {} as Record<string, string> });
   const latest = useRef({ block, chosen, onPatch, onPicture, names });
   useEffect(() => { latest.current = { block, chosen, onPatch, onPicture, names }; });
   useLayoutEffect(() => {
@@ -127,7 +127,7 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
     const active = document.activeElement as HTMLElement | null, inside = Boolean(active && element.contains(active));
     const texts = () => [...element.querySelectorAll<HTMLElement>("[data-edit]")];
     const stale = shown.current.html !== html || shown.current.chosen !== chosen;
-    const redraw = stale && (!inside || shown.current.chosen !== chosen || texts().some((text) => readText(text) !== stored(block, text.dataset.edit!)));
+    const redraw = stale && (!inside || shown.current.chosen !== chosen || texts().some((text) => shown.current.words[text.dataset.edit!] !== stored(block, text.dataset.edit!)));
     // The text the cursor was in, or the one the focused link holds.
     const held = redraw && inside ? (active!.closest<HTMLElement>("[data-edit]") ?? active!.querySelector<HTMLElement>("[data-edit]"))?.dataset.edit : undefined;
     if (redraw) {
@@ -135,7 +135,7 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       // Nothing here goes anywhere: without an address a link neither takes the focus nor asks to leave the page.
       for (const link of element.querySelectorAll("a[href]")) link.removeAttribute("href");
       if (chosen) texts().forEach(drawPills);
-      shown.current = { html, chosen };
+      shown.current = { html, chosen, words: Object.fromEntries(texts().map((text) => [text.dataset.edit!, stored(block, text.dataset.edit!)])) };
     }
     for (const text of texts()) {
       if (chosen) { text.setAttribute("contenteditable", "plaintext-only"); text.setAttribute("role", "textbox"); text.setAttribute("aria-label", labels(text.dataset.edit!)); }
@@ -152,12 +152,12 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-edit]");
       if (!target) return;
       const { block: now, onPatch: patch, names: tags } = latest.current, field = target.dataset.edit!;
-      const value = readText(target), held = clip(value, maxLength(now.type, field));
-      // What was drawn no longer says what the text says: Undo must be able to draw it again.
-      shown.current = { ...shown.current, html: "" };
-      // Past its limit the email could not be saved: what does not fit is not taken.
-      if (held !== value) { writeText(target, held, tags); caretToEnd(target); }
-      patch(now.id, fieldPatch(now, field, held), `${now.id}-${field}`);
+      // Past its limit the email could not be saved: a new letter that does not fit is not taken, and nothing that stood there is lost.
+      const value = readText(target), held = fit(shown.current.words[field] ?? stored(now, field), value, maxLength(now.type, field));
+      // What was drawn no longer says what the text says: Undo must be able to draw it again. The words typed here are the ones it shows.
+      shown.current = { ...shown.current, html: "", words: { ...shown.current.words, [field]: held.value } };
+      if (held.value !== value) { writeText(target, held.value, tags); caretAt(target, held.caret!); }
+      patch(now.id, fieldPatch(now, field, held.value), `${now.id}-${field}`);
     };
     // A link or a button in the email is text to edit here, never somewhere to go.
     const tapped = (event: Event) => {

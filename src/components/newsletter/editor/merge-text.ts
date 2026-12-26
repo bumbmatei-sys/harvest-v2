@@ -65,6 +65,23 @@ export function leavePill(root: Element) {
   selection.collapse(next, next.nodeValue!.startsWith(nowhere) ? 1 : 0);
 }
 
+/** Puts the cursor after the first `offset` characters of the stored words. */
+export function caretAt(element: HTMLElement, offset: number) {
+  let left = offset;
+  const range = document.createRange(), selection = window.getSelection();
+  element.focus({ preventScroll: true });
+  range.selectNodeContents(element); range.collapse(false);
+  for (const node of element.childNodes) {
+    const size = readText({ childNodes: [node] } as unknown as Element).length || (node.nodeName === "BR" ? 1 : 0);
+    if (left > size) { left -= size; continue; }
+    if (node.nodeType === Node.TEXT_NODE) range.setStart(node, Math.min(left, node.nodeValue!.length));
+    else if (left) range.setStartAfter(node); else range.setStartBefore(node);
+    range.collapse(true);
+    break;
+  }
+  selection?.removeAllRanges(); selection?.addRange(range);
+}
+
 export function caretToEnd(element: HTMLElement) {
   element.focus({ preventScroll: true });
   const range = document.createRange(), selection = window.getSelection();
