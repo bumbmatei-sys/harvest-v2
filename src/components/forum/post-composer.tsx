@@ -1,6 +1,7 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/create-post-dialog.tsx. Harvest changes: the kit Create Post button becomes a card at the top of the feed (avatar, a rounded "What's on your mind?" prompt and Photo, Attach and, for hosts, Event shortcuts); the viewer's name with the forum category as a chip in place of the audience select; title and the forum's rich text editor in place of the plain text box; the Photo, Video and Status tabs become an icon row (Photo, Location, Feeling, Tag people, Attach) with inline panels, the host item picker and Harvest's upload rules; on phones the window fills the screen (close at the top left, Post at the top right, the icon row above the keyboard); the replies and likes switches; posting and editing call the existing forum routes; catalogue strings. Notes: docs/ui-sources.md. */
 "use client";
 import { DockCreate } from "@/components/communities/phone/dock-create";
+import { useOnce } from "@/hooks/use-once";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
@@ -129,6 +130,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     for (const file of list) await upload(file, kind);
     setUploading(false);
   }
+  const once = useOnce(), errors = useTranslations("Errors");
   async function submit(namesChecked = false) {
     // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
     if (seed && !initial && !namesChecked) { setAsking(true); return; }
@@ -137,10 +139,10 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
     const payload = { categoryId: form.categoryId, title: form.title.trim(), body: form.body ?? { type: "doc", content: [{ type: "paragraph" }] }, videoUrl: form.videoUrl.trim() || null,
       coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails };
-    const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload });
+    const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload, ...(initial ? {} : { headers: { "Idempotency-Key": once.key() } }) });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    close(false); setForm(fresh());
+    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }
+    once.answered(result); close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
   const hasText = Boolean(form.body?.content?.some((b) => "content" in b && b.content?.length));

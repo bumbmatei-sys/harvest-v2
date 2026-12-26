@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { loseAnswer, saidLost } from "./helpers/lose-answer";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 // docs/plans/done-twice.md: the server did it, the answer was lost, and the person presses again or closes the window.
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
-const saidLost = "No answer came back, so this may already be saved.";
 
 async function ministry(page: Page) {
   await signIn(page);
@@ -20,17 +20,6 @@ async function ministry(page: Page) {
   return { tenant, post, get };
 }
 
-/** The next save reaches the server, and its answer never reaches the page. */
-async function loseAnswer(page: Page, path: RegExp) {
-  let lost = false;
-  await page.route(path, async (route) => {
-    if (lost || route.request().method() !== "POST") return route.continue();
-    lost = true;
-    // The server took it: this test is about a saved record, not a refused one.
-    expect((await route.fetch()).ok()).toBe(true);
-    await route.abort();
-  });
-}
 const ready = async (page: Page, url: string) => { await page.goto(url); await page.waitForLoadState("networkidle"); };
 
 test("a recurring gift pressed again after a lost answer is one schedule", async ({ page }) => {

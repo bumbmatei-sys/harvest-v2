@@ -1,10 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { Transaction } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import { requestRepeats as repeats } from "../db/schema";
 import { message } from "../i18n/messages";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
+import { withUser } from "./tenancy";
 
 /**
  * Makes something once per filled-in form (docs/plans/done-twice.md). The form sends one key with every press until it is answered; a repeat gets the first
@@ -31,4 +32,11 @@ export async function once<T extends { id: string }>(tx: Transaction, scope: { t
   const made = await make();
   await tx.update(repeats).set({ resultId: made.id }).where(own);
   return made;
+}
+
+/** The same for something a member makes in a community. The row names the community's ministry, which the caller read for this member; the ministry
+ *  scope is not set for them (the row's own policy asks only that it is theirs). */
+export function onceAsMember<T extends { id: string }>(db: Database, scope: { tenantId: string; userId: string; kind: string; key: unknown; input: Record<string, unknown> },
+  make: (tx: Transaction) => Promise<T>): Promise<T> {
+  return withUser(db, scope.userId, (tx) => once(tx, scope, () => make(tx)));
 }

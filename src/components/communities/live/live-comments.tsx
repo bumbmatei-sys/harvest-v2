@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { useOnce } from "@/hooks/use-once";
 import { useTranslations } from "next-intl";
 import { Pin } from "lucide-react";
 import { ChatComposer, emptyChatDraft, type ChatDraft } from "@/components/communities/chat/chat-composer";
@@ -74,12 +75,14 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
     onStop: () => setStopped(true),
   });
 
+  // One id for one written comment, until the server says yes: the server keeps one comment per id (done-twice).
+  const once = useOnce(), errors = useTranslations("Errors");
   async function send() {
     setBusy(true); setError("");
-    const result = await request<{ comment: LiveCommentItem }>(endpoint, { method: "POST", body: { clientId: crypto.randomUUID(), body: draft.text.trim() } });
+    const result = await request<{ comment: LiveCommentItem }>(endpoint, { method: "POST", body: { clientId: once.key(), body: draft.text.trim() } });
     setBusy(false);
-    if (!result.ok) { setError(result.status === 429 ? t("slowDown") : result.error); return; }
-    setItems((current) => new Map(current).set(result.data.comment.id, result.data.comment));
+    if (!result.ok) { const lost = once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.status === 429 ? t("slowDown") : result.error); if (lost) refresh(); return; }
+    once.answered(result); setItems((current) => new Map(current).set(result.data.comment.id, result.data.comment));
     setDraft(emptyChatDraft);
     refresh();
   }

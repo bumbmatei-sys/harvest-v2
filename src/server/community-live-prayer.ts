@@ -1,5 +1,7 @@
 import "server-only";
 
+import { forumContext } from "./community-forum";
+import { onceAsMember } from "./once";
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -113,6 +115,10 @@ async function call<T>(db: Database, actor: string, query: SQL) {
   if (!livePrayerCollectionEnabled()) throw notFound();
   const { rows: [{ result }] } = await withUser(db, actor, (tx) =>
     tx.execute<{ result: T & { outcome: string } }>(query));
+  return answered<T>(result);
+}
+
+function answered<T>(result: { outcome: string }) {
   const { outcome, ...data } = result;
   switch (outcome) {
     case "ok": return data as T;
@@ -123,14 +129,19 @@ async function call<T>(db: Database, actor: string, query: SQL) {
   }
 }
 
-export async function submitLivePrayer(db: Database, actor: string, slug: string, eventId: string, raw: unknown) {
+export async function submitLivePrayer(db: Database, actor: string, slug: string, eventId: string, raw: unknown, key?: unknown) {
   if (!livePrayerCollectionEnabled()) throw notFound();
   const event = eventUuid.parse(eventId), parsedSlug = communitySlug.parse(slug);
   const input = submission.parse(raw), id = randomUUID();
   const envelope = await sealPrayerEnvelope(input.body, event, id);
-  return call<{ id: string }>(db, actor, sql`select public.community_live_prayer_submit(
+  const send = sql`select public.community_live_prayer_submit(
     ${parsedSlug},${event}::uuid,${id}::uuid,${input.identity},${input.privateReviewConsent},
-    ${input.wallOptIn},${JSON.stringify(envelope)}::jsonb) as result`);
+    ${input.wallOptIn},${JSON.stringify(envelope)}::jsonb) as result`;
+  const member = key ? await forumContext(db, actor, parsedSlug) : null;
+  if (!member) return call<{ id: string }>(db, actor, send);
+  // Only a hash of the words is kept with the key; the words stay sealed in the request itself.
+  return onceAsMember(db, { tenantId: member.tenantId, userId: actor, kind: "community.prayer", key, input: { event, ...input } },
+    async (tx) => answered<{ id: string }>((await tx.execute<{ result: { id: string; outcome: string } }>(send)).rows[0].result));
 }
 
 type ReviewRow = { id: string; envelope: ContactEnvelope; authorId: string; authorName: string | null; identity: "named" | "anonymous";

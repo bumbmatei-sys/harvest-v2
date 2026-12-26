@@ -100,7 +100,7 @@ export const officeActions = {
   removeReference: z.strictObject({ contactId: z.uuid(), itemRef: ref }),
   reviewMail: z.strictObject({ content: sendContent }),
   cancelSend: z.strictObject({ scheduledRef: ref }),
-  sendMail: z.strictObject({ content: sendContent, reviewToken: z.uuid() }),
+  sendMail: z.strictObject({ content: sendContent, reviewToken: z.uuid(), /** One per written message: a second press after a lost answer delivers nothing again. */ sendKey: z.uuid().optional() }),
 };
 export type OfficeAction = keyof typeof officeActions;
 export type OfficeRequest = { [K in OfficeAction]: { action: K; input: z.infer<(typeof officeActions)[K]>; connectionId?: string } }[OfficeAction];

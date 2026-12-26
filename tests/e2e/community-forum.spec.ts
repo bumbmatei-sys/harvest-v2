@@ -1,4 +1,5 @@
 import { editorSaved, openPart } from "./helpers/community-editor";
+import { loseAnswer, saidLost } from "./helpers/lose-answer";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -242,6 +243,30 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
       await expect(outsider.page).toHaveURL(new RegExp(`/communities/${slug}$`));
       expect((await outsider.page.request.get(`/api/communities/${slug}/files/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`, { maxRedirects: 0 })).status()).toBe(404);
     } finally { await outsider.context.close(); }
+    // A post, and a reply on it, whose answers are lost: pressing again makes each once (done-twice).
+    const lossy = reader.page;
+    await lossy.goto(`/communities/${slug}/forum`);
+    await lossy.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
+    const again = lossy.getByRole("dialog", { name: "New post" });
+    await again.getByLabel("Title", { exact: true }).fill("Lost and found");
+    await again.getByLabel("Category", { exact: true }).click();
+    await lossy.getByRole("option", { name: "General", exact: true }).click();
+    await again.getByRole("textbox", { name: "Post", exact: true }).click();
+    await lossy.keyboard.type("Posted once.");
+    await loseAnswer(lossy, /\/posts$/);
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(again.getByText(saidLost)).toBeVisible();
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await lossy.waitForURL(/\/posts\/[0-9a-f-]{36}$/);
+    await loseAnswer(lossy, /\/comments$/);
+    await lossy.getByLabel("Reply", { exact: true }).fill("See you there.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByText(saidLost)).toBeVisible();
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
+    await expect(lossy.getByText("See you there.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await lossy.goto(`/communities/${slug}/forum`);
+    await expect(lossy.getByRole("heading", { name: "Lost and found" }).filter({ visible: true })).toHaveCount(1);
   } finally { await author.context.close(); await reader.context.close(); }
   expect(errors).toEqual([]);
 });

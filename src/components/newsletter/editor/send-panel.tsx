@@ -94,15 +94,24 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
     return (knownCodes as readonly string[]).includes(code) ? t(`errors.${code}` as "errors.STALE_VERSION") : result.error;
   };
 
+  /** A schedule whose answer was lost has happened: the screen shows it instead of saying the email changed. */
+  async function alreadyScheduled() {
+    const now = await request<{ state: string; version: number; scheduledAt: string | null; timezone: string | null; frozenAt?: string | null }>(base, { method: "GET" });
+    if (!now.ok || now.data.state !== "scheduled" || !now.data.scheduledAt) return false;
+    setReview(null); setError("");
+    onDispatch({ state: now.data.state, version: now.data.version, scheduledAt: now.data.scheduledAt, timezone: now.data.timezone, frozenAt: now.data.frozenAt ?? new Date().toISOString() });
+    setNewAt(scheduleInputValue(now.data.scheduledAt, now.data.timezone ?? zone));
+    return true;
+  }
   async function startSchedule() {
     if (!schedule || working) return;
     setError(""); setWorking(true);
     try {
       // The revision just stored, not the one this screen was drawn with.
       const version = await beforeReview();
-      if (version === null) { setError(t("errors.notSaved")); return; }
+      if (version === null) { if (!await alreadyScheduled()) setError(t("errors.notSaved")); return; }
       const result = await request<Review>(`${base}/review`, { method: "POST", body: { version, dispatch: { mode: "schedule", schedule } } });
-      if (!result.ok) { setError(explain(result)); return; }
+      if (!result.ok) { if (!await alreadyScheduled()) setError(explain(result)); return; }
       onDispatch({ state: "reviewed", version: result.data.version });
       setReview(result.data);
     } finally { setWorking(false); }
@@ -111,7 +120,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
     if (!review || !schedule) return;
     const result = await request<{ state: string; version: number; scheduledAt: string; timezone: string }>(`${base}/schedule`, { method: "POST",
       body: { version: review.version, token: review.token, dispatch: { mode: "schedule", schedule } } });
-    if (!result.ok) { setReview(null); setError(explain(result)); return; }
+    if (!result.ok) { if (!await alreadyScheduled()) { setReview(null); setError(explain(result)); } return; }
     setReview(null);
     onDispatch({ state: result.data.state, version: result.data.version, scheduledAt: result.data.scheduledAt, timezone: result.data.timezone, frozenAt: new Date().toISOString() });
     setNewAt(scheduleInputValue(result.data.scheduledAt, result.data.timezone));

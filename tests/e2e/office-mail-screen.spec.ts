@@ -450,6 +450,8 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await signIn(page);
   const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
   const sent: { action: string; input: Record<string, unknown> }[] = [];
+  let loseNext = false;
+  const lost: Record<string, unknown>[] = [];
   const message = { ref: "m1", subject: "Retreat", body: "Rooms are confirmed.", from: "Pat <pat@example.test>", fromName: "Pat", to: ["me@example.test", "sam@example.test"], cc: ["kim@example.test"],
     attachments: [{ ref: "f1", name: "Rooms.pdf", mimeType: "application/pdf", size: 2048 }] };
   await stubOffice(page, {
@@ -462,7 +464,7 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
         case "drafts": return { state: "available", data: { items: [] } };
         case "draft": return { state: "available", data: { ref: "d9", version: "v1", subject: "Re: Retreat", to: ["pat@example.test"], body: "Thank you." } };
         case "reviewMail": return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
-        case "sendMail": sent.push({ action, input }); return { state: "available", data: { ref: "s1", threadRef: "t1", pending: true } };
+        case "sendMail": if (loseNext) { loseNext = false; lost.push(input); return 500; } sent.push({ action, input }); return { state: "available", data: { ref: "s1", threadRef: "t1", pending: true } };
         case "cancelSend": sent.push({ action, input }); return { state: "available", data: { draftRef: "d9" } };
         default: return 404;
       }
@@ -512,8 +514,13 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
     await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
   });
   await page.setViewportSize({ width: 1280, height: 900 });
+  // No answer the first time: the second press carries the same send id, so the mailbox delivers once (done-twice A5).
+  loseNext = true;
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error")).toContainText("No answer came back");
   await composer.getByTestId("send").click();
   await expect(composer).toHaveCount(0);
+  expect(sent[0].input.sendKey).toBe(lost[0]!.sendKey);
   expect(sent[0].input).toMatchObject({ content: { to: ["lee@example.test"], subject: "Fwd: Retreat", mode: "forward", messageRef: "m1", attachments: [{ sourceRef: "f1" }], sendAt: expect.any(String) } });
 
   // Undo takes the message back and reopens it as a draft.
