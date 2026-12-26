@@ -21042,7 +21042,13 @@
     "tryAgain": "Try again",
     "verse": "Let your light so shine before men, that they may see your good works.",
     "verseReference": "Matthew 5:16",
-    "invalidCode": "That code is wrong or too old. Try again or ask for a new one."
+    "invalidCode": "That code is wrong or too old. Try again or ask for a new one.",
+    "limitNetwork": "Too many tries from this network. Try again in {wait}.",
+    "limitEmail": "Too many codes for this email. Try again in {wait}.",
+    "limitMail": "Too many sign-in codes right now. Try again at {time}.",
+    "seconds": "{n, plural, one {# second} other {# seconds}}",
+    "minutes": "{n, plural, one {# minute} other {# minutes}}",
+    "hours": "{n, plural, one {# hour} other {# hours}}"
   },
   "Legal": {
     "linksLabel": "Terms and policies",

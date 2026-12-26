@@ -125,3 +125,18 @@ Synthetic webhooks are refused the same way. Proven by `tests/unit/u01-productio
 ## Migrations
 
 The latest migrations are those at the end of `drizzle/meta/_journal.json`; numbers have gaps. `main` and `ui-rework` end at different migrations; `ui-rework` goes to `main` with the rework. A new migration must be above the base branch's last one in number and in time (`scripts/check-journal-order.ts`, run by CI on pull requests). Staging's applied journal can only be read from its database: *founder to confirm*. **No migration has been applied to production.**
+
+## Sign-in limits
+
+Numbers, not switches. Set them as variables of the deployment (the values are not written in this public repository). Left out, the built-in values apply and there is no hourly limit and no daily total.
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_SIGNIN_SEND_PER_MINUTE` | Asking for a code, from one internet address, in a minute |
+| `HARVEST_SIGNIN_SEND_PER_HOUR` | The same, in an hour |
+| `HARVEST_SIGNIN_CHECK_PER_MINUTE` | Typing a code to sign in, from one address, in a minute |
+| `HARVEST_SIGNIN_REQUESTS_PER_MINUTE` | Every other sign-in request from one address in a minute (reading the session is not counted) |
+| `HARVEST_SIGNIN_MAILS_PER_DAY` | Sign-in code mails for the whole app in 24 hours; a `sign_in_mail_alert` log line is written at half |
+
+The limits for one email address are fixed in code (`otpPolicy`) and are not settings.
+
