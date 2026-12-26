@@ -1,4 +1,5 @@
 import { helpLimits } from "./help";
+import { withoutJpegNotes } from "./public-picture";
 import { stripWebpMetadata } from "./webp";
 
 /**
@@ -24,8 +25,9 @@ export async function encodeHelpPicture(file: Blob): Promise<Blob | null> {
         if (plain && plain.length <= helpLimits.pictureBytes) return new Blob([plain as BlobPart], { type: "image/webp" });
         continue;
       }
-      const jpeg = await write("image/jpeg");
-      if (!jpeg || jpeg.type !== "image/jpeg") return null;
+      const written = await write("image/jpeg");
+      if (!written || written.type !== "image/jpeg") return null;
+      const jpeg = await withoutJpegNotes(written);
       if (jpeg.size <= helpLimits.pictureBytes) return jpeg;
     }
     return null;
