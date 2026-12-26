@@ -14,6 +14,6 @@ export default async function BookingsPage({ params, searchParams }: { params: P
   const found = await loadBookings(tenantId, true);
   if (!found) return <AccessState />;
   const view: BookingsView = tab === "meetings" || tab === "times" ? tab : "booked";
-  return <BookingsScreen key={booking ?? ""} mail={bookingMailOn()} openId={booking && uuidInput.safeParse(booking).success ? booking : null} tenantId={tenantId} view={view} overview={found.overview} coming={found.coming}
+  return <BookingsScreen key={booking ?? ""} mail={bookingMailOn()} zones={Intl.supportedValuesOf("timeZone")} openId={booking && uuidInput.safeParse(booking).success ? booking : null} tenantId={tenantId} view={view} overview={found.overview} coming={found.coming}
     shareLink={found.overview.publicPath ? bioLink(found.overview.publicPath.slice("/@".length)) : null} />;
 }
