@@ -16,7 +16,7 @@ import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { giftDonorNames, giftDonorSearch } from "./giving-history";
-import { mayRead } from "./home-overview";
+import { mayRead } from "./may-read";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { zonedIsoDate } from "../lib/time-zone";
 
