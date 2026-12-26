@@ -19,6 +19,8 @@ import { renderEmail } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { useAppDark } from "@/hooks/use-app-dark";
 import { safeHref } from "@/lib/rich-text";
+import { clip, maxLength } from "@/lib/email/limits";
+import { caretToEnd, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
@@ -27,9 +29,7 @@ export const COVER = "cover";
 /** While editing: the email's tables as a mail program draws them (the app's own table style would square off every round corner), only the chosen part
  *  wears a frame, and its card shows no second edge. */
 const editingCss = "[data-email-canvas] table{border-collapse:separate;border-spacing:0}[data-email-canvas] table,[data-email-canvas] table *{box-sizing:content-box}[data-email-canvas] [data-edit]:focus,[data-email-canvas] [data-edit]:focus-visible{outline:none;box-shadow:none}[data-email-canvas] [data-chosen] .em-card{box-shadow:none!important}";
-type TagNames = Record<"firstName" | "ministryName", string>;
-/** A name in brackets, as it reads while typing, back to its merge tag. */
-const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof TagNames)[]).reduce((text, key) => text.split(`[${names[key]}]`).join(`{{${key}}}`), value);
+type TagNames = Record<Tag, string>;
 const greetingOnly = (block: EmailBlock) => block.type === "text" && block.doc.content.length === 2 && block.doc.content.every((node, i) => node.type === "paragraph" && !!node.content?.length === (i === 0));
 type Patch = (id: string, patch: Record<string, unknown>, key?: string) => void;
 /** A patch for the field a text came from: a field of the block, or of one of its rows ("items.1.title"). */
@@ -106,23 +106,44 @@ function useKeyboardHeight(active: boolean) {
 /** The email's own dark colours, as the sent message carries them, for the canvas while the app is in dark. */
 const nightRules = (night: string) => night.replace(/(^|\})(\.em-)/g, "$1[data-email-canvas] $2") + night.replace(/^[\s\S]*?(?=\.em-bg\{)/, "").replace(/\}[\s\S]*$/, "}").replace(".em-bg{", "[data-email-canvas].em-bg{");
 
-/** One block's HTML, as sent. It is not redrawn while the cursor is in it, so typing is never disturbed. */
+/** What a part keeps under a text's field name. */
+function fieldValue(block: EmailBlock, field: string) {
+  const [name, index, key] = field.split("."), record = block as unknown as Record<string, unknown>;
+  const value = index === undefined ? record[name!] : (record.items as Record<string, unknown>[] | undefined)?.[Number(index)]?.[key!];
+  return typeof value === "string" ? value : "";
+}
+/** The header with no title of its own shows the ministry's name, which is not stored. */
+const stored = (block: EmailBlock, field: string) => block.type === "header" && field === "title" && !block.title.trim() ? "{{ministryName}}" : fieldValue(block, field);
+
+/** One block's HTML, as sent. It is not redrawn while the person types in it, so typing is never disturbed; it is redrawn at once when it becomes
+ *  chosen (its words are then shown with the merge tags, not a reader's names) and when the stored words differ from the drawn ones (Undo). */
 function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { html: string; block: EmailBlock; chosen: boolean; labels: (field: string) => string; names: TagNames; onPatch: Patch; onPicture: (id: string) => void }) {
-  const node = useRef<HTMLDivElement>(null), shown = useRef("");
+  const node = useRef<HTMLDivElement>(null), shown = useRef({ html: "", chosen: false });
   const latest = useRef({ block, chosen, onPatch, onPicture, names });
   useEffect(() => { latest.current = { block, chosen, onPatch, onPicture, names }; });
   useLayoutEffect(() => {
     const element = node.current;
     if (!element) return;
-    if (shown.current !== html && !element.contains(document.activeElement)) {
+    const active = document.activeElement as HTMLElement | null, inside = Boolean(active && element.contains(active));
+    const texts = () => [...element.querySelectorAll<HTMLElement>("[data-edit]")];
+    const stale = shown.current.html !== html || shown.current.chosen !== chosen;
+    const redraw = stale && (!inside || shown.current.chosen !== chosen || texts().some((text) => readText(text) !== stored(block, text.dataset.edit!)));
+    // The text the cursor was in, or the one the focused link holds.
+    const held = redraw && inside ? (active!.closest<HTMLElement>("[data-edit]") ?? active!.querySelector<HTMLElement>("[data-edit]"))?.dataset.edit : undefined;
+    if (redraw) {
       element.innerHTML = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">${html}</table>`;
-      shown.current = html;
+      // Nothing here goes anywhere: without an address a link neither takes the focus nor asks to leave the page.
+      for (const link of element.querySelectorAll("a[href]")) link.removeAttribute("href");
+      if (chosen) texts().forEach(drawPills);
+      shown.current = { html, chosen };
     }
-    for (const text of element.querySelectorAll<HTMLElement>("[data-edit]")) {
+    for (const text of texts()) {
       if (chosen) { text.setAttribute("contenteditable", "plaintext-only"); text.setAttribute("role", "textbox"); text.setAttribute("aria-label", labels(text.dataset.edit!)); }
       else { text.removeAttribute("contenteditable"); text.removeAttribute("role"); text.removeAttribute("aria-label"); }
     }
     if (pictured.has(block.type)) for (const picture of element.querySelectorAll("img, [background]")) picture.setAttribute("data-canvas-picture", "");
+    const again = held && chosen ? texts().find((text) => text.dataset.edit === held) : undefined;
+    if (again) caretToEnd(again);
   });
   useEffect(() => {
     const element = node.current;
@@ -131,7 +152,12 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-edit]");
       if (!target) return;
       const { block: now, onPatch: patch, names: tags } = latest.current, field = target.dataset.edit!;
-      patch(now.id, fieldPatch(now, field, coded(target.innerText.replace(/\n$/, ""), tags)), `${now.id}-${field}`);
+      const value = readText(target), held = clip(value, maxLength(now.type, field));
+      // What was drawn no longer says what the text says: Undo must be able to draw it again.
+      shown.current = { ...shown.current, html: "" };
+      // Past its limit the email could not be saved: what does not fit is not taken.
+      if (held !== value) { writeText(target, held, tags); caretToEnd(target); }
+      patch(now.id, fieldPatch(now, field, held), `${now.id}-${field}`);
     };
     // A link or a button in the email is text to edit here, never somewhere to go.
     const tapped = (event: Event) => {
@@ -139,8 +165,11 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       if (target.closest("a")) event.preventDefault();
       if (latest.current.chosen && target.closest("[data-canvas-picture]") && !target.closest("[data-edit]")) latest.current.onPicture(latest.current.block.id);
     };
-    element.addEventListener("input", typed); element.addEventListener("click", tapped);
-    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); };
+    const moved = () => leavePill(element);
+    element.addEventListener("input", typed); element.addEventListener("click", tapped); document.addEventListener("selectionchange", moved);
+    // Also at the key itself: the browser reports a tap's selection a moment later than a fast typist's first letter.
+    element.addEventListener("keydown", moved);
+    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); element.removeEventListener("keydown", moved); document.removeEventListener("selectionchange", moved); };
   }, []);
   return <div ref={node} data-drawn="" />;
 }
@@ -162,9 +191,10 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const images = useMemo(() => new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])), [doc, tenantId]);
   const [openedOn] = useState(() => new Date());
   const context = useMemo(() => ({ unsubscribe: "https://preview.example.test/unsubscribe", preview: true, editing: true, sentOn: openedOn, images }), [images, openedOn]);
-  // As a reader gets it, and, for the chosen block, with merge tags shown by name so typing never writes a person's name into the email.
+  // As a reader gets it, and, for the chosen block, with each merge tag marked, so it stands as a pill and typing never writes a name into the email.
   const read = useMemo(() => renderEmail(doc, { ...context, firstName, ministryName }), [doc, context, firstName, ministryName]);
-  const typing = useMemo(() => renderEmail(doc, { ...context, firstName: `[${names.firstName}]`, ministryName: `[${names.ministryName}]` }), [doc, context, names]);
+  const pills = useMemo(() => ({ firstName: names.firstName, ministryName: ministryName || names.ministryName }), [names, ministryName]);
+  const typing = useMemo(() => renderEmail(doc, { ...context, firstName: marked("firstName", pills.firstName), ministryName: marked("ministryName", pills.ministryName) }), [doc, context, pills]);
   const labels = useCallback((field: string) => rich(fieldNames[field.split(".").at(-1)!] ?? "text"), [rich]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the block where it was.
   useEffect(() => {
@@ -203,9 +233,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
             <div className="relative" data-part-body="">
             {selected === block.id && <Frame />}
             {block.type === "text" && chosen
-              ? <div className="em-ink relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
+              ? <div className="em-ink relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={pills} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
                 {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="em-muted pointer-events-none absolute inset-x-3.5 top-2" style={{ color: emailColors.muted }} data-text-hint="">{t("writeHere")}</span>}</div>
-              : html ? <Drawn html={html} block={block} chosen={chosen} labels={labels} names={names} onPatch={onPatch} onPicture={onPicture} />
+              : html ? <Drawn html={html} block={block} chosen={chosen} labels={labels} names={pills} onPatch={onPatch} onPicture={onPicture} />
                 : hint(block.type === "text" ? t("writeHere") : label, block.type === "text" ? "data-text-hint" : "data-empty-part")}
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
             {!chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}

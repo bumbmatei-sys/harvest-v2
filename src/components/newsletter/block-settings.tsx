@@ -15,6 +15,7 @@ import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { RowList } from "@/components/newsletter/editor/row-list";
 import { GoesTo } from "@/components/newsletter/editor/goes-to";
+import { clip, maxLength } from "@/lib/email/limits";
 import { httpsUrl, partOf, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
 import type { Field } from "@/lib/email/parts/define";
 
@@ -56,13 +57,14 @@ function LayoutPicture({ name, picture }: { name: (typeof layouts)[number][0]; p
   const image = (more: string) => <img src={picture} alt="" className={cn("block w-full max-w-none shrink-0 rounded-[5px] object-cover", more)} />;
   return <span aria-hidden="true" className="relative flex h-[84px] w-full flex-col gap-1.5 overflow-hidden rounded-xl bg-muted p-2 group-data-[state=on]/ly:ring-[2.5px] group-data-[state=on]/ly:ring-[var(--hv-blue)]">
     {name === "none" ? <>{bar("mt-6 w-full")}{bar("w-2/3")}{thin()}</>
-      : name === "over" ? <>{image("h-full")}<span className="absolute inset-x-3.5 bottom-3.5 space-y-1.5"><span className="block h-1.5 w-full rounded-full bg-background" /><span className="block h-1 w-1/2 rounded-full bg-background" /></span></>
+      : name === "over" ? <>{image("h-full")}<span className="absolute inset-x-3.5 bottom-3.5 space-y-1.5"><span className="block h-1.5 w-full rounded-full" style={{ background: emailColors.white }} /><span className="block h-1 w-1/2 rounded-full" style={{ background: emailColors.white }} /></span></>
         : <>{image(name === "wide" ? "-mx-2 -mt-2 h-10 w-[calc(100%+1rem)] rounded-none" : "h-9")}{bar(name === "wide" ? "w-full" : name === "centered" ? "w-2/3 self-center" : "w-2/3")}{thin(name === "centered" ? "self-center" : "")}</>}
   </span>;
 }
 
 /** Settings for the selected block: a small descriptor table drives every block type, so there is one form, not thirteen. */
-export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen }: { block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
+export function BlockSettings({ block, onChange, tenantId, suggestions, bare, onRowOpen, ministryName }: { block: EmailBlock; onChange: (patch: Record<string, unknown>, key?: string) => void; tenantId: string; suggestions: boolean;
+  /** Shown in place of its tag in a list's lines. */ ministryName?: string;
   /** In a drawer or panel that has its own title: no line above the fields. */ bare?: boolean;
   /** A row of a list is open, with the way back to all rows; null when none is. */ onRowOpen?: (back: (() => void) | null) => void }) {
   const t = useTranslations("NewsletterCampaigns.fields"), e = useTranslations("NewsletterCampaigns.editor"), uid = useId();
@@ -70,6 +72,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
   // A merge tag reads as its name in a field, and is kept as the tag.
   const tags = ["firstName", "ministryName"] as const;
   const named = (value: string) => tags.reduce((text, tag) => text.split(`{{${tag}}}`).join(`[${e(tag)}]`), value);
+  const read = (value: string) => ministryName ? named(value.split("{{ministryName}}").join(ministryName)) : named(value);
   const coded = (value: string) => tags.reduce((text, tag) => text.split(`[${e(tag)}]`).join(`{{${tag}}}`), value);
   const part = partOf(block.type), fields = part.fields;
   const insert = (key: string, token: string) => onChange({ [key]: String(record[key] ?? "") + token }, `${block.id}-${key}`);
@@ -91,14 +94,14 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} requireAlt={block.type === "image"} />;
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
-    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} id={id} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
+    if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
       {key === "buttonUrl" && unsent && <p className="text-sm text-muted-foreground" role="status">{t("needsLink")}</p>}</div>;
     const invalid = kind === "url" && typeof value === "string" && value !== "" && !httpsUrl(value);
     return <div key={key} className="space-y-2">
       <div className="flex items-center justify-between gap-2"><Label htmlFor={id}>{t(optionNames[key] ?? key)}</Label>
         {kind === "area" && <span className="flex gap-1">{merge.map((token) => <Button key={token} type="button" variant="ghost" size="sm" className="min-h-11 px-0.5 text-xs hover:bg-transparent" aria-label={e("insertField", { field: e(token === merge[0] ? "firstName" : "ministryName") })} onClick={() => insert(key, token)}><span className="rounded-full bg-muted px-2.5 py-1">{e(token === merge[0] ? "firstName" : "ministryName")}</span></Button>)}</span>}</div>
-      {kind === "area" ? <Textarea id={id} rows={3} maxLength={800} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: coded(ev.target.value) }, `${block.id}-${key}`)} />
-        : <Input id={id} className="min-h-11" placeholder={key === "kicker" ? t("optional") : undefined} inputMode={kind === "url" ? "url" : undefined} maxLength={kind === "url" ? 2000 : 200} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: coded(ev.target.value) }, `${block.id}-${key}`)} />}
+      {kind === "area" ? <Textarea id={id} rows={3} maxLength={maxLength(block.type, key)} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: clip(coded(ev.target.value), maxLength(block.type, key)) }, `${block.id}-${key}`)} />
+        : <Input id={id} className="min-h-11" placeholder={key === "kicker" ? t("optional") : undefined} inputMode={kind === "url" ? "url" : undefined} maxLength={maxLength(block.type, key)} aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined} value={named(String(value ?? ""))} onChange={(ev) => onChange({ [key]: clip(coded(ev.target.value), maxLength(block.type, key)) }, `${block.id}-${key}`)} />}
       {invalid && <p id={`${id}-error`} className="text-sm text-destructive">{t("invalidLink")}</p>}
     </div>;
   };
@@ -136,9 +139,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       </ToggleGroup></div>;
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
-    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
+    if (kind === "url") return <GoesTo key={key} tenantId={tenantId} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
     return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
-      <Input id={id} className="min-h-11" maxLength={200} value={named(value)} onChange={(ev) => setRow(index, key === "value" ? coded(ev.target.value) : { [key]: coded(ev.target.value) }, name)} /></div>;
+      <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = clip(coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)); setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
   };
   return <div className={cn("space-y-4", !bare && "border-t p-4")} data-block-editor>
     {layout}
@@ -149,7 +152,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       {items.length < rows.max && <Button type="button" variant="outline" className="min-h-11" onClick={() => onChange({ items: [...items, rows.empty] })}><Plus aria-hidden="true" />{t("addRow")}</Button>}</div>}
     {rows && !pictureRows && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
       onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} />}
-      words={(item) => typeof item === "string" ? { title: named(item), detail: "" } : { title: named(item.title ?? item.name ?? item.number ?? ""), detail: named(item.detail ?? item.role ?? item.meaning ?? "") }} onOpenRow={onRowOpen}
+      words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? item.name ?? item.number ?? ""), detail: read(item.detail ?? item.role ?? item.meaning ?? "") }} onOpenRow={onRowOpen}
       editor={(item, index) => <div className="space-y-3">{rows.fields.map((f) => rowField(item, index, f))}</div>} />}
     {block.type === "text" && <RichTextEditor label={t("richText")} value={block.doc} onChange={(doc) => onChange({ doc }, `${block.id}-doc`)} />}
     {block.type === "social" && <div className="space-y-3">{block.links.map((link, index) => {
