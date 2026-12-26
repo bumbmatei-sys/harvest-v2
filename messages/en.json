@@ -1755,7 +1755,8 @@
       "connect": "Connect",
       "qr": "QR route",
       "short": "Short link",
-      "route": " · {route}"
+      "route": " · {route}",
+      "booking": "Booked a meeting"
     },
     "permissionFields": {
       "newsletter": "Newsletter",
@@ -2356,7 +2357,8 @@
       "connect": "Connect",
       "form": "Forms",
       "ad_lead": "Ad leads",
-      "unknown": "Unknown"
+      "unknown": "Unknown",
+      "booking": "Booked a meeting"
     },
     "empty": {
       "title": "Nothing to report in this period",
@@ -2804,7 +2806,12 @@
       "form": "Form",
       "submitted": "Submitted",
       "question": "Question",
-      "answer": "Answer"
+      "answer": "Answer",
+      "meeting": "Meeting",
+      "member": "Member",
+      "start": "Starts",
+      "end": "Ends",
+      "status": "Status"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -2832,6 +2839,10 @@
       "event": {
         "draft": "Draft",
         "published": "Published",
+        "cancelled": "Cancelled"
+      },
+      "meeting": {
+        "booked": "Booked",
         "cancelled": "Cancelled"
       }
     }
@@ -8158,7 +8169,8 @@
       "exportEvents": "Export events",
       "exportAnswers": "Export form answers",
       "closeMinistry": "Close this ministry",
-      "closeMinistryDetail": "Only you, the owner"
+      "closeMinistryDetail": "Only you, the owner",
+      "exportMeetings": "Export meetings"
     },
     "rootRows": {
       "ministry": "Ministry details",
@@ -17087,7 +17099,8 @@
       "ownership": "Ministry ownership",
       "social": "Social post",
       "referral": "Church referral",
-      "roster": "Serving"
+      "roster": "Serving",
+      "booking": "Meeting"
     },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
@@ -17123,7 +17136,10 @@
       "file_blocked": "Blocked by the virus check",
       "file_unchecked": "Blocked: not checked in time",
       "event_restored": "Back on",
-      "event_ministry_closing": "This ministry is closing"
+      "event_ministry_closing": "This ministry is closing",
+      "booking_team": "Booked a meeting with you",
+      "booking_moved": "Moved the meeting",
+      "booking_cancelled": "Meeting cancelled"
     },
     "kindSettings": {
       "alwaysOn": "Always on",

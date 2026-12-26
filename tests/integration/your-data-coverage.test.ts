@@ -8,6 +8,11 @@ afterAll(async () => { await fixture?.close(); });
 // These columns are covered by the subject's export, the Connect subject-rights
 // capability. The catalog also catches SQL-only tables.
 const exported = {
+    // Book a meeting (0430): the meetings a person booked, and a member's own settings, meetings and days off.
+    booking_days_off: "user_id",
+    booking_kinds: "host_user_id",
+    booking_members: "user_id",
+    bookings: "user_id",
     blog_album_photos: "added_by",
     blog_hearts: "user_id", blog_team_photos: "user_id",
     blog_posts: "created_by",
@@ -102,6 +107,8 @@ const reviewedNotExported = {
     help_notices: "user_id",
   // Authentication, access controls and internal accountability records.
     account_deletions: "user_id",
+    // Which member is met (0430): the row is the visitor's booking; the member sees their meetings in the app.
+    bookings: "host_user_id",
     account_erase_grants: "user_id",
     account_export_requests: "user_id",
     // Who sent an invitation is staff accountability.
@@ -370,6 +377,8 @@ const tablesWithoutClassifiedUserColumns = [
   "help_pictures",
   "help_issues",
   "help_news",
+  // Book a meeting (0430): what is to be sent for a booking and when; the addresses are read from the accounts at sending.
+  "booking_mails",
     "ministry_first_steps",
   // One month of the staff totals report (0374): counts already suppressed; no person or ministry.
   "platform_first_week_months",

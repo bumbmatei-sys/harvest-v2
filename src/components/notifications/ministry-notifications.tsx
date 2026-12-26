@@ -20,7 +20,7 @@ function look(item: FeedItem): { icon: DockApp["icon"]; tone: DockApp["tone"] } 
   if (item.kind === "serving_accepted") return { icon: UserCheck, tone: "green" };
   if (item.kind === "serving_declined" || item.kind === "serving_unavailable") return { icon: UserX, tone: "rose" };
   const bySource = { task: { icon: ListChecks, tone: "violet" }, giving: { icon: Gift, tone: "green" }, roster: { icon: CalendarDays, tone: "orange" }, ownership: { icon: Building2, tone: "violet" },
-    doc: { icon: FileText, tone: "violet" }, social: { icon: Share2, tone: "orange" }, referral: { icon: Send, tone: "green" }, community: { icon: AtSign, tone: "violet" }, event: { icon: CalendarDays, tone: "orange" }, file: { icon: FileText, tone: "rose" } } as const;
+    doc: { icon: FileText, tone: "violet" }, social: { icon: Share2, tone: "orange" }, referral: { icon: Send, tone: "green" }, community: { icon: AtSign, tone: "violet" }, event: { icon: CalendarDays, tone: "orange" }, file: { icon: FileText, tone: "rose" }, booking: { icon: CalendarDays, tone: "violet" } } as const;
   return bySource[item.source];
 }
 
@@ -37,7 +37,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const actor = (item: FeedItem) => item.actorName ?? t("someone");
   const rows: NotificationRow[] | null = feed.items && feed.items.map((item) => ({
     id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item), givingDue: item.source === "giving" ? item.subject ?? undefined : undefined,
-    title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster"}`),
+    title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster" | "booking"}`),
     detail: t(`kinds.${item.automatic ? "task_made" : item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
   }));
   const [settings, setSettings] = useState(false);

@@ -182,6 +182,7 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
       // Each file follows its screen's permission; the server checks it again.
       ...(can(shell.role ?? "", "campaigns:read") && can(shell.role ?? "", "tasks:read") ? [fileRow("projects", Flag, t("exportProjects"))] : []),
       ...(can(shell.role ?? "", "communities:manage") && shell.features.includes("events") ? [fileRow("events", CalendarCheck, t("exportEvents"))] : []),
+      ...(shell.role === "owner" || shell.role === "admin" ? [fileRow("meetings", CalendarCheck, t("exportMeetings"))] : []),
       ...(can(shell.role ?? "", "crm:forms_manage") ? [fileRow("form-answers", TextCursorInput, t("exportAnswers"))] : []),
     ], t("exportGroup")),
     ...(can(shell.role ?? "", "crm:import") ? [rows("import", [{ id: "import", kind: "link", icon: Upload, label: t("importRecords"), href: `/workspaces/${tenant}/crm/imports` }], t("importGroup"))] : []),
