@@ -22,6 +22,7 @@ import { ServiceOrder } from "@/components/serving/service-order";
 import { conflictKey, reminderDueAt, type RosterWarning } from "@/lib/volunteer-roster-ui";
 import { notify } from "@/lib/toast";
 import type { listPersonalServing } from "@/server/personal-serving";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 type Times = { startsAt: string; endsAt: string; cancelledAt: string | null };
 type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times
@@ -61,7 +62,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
     setBusy(false);
     if (!result.ok) {
       const failed = result.status === 409 ? roster(`errors.${conflictKey(result.details?.code)}`) : result.error;
-      setError(failed); router.refresh(); return failed;
+      setError(failed); void readAgainIfReachable(() => router.refresh()); return failed;
     }
     const warning = result.data.warnings?.[0];
     if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(t("requestSent"));
@@ -71,14 +72,14 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
     setBusy(true); setError("");
     const result = await request<{ sent?: boolean }>(`/api/workspaces/${shift.ministryId}/volunteers`, { method: "POST", body: { action: "reminder", slotId: shift.slotId, dueAt: reminderDueAt(shift.startsAt) } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); router.refresh(); return; }
+    if (!result.ok) { setError(result.error); void readAgainIfReachable(() => router.refresh()); return; }
     if (result.data.sent === false) notify.info(roster("shift.reminderAlready")); else notify.success(roster("shift.reminderSent"));
   }
   async function confirm(shift: Shift) {
     setBusy(true); setError("");
     const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action: "confirm", ministryId: shift.ministryId, slotId: shift.slotId, startsAt: shift.startsAt } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); router.refresh(); return; }
+    if (!result.ok) { setError(result.error); void readAgainIfReachable(() => router.refresh()); return; }
     setPicked({ ...shift, confirmed: true, timeChanged: false, newDate: false }); router.refresh();
   }
   const tile = phoneAppPresentation("serving");

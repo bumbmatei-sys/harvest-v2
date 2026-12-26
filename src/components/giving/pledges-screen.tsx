@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
-import { useOnce } from "@/hooks/use-once";
+import { useOnce, readAgainIfReachable } from "@/hooks/use-once";
 import { parseCents, shortCents } from "@/lib/fundraising";
 import { cn } from "@/lib/utils";
 import { line, MoneyScreen, rowClass } from "./giving-people-parts";
@@ -94,8 +94,7 @@ function One({ tenantId, pledge, canRecord, money }: { tenantId: string; pledge:
     setBusy(true); setError("");
     const result = await send(`/api/workspaces/${tenantId}/fundraising/${pledge.fundraisingId}/pledges/${pledge.id}`, { method: "PATCH", body: { version: pledge.version, action } });
     setBusy(false);
-    if (!result.ok) setError(result.error);
-    router.refresh();
+    if (result.ok) router.refresh(); else { setError(result.error); void readAgainIfReachable(() => router.refresh()); }
   }
   return <div className="flex flex-col gap-3">
     <p className="text-center text-sm text-muted-foreground">{pledge.due ? t("lineDue", { fundraising: pledge.fundraising, date: pledge.due }) : pledge.fundraising}</p>

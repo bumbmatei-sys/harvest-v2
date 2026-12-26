@@ -15,6 +15,7 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { StatusBadge } from "@/components/status-badge";
 import type { EventState } from "@/lib/event-view";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 export type PhoneEvent = { id: string; title: string; description: string; month: string; day: string; date: string; time: string; location: string | null; going: number | null; capacity: number | null;
   /** The list line: "Sunday · 11:00". */ when: string; /** The word for a cancelled event, shown as a red chip in the person's own list. */ cancelled?: string;
@@ -38,7 +39,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
       const answer = await fetch(`/l/${event.publicRsvp.handle}/events/${event.publicRsvp.slug}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next }) }).catch(() => null);
       setBusy(null);
       const outcome = answer?.ok ? (await answer.json().catch(() => null) as { outcome?: string } | null)?.outcome : undefined;
-      if (outcome !== "ok") { notify.error(t(outcome === "full" ? "full" : "failed")); router.refresh(); return; }
+      if (outcome !== "ok") { notify.error(t(outcome === "full" ? "full" : "failed")); void readAgainIfReachable(() => router.refresh()); return; }
       setState((all) => {
         const before = all[event.id] ?? own(event);
         // The count moves with the answer at once, as it does after a community RSVP.
@@ -53,7 +54,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
     setBusy(null);
     // The event changed elsewhere: forget what this screen held for it, so the refreshed values are the ones sent next.
     const forget = () => setState((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== event.id)));
-    if (!response?.ok) { notify.error(t("failed")); forget(); router.refresh(); return; }
+    if (!response?.ok) { notify.error(t("failed")); void readAgainIfReachable(() => { forget(); router.refresh(); }); return; }
     const data = await response.json().catch(() => null) as { outcome?: string; event?: { rsvp: EventState | null; rsvpVersion: number; capacity: number | null; available: number | null } } | null;
     if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); forget(); router.refresh(); return; }
     const updated = data.event;

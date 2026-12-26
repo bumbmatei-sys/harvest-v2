@@ -25,6 +25,7 @@ import type { FollowUpOffer, FollowUpOfferTarget } from "@/server/follow-up-offe
 import { FollowUpCaseActions } from "./follow-up-case-actions";
 import { FollowUpOfferCard } from "./follow-up-offer";
 import { FollowUpPlan } from "./follow-up-plan";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 export type CasePermission = { channel: "email" | "sms" | "social" | null; since: string };
 export type CaseChannel = { channel: "email" | "sms" | "social"; status: "allowed" | "notAllowed" | "notAsked"; since: string | null };
@@ -61,7 +62,7 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
       if (!result.ok) {
         const reason = typeof result.details?.reason === "string" ? result.details.reason : "";
         const text = reason === "stale" || reason === "illegal_transition" || reason === "consent_not_in_effect" ? t(`errors.${reason}`) : result.error;
-        setError(text); setBusy(false); router.refresh(); return text;
+        setError(text); setBusy(false); void readAgainIfReachable(() => router.refresh()); return text;
       }
       at = result.data.version;
     }

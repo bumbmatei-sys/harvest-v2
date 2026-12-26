@@ -9,6 +9,7 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "@/co
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 import type { MinistryQuestion } from "@/server/follow-up-offers";
+import { readAgainIfReachable } from "@/hooks/use-once";
 
 const undoFor = 6000;
 const endpoint = "/api/account/ministry-questions";
@@ -38,7 +39,7 @@ export function MinistryQuestions({ initial }: { initial: MinistryQuestion[] }) 
   async function yes(id: string) {
     setBusy(true);
     const result = await send(id, true);
-    if (!result.ok) { setBusy(false); notify.error(result.error); router.refresh(); return; }
+    if (!result.ok) { setBusy(false); notify.error(result.error); void readAgainIfReachable(() => router.refresh()); return; }
     if (result.data.path) router.push(result.data.path);
   }
   function no(id: string) {
@@ -48,8 +49,7 @@ export function MinistryQuestions({ initial }: { initial: MinistryQuestion[] }) 
       void send(id, false).then((result) => {
         setHeld((current) => current.filter((item) => item !== id));
         // A No that did not arrive brings the question back, with why.
-        if (result.ok) setGone((current) => [...current, id]); else notify.error(result.error);
-        router.refresh();
+        if (result.ok) { setGone((current) => [...current, id]); router.refresh(); } else { notify.error(result.error); void readAgainIfReachable(() => router.refresh()); }
       });
     }, undoFor));
   }
