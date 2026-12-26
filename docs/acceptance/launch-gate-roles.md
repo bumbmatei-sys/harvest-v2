@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 987 |
-| Role matrix | 869 |
-| Not covered by ministry roles | 118 |
+| Explicit API methods | 991 |
+| Role matrix | 871 |
+| Not covered by ministry roles | 120 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -736,7 +736,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/ownership-transfer/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/payments/ledger` | GET | GET |
-| `/api/workspaces/[tenantId]/people-features` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/people-features` | GET, PATCH | PATCH |
 | `/api/workspaces/[tenantId]/plan` | GET | GET |
 | `/api/workspaces/[tenantId]/plan-wish` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/profile` | GET, PUT | GET, PUT |
@@ -919,6 +919,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/workspaces/[tenantId]/events/[eventId]/check-ins/going` | POST | "Mark as going" at the door: the same people who may check in, only inside the check-in window, off with check-ins. [Integration cases](../../tests/integration/event-checkins.test.ts) |
 | `/api/workspaces/[tenantId]/leave` | POST | Own membership only; the last owner is refused. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | Owner or admin removal with owner and admin guards. [Integration cases](../../tests/integration/member-remove-leave.test.ts) |
+| `/api/workspaces/[tenantId]/people-features` | GET | Which optional parts of People are on; only those who manage members may read it. [Integration cases](../../tests/integration/people-features-read.test.ts) |
 
 ### Ministry details under the existing profile methods
 
