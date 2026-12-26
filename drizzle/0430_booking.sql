@@ -299,13 +299,14 @@ BEGIN
   RETURN answer;
 END $$;--> statement-breakpoint
 -- Whether this attempt already holds a time, so a second press is not told its own time is gone.
-CREATE FUNCTION public.booking_attempted(p_request uuid, p_address text) RETURNS boolean
+CREATE FUNCTION public.booking_attempted(p_request uuid, p_address text, p_kind uuid, p_starts timestamptz) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE result boolean;
 BEGIN
   PERFORM public.community_definer_reset();
   PERFORM set_config('app.booking_definer', 'on', true);
-  SELECT EXISTS (SELECT FROM public.bookings b WHERE b.request_id = p_request AND b.address_hash = p_address) INTO result;
+  -- The same meeting at the same time only: another time under the same request is a new one and must be free like any other.
+  SELECT EXISTS (SELECT FROM public.bookings b WHERE b.request_id = p_request AND b.address_hash = p_address AND b.kind_id = p_kind AND b.starts_at = p_starts) INTO result;
   PERFORM set_config('app.booking_definer', '', true);
   RETURN result;
 END $$;--> statement-breakpoint
@@ -484,8 +485,8 @@ BEGIN
   UPDATE public.bookings SET note = NULL, code_hash = NULL WHERE ends_at < clock_timestamp() - make_interval(days => p_days) AND (note IS NOT NULL OR code_hash IS NOT NULL);
   PERFORM set_config('app.booking_definer', '', true);
 END $$;--> statement-breakpoint
-REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
-GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
+REVOKE ALL ON FUNCTION public.booking_busy_until(), public.booking_queue(), public.booking_member_left(), public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text,uuid,timestamptz), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean), public.booking_cleanup(integer,integer) FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.booking_public(text), public.booking_hold(uuid,timestamptz,text,text,text,text,text,text,uuid,integer,text,uuid), public.booking_attempted(uuid,text,uuid,timestamptz), public.booking_release(uuid), public.booking_code_set(uuid,text,text), public.booking_held(uuid), public.booking_confirm(uuid,text,text,text,text,integer), public.booking_read(uuid,integer), public.booking_change(uuid,integer,timestamptz), public.booking_mail_claim(integer), public.booking_mail_settle(uuid,boolean) TO harvest_app;
 DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN GRANT EXECUTE ON FUNCTION public.booking_cleanup(integer,integer) TO harvest_worker; END IF; END $$;--> statement-breakpoint
 SELECT public.account_guard_table('public.booking_members', 'user_id');
 SELECT public.account_guard_table('public.booking_days_off', 'user_id');

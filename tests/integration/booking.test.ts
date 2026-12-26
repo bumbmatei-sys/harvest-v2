@@ -204,6 +204,12 @@ it("lets go of the page's own hold by its token, keeps the code when only the ti
   if (moved.outcome !== "held") throw new Error(moved.outcome);
   const done = await confirmBooking(f.db, handle, { hold: moved.hold, code });
   expect(done).toMatchObject({ outcome: "booked", booking: { directions: "Ring at the side door", startsAt: free[2] } });
+  // The same request with another time is checked like a new one: outside the free hours is refused, and the hold already there stays.
+  await f.admin.query("delete from otp_cooldowns");
+  const kept = crypto.randomUUID(), night = `${day}T03:00:00.000Z`, one = await hold(free[5], "ana@example.invalid", null, kept);
+  if (one.outcome !== "held") throw new Error(one.outcome);
+  expect(await again(night, "ana@example.invalid", one.hold, kept)).toEqual({ outcome: "taken" });
+  expect((await f.admin.query("select starts_at from bookings where status='held' and request_id=$1", [kept])).rows.map((r) => (r.starts_at as Date).toISOString())).toEqual([free[5]]);
   // A length sent by hand is refused.
   await expect(holdBooking(f.db, handle, { kind, startsAt: free[4], minutes: 15, timeZone: "UTC", name: "Jo", email: "jo@example.invalid", phone: null, note: null, requestId: crypto.randomUUID(), proof: proof() }, "other-visitor", null, send)).rejects.toThrow();
 });

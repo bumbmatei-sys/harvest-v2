@@ -140,7 +140,7 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
   const own = input.previous ? readBooking(key, "hold", input.previous) : null, previous = own && z.uuid().safeParse(own.id).success ? own.id : null;
   if (!free(member, kind, input.startsAt, input.timeZone, previous)) {
     // A second press of the same attempt finds its own time held; anything else there is somebody else's.
-    const { rows: [{ again }] } = await db.execute<{ again: boolean }>(sql`select public.booking_attempted(${input.requestId}::uuid, ${address}) as again`);
+    const { rows: [{ again }] } = await db.execute<{ again: boolean }>(sql`select public.booking_attempted(${input.requestId}::uuid, ${address}, ${input.kind}::uuid, ${input.startsAt}::timestamptz) as again`);
     if (!again) return { outcome: "taken" };
   }
   type Held_ = { outcome: "held" | "booked" | "taken" | "not_available"; id?: string; expiresAt?: string; version?: number; created?: boolean; kept?: boolean };
