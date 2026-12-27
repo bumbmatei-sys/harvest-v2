@@ -8,7 +8,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { connectedAccountsHref, phoneSettingsQuery } from "@/lib/settings-sections";
-import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound, UserRound } from "lucide-react";
+import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound, UserRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -202,9 +202,9 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
   ]} /></div>;
 }
 
-/** Purchases and receipts, Saved items and Help: rows into the personal pages that exist. */
-export function PersonalLinksPanel({ kind }: { kind: "purchases" | "saved" | "help" }) {
+/** Purchases and receipts and Saved items: rows into the personal pages that exist. */
+export function PersonalLinksPanel({ kind }: { kind: "purchases" | "saved" }) {
   const t = useTranslations("SettingsDialog.panels");
-  const target = { purchases: { icon: Receipt, href: "/account/purchases" }, saved: { icon: Bookmark, href: "/account/saved" }, help: { icon: CircleHelp, href: "/account/help" } }[kind];
+  const target = { purchases: { icon: Receipt, href: "/account/purchases" }, saved: { icon: Bookmark, href: "/account/saved" } }[kind];
   return <div className="max-w-xl"><SettingsList groups={[rows(kind, [{ id: kind, kind: "link", icon: target.icon, label: t(`open.${kind}`), href: target.href }])]} /></div>;
 }

@@ -48,7 +48,7 @@ test("phone headers keep the title in the middle of the screen", async ({ page }
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await page.goto("/account/help");
+  await page.goto("/account/notifications");
   const detail = () => page.getByTestId("account-phone-header");
   await expect(detail()).toBeVisible();
   await check(page, detail, () => detail().locator("p"), "detail header");

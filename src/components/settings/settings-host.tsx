@@ -43,10 +43,10 @@ function goBack(count: number) {
   window.history.go(-count);
 }
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
-function writeSection(next: string | null, over = false): boolean {
-  if (travel) { travel.after = () => writeSection(next, over); return true; }
+function writeSection(next: string | null, over = false, alone = false): boolean {
+  if (travel) { travel.after = () => writeSection(next, over, alone); return true; }
   const stack = stackNow() ?? pushed.stack;
-  const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
+  const step = settingsStep(stack, next, !alone && window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
     pushed.stack = step.rest;
     goBack(step.count + (backLayers().onStaleEntry() ? 1 : 0));
@@ -79,7 +79,7 @@ function adopt(key: string) {
   pushed.stack = [];
   writeSection(key);
 }
-function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null> }) {
+function Host({ shell, returnRef, alone }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null>; alone: string | null }) {
   const params = useSearchParams();
   const sections = useMemo(() => resolveSettingsSections(settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId), features: shell.features, settings: shell.settings })), [shell.role, shell.tenantId, shell.features, shell.settings]);
   const fromUrl = params.get(settingsParam);
@@ -125,7 +125,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   if (section !== null && !opened) setOpened(true);
   useIdlePreload(loadDialog);
   if (!opened && section === null) return null;
-  return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
+  return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell} alone={alone}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => {
       const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); }
@@ -138,14 +138,16 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const returnRef = useRef<HTMLElement | null>(null);
   // Desktop opens on the first section of the view it starts in: the ministry's for those who run one.
   const first = settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId) }).staff ? "ministry" : "profile";
-  const open = useCallback<SettingsOpener["open"]>((section, from, over) => {
+  const [alone, setAlone] = useState<string | null>(null);
+  const open = useCallback<SettingsOpener["open"]>((section, from, over, byItself = false) => {
+    setAlone(byItself && section ? section : null);
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over);
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over, byItself);
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>
     {children}
-    <Suspense fallback={null}><Host shell={shell} returnRef={returnRef} /></Suspense>
+    <Suspense fallback={null}><Host shell={shell} returnRef={returnRef} alone={alone} /></Suspense>
   </SettingsContext.Provider>;
 }
