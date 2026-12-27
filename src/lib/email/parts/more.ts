@@ -117,7 +117,7 @@ export const team = definePart(z.object({ ...base, type: z.literal("team"), head
       const color = avatarColors[index % avatarColors.length]!, letters = kit.initials(kit.merge(item.name));
       const url = kit.pictureOf(item);
       const avatar = url
-        ? `<img src="${kit.esc(url)}" alt="${kit.alt({ alt: item.alt ?? "", decorative: item.decorative }) || kit.esc(kit.merge(item.name))}" width="68" height="68" style="display:block;width:68px;height:68px;border-radius:34px;object-fit:cover;border:0">`
+        ? `<img src="${kit.esc(url)}" alt="${item.decorative ? "" : kit.alt({ alt: item.alt ?? "", decorative: false }) || kit.esc(kit.merge(item.name))}" width="68" height="68" style="display:block;width:68px;height:68px;border-radius:34px;object-fit:cover;border:0">`
         : kit.circle(68, K.avatar[color].soft, K.avatar[color].ink, letters, `em-pa-${color}`);
       return `<td width="33%" valign="top" align="center" style="padding:0 4px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td>${avatar}</td></tr></table><p class="em-ink"${kit.edit(`items.${at}.name`)} style="${kit.line(16.5, 22, 600, kit.ink, "padding-top:10px")}">${kit.esc(item.name)}</p>${kit.p(item.role, kit.line(14, 19, 400, kit.muted), "em-muted", `items.${at}.role`)}</td>`;
     };
