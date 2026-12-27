@@ -2,7 +2,7 @@
 
 The founder tried the rebuilt app on the test site (Android phone, installed app, dark theme) and reported the points below. This is the work list for whoever continues, Codex included. Each point is approved by the founder unless it says "drawing first" or "parked".
 
-**State on 27 December.** Done: 7, 14, 20, 21. Being finished by Claude, leave alone: 4 (#1174), 10 (#1166), 39 (#1172). Started, continue the branch: 1 (#1171), 3 (#1168), 11, 12, 15, 16 (#1170), 17 to 19 (#1167). Parked: 35. Everything else is free to start. Suggested order: 1, 2, 3, then 17 to 19, 25, 26, then the rest.
+**State on 27 December.** Done: 7, 14, 20, 21. Being finished by Claude, leave alone: 4 (#1174), 10 (#1166). **Start with 39 (#1172)**, only one test is red. Started, continue the branch: 1 (#1171), 3 (#1168), 11, 12, 15, 16 (#1170), 17 to 19 (#1167). Parked: 35. Everything else is free to start. Suggested order: 1, 2, 3, then 17 to 19, 25, 26, then the rest.
 
 **Before starting a point:** look for an open pull request or a pushed `claude/` branch for it; builders began most of these the same evening. Continue that branch instead of starting again.
 
@@ -50,7 +50,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 ## Personal app
 
 - [ ] **31. The directory.** "Churches" is called **Directory**. Its title drawer at the top left holds Churches and Ministers; both leave the three-dots menu.
-- [ ] **39. Empty directory.** Pictures approved, built and reviewed in #1172; it merges when its checks are green. Left after it: the chips on phone Churches start lower than on Ministers; a search while no church is listed should say "No churches found"; Ministry, Ministers, "only shortlisted" with nobody in it shows a small icon instead of the picture.
+- [ ] **39. Empty directory.** Pictures approved, built and reviewed in #1172 (head `48660053`). **To do: one red test**, `tests/e2e/personal-fixes.spec.ts:130` ("Churches keeps the map's place while the page loads"). It expects the map with no church listed, and #1172 hides the map then. Create one listed church in that test, as `church-map-failed.spec.ts` does, and keep the assertion; if the map's place then still moves, fix the code. Run the other tests that open Churches or Ministers, merge main in, then merge when green. Left after it: the chips on phone Churches start lower than on Ministers; a search while no church is listed should say "No churches found"; Ministry, Ministers, "only shortlisted" with nobody in it shows a small icon instead of the picture.
 - [ ] **32. The title and the profile picture open the same drawer.** The account drawer opens only from the profile picture (with points 11 and 12).
 - [ ] **33. Discover has no title drawer.** Everything in it is already in the filters. Plain title.
 - [ ] **34. Settings is not a tile in the app menu of the bottom bar.** It lives under the profile picture, in both apps.
@@ -59,6 +59,8 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 - [ ] **37. The ministry's Calendar and Events look like the personal calendar** (phone). The founder likes the personal calendar (`src/components/calendar/personal-calendar.tsx`, `week-view.tsx`): month name with arrows and Today, a strip with the seven days, Day / Week, the chosen day below, and a calm picture on a free day. Use the same shared pieces in the ministry app's Calendar and Events; no second copy. The ministry's own functions stay (filters, who may see what, making and repeating events). Send pictures before it is merged.
 - [ ] **38. No personal events in the personal app.** Take "Personal event" out of the + menu and the "New event" form out of the calendar (`navigation.ts`, `personalEvent`). The calendar stays and shows events the person has joined, serving, bookings and reminders; its + makes a reminder, and the free day says "Add a reminder." Personal events that already exist stay visible and can be deleted by their owner.
+
+- Left after #1166: the Booking page has no bottom bar on the phone; Booking, Browser and Reading plans cannot be pinned to Home.
 
 ## Header, accounts and Home
 
@@ -86,5 +88,5 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 - App menu at 360 px (#1175): the word Communities touches the panel's edge, and in Edit the blue check of the top row is slightly cut.
 - After #1173: `src/components/home/community-rows.tsx:16` uses the person's avatar for communities (seen only with the earlier menus switched on); and when the profile picture fails to save after Continue, say so. Watch `onboarding-first-run:319` and `onboarding-u09:55`, which failed once and then passed.
 - Unstable test: `tests/e2e/event-checkin.spec.ts:349` reads the browser's storage while the sign-in page is still loading after sign-out ("Execution context was destroyed"). Let the reading be tried again until the page stands still; the check itself stays as strict.
-- The test site runs main `b36af627`; migration 0426 and later are not applied there yet. Apply the migrations first, then deploy with `cf-staging.yml`. The trial run of 0426 and 0427 on the test database went well. Planned next, by the Claude session: merge #1172, #1174 and #1166, then one update of the test site. Check there first whether it already happened.
+- The test site runs main `b36af627`; migration 0426 and later are not applied there yet. Apply the migrations first, then deploy with `cf-staging.yml`. The trial run of 0426 and 0427 on the test database went well. Planned next, by the Claude session: merge #1174 and #1166, then one update of the test site. Check there first whether it already happened.
 - When the points above are in main and on the test site, check each one there on a phone before telling the founder it is done.
