@@ -731,7 +731,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
               <SortableContext items={ids()} strategy={verticalListSortingStrategy}>
                 <ol className="space-y-3" aria-label={t("links.heading")}>{definition.blocks.map((block, index) => {
                   const shownInPreview = block.hidden || view.tabs.some((tabItem) => tabItem.blocks.some((rendered) => rendered.id === block.id));
-                  const notShown = !shownInPreview ? (block.type === "message" && !data.messagesAvailable ? t("blocks.messageOff") : t("blocks.hiddenBadge")) : undefined;
+                  const notShown = !shownInPreview ? (block.type === "message" && !data.messagesAvailable ? t("blocks.messageOff") : t("blocks.itemDraft")) : undefined;
                   const common = { block, index, count: definition.blocks.length, label: label(block), issue: issues[block.id], clicks: published ? (data.clicks[block.id] ?? 0) : undefined, notShown,
                     onMove: (by: number) => setBlocks((list) => moveItem(list, index, index + by)), onToggle: () => patchBlock(block.id, { hidden: !block.hidden }), onTab: (tab: BioTabId) => patchBlock(block.id, { tab }), tabs: tabOptions, onRemove: () => setBlocks((list) => list.filter((b) => b.id !== block.id)) };
                   const bad = invalid(block.id);

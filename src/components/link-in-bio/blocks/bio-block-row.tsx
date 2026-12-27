@@ -28,7 +28,6 @@ export function BioBlockRow({ block, index, count, label, issue, clicks, notShow
         className="flex size-11 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" /></button>
       <Badge variant="secondary">{t(block.type === "link" ? "links.label" : `blocks.${block.type}`)}</Badge>
       {block.hidden && <Badge variant="outline">{t("blocks.hiddenBadge")}</Badge>}
-      {!block.hidden && notShown && <Badge variant="outline" data-bio-not-shown="">{notShown}</Badge>}
       {clicks !== undefined && <span className="text-xs text-muted-foreground">{t("links.clicks", { count: clicks })}</span>}
       <span className="ms-auto flex flex-wrap items-center">
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={t("links.moveUp", { label })} onClick={() => onMove(-1)}><ArrowUp aria-hidden="true" /></Button>
@@ -37,6 +36,7 @@ export function BioBlockRow({ block, index, count, label, issue, clicks, notShow
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("links.removeLabel", { label })} onClick={onRemove}><Trash2 aria-hidden="true" /></Button>
       </span>
     </div>
+    {!block.hidden && notShown && <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground" role="status" data-bio-not-shown="">{notShown}</p>}
     <div className="grid gap-4 p-4 sm:grid-cols-2" data-invalid={issue ? true : undefined}>{children}
       {tabs && <Field><FieldLabel htmlFor={`t-${block.id}`}>{t("links.tab")}</FieldLabel>
         <NativeSelect id={`t-${block.id}`} className="min-h-11 w-full" value={tabs.some((x) => x.id === block.tab) ? block.tab : ""} onChange={(e) => onTab(e.target.value)}>
