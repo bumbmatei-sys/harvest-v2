@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -18,10 +18,11 @@ import { isTemplateId, templateIds, type TemplateId } from "@/lib/crm-forms";
  *  Also exposes the Newsletter sign-up template, reusing the existing signup-form dialog and list picker. */
 export function FormNew({ tenantId, template: initial }: { tenantId: string; destinations?: Destination[]; template: string | null }) {
   const t = useTranslations("CrmForms.new"), tt = useTranslations("CrmForms.templates"), tn = useTranslations("NewsletterForms"), router = useRouter(), request = useCrmRequest();
-  const [busy, setBusy] = useState<string | null>(initial && (initial === "scratch" || isTemplateId(initial)) ? initial : null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [signupOpen, setSignupOpen] = useState(false);
   const [lists, setLists] = useState<SignupListChoice[]>([]);
+  const startedRef = useRef(false);
   const back = `/workspaces/${tenantId}/crm/forms`;
 
   async function create(template: TemplateId | "scratch") {
@@ -33,10 +34,26 @@ export function FormNew({ tenantId, template: initial }: { tenantId: string; des
     router.replace(`${back}/${result.data.id}`);
   }
 
+  useEffect(() => {
+    if (startedRef.current || !initial) return;
+    if (initial !== "scratch" && !isTemplateId(initial)) return;
+    startedRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      const body = { template: initial === "scratch" ? null : initial, destination: { type: "people" } };
+      const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/crm/forms`, { method: "POST", body });
+      if (cancelled) return;
+      if (!result.ok) { setError(result.error); return; }
+      router.replace(`${back}/${result.data.id}`);
+    })();
+    return () => { cancelled = true; };
+  }, [back, initial, request, router, tenantId]);
+
   async function openNewsletterTemplate() {
     setError("");
-    const result = await request<{ lists?: SignupListChoice[] }>(`/api/workspaces/${tenantId}/newsletter/audience/lists`, { method: "GET" });
-    if (result.ok && Array.isArray(result.data.lists)) setLists(result.data.lists);
+    const result = await request<{ items?: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/newsletter/lists?limit=100`, { method: "GET" });
+    if (!result.ok) { setError(result.error); return; }
+    setLists((result.data.items ?? []).map((item) => ({ id: item.id, name: item.name })));
     setSignupOpen(true);
   }
 

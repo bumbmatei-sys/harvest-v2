@@ -48,19 +48,8 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await expect(page.locator("[data-template-card]")).toHaveCount(3);
   await shoot(page, "list-empty");
 
-  // New form: template, then where submissions go.
-  await page.locator('[data-template-card="prayer"]').click();
-  await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.locator("[data-template]")).toHaveCount(7);
-  await page.locator('[data-template="visitor"]').click();
-  await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
-  await expect(page.locator("[data-destination]")).toHaveCount(3);
-  await page.getByRole("textbox", { name: "Search", exact: true }).fill("organ");
-  await expect(page.locator("[data-destination]")).toHaveCount(1);
-  await page.getByRole("textbox", { name: "Search", exact: true }).fill("");
-  await shoot(page, "new-destination");
-  await page.locator('[data-destination="people"]').click();
+  // New form: template opens the editor directly (destination defaults to People, changeable in Settings).
+  await page.locator('[data-template-card="visitor"]').click();
   await expect(page).toHaveURL(/\/crm\/forms\/[0-9a-f-]{36}$/);
   const formUrl = page.url(), formId = formUrl.split("/").pop()!;
 

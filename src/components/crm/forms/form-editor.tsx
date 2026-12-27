@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Inbox, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
+import { Inbox, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -162,12 +162,8 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
-    <div className="flex items-center gap-2 lg:hidden" data-form-mobile-header="">
-      <PhoneRoundButton asChild label={signup ? t("newsletter.breadcrumb") : t("forms")}>
-        <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link>
-      </PhoneRoundButton>
-      <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{form.title}</h1>
-    </div>
+    {/* The page's name for screen readers; the phone top bar holds Saved, Undo and Redo without a duplicate header (founder, 13 Dec). */}
+    <h1 className="sr-only" data-phone-untitled="">{form.title}</h1>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
         <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`} className="inline-flex min-h-11 items-center hover:underline">{signup ? t("newsletter.breadcrumb") : t("forms")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{form.title}</span></nav>
