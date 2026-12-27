@@ -44,6 +44,9 @@ describe("upload limits", () => {
   });
   it("pre-checks in the browser", () => {
     expect(newsletterImageProblem({ name: "a.png", type: "image/png", size: 10 })).toBeNull();
+    expect(newsletterImageProblem({ name: "a.jpg", type: "image/jpg", size: 10 })).toBeNull();
+    expect(newsletterImageProblem({ name: "1000012345", type: "", size: 10 })).toBeNull();
+    expect(newsletterImageProblem({ name: "photo.bin", type: "application/octet-stream", size: 10 })).toBeNull();
     expect(newsletterImageProblem({ name: "a.gif", type: "image/gif", size: 10 })).toBe("type");
     expect(newsletterImageProblem({ name: "a.png", type: "image/png", size: 6 * 1024 * 1024 })).toBe("size");
   });
