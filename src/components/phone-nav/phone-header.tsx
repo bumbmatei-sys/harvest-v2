@@ -28,12 +28,13 @@ import { initials as nameInitials } from "@/lib/initials";
 import { phoneTitleMenu } from "@/lib/phone-title";
 
 const initialsOf = (name: string) => nameInitials(name, 2, "?");
-const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-muted text-xs font-semibold text-foreground";
+const logoTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-[image:var(--hv-logo-grad)] text-[var(--hv-logo-fg)]";
+const markTile = "grid size-[30px] shrink-0 place-items-center overflow-hidden rounded-[9px] border border-[var(--hv-logo-line)] bg-muted text-xs font-semibold text-foreground";
 /** The ministry's mark: its own picture when it has one, else its initials. Harvest's wheat stands for Harvest only. */
 export function MinistryMark({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
   // A picture that cannot be read (held by the file check, or gone) falls back to the initials; a new address is tried again.
   const [failed, setFailed] = useState<string | null>(null);
-  return <span aria-hidden="true" data-ministry-mark="" className={logoTile}>{logoUrl && failed !== logoUrl
+  return <span aria-hidden="true" data-ministry-mark="" className={markTile}>{logoUrl && failed !== logoUrl
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={logoUrl} alt="" className="size-full object-cover" onError={() => setFailed(logoUrl)} ref={(image) => { if (image?.complete && image.naturalWidth === 0) setFailed(logoUrl); }} />
     : ministryInitials(name)}</span>;
@@ -157,8 +158,8 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
   const icon = (Icon: AppIcon | LucideIcon) => <Icon aria-hidden="true" className="size-[21px] shrink-0 stroke-[1.75]" />;
   const chevron = <ChevronRight aria-hidden="true" className="size-4 text-[var(--hv-count)]" />;
-  // Switching lives here only (founder, 26 Dec 2026). With nothing to switch to, the personal app keeps "Start a ministry" in this sheet.
-  const closing = useClosingMinistries(), personalOnly = places?.ministries?.length === 0 && closing.length === 0;
+  // Switching lives here only (founder, 26 Dec 2026). With nothing to switch to (or a failed load), the personal app keeps MinistryRows in this sheet.
+  const closing = useClosingMinistries(), personalOnly = Boolean(places?.failed) || (places?.ministries?.length === 0 && closing.length === 0);
   const switchRow = (now: string) => <button type="button" className={optionClass} data-switch-account="" onClick={onSwitch}><Row icon={icon(PeopleIcon)} title={t("phoneSwitchAccountTitle")} detail={now} end={chevron} /></button>;
   return <PhoneSheet open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
     <PhoneSheetContent fit title={t("phoneYourAccount")} closeLabel={t("phoneBack")} data-phone-account-sheet="">
@@ -170,7 +171,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
         </Link>
         {personalOnly ? <>
           <p className="mt-3 mb-1 text-xs font-medium text-[var(--hv-count)]">{t("phoneSwitcherMinistries")}</p>
-          <MinistryRows ministries={places.ministries} onClose={onClose} />
+          <MinistryRows ministries={places.ministries} failed={places.failed} onRetry={places.onRetry} onClose={onClose} />
           <div aria-hidden="true" className="my-2 border-t border-[var(--hv-line)]" />
         </> : switchRow(t("phoneSwitcherPersonal"))}
       </> : <>
