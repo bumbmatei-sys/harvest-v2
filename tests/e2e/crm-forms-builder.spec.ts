@@ -49,7 +49,9 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await shoot(page, "list-empty");
 
   // New form: template opens the editor directly (destination defaults to People, changeable in Settings).
-  await page.locator('[data-template-card="visitor"]').click();
+  await page.getByRole("link", { name: "New form", exact: true }).first().click();
+  await expect(page.locator("[data-template]")).toHaveCount(8);
+  await page.locator('[data-template="visitor"]').click();
   await expect(page).toHaveURL(/\/crm\/forms\/[0-9a-f-]{36}$/);
   const formUrl = page.url(), formId = formUrl.split("/").pop()!;
 
