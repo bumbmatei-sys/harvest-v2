@@ -133,7 +133,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
-  const map = streetsConfigured && !failed && (!style || hasStreets(style));
+  // With no church listed there is nothing to put on a map: the empty screen takes the whole page.
+  const map = initial.length > 0 && streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -278,8 +279,9 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
     : anyFilter && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
     : shown.length === 0 && followedShown.length === 0 && !held?.next
-    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")}
-      action={!choices && (narrowedBy > 0 || radius !== null || filter === "following" || wanted) ? <Button type="button" variant="outline" size="responsive" onClick={() => void everything()}>{t("showAll")}</Button> : undefined} />
+    ? <EmptyState illustration="emptyChurches" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")}
+      description={all.length === 0 && filter !== "following" && !wanted && !inArea ? t("emptyDescription") : undefined}
+      action={!choices && (narrowedBy > 0 || radius !== null || filter === "following" || wanted) ? <Button type="button" variant="outline" size="responsive" onClick={() => void everything()}>{t("clearFilters")}</Button> : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}
