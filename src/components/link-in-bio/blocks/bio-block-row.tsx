@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
  * One block of the editor's reorderable list: a drag handle (mouse, touch and keyboard through @dnd-kit/sortable), the block type, its clicks, move up and
  * down, show or hide and delete, then the block's own fields and the tab it sits on.
  */
-export function BioBlockRow({ block, index, count, label, issue, clicks, children, onMove, onToggle, onRemove, onTab, tabs }: {
-  onTab: (tab: BioTabId) => void; tabs: { id: string; name: string }[] | null; block: BioBlock; index: number; count: number; label: string; issue?: "url" | "required"; clicks?: number; children: React.ReactNode;
+export function BioBlockRow({ block, index, count, label, issue, clicks, notShown, children, onMove, onToggle, onRemove, onTab, tabs }: {
+  onTab: (tab: BioTabId) => void; tabs: { id: string; name: string }[] | null; block: BioBlock; index: number; count: number; label: string; issue?: "url" | "required"; clicks?: number; notShown?: string; children: React.ReactNode;
   onMove: (by: number) => void; onToggle: () => void; onRemove: () => void;
 }) {
   const t = useTranslations("LinkInBio");
@@ -28,6 +28,7 @@ export function BioBlockRow({ block, index, count, label, issue, clicks, childre
         className="flex size-11 touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" /></button>
       <Badge variant="secondary">{t(block.type === "link" ? "links.label" : `blocks.${block.type}`)}</Badge>
       {block.hidden && <Badge variant="outline">{t("blocks.hiddenBadge")}</Badge>}
+      {!block.hidden && notShown && <Badge variant="outline" data-bio-not-shown="">{notShown}</Badge>}
       {clicks !== undefined && <span className="text-xs text-muted-foreground">{t("links.clicks", { count: clicks })}</span>}
       <span className="ms-auto flex flex-wrap items-center">
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={t("links.moveUp", { label })} onClick={() => onMove(-1)}><ArrowUp aria-hidden="true" /></Button>
