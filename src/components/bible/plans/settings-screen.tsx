@@ -16,6 +16,7 @@ import { PlanCover } from "./plan-cover";
 import { StopDialog } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { usePlanRequest } from "./use-plan-request";
+import { goUp } from "@/lib/go-up";
 
 export type PlanSettings = { id: string; title: string; cover: string | null; total: number; done: number[]; startDate: string; reminderAt: string | null };
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -72,7 +73,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
   }
   const card = "rounded-2xl border bg-card px-4 py-3 shadow-soft";
   return <div className="mx-auto w-full max-w-md" data-plan-settings="">
-    <div className="-mx-4 lg:mx-0"><PhoneDetailHeader title={t("planSettings")} backLabel={t("back")} onBack={() => router.push(`${planHref(plan.id)}/overview`)} /></div>
+    <div className="-mx-4 lg:mx-0"><PhoneDetailHeader title={t("planSettings")} backLabel={t("back")} onBack={() => goUp(router, `${planHref(plan.id)}/overview`)} /></div>
     <div className="space-y-4 pt-3">
       <div className="flex items-center gap-3">
         <span className="size-16 shrink-0 overflow-hidden rounded-xl"><PlanCover id={plan.id} title={plan.title} cover={plan.cover} /></span>

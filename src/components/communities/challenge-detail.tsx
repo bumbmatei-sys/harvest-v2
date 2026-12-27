@@ -14,6 +14,7 @@ import { Progress } from "@/components/ui/progress";
 import { useCrmRequest } from "@/components/crm/request";
 import { challengePercent, challengePhase, challengeStanding, type ChallengeRow } from "@/lib/community-points-view";
 import type { PointsTarget } from "@/components/communities/points-host-dialogs";
+import { goUp } from "@/lib/go-up";
 
 /**
  * One challenge (kit `stat-card12`, approved 5 Dec 2026: title with status badges, three divided figures, the progress footer): its goal, dates and the member's own progress, with the join step. On phones it opens as its own screen with a round back button
@@ -44,7 +45,7 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
   const done = c("progress", { progress: format.number(count), target: format.number(challenge.target) }), percent = challengePercent(challenge);
   // In the community shell the phone detail is full screen: the shell hides its header and bottom bar while this section is marked.
   return <section className="min-w-0" data-testid="challenge-detail" data-phone-fullscreen={shell ? undefined : ""}>
-    {!shell && <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>}
+    {!shell && <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => goUp(router, list)} /></div>}
     <div className={shell ? "space-y-4 lg:space-y-6" : "space-y-4 p-4 lg:space-y-6 lg:p-6"}>
       <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
         {shell && <h1 data-phone-untitled className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1>}

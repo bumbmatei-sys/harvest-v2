@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { goUp } from "@/lib/go-up";
 
 export type OwnAnswer = { id: string; label: string | null; value: string | string[] };
 
@@ -23,7 +24,7 @@ export type OwnAnswer = { id: string; label: string | null; value: string | stri
 export function OwnAnswers({ slug, answers }: { slug: string; answers: readonly OwnAnswer[] }) {
   const t = useTranslations("CommunityExtras"), router = useRouter(), back = `/communities/${encodeURIComponent(slug)}/forum`;
   return <section className="mx-auto w-full max-w-3xl min-w-0 space-y-4 p-4 max-lg:pt-0 lg:p-6" aria-labelledby="answers-title" data-phone-fullscreen="" data-own-answers="">
-    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("answersTitle")} backLabel={t("answersBack")} onBack={() => router.push(back)} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("answersTitle")} backLabel={t("answersBack")} onBack={() => goUp(router, back)} /></div>
     <Button asChild variant="outline" className="max-lg:hidden"><Link href={back} prefetch={false}><ArrowLeft aria-hidden="true" />{t("answersBack")}</Link></Button>
     <h2 id="answers-title" className="text-xl font-semibold max-lg:sr-only">{t("answersTitle")}</h2>
     {answers.length === 0

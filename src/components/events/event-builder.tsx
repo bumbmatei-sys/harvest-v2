@@ -45,6 +45,7 @@ import { browserTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import type { SeriesImpact, SeriesInfo } from "@/server/events";
 import type { EventPublicPage } from "@/server/public-events";
+import { goUp } from "@/lib/go-up";
 
 type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
 type SeriesChange = { event: EventItem; created: string[]; changed?: number };
@@ -159,7 +160,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     if (event && action === "publish") {
       const result = event.series ? await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "publish", version: event.version } })
         : await request<EventItem>(endpoint, { method: "PATCH", body: { action: "publish", version: event.version } });
-      if (result.ok) { router.push(teamHref); return; }
+      if (result.ok) { router.replace(teamHref); return; }
       fail(result);
     } else if (event) setNotice(events("savedNotice"));
     setBusy(false);
@@ -177,11 +178,11 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       if (event) event = await makeSeries(event);
       setBusy(false);
       if (!event) return;
-      router.push(listHref);
+      goUp(router, listHref, { saved: true });
       return;
     }
     if (dirty) { setDestination(listHref); return; }
-    router.push(listHref);
+    goUp(router, listHref);
   }
   async function impactOf(action: "save" | "publish" | "cancel" | "end", scope: SeriesScope): Promise<SeriesImpact | null> {
     const cancelling = action === "cancel" || action === "end", body = saveBody(fields), now = current.current;

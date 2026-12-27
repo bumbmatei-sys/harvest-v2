@@ -2,7 +2,6 @@
 "use client";
 import { SignInAgainArea } from "@/components/sign-in-again";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -20,6 +19,7 @@ import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "@/hooks/use-back-layer";
+import { UpLink } from "@/components/shared/up-link";
 
 /** The one round, full-width main button of the builder and its drawers. */
 export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] font-semibold";
@@ -44,7 +44,7 @@ export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onB
   // Equal sides around the middle: the title is in the middle of the screen whenever it fits, with any buttons or none; only a long one moves or is cut.
   return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2.5 bg-background px-3.5 pt-3 pb-3">
     <div className="flex justify-start">
-    {backHref ? <PhoneRoundButton asChild label={t("back")}><Link href={backHref}>{arrow}</Link></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}</div>
+    {backHref ? <PhoneRoundButton asChild label={t("back")}><UpLink href={backHref}>{arrow}</UpLink></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}</div>
     <div className="min-w-0 text-center">
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>

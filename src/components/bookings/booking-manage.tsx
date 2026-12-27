@@ -13,6 +13,7 @@ import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { monthStart, zoneDay } from "@/lib/booking-ui";
 import { useOwnZone } from "@/hooks/use-own-zone";
 import type { ManageView, PublicSlots } from "@/lib/booking";
+import { goUp } from "@/lib/go-up";
 
 export function BookingManage({ token, view, moved = false }: { token: string; view: ManageView | null; /** Just moved here by its new link. */ moved?: boolean }) {
   const t = useTranslations("Booking.visitor"), router = useRouter(), base = `/api/public/booking/${token}`;
@@ -46,7 +47,7 @@ export function BookingManage({ token, view, moved = false }: { token: string; v
     router.refresh();
   };
   return <div data-booking-manage={view.state} data-accent-action="">
-    <PhoneDetailHeader strong title={t("booking")} backLabel={t("back")} onBack={() => router.push(`/@${view.handle}`)} />
+    <PhoneDetailHeader strong title={t("booking")} backLabel={t("back")} onBack={() => goUp(router, `/@${view.handle}`)} />
     <div className="min-h-[calc(100dvh-4.5rem)] space-y-5 rounded-t-[26px] bg-background p-4 text-center">
     <Initials name={view.hostName || view.ministry} className="mx-auto size-[72px] text-2xl" />
     <div><h1 className="text-[23px] font-semibold tracking-tight">{t("manageTitle", { name: (view.hostName || view.ministry).split(/\s+/)[0] })}</h1><p className="text-muted-foreground">{t("manageLine", { kind: view.kind, minutes: view.minutes })}</p></div>

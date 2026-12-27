@@ -403,6 +403,7 @@
     },
     "phoneApps": {
       "browser": "Browser",
+      "booking": "Booking",
       "home": "Home",
       "inbox": "Inbox",
       "people": "People",

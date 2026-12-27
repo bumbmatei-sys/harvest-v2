@@ -30,7 +30,7 @@ export function FormNew({ tenantId, destinations, template: initial }: { tenantI
     const body = { template: template === "scratch" ? null : template, destination: destination.value.startsWith("pipeline:") ? { type: "pipeline", pipelineId: destination.value.slice(9) } : { type: destination.value } };
     const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/crm/forms`, { method: "POST", body });
     if (!result.ok) { setError(result.error); setBusy(null); return; }
-    router.push(`${back}/${result.data.id}`);
+    router.replace(`${back}/${result.data.id}`);
   }
   const icon = (value: string) => value === "people" ? UsersRound : value === "organizations" ? Building2 : Kanban;
 

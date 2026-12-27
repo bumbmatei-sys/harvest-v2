@@ -12,6 +12,7 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
+import { AppIconArt, hasAppIcon } from "./app-icon";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
@@ -87,14 +88,17 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[66dvh] grid-cols-4 gap-x-0.5 gap-y-3 overflow-y-auto px-1 pt-1 pb-[13px]">
+          <ul data-app-grid="" aria-label={title} className={cn("grid max-h-[66dvh] grid-cols-4 gap-x-0.5 overflow-y-auto pt-1", mode === "ministry" ? "gap-y-1.5 px-[9px] pb-[9px]" : "gap-y-3 px-1 pb-[13px]")}>
             {apps.filter((app) => !app.offGrid).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
-              const slot = <span className={cn("relative grid h-[56px] w-[58px] place-items-center rounded-2xl bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
-                <AppTile app={app} className="size-9 rounded-[10px] [&_svg]:size-5" />
+              // The ministry menu draws the founder's approved icons (27 December 2026): the icon is the tile, with no card behind it.
+              const icon = mode === "ministry" && hasAppIcon(app.id);
+              const slot = <span className={cn("relative grid place-items-center", icon ? "size-[52px] rounded-[18px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
+                (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", icon && (on || selected) && "outline-[2.5px] outline-offset-2")}>
+                {icon ? <AppIconArt id={app.id} className="size-[52px]" /> : <AppTile app={app} className="size-9 rounded-[10px] [&_svg]:size-5" />}
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
+              const cls = cn(mode === "ministry" ? "text-[var(--hv-tab-active)]" : "text-[var(--hv-tab)]", "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
               // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
               const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">

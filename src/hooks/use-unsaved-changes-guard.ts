@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { stepsDown } from "../lib/history-steps";
 
 const leaving = "harvest-before-navigate";
 /**
@@ -62,7 +63,17 @@ export function useUnsavedChangesGuard(guarded: boolean) {
     window.addEventListener("beforeunload", unload); document.addEventListener("click", click, true); navigation?.addEventListener("navigate", navigate);
     return () => { window.removeEventListener(leaving, ask); window.removeEventListener("harvest-before-history", pop); window.removeEventListener("beforeunload", unload); document.removeEventListener("click", click, true); navigation?.removeEventListener("navigate", navigate); };
   }, []);
-  /** Confirmed leave: stop guarding, then navigate to the pending destination. */
-  function leave() { guardedRef.current = false; if (destination) location.assign(destination); }
-  return { destination, setDestination, leave };
+  /**
+   * Confirmed leave: stop guarding, then go to the pending destination. The editor's entry is not kept under it, so the phone's Back cannot return to what
+   * was left: the page already underneath is gone back to, any other takes the editor's place.
+   */
+  function leave() {
+    guardedRef.current = false;
+    if (!destination) return;
+    const steps = stepsDown(destination, true);
+    if (steps > 0) history.go(-steps); else location.replace(destination);
+  }
+  /** For an editor that has just kept the work itself: stop asking, so it can go where it was headed. */
+  function release() { guardedRef.current = false; }
+  return { destination, setDestination, leave, release };
 }

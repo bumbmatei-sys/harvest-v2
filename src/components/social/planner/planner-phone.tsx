@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PlannerEntry } from "@/lib/social/planner-entries";
 import { cn } from "@/lib/utils";
+import { UpLink } from "@/components/shared/up-link";
 
 export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, loading, failed, filters, menu, backHref, writeHref, onOpen, busy, onApprove, onDecline }: {
   tenantId: string; zone: string; weekStart: Date; day: Date; onDay: (day: Date) => void; entries: readonly PlannerEntry[]; loading: boolean; failed: boolean;
@@ -30,7 +31,7 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
   const month = format(day, "MMMM"), heading = today ? t("today") : format(day, "EEEE, MMMM d");
   return <div className="fixed inset-0 z-[41] flex flex-col bg-background" data-testid="planner-phone" data-density="comfortable">
     <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2.5 px-3.5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
-      <PhoneRoundButton asChild label={t("back")}><Link href={backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
+      <PhoneRoundButton asChild label={t("back")}><UpLink href={backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></UpLink></PhoneRoundButton>
       <h1 className="sr-only">{t("plannerTitle")}</h1>
       <Button type="button" variant="ghost" className="min-h-11 px-2 text-[1.375rem] font-bold" aria-label={t("pickDay", { month })} onClick={() => setPicking(true)} data-testid="calendar-title">{month}<ChevronDown aria-hidden="true" /></Button>
       <div className="ms-auto"><PhoneHeaderActions>
