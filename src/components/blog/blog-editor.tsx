@@ -203,6 +203,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             tenantId={tenantId}
             ministryName={settings.title}
             doc={body.doc}
+            showCover={false}
             onChange={(nextDoc) => {
               bodyEdits.current++;
               setBody({ kind: "harvest-blocks-v1", doc: nextDoc });

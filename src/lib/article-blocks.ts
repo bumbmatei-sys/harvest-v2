@@ -56,11 +56,12 @@ export function articleBlocksText(doc: EmailDocument, ministryName = ""): string
 /** Renders block-based article body content using the shared Newsletter renderer without the email unsubscribe footer. */
 export function renderArticleBlocks(
   doc: EmailDocument,
-  options: { ministryName?: string; images?: ReadonlyMap<string, string>; preview?: boolean; sentOn?: Date } = {},
+  options: { ministryName?: string; images?: ReadonlyMap<string, string>; preview?: boolean; allowBlogPaths?: boolean; sentOn?: Date } = {},
 ) {
   const rendered = renderEmail(doc, {
     unsubscribe: "https://preview.example.test/unsubscribe",
     preview: options.preview ?? false,
+    allowBlogPaths: options.allowBlogPaths ?? false,
     firstName: "",
     ministryName: options.ministryName ?? "",
     sentOn: options.sentOn ?? new Date(0),
@@ -68,6 +69,14 @@ export function renderArticleBlocks(
   });
   const bodyHtml = rendered.parts.filter(Boolean).join("");
   return { parts: rendered.parts, bodyHtml, text: rendered.bodyText, css: rendered.css, night: rendered.night };
+}
+
+/** Scopes Newsletter renderer CSS and dark-mode overrides to a container (e.g. `[data-blog-blocks]`) so rules never leak onto page chrome. */
+export function scopeArticleBlocksCss(css: string, night: string, scope = "[data-blog-blocks]"): string {
+  const scopedCss = css.replace(/(^|[{}])(\.em-[a-z0-9_-]+)/gi, `$1${scope} $2`);
+  const darkClass = night.replace(/(^|\})(\.em-[a-z0-9_-]+)/gi, `$1.dark ${scope} $2`);
+  const darkMedia = night.replace(/(^|\})(\.em-[a-z0-9_-]+)/gi, `$1:root:not(.light) ${scope} $2`);
+  return `${scopedCss}${darkClass}@media (prefers-color-scheme:dark){${darkMedia}}`;
 }
 
 /** Collects every fileId referenced by blocks or cover in a block-based article. */

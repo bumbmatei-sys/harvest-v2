@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks } from "@/lib/article-blocks";
+import { articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss } from "@/lib/article-blocks";
 import { aroundAlbum, BlogBodyError, blogImageIds, derivedExcerpt, publishProblems, readingMinutes, sanitizeBlogBody } from "@/lib/blog";
+import { docLimits } from "@/lib/docs";
 import { defaultBrand, emailDocumentSchema, type EmailDocument } from "@/lib/email/blocks";
 import { exportBlogHtml } from "@/server/external-blog-html";
 
@@ -62,6 +63,29 @@ describe("article-blocks shared Newsletter engine adapter (point 40)", () => {
     }
   });
 
+  it("rejects harvest-blocks-v1 envelopes exceeding the 512 KiB UTF-8 serialized byte limit with SIZE", () => {
+    // Multi-byte UTF-8 characters keep each text block well under per-block limits while crossing 524288 bytes total.
+    const chunk = "é".repeat(15000);
+    const doc: EmailDocument = {
+      version: 2,
+      brand: defaultBrand,
+      blocks: Array.from({ length: 20 }, (_, i) => ({
+        id: `block_${i}`,
+        type: "text" as const,
+        doc: { type: "doc" as const, content: [{ type: "paragraph" as const, content: [{ type: "text" as const, text: chunk }] }] },
+      })),
+    };
+    const env = makeEnvelope(doc);
+    expect(new TextEncoder().encode(JSON.stringify(env)).byteLength).toBeGreaterThan(docLimits.contentBytes);
+    try {
+      sanitizeBlogBody(env);
+      expect.unreachable("expected BlogBodyError(SIZE)");
+    } catch (error) {
+      expect(error).toBeInstanceOf(BlogBodyError);
+      expect((error as BlogBodyError).reason).toBe("SIZE");
+    }
+  });
+
   it("supports derivedExcerpt, readingMinutes, blogImageIds, publishProblems, and aroundAlbum for harvest-blocks-v1", () => {
     const id = "22222222-2222-4222-8222-222222222222";
     const words = Array.from({ length: 210 }, (_, i) => `word${i}`).join(" ");
@@ -109,10 +133,22 @@ describe("article-blocks shared Newsletter engine adapter (point 40)", () => {
     expect(badImg.warnings).toContain("image_unavailable");
     expect(badImg.bodyHtml).not.toContain("insecure.example.org");
 
-    const preview = renderArticleBlocks(doc, {
+    const publicBlog = renderArticleBlocks(doc, {
       images: new Map([[id, `/blog/grace/images/${id}`]]),
-      preview: true,
+      allowBlogPaths: true,
     });
-    expect(preview.bodyHtml).toContain(`/blog/grace/images/${id}`);
+    expect(publicBlog.bodyHtml).toContain(`/blog/grace/images/${id}`);
+
+    const rejectedHttp = renderArticleBlocks(doc, {
+      images: new Map([[id, `http://insecure.example.org/${id}.jpg`]]),
+      allowBlogPaths: true,
+    });
+    expect(rejectedHttp.bodyHtml).not.toContain("insecure.example.org");
+
+    const scoped = scopeArticleBlocksCss(publicBlog.css, publicBlog.night);
+    expect(scoped).toContain("[data-blog-blocks] .em-pad");
+    expect(scoped).toContain(".dark [data-blog-blocks] .em-bg");
+    expect(scoped).toContain("@media (prefers-color-scheme:dark){:root:not(.light) [data-blog-blocks] .em-bg");
+    expect(scoped).not.toContain("</style>");
   });
 });

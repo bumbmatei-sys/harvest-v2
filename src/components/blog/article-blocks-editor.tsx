@@ -27,6 +27,7 @@ export function ArticleBlocksEditor({
   onChange,
   disabled = false,
   suggestions = false,
+  showCover = true,
 }: {
   origin: string;
   tenantId: string;
@@ -35,6 +36,7 @@ export function ArticleBlocksEditor({
   onChange: (next: EmailDocument) => void;
   disabled?: boolean;
   suggestions?: boolean;
+  showCover?: boolean;
 }) {
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const d = useTranslations("NewsletterCampaigns.defaults");
@@ -151,10 +153,17 @@ export function ArticleBlocksEditor({
         onCopy={copyPart}
         onAdd={() => setAdding(true)}
         onOpenPart={(id) => setEditingId(id)}
-        onPicture={(id) => (id === COVER ? setCoverOpen(true) : setEditingId(id))}
+        onPicture={(id) => {
+          if (id === COVER) {
+            if (showCover) setCoverOpen(true);
+            return;
+          }
+          setEditingId(id);
+        }}
         onReorder={reorder}
         disabled={disabled}
         grip={!phone}
+        showCover={showCover}
         toolsHidden={adding || coverOpen || editingBlock !== null}
       />
       {!disabled && (
@@ -163,11 +172,13 @@ export function ArticleBlocksEditor({
           {r("add")}
         </Button>
       )}
-      <PhoneSheet open={coverOpen} onOpenChange={setCoverOpen}>
-        <PhoneSheetContent fit title={e("coverTitle")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-cover-drawer="">
-          <ImagePicker tenantId={tenantId} id="article-cover" label={e("coverTitle")} fileId={doc.cover?.fileId} url={doc.cover?.imageUrl ?? ""} alt={doc.cover?.alt ?? ""} decorative={doc.cover?.decorative} requireAlt={false} onChange={changeCover} />
-        </PhoneSheetContent>
-      </PhoneSheet>
+      {showCover && (
+        <PhoneSheet open={coverOpen} onOpenChange={setCoverOpen}>
+          <PhoneSheetContent fit title={e("coverTitle")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-cover-drawer="">
+            <ImagePicker tenantId={tenantId} id="article-cover" label={e("coverTitle")} fileId={doc.cover?.fileId} url={doc.cover?.imageUrl ?? ""} alt={doc.cover?.alt ?? ""} decorative={doc.cover?.decorative} requireAlt={false} onChange={changeCover} />
+          </PhoneSheetContent>
+        </PhoneSheet>
+      )}
       <PhoneSheet open={adding} onOpenChange={(open) => { if (!open) { setAdding(false); setAddView("tiles"); } }}>
         <PhoneSheetContent fit title={r("addBlock")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-add-drawer="">
           <AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} />

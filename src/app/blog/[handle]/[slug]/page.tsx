@@ -21,7 +21,7 @@ import { lookupPublicBio } from "@/server/link-in-bio";
 import { ministryModel } from "@/server/public-ministry";
 import { MinistryHost } from "@/components/public-ministry/ministry-host";
 import { absoluteUrl, blogImagePath, blogPageCharge } from "@/server/blog-public";
-import { articleBlocksImageIds, isArticleBlocksEnvelope, renderArticleBlocks } from "@/lib/article-blocks";
+import { articleBlocksImageIds, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss } from "@/lib/article-blocks";
 import { aroundAlbum, blogPath } from "@/lib/blog";
 import { publicBlogAlbum } from "@/server/blog-album";
 import { ArticleAlbum } from "@/components/blog/article-album";
@@ -62,7 +62,7 @@ export default async function BlogArticlePage({ params }: Props) {
   const blockView = isArticleBlocksEnvelope(view.body) ? renderArticleBlocks(view.body.doc, {
     ministryName: ministry?.name ?? own?.name ?? blog.title,
     images: new Map(articleBlocksImageIds(view.body.doc).map((id) => [id, blogImagePath(blog.handle, id)])),
-    preview: true,
+    allowBlogPaths: true,
     sentOn: new Date(view.publishedAt),
   }) : null;
   // What visitors read: no Harvest bar. On a phone the cover runs to the edges with the two round buttons on it and the article sits on it as a sheet.
@@ -98,6 +98,7 @@ export default async function BlogArticlePage({ params }: Props) {
             </header>
             {blockView ? <>
               <div className="min-w-0 overflow-hidden" data-blog-blocks>
+                <style dangerouslySetInnerHTML={{ __html: scopeArticleBlocksCss(blockView.css, blockView.night) }} />
                 <table role="presentation" width="100%" cellPadding={0} cellSpacing={0} className="w-full table-fixed">
                   <tbody dangerouslySetInnerHTML={{ __html: blockView.bodyHtml }} />
                 </table>

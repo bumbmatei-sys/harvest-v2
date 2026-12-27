@@ -3,7 +3,7 @@
 // which names a ready picture from the ministry's Files by id; the public page resolves it to a short signed address.
 import { z } from "zod";
 import { articleBlocksImageIds, articleBlocksText, isArticleBlocksEnvelope, type ArticleBlocksEnvelope } from "./article-blocks";
-import { contentStats, docText, emptyContent, sanitizeDocContent, type AttrRules, type DocContent, type DocNode } from "./docs";
+import { contentStats, docLimits, docText, emptyContent, sanitizeDocContent, type AttrRules, type DocContent, type DocNode } from "./docs";
 import { emailDocumentSchema } from "./email/blocks";
 import { bioReservedHandles } from "./link-in-bio";
 
@@ -62,11 +62,18 @@ export function sanitizeBlogBody(input: unknown): BlogBody {
     if (keys.some((k) => k !== "kind" && k !== "doc") || !envelope.doc || typeof envelope.doc !== "object" || Array.isArray(envelope.doc)) {
       throw new BlogBodyError("INVALID");
     }
+    if (new TextEncoder().encode(JSON.stringify(envelope)).byteLength > docLimits.contentBytes) {
+      throw new BlogBodyError("SIZE");
+    }
     const parsed = emailDocumentSchema.safeParse(envelope.doc);
     if (!parsed.success) throw new BlogBodyError("INVALID");
     const ids = articleBlocksImageIds(parsed.data);
     if (ids.length > blogLimits.images) throw new BlogBodyError("IMAGES");
-    return { kind: "harvest-blocks-v1", doc: parsed.data };
+    const cleanEnvelope: ArticleBlocksEnvelope = { kind: "harvest-blocks-v1", doc: parsed.data };
+    if (new TextEncoder().encode(JSON.stringify(cleanEnvelope)).byteLength > docLimits.contentBytes) {
+      throw new BlogBodyError("SIZE");
+    }
+    return cleanEnvelope;
   }
   const clean = sanitizeDocContent(input ?? emptyContent(), { blogImage: blogImageRules, blogAlbum: {} });
   const ids = blogImageIds(clean);
@@ -75,7 +82,7 @@ export function sanitizeBlogBody(input: unknown): BlogBody {
   if ((clean.content ?? []).some(missing)) throw new BlogBodyError("IMAGE");
   return clean;
 }
-export class BlogBodyError extends Error { constructor(public reason: "IMAGES" | "IMAGE" | "INVALID") { super("BLOG_BODY_REFUSED"); } }
+export class BlogBodyError extends Error { constructor(public reason: "IMAGES" | "IMAGE" | "INVALID" | "SIZE") { super("BLOG_BODY_REFUSED"); } }
 /** The text before and after the place of the album (the `blogAlbum` node, which holds no data of its own). Without the node the album follows the text. */
 export function aroundAlbum(body: BlogBody): { before: DocContent; after: DocContent } {
   if (isArticleBlocksEnvelope(body)) return { before: { type: "doc", content: [] }, after: { type: "doc", content: [] } };

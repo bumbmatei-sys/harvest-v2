@@ -193,13 +193,14 @@ const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch,
   return <div ref={node} data-drawn="" />;
 });
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden, mode = "email" }: {
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden, mode = "email", showCover = true }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; onMove: (id: string, by: number) => void; onCopy: (id: string) => void; /** A new block under this one. */ onAdd: () => void;
   /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** "Edit": every setting of the block. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
   /** Lifecycle-driven focus callback when an inline rich-text editor mounts/unmounts. */ onEditorReady?: (blockId: string, editor: Editor | null) => void;
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen block. */ grip?: boolean;
   /** Reused by Writing with email-only chrome (unsubscribe footer, greeting hint, merge-tag pills) hidden. */ mode?: "email" | "article";
+  /** Whether to render the canvas cover control (hidden when a host editor such as BlogEditor owns the cover). */ showCover?: boolean;
 }) {
   const isArticle = mode === "article";
   const docked = !grip, keyboard = useKeyboardHeight(docked);
@@ -250,11 +251,11 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     <style>{read.css}</style>
     <style>{editingCss}</style>
     {dark && <style>{nightRules(read.night)}</style>}
-    {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-muted/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    {showCover && (doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-muted/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
       <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} width={600} height={338} className="block size-full object-cover" /></button></div>
       : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="em-muted flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ color: emailColors.muted }}>
-        <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
+        <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>)}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col">
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);

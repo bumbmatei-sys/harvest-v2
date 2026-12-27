@@ -17,6 +17,8 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   images?: ReadonlyMap<string, string>;
   /** Editor preview only: lets uploaded images use this app's own (possibly http) origin. Never set on a send path. */
   preview?: boolean;
+  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths without enabling preview/http URLs. */
+  allowBlogPaths?: boolean;
   /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. */
   assetOrigin?: string;
   /** The day the email goes out, written beside the ministry's name. */
@@ -84,8 +86,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       const mapped = context.images?.get(fileId);
       if (!mapped) return null;
       if (httpsUrl(mapped)) return httpsUrl(mapped);
+      if ((context.preview || context.allowBlogPaths) && /^\/blog\/[a-z0-9-]{3,30}\/images\/[0-9a-f-]{36}$/.test(mapped)) return mapped;
       if (context.preview && /^\/api\/files\/public\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/.test(mapped)) return mapped;
-      if (context.preview && /^\/blog\/[a-z0-9-]{3,30}\/images\/[0-9a-f-]{36}$/.test(mapped)) return mapped;
       if (context.preview) try { const u = new URL(mapped); return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : null; } catch { return null; }
       return null;
     }

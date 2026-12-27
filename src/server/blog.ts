@@ -158,7 +158,10 @@ export async function getBlogPost(db: Database, user: string, workspace: string,
 }
 
 function refusedBody(error: unknown): never {
-  if (error instanceof BlogBodyError) throw new AccessError(400, message(error.reason === "IMAGES" ? "Errors.blogTooManyImages" : "Errors.checkTheSuppliedDetails"), { reason: "body" });
+  if (error instanceof BlogBodyError) {
+    const key = error.reason === "IMAGES" ? "Errors.blogTooManyImages" : error.reason === "SIZE" ? "Errors.blogBodyTooLarge" : "Errors.checkTheSuppliedDetails";
+    throw new AccessError(400, message(key), { reason: "body" });
+  }
   if (error instanceof DocContentError) throw new AccessError(400, message(error.reason === "SIZE" ? "Errors.blogBodyTooLarge" : "Errors.checkTheSuppliedDetails"), { reason: "body" });
   throw error;
 }
