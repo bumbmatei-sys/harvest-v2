@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { publishListedChurch } from "./helpers/listed-church";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -130,6 +131,7 @@ test("a long address on Profile wraps so its domain stays readable", async ({ pa
 test("Churches keeps the map's place while the page loads", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await signIn(page);
+  await publishListedChurch(page);
   // A map file that answers slowly enough never to fail here: only the frame is measured.
   await page.route("**/*.pmtiles", () => undefined);
   const bare = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });
