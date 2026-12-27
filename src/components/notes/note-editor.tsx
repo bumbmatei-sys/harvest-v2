@@ -187,7 +187,7 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     dirty.current = false; removed.current = true; setUnsaved(false);
     router.replace(`/account/notes/${row.id}`); router.refresh();
   }
-  async function back() { if (await flush()) { goUp(router, "/account/notes"); router.refresh(); } }
+  async function back() { if (await flush()) { goUp(router, "/account/notes", { saved: true }); router.refresh(); } }
   async function remove() {
     window.clearTimeout(timer.current); window.clearTimeout(longest.current); removed.current = true;
     while (running.current) await running.current;

@@ -1,4 +1,5 @@
 import { expect, test } from "./helpers/test";
+import { openRecordTab } from "./helpers/phone-menu";
 import { origin, signIn } from "./helpers/session";
 
 // The back arrow goes up (record, its list, then Home) and neither it nor the phone's own Back returns to a record just left. Synthetic data only.
@@ -35,4 +36,16 @@ test("a record's arrow leads to its list, and Back from there never returns to t
   await at(`${root}/campaigns`);
   await page.goBack();
   await expect(page).not.toHaveURL(new RegExp(record));
+
+  // A half-typed note is not lost: opened from Home, the company's arrow has no list under it, so it replaces, and still asks first.
+  const company = (await (await page.request.post(`/api${root}/companies`, { headers: { origin }, data: { name: "Synthetic Hope Chapel" } })).json()).id as string;
+  await page.goto(`${root}/home`, { timeout: 120_000 });
+  await hydrated();
+  await page.goto(`${root}/crm/companies/${company}`, { timeout: 120_000 });
+  await hydrated();
+  await openRecordTab(page, "Activity");
+  await page.getByPlaceholder("Write a note…").fill("Half a thought");
+  await arrow.click();
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/crm/companies/${company}`));
 });

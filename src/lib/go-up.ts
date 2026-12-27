@@ -1,3 +1,5 @@
+import { navigationBlocked } from "../hooks/use-unsaved-changes-guard";
+
 /**
  * "Up" on the phone (founder, 26 Dec 2026): a back arrow goes from a record to its list and from a list to Home, never back into a record just left.
  * Where the page under this one is already where "up" leads, history goes back to it (the list keeps its scroll and filters); otherwise the current entry
@@ -43,10 +45,14 @@ export function stepsBack(urls: readonly string[], index: number, target: string
 
 type NavigationLike = { entries(): { url: string | null }[]; currentEntry: { index: number } | null };
 
-/** Goes up to `href`. Without the browser's Navigation API (older browsers) it always replaces. */
-export function goUp(router: { replace(href: string): void }, href: string) {
+/**
+ * Goes up to `href`. Without the browser's Navigation API (older browsers) it always replaces. A page with unsaved changes asks first: history steps reach
+ * its guard by themselves, a replace does not. `saved` is for a screen that has just saved, before its guard has heard.
+ */
+export function goUp(router: { replace(href: string): void }, href: string, { saved = false } = {}) {
   const navigation = (window as unknown as { navigation?: NavigationLike }).navigation;
   const index = navigation?.currentEntry?.index;
   const steps = navigation && index !== undefined ? stepsBack(navigation.entries().map((entry) => entry.url ?? ""), index, href) : 0;
-  if (steps > 0) window.history.go(-steps); else router.replace(href);
+  if (steps > 0) window.history.go(-steps);
+  else if (saved || !navigationBlocked(href)) router.replace(href);
 }

@@ -178,7 +178,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       if (event) event = await makeSeries(event);
       setBusy(false);
       if (!event) return;
-      goUp(router, listHref);
+      goUp(router, listHref, { saved: true });
       return;
     }
     if (dirty) { setDestination(listHref); return; }
