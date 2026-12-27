@@ -60,6 +60,14 @@ describe("up", () => {
     expect(stepsBack([record], 0, "/l")).toBe(0);
   });
 
+  it("tells a course from its own lessons, where the path is the same", () => {
+    const course = "http://h/c/learn", lesson = "http://h/c/learn?lesson=2", learning = "http://h/learning";
+    // A closed drawer left a second entry of the lesson; the course is not under it, so it takes this page's place.
+    expect(stepsBack([course, learning, lesson, lesson], 3, "/c/learn")).toBe(0);
+    expect(stepsBack([course, lesson, lesson], 2, "/c/learn")).toBe(2);
+    expect(stepsBack([course, "http://h/c/learn?lesson=1", lesson], 2, "/c/learn")).toBe(2);
+  });
+
   it("takes somewhere pressed by its whole address: the same path with another query is another page", () => {
     const list = "http://h/l?q=a", record = "http://h/l/1";
     expect(stepsBack([list, record], 1, "/l?q=a", true)).toBe(1);
