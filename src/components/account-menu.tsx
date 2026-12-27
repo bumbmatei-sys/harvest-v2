@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowUp, Check, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Plus, Settings, UserRound } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMyPhoto } from "@/hooks/use-my-photo";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,7 +61,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
   onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean; /** Drawn in place of the plain initials (the phone headers' coloured avatar). */ face?: React.ReactNode;
 }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu"), plans = useTranslations("Plans");
-  const settings = useSettings();
+  const settings = useSettings(), photo = useMyPhoto();
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [shadeTop, setShadeTop] = useState(56);
   const triggerRef = useRef<HTMLButtonElement>(null), pending = useRef(false);
   const closing = useClosingMinistries();
@@ -81,7 +82,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button ref={triggerRef} variant="ghost" size="icon-responsive" disabled={busy} aria-label={t("accountMenu")} className={cn("shrink-0 p-0", phone && "hover:bg-transparent aria-expanded:bg-transparent")}>
-          {face ?? <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true"><AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>}
+          {face ?? <Avatar className="size-8 shrink-0 border border-sidebar-border [[data-phone-account]_&]:size-[37px] [[data-phone-account]_&]:border-border [[data-phone-account]_&]:bg-card [[data-phone-account]_&]:text-xs [[data-unified-phone]_[data-phone-account]_&]:size-[34px] [[data-unified-phone]_[data-phone-account]_&]:border-0 [[data-unified-phone]_[data-phone-account]_&]:bg-[var(--hv-avatar)] [[data-unified-phone]_[data-phone-account]_&]:text-[15px] [[data-unified-phone]_[data-phone-account]_&]:font-semibold" aria-hidden="true">{photo && <AvatarImage src={photo} alt="" className="object-cover" />}<AvatarFallback className="bg-transparent uppercase">{initials(name)}</AvatarFallback></Avatar>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent sheetTitle={name} sheetSubtitle={menu("harvestAccount")} container={container ?? undefined} side={side} align="start" sideOffset={phone ? 4 : 8} collisionPadding={12} data-account-menu=""

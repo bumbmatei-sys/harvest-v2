@@ -5,7 +5,7 @@ import base from "./playwright.config";
 // Chromium only. The specs are the same files CI runs, so nothing is loosened; what only WebKit needs is in tests/webkit.
 // files and public-ministry are laid out for a computer screen (they fail the same way in Chromium at iPhone size), so they run as Safari only.
 const shared = ["sign-in-kit", "task-new-form", "form-page", "date-field", "published-page", "event-guests", "church-listing", "bookings-visitor", "bookings-team"];
-const phone = ["phone-app-dock", "personal-app-grid", "back-closes", "ministry-phone", "phone-create-menu", "docs-phone-editor", "short-drawers-phone",
+const phone = ["onboarding-swipe-photo", "onboarding-first-run", "phone-app-dock", "personal-app-grid", "back-closes", "ministry-phone", "phone-create-menu", "docs-phone-editor", "short-drawers-phone",
   "fa9-in-app-files-phone", "bible-reader-phone", "reading-plans-phone", "community-phone-chat", "free-events-phone", "phone-first-paint", "church-map-failed"];
 const computer = ["files", "public-ministry", "sign-in-double-submit", "desktop-menu", "unified-nav-desktop", "date-field-zones", "docs", "community-chat", "community-dm", "article-page", "map-tiles"];
 const specs = (names: string[]) => new RegExp(`(tests/e2e/(${names.join("|")})|tests/webkit/[a-z-]+)\\.spec\\.ts$`);

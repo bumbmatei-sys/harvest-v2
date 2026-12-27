@@ -12,7 +12,7 @@ import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { YourData } from "@/components/your-data";
 import { ShownAsAuthor } from "@/components/account/shown-as-author";
 import { listMyAuthorChoices } from "@/server/authors";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { memberInitials } from "@/lib/community-members";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
@@ -40,7 +40,7 @@ export default async function PersonalProfile() {
       <AccountPhoneHeader title={t("profileTitle")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-3xl font-semibold max-lg:sr-only">{t("profileTitle")}</h1>
       <div className="flex flex-col items-center gap-1 text-center lg:hidden" data-account-profile-card="">
-        <Avatar aria-hidden="true" className="mb-2 size-20"><AvatarFallback className="bg-accent-sage-soft text-accent-sage text-2xl font-semibold">{memberInitials(profile.name || profile.email)}</AvatarFallback></Avatar>
+        <Avatar aria-hidden="true" className="mb-2 size-20">{profile.image && <AvatarImage src={profile.image} alt="" className="object-cover" />}<AvatarFallback className="bg-accent-sage-soft text-accent-sage text-2xl font-semibold">{memberInitials(profile.name || profile.email)}</AvatarFallback></Avatar>
         {profile.name && <p className="max-w-full truncate text-base font-semibold">{profile.name}</p>}
         <p className="max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">{profile.email}</p>
       </div>
