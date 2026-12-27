@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { sharedSupport } from "@/lib/social/composer-state";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -40,6 +39,7 @@ import { accountLine, addThreadPart, cardAttachments, customize, ownMediaKeys, s
 import { platformCharacterCounters, type CharacterCount } from "@/lib/social/characters";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
+import { UpLink } from "@/components/shared/up-link";
 
 export type PhoneComposerProps = {
   tenantId: string; ministryName: string | null; editing: boolean; emoji: readonly string[];
@@ -115,7 +115,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
   return <div className="group/composer fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-density="comfortable" data-tab={current ? current.platform : "shared"}>
     <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
-      <PhoneRoundButton asChild label={t("close")}><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></Link></PhoneRoundButton>
+      <PhoneRoundButton asChild label={t("close")}><UpLink href={`/workspaces/${tenantId}/social/planner`} prefetch={false}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></UpLink></PhoneRoundButton>
       {/* "New post" and More at the far right; a wrapper margin, since the phone shell hides the h1 visually and any plain spacer just before it. */}
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{props.editing ? t("editPost") : t("newPost")}</h1>

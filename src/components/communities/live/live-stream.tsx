@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLiveTime } from "@/components/livestream/live-time";
 import { liveEmbedUrl, type LiveState } from "@/lib/community-live";
 import type { StatusTone } from "@/lib/status-tone";
+import { goUp } from "@/lib/go-up";
 
 export type LiveStreamEvent = { id: string; title: string; videoId: string; state: LiveState; scheduledStart: string; startedAt: string | null; endedAt: string | null;
   commentsMode: "open" | "held" | "off"; donationLink: string | null; cover: string | null };
@@ -78,7 +79,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
 
   return (
     <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 p-4 max-lg:h-dvh max-lg:min-h-[42rem] max-lg:pb-0 lg:gap-6 lg:p-6" data-phone-fullscreen="" data-live-stream={state}>
-      <div className="contents lg:hidden"><BuilderHeader title={event.title} savedNote={community} onBack={() => router.push(backHref)} menu={more} /></div>
+      <div className="contents lg:hidden"><BuilderHeader title={event.title} savedNote={community} onBack={() => goUp(router, backHref)} menu={more} /></div>
       <div className="hidden items-center justify-between gap-3 lg:flex">
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-bold tracking-tight">{event.title}</h1>

@@ -518,6 +518,8 @@
   "resolve_connect_landing_community": "c20-recommendations.test.ts",
   "resolve_connect_landing_ministry": "connect-landing-ministry.test.ts",
   "resolve_connect_link": "hc03-connect-links.test.ts",
+  "rights_correction_ministries": "correction-requests.test.ts via correctionMinistries",
+  "rights_correction_send": "correction-requests.test.ts via sendCorrectionRequest",
   "rollback_crm_import": "crm-imports.test.ts",
   "service_file": "service-planning.test.ts via openServiceFile",
   "service_for_volunteer": "service-planning.test.ts via serviceForVolunteer",

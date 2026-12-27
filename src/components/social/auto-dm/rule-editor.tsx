@@ -30,6 +30,7 @@ import { blankRule, ruleFlags, steps, stepIssues, withTrigger, type StepId } fro
 import { platformLabels } from "@/lib/social/labels";
 import { acceptsMime, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
+import { goUp } from "@/lib/go-up";
 
 const ruleOf = (view: AutoDmRuleView): AutoDmRule => ({ name: view.name, trigger: view.trigger, postId: view.postId, postRef: view.postRef, entryKey: view.entryKey, match: view.match,
   response: view.response, purpose: view.purpose, serviceOnly: view.serviceOnly, cooldownMinutes: view.cooldownMinutes, recipientDaily: view.recipientDaily, ruleDaily: view.ruleDaily, hours: view.hours, handoffUserId: view.handoffUserId });
@@ -110,7 +111,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
       setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
       notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t(phone ? "phone.created" : "editor.created"));
-      if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
+      if (!existing) router.replace(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
     } catch (cause) { setError(reason(cause)); } finally { setBusy(false); }
   }
   async function turnOff() {
@@ -154,7 +155,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
     return <>
       <RulePhone title={existing ? existing.name : t("phone.newTitle")} state={t(`phone.state.${!existing ? "new" : on ? (dirty ? "onUnsaved" : "on") : dirty ? "offUnsaved" : "offSaved"}`)} menu={menu}
         notice={<><HardOffNotice />{errorAlert}</>} activity={activity} rule={effective} issues={issues} showIssues={!!existing || tried} onPart={setPart} onTry={() => setTesting(true)} main={main}
-        leave={{ onBack: () => { if (!navigationBlocked(listHref)) router.push(listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
+        leave={{ onBack: () => { if (!navigationBlocked(listHref)) goUp(router, listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
       <ResponsivePanel open={part !== null} onOpenChange={(open) => { if (!open) setPart(null); }} title={part ? titles[part] : ""} name="data-rule-panel"
         footer={<Button type="button" data-round="" className="min-h-12 w-full rounded-full font-semibold" onClick={() => setPart(null)}>{t("phone.done")}</Button>}>
         {part && <div className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full" data-testid={`step-${part}`}>{sheets[part]}</div>}

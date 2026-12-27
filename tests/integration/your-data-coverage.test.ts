@@ -75,6 +75,8 @@ const exported = {
     notification_mutes: "user_id",
     // What ministries asked the person from a follow-up, and their answers (0352).
     followup_offers: "user_id",
+    // The words of a correction the person asked a ministry for, while it is open (0427).
+    crm_correction_notes: "user_id",
     services: "created_by",
     service_orders: "created_by",
     community_points_hidden_members: "user_id",

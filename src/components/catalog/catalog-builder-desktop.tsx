@@ -2,7 +2,6 @@
 "use client";
 import { ShownName } from "./shown-name";
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
 import { Archive, ArrowLeft, Camera, ChevronRight, Ellipsis, ExternalLink, Eye, FolderOpen, Trash2, Upload, Paperclip, Play, Plus, Redo2, Save, Type, Undo2, AlignLeft, type LucideIcon } from "lucide-react";
 import { BuilderRows, builderFields, builderMainButton, type BuilderSection } from "@/components/builder/builder-phone";
@@ -23,6 +22,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { joinParts } from "@/lib/social/join";
 import { cn } from "@/lib/utils";
+import { UpLink } from "@/components/shared/up-link";
 
 /** The drawing's solid play mark. */
 const SolidPlay = ((props) => <Play {...props} fill="currentColor" />) as LucideIcon;
@@ -176,7 +176,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
   return <div className="flex min-w-0 flex-col gap-4 pb-6" data-builder-screen="" data-course-builder="">
     <header className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 bg-background px-4 py-3 xl:px-6">
       {open ? <PhoneRoundButton label={b("back")} onClick={open.onBack}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>
-        : <PhoneRoundButton asChild label={b("back")}><Link href={props.backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>}
+        : <PhoneRoundButton asChild label={b("back")}><UpLink href={props.backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></UpLink></PhoneRoundButton>}
       <div className="min-w-0 flex-1 ps-1">
         <h1 className="truncate text-base font-semibold">{open ? lesson?.title || open.title : title}</h1>
         <p className="truncate text-xs text-muted-foreground" role="status">{open ? joinParts([open.title, props.savedNote]) : item ? <>{props.status} {props.savedNote}</> : shared("states.draft")}</p>

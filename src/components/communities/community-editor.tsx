@@ -54,6 +54,7 @@ import { communityAddressLocked, nextSlug, slugFollowsName, publishChecklist } f
 import type { PhoneTone } from "@/lib/phone-apps";
 import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { UpLink } from "@/components/shared/up-link";
 
 export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived"; archivedAt?: string | Date | null;
   visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number; /** M20: member invite links (saved at once, outside the draft). */ memberInvitesEnabled?: boolean;
@@ -326,7 +327,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   return <div className="space-y-3 max-lg:pb-28" data-community-editor="" data-density="comfortable" {...(phone ? { "data-builder-screen": "", "data-tablet-screen": "editor" } : {})}>
     {phone ? <BuilderHeader title={t("typeLabel")} savedNote="" status={stateLine} backHref={listHref} menu={menu} />
       : <header className="flex items-center gap-3">
-        <PhoneRoundButton asChild label={app("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
+        <PhoneRoundButton asChild label={app("back")}><UpLink href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></UpLink></PhoneRoundButton>
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{fields.name.trim() || t("previewUntitled")}</h1><p className="text-[13px] text-muted-foreground" role="status">{stateLine}</p></div>
         <PhoneRoundButton label={t("one.undo")} disabled={!history.past.length} onClick={() => step("undo")}><Undo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
         <PhoneRoundButton label={t("one.redo")} disabled={!history.future.length} onClick={() => step("redo")}><Redo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>

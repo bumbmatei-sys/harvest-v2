@@ -26,6 +26,7 @@ import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { percentComplete } from "@/lib/course-progress";
 import type { LessonVideo } from "@/lib/lesson-video";
 import { cn } from "@/lib/utils";
+import { goUp } from "@/lib/go-up";
 
 type Lesson = { id: string; title: string; body: unknown; scripture?: string | null; outline?: string[] | null };
 type Note = { lessonId: string; body: string };
@@ -55,7 +56,7 @@ export function PhoneCourse({ slug, menu, title, summary, host, link, coverSrc, 
   const tabs = [{ id: "lessons", icon: ListVideo, label: t("lessons") }, { id: "about", icon: Info, label: t("about") }, { id: "resources", icon: Folder, label: t("resources") }] as const;
   const notesShown = notes.filter((note) => note.body.trim() && lessonTitles.has(note.lessonId)).slice(0, 2);
   return <div className="space-y-5" data-phone-course="">
-    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} action={menu} /></div>
+    <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => goUp(router, "/account/learning")} action={menu} /></div>
     <header className="space-y-3">
       <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-14 overflow-hidden rounded-2xl" />
       {host && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{host}</p>}
@@ -140,7 +141,7 @@ export function PhoneLesson({ drafts, slug, courseTitle, lesson, video, place, p
   const side = "flex size-11 shrink-0 items-center justify-center rounded-full border bg-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
   return <article aria-labelledby="lesson-title" className="space-y-5" data-phone-lesson="" data-lesson-kind={video ? "video" : "text"}>
     <div className={top}>
-      <PhoneDetailHeader title={place} backLabel={p("backToCourse")} onBack={() => router.push(base)}
+      <PhoneDetailHeader title={place} backLabel={p("backToCourse")} onBack={() => goUp(router, base)}
         action={<PhoneRoundButton label={t("lessons")} onClick={() => setListOpen(true)} data-lesson-list-button=""><ListVideo aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>} />
     </div>
     <PhoneDrawer open={listOpen} onOpenChange={setListOpen} title={t("lessons")} data-lesson-list-drawer="">
