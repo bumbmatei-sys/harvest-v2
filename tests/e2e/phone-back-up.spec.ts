@@ -1,8 +1,11 @@
 import { expect, test } from "./helpers/test";
 import { openRecordTab } from "./helpers/phone-menu";
+import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 import { origin, signIn } from "./helpers/session";
 
 // The back arrow goes up (record, its list, then Home) and neither it nor the phone's own Back returns to a record just left. Synthetic data only.
+const releaseAfter = releaseSocialConnectionsAfterEach();
+
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 test("a record's arrow leads to its list, and Back from there never returns to the record", async ({ page }) => {
   test.setTimeout(400_000);
@@ -90,4 +93,22 @@ test("after leaving a draft or a changed form, Back does not return to it", asyn
   await expect(page).toHaveURL(new RegExp(`${root}/crm/forms$`), { timeout: 90_000 });
   await page.goBack();
   await expect(page).not.toHaveURL(new RegExp(form));
+});
+
+test("a typed post, the arrow, then Back: the composer does not return", async ({ page }) => {
+  test.setTimeout(400_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  releaseAfter(tenant);
+  const root = `/workspaces/${tenant}`;
+  expect((await page.request.post(`/api${root}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
+  await page.goto(`${root}/social/publish`, { timeout: 120_000 });
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 90_000 });
+  await page.locator(`a[href^="${root}/social/compose"]`).filter({ visible: true }).first().click();
+  const composer = page.getByTestId("phone-composer");
+  await composer.getByLabel("Post text").fill("Sunday at ten");
+  await composer.getByRole("link", { name: "Close" }).click();
+  await expect(composer).toHaveCount(0, { timeout: 90_000 });
+  await page.goBack();
+  await expect(page).not.toHaveURL(/social\/compose/);
 });
