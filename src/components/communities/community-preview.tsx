@@ -25,23 +25,29 @@ function CommunityPreviewContent({ data, tab, viewer, framed, picture, cover }: 
     const join = viewer === "member" ? <Inert className="w-full">{t("previewOpenCommunity")}</Inert>
       : <Inert className="w-full">{t(data.apply ? "previewApply" : data.canJoin ? "previewJoinButton" : "previewByInvitation")}</Inert>;
     // Only members get the uploaded cover: a visitor sees the calm landscape, as on the public page.
-    return <CommunityPageView preview framed={framed} className="mx-auto" data={{ ...data, name, picture, coverUrl: viewer === "member" ? cover : null,
-      joining: data.apply ? "apply" : data.canJoin ? "open" : "invite" }} join={join} />;
+    return <div className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <CommunityPageView preview framed={framed} className="mx-auto" data={{ ...data, name, picture, coverUrl: viewer === "member" ? cover : null,
+        joining: data.apply ? "apply" : data.canJoin ? "open" : "invite" }} join={join} />
+    </div>;
   }
-  if (viewer === "member") return <WelcomeCardView preview message={data.welcomeMessage} dismiss={null}>
-    <>
-      {data.rulesList.length > 0 && <span data-preview-field="rules"><Inert variant="ghost" size="sm" className={welcomeActionClass}><BookOpen aria-hidden="true" />{t("previewRules")}</Inert></span>}
-      {data.hasIntro && <Inert variant="ghost" size="sm" className={welcomeActionClass}><MessageCirclePlus aria-hidden="true" />{t("previewIntroduce")}</Inert>}
-      <Inert variant="ghost" size="sm" className={welcomeActionClass}><Bell aria-hidden="true" />{t("previewNotifications")}</Inert>
-    </>
-  </WelcomeCardView>;
-  return <Card aria-label={joinT("title", { name })}>
-    <CardHeader><CardTitle><p className="text-lg font-semibold break-words">{joinT("title", { name })}</p></CardTitle></CardHeader>
-    <CardContent className="space-y-5">
-      <JoinFormFields preview questions={data.questions} answers={{}} rules={data.rulesList} rulesOk={false} adult={false} />
-      <div data-preview-field="admission"><Inert className="w-full">{t(data.apply ? "previewApply" : "previewJoinButton")}</Inert></div>
-    </CardContent>
-  </Card>;
+  if (viewer === "member") return <div className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <WelcomeCardView preview message={data.welcomeMessage} dismiss={null}>
+      <>
+        {data.rulesList.length > 0 && <span data-preview-field="rules"><Inert variant="ghost" size="sm" className={welcomeActionClass}><BookOpen aria-hidden="true" />{t("previewRules")}</Inert></span>}
+        {data.hasIntro && <Inert variant="ghost" size="sm" className={welcomeActionClass}><MessageCirclePlus aria-hidden="true" />{t("previewIntroduce")}</Inert>}
+        <Inert variant="ghost" size="sm" className={welcomeActionClass}><Bell aria-hidden="true" />{t("previewNotifications")}</Inert>
+      </>
+    </WelcomeCardView>
+  </div>;
+  return <div className="pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <Card aria-label={joinT("title", { name })}>
+      <CardHeader><CardTitle><p className="text-lg font-semibold break-words">{joinT("title", { name })}</p></CardTitle></CardHeader>
+      <CardContent className="space-y-5">
+        <JoinFormFields preview questions={data.questions} answers={{}} rules={data.rulesList} rulesOk={false} adult={false} />
+        <div data-preview-field="admission"><Inert className="w-full">{t(data.apply ? "previewApply" : data.canJoin ? "previewJoinButton" : "previewByInvitation")}</Inert></div>
+      </CardContent>
+    </Card>
+  </div>;
 }
 
 /**

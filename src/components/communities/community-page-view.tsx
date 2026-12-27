@@ -38,7 +38,7 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
       <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{data.hostName.slice(0, 1)}</span>
       <span className="truncate text-sm font-semibold">{data.hostName}</span>
     </div>
-    {data.joining !== "invite" && <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>}
+    <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>
     {data.description && <p {...mark("description")} className="whitespace-pre-line text-sm break-words">{data.description}</p>}
     {data.rulesList.length > 0 && <details {...mark("rules")} open={preview ? true : undefined} className="group rounded-[18px] border border-border bg-card px-4 shadow-soft">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 font-medium">{t("rules")}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 rtl:rotate-180" /></summary>

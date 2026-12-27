@@ -162,7 +162,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
-    {/* The page's name for screen readers; the phone top bar has no title pill, its room goes to Saved, Undo and Redo (founder, 13 Dec). */}
+    {/* The page's name for screen readers; the phone top bar holds Saved, Undo and Redo without a duplicate header (founder, 13 Dec). */}
     <h1 className="sr-only" data-phone-untitled="">{form.title}</h1>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
@@ -205,7 +205,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     <SignInAgainLine>{save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}</SignInAgainLine>
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-    <div className="sticky top-0 z-20 lg:hidden" data-form-views="">
+    <div className="sticky top-0 z-20 -mx-1 border-b bg-background px-1 py-2 lg:hidden" data-form-views="">
       <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
