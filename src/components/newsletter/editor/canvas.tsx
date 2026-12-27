@@ -43,7 +43,7 @@ const fieldNames: Record<string, string> = { heading: "heading", text: "text", k
 /** The blocks with a picture of their own that a tap changes. */
 const pictured: ReadonlySet<EmailBlock["type"]> = new Set(["hero", "verse", "image", "video", "signoff", "imageText"]);
 
-/** Read the plain-text caret offset inside an editable element so redraws never jump the caret to the end. */
+/** Read the stored-text caret offset inside an editable element (matching caretAt/readText for merge pills and line breaks). */
 function readCaretOffset(element: HTMLElement): number | null {
   const selection = window.getSelection();
   if (!selection || !selection.rangeCount) return null;
@@ -52,37 +52,13 @@ function readCaretOffset(element: HTMLElement): number | null {
   const before = range.cloneRange();
   before.selectNodeContents(element);
   before.setEnd(range.endContainer, range.endOffset);
-  return before.toString().length;
+  return readText(before.cloneContents() as unknown as Element).length;
 }
 
 /** One part in the list, which can be dragged by the grip in its toolbar. */
-function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; chosen: boolean; children: (grip: ReactNode, below: boolean) => ReactNode }) {
+function Part({ id, gripLabel, hold, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; children: (grip: ReactNode) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const [below, setBelow] = useState(false), node = useRef<HTMLLIElement | null>(null);
-  useLayoutEffect(() => {
-    if (!chosen) return;
-    const place = () => {
-      const part = node.current;
-      if (!part) return;
-      const top = part.getBoundingClientRect().top, button = part.previousElementSibling?.querySelector("[data-email-button]");
-      const next = part.offsetTop < 56 || top < 140 || Boolean(button && top - button.getBoundingClientRect().bottom < 56);
-      setBelow((prev) => prev === next ? prev : next);
-    };
-    place();
-    let frame = 0;
-    const schedule = () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => { frame = 0; place(); });
-    };
-    window.addEventListener("resize", schedule, { passive: true });
-    window.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule);
-    };
-  }, [chosen]);
-  const ref = useCallback((element: HTMLLIElement | null) => { node.current = element; setNodeRef(element); }, [setNodeRef]);
+  const ref = useCallback((element: HTMLLIElement | null) => { setNodeRef(element); }, [setNodeRef]);
   const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
     className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
   const handleTouchStart: React.TouchEventHandler<HTMLLIElement> | undefined = hold
@@ -93,7 +69,7 @@ function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Om
       (listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> | undefined)?.(event);
     }
     : undefined;
-  return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} onTouchStart={handleTouchStart} {...props}>{children(grip, below)}</li>;
+  return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} onTouchStart={handleTouchStart} {...props}>{children(grip)}</li>;
 }
 
 /** The chosen part's outline. It follows what is drawn (a card ends before the space under it), 4px outside. */
@@ -281,7 +257,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col">
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);
         const html = (chosen && typing ? typing : read).parts[index + 1] ?? "";
-        return <Part key={block.id} id={block.id} hold={!grip && !disabled} chosen={selected === block.id} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
+        return <Part key={block.id} id={block.id} hold={!grip && !disabled} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
@@ -296,9 +272,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
             {!chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
             </div>
             {chosen && !toolsHidden && <>
-              {/* Overlay positioning avoids shifting subsequent blocks vertically when selecting or deselecting. */}
-              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : undefined}
-                className={cn(docked ? "sticky z-20 mx-auto -mb-14 mt-1 flex w-fit flex-col items-center gap-1" : "absolute left-1/2 top-full z-20 mt-1 flex w-fit -translate-x-1/2 flex-col items-center gap-1")}>
+              {/* Kept in clear flow under the selected block so toolbar and add-below never collide or obscure adjacent blocks. */}
+              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
+                className="sticky z-20 mx-auto mt-1.5 flex w-fit flex-col items-center gap-1">
                 {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
                   <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
                 : <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg">
@@ -309,9 +285,8 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
                   <Tool label={t("remove", { label })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" className="text-destructive" /></Tool>
                   <Button type="button" className="min-h-11 rounded-full px-4" aria-label={rich("editPart", { label })} onClick={(event) => { event.stopPropagation(); onOpenPart(block.id); }} data-edit-part=""><Pencil aria-hidden="true" />{rich("edit")}</Button>
                 </div>}
-                {!docked && <button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button>}
               </div>
-              {docked && <div className="pointer-events-none absolute -bottom-5 left-1/2 z-20 -translate-x-1/2"><button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="pointer-events-auto grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button></div>}
+              <div className="flex justify-center py-1"><button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button></div>
             </>}</>}
         </Part>; })}
     </ol>
