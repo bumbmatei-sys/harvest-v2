@@ -1210,6 +1210,7 @@
     "checkTheFieldValue": "Check the value for this field.",
     "thisFieldIsRequired": "This field is required and cannot be cleared.",
     "anOptionIsStillInUse": "An option you removed is still used by some records. Change those records first.",
+    "correctionsWaiting": "This ministry already has five requests from you waiting. Try again once one is answered.",
     "thisViewIsNotAvailable": "This view is not available. The default view is shown instead.",
     "churchLinkNeedsYourPublicName": "Publish your ministry profile with a public name before asking another church to link.",
     "churchLinkRequesterHasNoPublicName": "This request can't be accepted because the requesting ministry has no published public name.",
@@ -8173,6 +8174,18 @@
       },
       "results": "Matching settings"
     },
+    "correction": {
+      "title": "Request a correction",
+      "ownDetails": "Change my account details",
+      "ministry": "Ministry",
+      "choose": "Choose a ministry",
+      "wrong": "What is wrong",
+      "shouldBe": "What it should be",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "none": "You don’t belong to a ministry yet."
+    },
     "panels": {
       "communityNotices": "Community notifications",
       "ministryOnly": "Changes in this group apply only to this ministry.",
@@ -8365,7 +8378,6 @@
       "reportProblem": "Report a problem",
       "emailFrequency": "Email frequency",
       "timeFormat": "Time format",
-      "requestCorrection": "Request a correction",
       "churchDirectory": "List in church directory",
       "referralNotifications": "Referral notifications",
       "acceptReferrals": "Accept referrals",
@@ -19708,7 +19720,10 @@
       "title": "Tell us who you are",
       "name": "Name",
       "city": "City, optional",
-      "saveFailed": "We couldn’t save your profile. Please try again."
+      "saveFailed": "We couldn’t save your profile. Please try again.",
+      "photo": "your picture",
+      "photoFailed": "Could not save the picture.",
+      "photoUnreadable": "That file is not a picture we can read."
     },
     "type": {
       "title": "What describes you best?",
@@ -21379,6 +21394,9 @@
       "objection": "Object to how it is used",
       "portability": "Move my data elsewhere"
     },
+    "sentBy": "Sent from their Harvest account, {email}",
+    "wrong": "What is wrong",
+    "shouldBe": "What it should be",
     "askedOn": "{kind}, asked {date}",
     "answerBy": "Answer by {date}",
     "inPeople": "In People",
@@ -21662,6 +21680,9 @@
     "fixedLately": "Fixed lately",
     "when": "{day}, {time}"
   },
+  "StaffEntry": {
+    "team": "Harvest team"
+  },
   "StaffHelp": {
     "title": "Problems and ideas",
     "skip": "Skip to content",
@@ -21712,7 +21733,8 @@
       "listings": "Listings",
       "churches": "Churches",
       "reports": "Reports",
-      "back": "Back"
+      "back": "Back",
+      "app": "Back to the app"
     },
     "back": "Back to the list",
     "more": "More for this message",

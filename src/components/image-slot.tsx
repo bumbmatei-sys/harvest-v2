@@ -87,7 +87,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
       {filled
         // eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable
         ? <img src={url!} alt="" onError={onUrlFailed} className="size-full object-cover" />
-        : <>{children}<button type="button" disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title}
+        : <>{children}<button type="button" disabled={disabled || busy} onClick={() => { if (onLibrary) setMenu(true); else input.current?.click(); }} aria-label={title}
           className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-sm font-medium text-foreground outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
           <ImagePlus aria-hidden="true" className="size-5" />{shape === "cover" && title}</button></>}
       {busy && <div role="status" className="absolute inset-0 grid place-content-center justify-items-center gap-1 bg-background/85 text-xs font-medium"><Spinner size="sm" decorative />{progress! > 0 && progress! < 100 ? t("uploading", { percent: progress! }) : t("working")}</div>}

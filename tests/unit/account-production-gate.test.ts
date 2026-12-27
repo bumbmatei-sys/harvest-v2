@@ -28,6 +28,7 @@ const open: Record<string, string> = {
   "src/app/account/profile/page.tsx": "the person's profile",
   "src/app/account/saved/page.tsx": "Discover saves; pins are left out when their screens are closed",
   "src/app/account/welcome/page.tsx": "the signed-in Home",
+  "src/app/api/account/correction-requests/route.ts": "asking a ministry the person belongs to for a correction: a data right",
   "src/app/api/account/data/route.ts": "download my data",
   "src/app/api/account/delete/route.ts": "deleting the account",
   "src/app/api/account/devices/route.ts": "the person's own signed-in devices, and signing them out",

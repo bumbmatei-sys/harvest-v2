@@ -81,6 +81,11 @@ export const accountCases: MatrixCase<Ministries>[] = [
   // A ministry's question that is not the caller's reads as not there.
   { path: "/api/account/ministry-questions", method: "POST", ...account, status: 404, tables: [users],
     prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000001", yes: false } }) },
+  { path: "/api/account/correction-requests", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text).every((row: object) => Object.keys(row).join() === "name,tenantId" || Object.keys(row).join() === "tenantId,name")).toBe(true) },
+  // A ministry the caller does not belong to cannot be asked.
+  { path: "/api/account/correction-requests", method: "POST", ...account, status: 404, tables: [users],
+    prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001", wrong: "Synthetic", shouldBe: "Synthetic", key: randomUUID() } }) },
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },

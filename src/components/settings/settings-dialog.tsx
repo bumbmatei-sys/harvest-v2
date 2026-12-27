@@ -131,7 +131,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onTitle={setItemTitle} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} /> : screen === "blocked" ? <BlockedScreen /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
+          {section === "privacy" && (screen === "data" ? <PersonalDataScreen shell={shell} onOpen={(key) => guard(() => onSection(key))} /> : screen === "blocked" ? <BlockedScreen /> : <PrivacyPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "security" && (screen === "devices" ? <DevicesScreen /> : <SecurityPanel shell={shell} onOpen={(key) => guard(() => onSection(key))} />)}
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}

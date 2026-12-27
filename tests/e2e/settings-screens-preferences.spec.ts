@@ -100,7 +100,7 @@ test("the reference's other rows: IDs that copy, and the church's discovery grou
 test("Coming soon formats, notification and referral choices", async ({ page }) => {
   const tenant = await church(page);
   for (const [screen, ids] of [["account/language", ["dateFormat", "timeFormat", "weekStart"]], ["notifications", ["emailFrequency", "newContacts", "followUpReminders", "donations", "projectUpdates"]],
-    ["privacy/data", ["requestCorrection"]], ["connections/referrals", ["referralNotifications", "acceptReferrals"]]] as const) { await go(page, tenant, screen); await soon(page, [...ids]); }
+    ["connections/referrals", ["referralNotifications", "acceptReferrals"]]] as const) { await go(page, tenant, screen); await soon(page, [...ids]); }
 });
 
 test("module setup lists every module, and the finance, payment, legal and about pages list their rows", async ({ page }) => {
