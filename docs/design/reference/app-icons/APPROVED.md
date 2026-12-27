@@ -5,4 +5,4 @@
 - App menu: 292 px wide, 52 px tiles, four in a row, at 390 px wide. Bottom bar icons stay as they are.
 - Bible is drawn here only to show it; it stays where Bible is now.
 - Symbols: Ionicons 8.1.1 (MIT) for Projects, Social, Newsletter, Courses, Store, Events, Docs, Reports, Booking; Phosphor 2.1.1 (MIT) for Tasks, Finance, Giving, Forms, Communities, Reading plans, Website, Bible; Calendar, Files and Browser are our own.
-- Same style next for the + menu, Find, Home favorites, Settings, Saved and the rest of the personal app. Send the founder a picture of those before merging.
+- Only the app menu (drawer) is approved. The icons for the + menu, Find, Home favorites, Settings, Saved and the personal app are parked: a first drawing was turned down for its colors and tone (27 Dec). Leave those places as they are until the founder approves a new drawing.
