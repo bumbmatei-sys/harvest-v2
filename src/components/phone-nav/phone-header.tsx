@@ -1,7 +1,8 @@
 "use client";
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
+import { ExtraMenuRowContext } from "@/components/extra-menu-row";
 import Link from "next/link";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode, useContext } from "react";
 import { subscribeTitleAction, titleAction } from "./title-action";
 import { useTranslations } from "next-intl";
 import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
@@ -15,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMyPhoto } from "@/hooks/use-my-photo";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { PhoneHeaderActions } from "./header-actions";
 import { useHeaderMore } from "./header-more";
@@ -35,9 +38,10 @@ export function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
 }
 /** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
-export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large" | "row"; online?: boolean }) {
+export function ProfileAvatar({ name, size, online = false, image }: { name: string; size: "header" | "large" | "row"; online?: boolean; /** Drawn for something other than the signed-in person: its picture, or null for its initials. */ image?: string | null }) {
+  const mine = useMyPhoto(), photo = image === undefined ? mine : image;
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : size === "row" ? "size-10 text-sm" : "size-[34px] text-[13px]")}>
-    {initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
+    {photo ? <Avatar className="size-full"><AvatarImage src={photo} alt="" className="object-cover" /><AvatarFallback className="bg-transparent">{initialsOf(name)}</AvatarFallback></Avatar> : initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
   </span>;
 }
 
@@ -142,7 +146,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
   /** The open ministry; none: the personal app, whose Settings, Customize Home and Notifications are its own screens. */ tenantId?: string; busy: boolean; error?: string; onSignOut: () => void;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter();
+  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter(), extra = useContext(ExtraMenuRowContext);
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
@@ -172,6 +176,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
         <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else if (!navigationBlocked("/account/notifications")) router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       </>}
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(ConnectIcon)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      {extra && <Link href={extra.href} prefetch={false} onClick={onClose} className={optionClass} data-extra-row=""><Row icon={icon(PeopleIcon)} title={extra.label} end={chevron} /></Link>}
       {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>

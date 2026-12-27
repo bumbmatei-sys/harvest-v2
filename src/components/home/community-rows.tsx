@@ -13,7 +13,7 @@ export function CommunityRows({ communities, join }: { communities: readonly { i
   return <ul data-home-communities="" className="divide-y-0">
     {communities.map((community) => <li key={community.id}>
       <Link href={community.href} prefetch={false} className="flex min-h-14 items-center gap-3 rounded-[12px] py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <ProfileAvatar name={community.name} size="row" />
+        <ProfileAvatar name={community.name} size="row" image={null} />
         <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{community.name}</span>
         {(community.unread ?? 0) > 0 && <Badge data-community-new="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("communityNew", { count: community.unread ?? 0 })}</Badge>}
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-count)]" />

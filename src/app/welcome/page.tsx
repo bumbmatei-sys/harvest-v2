@@ -18,7 +18,7 @@ export default async function Welcome() {
   const session = await optionalSession();
   if (!session) return <FirstRun start="welcome" />;
   const db = getDb(), [profile, ministries, resume] = await Promise.all([getAccountProfile(db, session.user.id), listWorkspaces(db, session.user.id), getResume(db, session.user.id)]);
-  const person = { userId: session.user.id, email: profile.email, name: profile.name };
+  const person = { userId: session.user.id, email: profile.email, name: profile.name, image: profile.image };
   // Someone who left the ministry questions halfway goes on with them, from any device.
   if (profile.onboarding !== "pending" && resume && !ownsMinistry(ministries)) return <FirstRun start="ministry" {...person} resume={resume} />;
   if (ministries.length > 0) { await redirectToLanding(); return null; }
