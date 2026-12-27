@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Calendar, ChevronLeft, ChevronRight, GripVertical, Plus, Trash2 } from "lucide-react";
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ export function RowList<Row>({ tenantId, items, max, empty, events, onItems, fro
 }) {
   const t = useTranslations("NewsletterCampaigns.fields");
   const [open, setOpen] = useState<number | null>(null), [picking, setPicking] = useState(false);
-  // Keys follow the rows through a drag; a row added or removed elsewhere starts the keys again.
+  // Keys follow the rows through a drag; a row added or removed elsewhere extends or trims the key list cleanly.
   const [keys, setKeys] = useState<Keyed[]>(() => items.map(() => ({ key: crypto.randomUUID() })));
   if (keys.length !== items.length) setKeys(items.map((_, index) => keys[index] ?? { key: crypto.randomUUID() }));
   const told = useRef(onOpenRow);
@@ -45,7 +45,11 @@ export function RowList<Row>({ tenantId, items, max, empty, events, onItems, fro
   const rowOpen = open !== null;
   useEffect(() => { told.current?.(rowOpen ? () => setOpen(null) : null); }, [rowOpen]);
   useEffect(() => () => told.current?.(null), []);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const dragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const from = keys.findIndex((one) => one.key === active.id), to = keys.findIndex((one) => one.key === over.id);

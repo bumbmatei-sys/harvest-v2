@@ -496,9 +496,34 @@ describe("the blocks that lead to an answer", () => {
 
   it("keeps a long number whole", () => {
     const numbers = (value: string) => render([{ id: "b-num", type: "numbers", heading: "", items: [{ number: value, meaning: "meals" }, { number: "9", meaning: "baptisms" }] } as EmailDocument["blocks"][number]]).html;
-    const rows = (html: string) => (html.match(/white-space:nowrap">(?:9|1,000,000,000|640)<\/p><p[^>]*>[a-z]+<\/p><\/td><\/tr>/g) ?? []).length;
+    const rows = (html: string) => (html.match(/white-space:nowrap;[^"]*">(?:9|1,000,000,000|640)<\/p><p[^>]*>[a-z]+<\/p><\/td><\/tr>/g) ?? []).length;
     // One row each when long; one row for all when short.
     expect(rows(numbers("1,000,000,000"))).toBe(2);
     expect(rows(numbers("640"))).toBe(1);
+  });
+
+  it("renders numbers strictly larger than their labels and heading (point 42)", () => {
+    const html = render([{ id: "b-num-hier", type: "numbers", heading: "This month", items: [{ number: "640", meaning: "meals shared" }] } as EmailDocument["blocks"][number]]).html;
+    const numberSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>640</)?.[1]);
+    const headingSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>This month</)?.[1]);
+    const labelSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>meals shared</)?.[1]);
+    expect(numberSize).toBeGreaterThan(headingSize);
+    expect(headingSize).toBeGreaterThan(labelSize);
+  });
+
+  it("renders independent pictures for each team member with initials fallback (point 41)", () => {
+    const html = render([{
+      id: "b-team-pics",
+      type: "team",
+      heading: "Our team",
+      items: [
+        { name: "Daniel Park", role: "Pastor", imageUrl: "https://example.org/daniel.jpg", alt: "Daniel" },
+        { name: "Ana Mendes", role: "Welcome", imageUrl: "https://example.org/ana.jpg", alt: "Ana" },
+        { name: "Tom Silva", role: "Hospitality" },
+      ],
+    } as EmailDocument["blocks"][number]]).html;
+    expect(html).toContain('src="https://example.org/daniel.jpg"');
+    expect(html).toContain('src="https://example.org/ana.jpg"');
+    expect(html).toContain(">TS<");
   });
 });
