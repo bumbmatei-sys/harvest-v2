@@ -8,7 +8,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 ## Must be right first
 
-- [ ] **1. New things appear only after a refresh.** After creating something, many lists do not show it. Found in the code: no route or server action calls `revalidatePath` or `revalidateTag`; about 25 components send a POST and then `router.push` without a refresh (among them `campaigns/start-campaign`, `campaigns/campaign-wizard`, `crm/company-form`, `crm/forms/form-new`, `crm/forms/forms-list`, `communities/create-community-dialog`, `catalog/catalog-editor`, `blog/blog-list`, `newsletter/campaigns-list`, `events/event-builder`, `quick-create/*`, `calendar/personal-calendar`). Likely cause, still to be proven: the browser's kept page is shown again, or a list keeps its rows in its own state. Wanted: one fix at the root, also for rename, delete, archive and status, without switching off kept pages altogether, and a test over every kind of thing.
+- [ ] **1. New things appear only after a refresh.** After creating something, many lists do not show it. Found in the code: no route or server action calls `revalidatePath` or `revalidateTag`; about 25 components send a POST and then `router.push` without a refresh (among them `campaigns/start-campaign`, `campaigns/campaign-wizard`, `crm/company-form`, `crm/forms/form-new`, `crm/forms/forms-list`, `communities/create-community-dialog`, `catalog/catalog-editor`, `blog/blog-list`, `newsletter/campaigns-list`, `events/event-builder`, `quick-create/*`, `calendar/personal-calendar`). Likely cause, still to be proven: the browser's kept page is shown again, or a list keeps its rows in its own state. Wanted: one fix at the root, also for rename, delete, archive and status, without switching off kept pages altogether, and a test over every kind of thing. (Started in #1171.)
 - [ ] **2. Link in bio: sections missing on the live page.** The published page had five sections (message, giving, articles, contacts, about), none hidden, but visitors saw only giving and articles. Sections without content are dropped without a word. Wanted: the builder says on the section itself why visitors do not see it, with one tap to fix it; find out why the message section is dropped; the preview shows what visitors see; changes that are not published yet are clearly marked, and leaving with unpublished changes says so once.
 - [ ] **3. Slow, and not smooth between pages.** (Started in #1168, Calendar first, with numbers.) The first answer takes 0.6 to 1.2 seconds on the test site with one person. The database there now has 0.5 to 2 compute units, so the rest is the app. Wanted: count the reads that wait for each other per page change, join repeated session, role and scope reads (also the staff role read from #1164), show the new page's outline at once, a calm transition. Goal: a warm page change under 500 ms. Measure before and after.
 - [ ] **4. The back arrow goes in circles.** Create a project, press back (list), press back again: the project opens again. `PhoneBackButton` in `src/components/phone-nav/page-title.tsx` uses the browser history. Wanted: the arrow goes up a level (record, list, Home) everywhere; the phone's own back gesture never loops.
@@ -46,7 +46,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 ## Personal app
 
 - [ ] **31. The directory.** "Churches" is called **Directory**. Its title drawer at the top left holds Churches and Ministers; both leave the three-dots menu.
-- [ ] **39. Empty directory.** "No churches listed yet" and "No ministers listed yet" show no picture on the test site. In the code, `churches-screen.tsx` uses the small `EmptyState` with only an icon; `minister-directory.tsx` already names the picture `emptyPeople`, so check whether it shows on the phone. Give each the approved empty design, like "A free day" in the calendar: a picture from the existing drawing set in the middle, a short title, one line, and a button that helps (for example "Invite your church"). Also for Following without anyone, and for a search or filter without results (button "Clear filters"). Light and dark. Then go through every list in all three apps and give any other bare empty text the same design.
+- [ ] **39. Empty directory.** "No churches listed yet" and "No ministers listed yet" show no picture on the test site. In the code, `churches-screen.tsx` uses the small `EmptyState` with only an icon; `minister-directory.tsx` already names the picture `emptyPeople`, so check whether it shows on the phone. Give each the approved empty design, like "A free day" in the calendar: a picture from the existing drawing set in the middle, a short title, one line, and a button that helps (for example "Invite your church"). Also for Following without anyone, and for a search or filter without results (button "Clear filters"). Light and dark. Then go through every list in all three apps and give any other bare empty text the same design. (Started in #1172.)
 - [ ] **32. The title and the profile picture open the same drawer.** The account drawer opens only from the profile picture (with points 11 and 12).
 - [ ] **33. Discover has no title drawer.** Everything in it is already in the filters. Plain title.
 - [ ] **34. Settings is not a tile in the app menu of the bottom bar.** It lives under the profile picture, in both apps.
@@ -58,12 +58,12 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 ## Header, accounts and Home
 
-- [ ] **11. The title at the top left opens a drawer only when there is something in it.** Tasks and Projects have one page, but the title opens the account switch. Wanted: arrow and drawer only with two or more pages this person may open (like Giving); otherwise plain text that cannot be pressed.
-- [ ] **12. Switching accounts moves entirely under the profile picture**, in every app and on Home. Nothing from the old top-left menu may get lost.
+- [ ] **11. The title at the top left opens a drawer only when there is something in it.** Tasks and Projects have one page, but the title opens the account switch. Wanted: arrow and drawer only with two or more pages this person may open (like Giving); otherwise plain text that cannot be pressed. (Started in #1170.)
+- [ ] **12. Switching accounts moves entirely under the profile picture**, in every app and on Home. Nothing from the old top-left menu may get lost. (Started in #1170.)
 - [ ] **13. Order of the profile picture menu:** Switch account, Settings, Harvest team (Harvest staff only), Help, Sign out.
 - [ ] **14. "Harvest team" in that menu**, with a way back to the app. Built and reviewed in #1164. After it, the approved screens of #1125 (Home, Ministries, Team, History) still have to be joined to main with a new migration number.
-- [ ] **15. Home shows the ministry's own logo, not the Harvest wheat.** Also in Switch account and the computer's side menu; initials when there is no logo. Check why a picture chosen in onboarding does not show: not used there, lost, or waiting for the file check. The wheat stays for Harvest itself.
-- [ ] **16. A gray scroll line shows at the right edge of the phone screen.** Hide it on touch screens, also inside drawers such as the + menu.
+- [ ] **15. Home shows the ministry's own logo, not the Harvest wheat.** Also in Switch account and the computer's side menu; initials when there is no logo. Check why a picture chosen in onboarding does not show: not used there, lost, or waiting for the file check. The wheat stays for Harvest itself. (Started in #1170.)
+- [ ] **16. A gray scroll line shows at the right edge of the phone screen.** Hide it on touch screens, also inside drawers such as the + menu. (Started in #1170.)
 
 ## Help and addresses
 
@@ -73,8 +73,8 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 ## Onboarding
 
-- [ ] **20. Your own profile picture in onboarding**, on the step with the name; today only a ministry picture can be chosen. Optional, with crop, change and remove; it shows in the header right after.
-- [ ] **21. Swipe between the onboarding screens**, the page following the finger. Back always; forward only when Next would work, otherwise it springs back and shows what is missing. Next stays.
+- [ ] **20. Your own profile picture in onboarding**, on the step with the name; today only a ministry picture can be chosen. Optional, with crop, change and remove; it shows in the header right after. (Built in #1173, in review.)
+- [ ] **21. Swipe between the onboarding screens**, the page following the finger. Back always; forward only when Next would work, otherwise it springs back and shows what is missing. Next stays. (Built in #1173, in review.)
 
 ## Also open from the same evening
 
