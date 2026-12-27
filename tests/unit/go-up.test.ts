@@ -60,6 +60,11 @@ describe("up", () => {
     expect(stepsBack([record], 0, "/l")).toBe(0);
   });
 
+  it("never steps back to reach the address one is already on", () => {
+    // "Reload latest version" asks to leave for this same page while its dialog's entry is a copy of it.
+    expect(stepsBack(["http://h/e", "http://h/e"], 1, "/e", true)).toBe(0);
+  });
+
   it("tells a course from its own lessons, where the path is the same", () => {
     const course = "http://h/c/learn", lesson = "http://h/c/learn?lesson=2", learning = "http://h/learning";
     // A closed drawer left a second entry of the lesson; the course is not under it, so it takes this page's place.

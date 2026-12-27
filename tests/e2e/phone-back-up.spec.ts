@@ -47,7 +47,7 @@ test("a record's arrow leads to its list, and Back from there never returns to t
   await page.goto(`${root}/crm/companies/${company}`, { timeout: 120_000 });
   await hydrated();
   await openRecordTab(page, "Activity");
-  await page.getByPlaceholder("Write a note…").fill("Half a thought");
+  await page.getByPlaceholder("Write a note…").filter({ visible: true }).first().fill("Half a thought");
   await arrow.click();
   await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/crm/companies/${company}`));

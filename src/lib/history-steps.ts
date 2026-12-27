@@ -10,6 +10,8 @@ export function stepsBack(urls: readonly string[], index: number, target: string
   const whole = exact || path(target) === here;
   const full = (url: string) => { const at = new URL(url, "http://x"); return whole ? `${at.pathname}${at.search}` : at.pathname; };
   const wanted = full(target);
+  // Going to the very address one is on (an editor's "Reload latest version") is not a step back: an entry under it is only a copy of this page.
+  if (whole && urls[index] !== undefined && full(urls[index]!) === wanted) return 0;
   for (let at = index - 1; at >= 0; at--) {
     if (full(urls[at]!) === wanted) return index - at;
     if (path(urls[at]!) !== here) return 0;
