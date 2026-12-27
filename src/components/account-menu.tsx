@@ -1,16 +1,17 @@
 /** Harvest-owned composition from the founder's account menu mockup (docs/design/settings/account-menu-reference.html, 18 Dec 2026; mockups are approved sources, no kit item). Built on the shared DropdownMenu (menu roles, Escape, outside tap, focus return), the existing ministry switcher helpers and routes, and the Plan and usage meter. Colours are theme tokens only. Notes: docs/ui-sources.md. */
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowUp, Check, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Plus, Settings, UserRound } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, Plus, Settings, UserRound, UsersRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMyPhoto } from "@/hooks/use-my-photo";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClosingMinistries } from "@/components/ministry-closing/closing-ministries";
+import { ExtraMenuRowContext } from "@/components/extra-menu-row";
 import { MinistrySearchDialog } from "@/components/ministry-switcher";
 import { MinistryMark } from "@/components/phone-nav/phone-header";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
@@ -61,7 +62,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
   onSignOut: () => void; /** Runs before a navigation or Settings opens (closes the mobile sidebar). */ onNavigate?: () => void; side?: "top" | "bottom"; /** The phone header's avatar: round tile, shade under the header. */ phone?: boolean; /** Drawn in place of the plain initials (the phone headers' coloured avatar). */ face?: React.ReactNode;
 }) {
   const t = useTranslations("ComponentsAppShell"), menu = useTranslations("AccountMenu"), plans = useTranslations("Plans");
-  const settings = useSettings(), photo = useMyPhoto();
+  const settings = useSettings(), extra = useContext(ExtraMenuRowContext), photo = useMyPhoto();
   const [open, setOpen] = useState(false), [searchOpen, setSearchOpen] = useState(false), [shadeTop, setShadeTop] = useState(56);
   const triggerRef = useRef<HTMLButtonElement>(null), pending = useRef(false);
   const closing = useClosingMinistries();
@@ -128,6 +129,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" className={iconSize} /><span className="flex-1">{t("settings")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open("help", triggerRef.current); }}><CircleHelp aria-hidden="true" className={iconSize} /><span className="flex-1">{t("phoneHelp")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
+          {extra && <DropdownMenuItem asChild className={row}><Link href={extra.href} prefetch={false} onClick={leave} data-extra-row=""><UsersRound aria-hidden="true" className={iconSize} /><span className="flex-1">{extra.label}</span><ChevronRight aria-hidden="true" className={iconSize} /></Link></DropdownMenuItem>}
         </DropdownMenuGroup>
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} disabled={busy} onSelect={onSignOut}><LogOut aria-hidden="true" className={iconSize} />{t("signOut")}</DropdownMenuItem>

@@ -45,7 +45,8 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByRole("button", { name: /^Download my data/ })).toContainText("JSON");
     await expect(content(page).getByRole("heading", { name: "Account actions" })).toBeVisible();
     await expect(content(page).getByRole("link", { name: "Delete account" })).toHaveAttribute("href", "/account/delete");
-    await expect(content(page).locator('[data-settings-row="soon-requestCorrection"]')).toContainText("Coming soon");
+    await expect(content(page).getByRole("button", { name: "Request a correction" })).toBeVisible();
+    await expect(content(page).getByRole("button", { name: "Change my account details" })).toBeVisible();
     await audit(page, "privacy-data", scheme);
     await open(page, tenant, "security");
     await expect(content(page).getByRole("button", { name: "Sign out", exact: true })).toBeVisible();

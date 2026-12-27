@@ -2766,6 +2766,13 @@
       "when": 1798319570081,
       "tag": "0426_thanks_step",
       "breakpoints": true
+    },
+    {
+      "idx": 427,
+      "version": "7",
+      "when": 1798325765922,
+      "tag": "0427_rights_correction",
+      "breakpoints": true
     }
   ]
 }
