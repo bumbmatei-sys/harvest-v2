@@ -2306,3 +2306,5 @@ Zoom and Google Meet on the meeting editor (`src/components/bookings/video-logo.
 ## QR landing page editor in the builder's look (26 December 2026)
 
 No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shared builder pieces: `ScreenBar` (head, with the main buttons on a computer), `ScreenDock` and `builderMainButton` (the one main button on a phone), `builderFields` (soft filled fields) and `previewFrame` (the preview). Saving and publishing work as before.
+
+**Onboarding picture and swipe (26 Dec 2026).** No new kit code: the name step uses the shared `ImageSlot` (above) over the existing profile-photo route, and the sideways swipe (`src/components/onboarding/use-step-swipe.ts`) takes the touch handling of `ui/sheet-swipe.ts`.

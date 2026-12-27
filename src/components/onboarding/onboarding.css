@@ -5,6 +5,14 @@
 /* White on the landscape and on the coloured tiles, in both themes. */
 .ob { --ob-on-picture: var(--primary-foreground); background: var(--muted); color: var(--foreground); min-height: 100dvh; }
 .ob *, .ob *::before, .ob *::after { box-sizing: border-box; }
+/* A sideways drag moves between the screens (use-step-swipe.ts); up, down and pinch stay the browser's. Lists that scroll sideways keep their own. */
+[data-onboarding], .ob-screen, [data-onboarding] .si, [data-onboarding] .si-main { touch-action: pan-y pinch-zoom; }
+[data-onboarding] { overflow-x: clip; }
+/* The person's own picture: the shared picture tool, centred. */
+.ob-face { align-self: center; margin: 6px 0; }
+/* What went wrong stands centred under the circle, with room kept for it, so it never lies over the name. */
+.ob-face > [role="alert"] { position: absolute; top: 100%; left: 50%; translate: -50%; width: max-content; max-width: 80vw; justify-content: center; text-align: center; }
+.ob-face:has(> [role="alert"]) { margin-bottom: 92px; }
 .ob-app { max-width: 460px; margin: auto; min-height: 100dvh; background: var(--background); }
 .ob-screen { min-height: 100dvh; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px max(20px, env(safe-area-inset-bottom)); }
 .ob h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; margin: 4px 4px 0; }

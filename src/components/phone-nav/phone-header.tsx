@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "./phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useMyPhoto } from "@/hooks/use-my-photo";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { PhoneHeaderActions } from "./header-actions";
 import { useHeaderMore } from "./header-more";
@@ -36,9 +38,10 @@ export function MinistryMark({ logoUrl }: { logoUrl?: string | null }) {
   return <span aria-hidden="true" className={logoTile}>{logoUrl ? <img src={logoUrl} alt="" className="size-full object-cover" /> : <HarvestLogo className="size-5" />}</span>;
 }
 /** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
-export function ProfileAvatar({ name, size, online = false }: { name: string; size: "header" | "large" | "row"; online?: boolean }) {
+export function ProfileAvatar({ name, size, online = false, image }: { name: string; size: "header" | "large" | "row"; online?: boolean; /** Drawn for something other than the signed-in person: its picture, or null for its initials. */ image?: string | null }) {
+  const mine = useMyPhoto(), photo = image === undefined ? mine : image;
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : size === "row" ? "size-10 text-sm" : "size-[34px] text-[13px]")}>
-    {initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
+    {photo ? <Avatar className="size-full"><AvatarImage src={photo} alt="" className="object-cover" /><AvatarFallback className="bg-transparent">{initialsOf(name)}</AvatarFallback></Avatar> : initialsOf(name)}{online && <span data-online="" className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-[var(--hv-header)] bg-[var(--hv-online)]" />}
   </span>;
 }
 

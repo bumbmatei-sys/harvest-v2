@@ -19720,7 +19720,10 @@
       "title": "Tell us who you are",
       "name": "Name",
       "city": "City, optional",
-      "saveFailed": "We couldn’t save your profile. Please try again."
+      "saveFailed": "We couldn’t save your profile. Please try again.",
+      "photo": "your picture",
+      "photoFailed": "Could not save the picture.",
+      "photoUnreadable": "That file is not a picture we can read."
     },
     "type": {
       "title": "What describes you best?",
