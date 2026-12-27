@@ -15,10 +15,11 @@ const ministry = {
   social: ["socialPublish", "planner", "ads", "autoDm", "content"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],
-  store: ["products", "storeDashboard", "storeAccess"], events: ["events"],
-  docs: ["documents"], files: ["files", "browser"],
+  store: ["products", "storeDashboard", "storeAccess"], events: ["events", "livestream"],
+  docs: ["documents"], files: ["files"],
   website: ["websiteHub", "publishPages", "linkInBio", "churchProfile", "articles", "discover"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],
+  booking: ["bookings"], browser: ["browser"],
 };
 const personal = {
   home: ["dashboard", "activity"],

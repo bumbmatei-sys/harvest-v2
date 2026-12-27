@@ -44,6 +44,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },
+  booking: { icon: CalendarIcon, tone: "rose" }, browser: { icon: DiscoverIcon, tone: "blue" },
   more: { icon: GridIcon, tone: "slate" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {

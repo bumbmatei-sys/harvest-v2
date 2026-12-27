@@ -2308,3 +2308,13 @@ Zoom and Google Meet on the meeting editor (`src/components/bookings/video-logo.
 No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shared builder pieces: `ScreenBar` (head, with the main buttons on a computer), `ScreenDock` and `builderMainButton` (the one main button on a phone), `builderFields` (soft filled fields) and `previewFrame` (the preview). Saving and publishing work as before.
 
 **Onboarding picture and swipe (26 Dec 2026).** No new kit code: the name step uses the shared `ImageSlot` (above) over the existing profile-photo route, and the sideways swipe (`src/components/onboarding/use-step-swipe.ts`) takes the touch handling of `ui/sheet-swipe.ts`.
+
+## App icons (27 December 2026, #1166)
+
+The founder approved the app menu drawing on 27 December 2026 (docs/design/reference/app-icons, commit 23cdaafa on the founder feedback branch). `app-icon-art.tsx` and `tile-shape.ts` are that drawing's vectors, one to one; colours are the `--hv-icon-*` theme tokens.
+
+- **Ionicons 8.1.1**, MIT, © Ionic (https://github.com/ionic-team/ionicons): the symbols of Projects, Social, Newsletter, Courses, Store, Events, Docs, Reports and Booking.
+- **Phosphor 2.1.1**, MIT, © Phosphor Icons (https://github.com/phosphor-icons/core): Tasks, Finance, Giving, Forms, Communities, Reading plans and Website.
+- Calendar, Files and Browser are Harvest's own.
+
+Symbol paths are copied into the source; no package is installed. These icons are drawn in the ministry app menu only; the + menu, Find, Home favorites, Settings, Saved and the personal app come later.
