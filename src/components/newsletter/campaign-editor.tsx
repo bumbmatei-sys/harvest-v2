@@ -1,6 +1,7 @@
 "use client";
 import { flushSync } from "react-dom";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { Editor } from "@tiptap/react";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -90,30 +91,47 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const filledIn = useRef(!sameJson(initial.doc, campaign.content));
   const dirty = JSON.stringify(draft) !== savedJson;
   useUnsavedWords(dirty);
+  const deferredDraft = useDeferredValue(draft);
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
-  const checks = useMemo(() => inboxCheck({ subject: draft.subject, preheader: draft.preheader, doc: draft.doc }), [draft.subject, draft.preheader, draft.doc]);
+  const checks = useMemo(() => inboxCheck({ subject: deferredDraft.subject, preheader: deferredDraft.preheader, doc: deferredDraft.doc }), [deferredDraft.subject, deferredDraft.preheader, deferredDraft.doc]);
   const { estimate } = useRecipientEstimate(tenantId, draft.listIds, draft.segmentIds);
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
 
-  const change = useCallback((fn: (draft: Draft) => Draft, key?: string) => { setSave((s) => s === "error" ? "saved" : s); setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
+  const change = useCallback((fn: (draft: Draft) => Draft, key?: string) => { setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
   const changeBlocks = useCallback((fn: (blocks: EmailBlock[]) => EmailBlock[], key?: string) => change((x) => ({ ...x, doc: { ...x.doc, blocks: fn(x.doc.blocks) } }), key), [change]);
   const changeBrand = useCallback((patch: Partial<BrandKit>, key?: string) => change((x) => ({ ...x, doc: { ...x.doc, brand: { ...x.doc.brand, ...patch } } }), key ? `brand-${key}` : undefined), [change]);
 
   const saved = useRef(savedJson);
+  const saveRef = useRef(save);
+  const validRef = useRef(valid);
+  const lockedRef = useRef(locked);
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    saveRef.current = save;
+    validRef.current = valid;
+    lockedRef.current = locked;
+    draftRef.current = draft;
+  }, [save, valid, locked, draft]);
+
   const persist = async (value: Draft, always = false): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
     if (body === saved.current && !always) return true;
-    if (save === "conflict" || locked || !valid) return false;
+    const isValid = emailDocumentSchema.safeParse(value.doc).success && value.name.trim().length > 0;
+    if (saveRef.current === "conflict" || lockedRef.current || !isValid) return false;
+    saveRef.current = "saving";
     setSave("saving");
     const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`, { method: "PATCH", body: {
       name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
       selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc, version: version.current } });
-    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); setSave("saved"); return true; }
-    setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
+    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); saveRef.current = "saved"; setSave("saved"); return true; }
+    const nextState: Save = result.status === 409 ? "conflict" : "error";
+    saveRef.current = nextState;
+    setSave(nextState);
+    return result.status === 0 ? "retry" : false;
   };
   const canAutosave = valid && !locked && save !== "conflict";
-  const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
+  const { schedule, flush, cancel } = useAutosave(() => persist(draftRef.current), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
     if (!canAutosave) return;
@@ -121,8 +139,6 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     return cancel;
   }, [draft, canAutosave, schedule, cancel]);
 
-  const lockedRef = useRef(locked);
-  useEffect(() => { lockedRef.current = locked; }, [locked]);
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       const target = event.target instanceof Element ? event.target : null;
@@ -134,11 +150,19 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   }, []);
 
   async function storeAll() {
+    if (!validRef.current) return false;
     if (!await flush()) return false;
-    return filledIn.current ? await persist(draft, true) === true : true;
+    return filledIn.current ? await persist(draftRef.current, true) === true : true;
   }
   async function sendTest() {
-    if (valid && !locked) await storeAll();
+    if (!validRef.current) {
+      notify.error(e("fixFields"));
+      return;
+    }
+    if (!lockedRef.current && !(await storeAll())) {
+      notify.error(saveRef.current === "conflict" ? e("conflict") : e("saveFailed"));
+      return;
+    }
     const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
     setTestResult({ ok: result.ok, at: Date.now() });
     if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
@@ -177,9 +201,23 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const name = (id: string) => { const block = draft.doc.blocks.find((x) => x.id === id); return block ? types(block.type) : ""; };
   /** A new text part is waiting for the cursor, so the closing drawer must not take it back. */
   const taking = useRef(false);
+  const cleanupFocusRef = useRef<(() => void) | null>(null);
+  const pendingFocusRef = useRef<{ blockId: string; hand: () => void; isHolderFocused: () => boolean } | null>(null);
+  useEffect(() => () => { cleanupFocusRef.current?.(); }, []);
+  const handleEditorReady = useCallback((blockId: string, editor: Editor | null) => {
+    const pending = pendingFocusRef.current;
+    if (!pending || pending.blockId !== blockId || !editor) return;
+    const mine = pending.isHolderFocused();
+    flushSync(pending.hand);
+    if (mine && !editor.isDestroyed) {
+      editor.commands.setTextSelection(editor.state.doc.content.size);
+      editor.view.focus();
+    }
+  }, []);
   function addPart(block: EmailBlock) {
+    cleanupFocusRef.current?.();
     // A phone opens its keyboard only for a focus made inside the tap, and the writing box is not there yet: a box nobody sees takes the cursor now
-    // and hands it, with anything already typed, to the writing box.
+    // and hands it, with anything already typed, to the writing box as soon as it mounts.
     let holder: HTMLTextAreaElement | null = null;
     if (block.type === "text") {
       taking.current = true;
@@ -195,35 +233,48 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     changeBlocks((list) => { const chosen = list.findIndex((x) => x.id === selected), foot = list.findIndex((x) => x.type === "footer"), at = chosen >= 0 ? chosen + 1 : foot >= 0 ? foot : list.length;
       return [...list.slice(0, at), block, ...list.slice(at)]; });
     setSelected(block.id); setPanel(null); setAddView("tiles"); setAnnouncement(e("added", { label: types(block.type) }));
-    // Words typed while the writing box loads go into this part itself, never into whatever has the cursor by then.
-    let handed = false;
-    const hand = () => {
-      if (handed || !holder) return;
-      handed = true; taking.current = false;
-      const words = holder.value;
-      holder.remove();
-      if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
-    };
-    // Moving on (to the subject, say) hands the words over at once, and the cursor stays where the person put it.
-    holder?.addEventListener("blur", hand);
     // Someone already doing the next thing (another part, the menu, a move) keeps the page where it is; words typed for the new part are not that.
-    let elsewhere = false;
-    const next = (event: Event) => { if (event.target !== holder) elsewhere = true; }, inputs = ["pointerdown", "keydown", "wheel"] as const;
-    for (const type of inputs) document.addEventListener(type, next, { capture: true, passive: true });
-    // Once the drawer has gone and the page can scroll again.
-    setTimeout(() => {
+    let elsewhere = false, handed = false, scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const inputs = ["pointerdown", "keydown", "wheel"] as const;
+    const next = (event: Event) => { if (event.target !== holder) elsewhere = true; };
+    const removeListeners = () => {
+      if (scrollTimer !== null) { clearTimeout(scrollTimer); scrollTimer = null; }
       for (const type of inputs) document.removeEventListener(type, next, { capture: true });
-      const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
-      if (!handed && !elsewhere) added?.scrollIntoView({ block: "center" });
-      // The writing box is loaded the first time it is needed, so wait for it.
-      const take = (left: number) => { if (handed) return;
-        const box = added?.querySelector<HTMLElement & { editor?: { state: { doc: { content: { size: number } } }; commands: { setTextSelection: (at: number) => void }; view: { focus: () => void } } }>("[contenteditable=true]");
-        if (!box && left) return void setTimeout(() => take(left - 1), 200);
-        const mine = document.activeElement === holder;
-        flushSync(hand);
-        // The cursor goes on only from the unseen box, to the end of what was typed.
-        if (mine && box?.editor) { box.editor.commands.setTextSelection(box.editor.state.doc.content.size); box.editor.view.focus(); } };
-      if (block.type === "text") take(50);
+      holder?.removeEventListener("blur", hand);
+    };
+    const hand = () => {
+      if (handed) return;
+      handed = true;
+      taking.current = false;
+      removeListeners();
+      if (pendingFocusRef.current?.blockId === block.id) pendingFocusRef.current = null;
+      if (holder) {
+        const words = holder.value;
+        holder.remove();
+        if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
+      }
+      if (cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
+    };
+    const cancelPending = () => {
+      elsewhere = true;
+      hand();
+    };
+    cleanupFocusRef.current = cancelPending;
+    if (block.type === "text" && holder) {
+      const targetHolder = holder;
+      pendingFocusRef.current = { blockId: block.id, hand, isHolderFocused: () => document.activeElement === targetHolder };
+      targetHolder.addEventListener("blur", hand);
+    }
+    for (const type of inputs) document.addEventListener(type, next, { capture: true, passive: true });
+    // Bring the newly added part into view once the drawer finishes closing, unless the user already interacted elsewhere.
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      for (const type of inputs) document.removeEventListener(type, next, { capture: true });
+      if (!handed && !elsewhere) {
+        const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
+        added?.scrollIntoView({ block: "center" });
+      }
+      if (block.type !== "text") hand();
     }, 350);
   }
   function removePart(id: string) {
@@ -273,7 +324,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   // A part's options: in the left panel beside the email where there is room for both, a drawer otherwise.
   const beside = !phone && wide && Boolean(part) && !locked;
   const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={(id) => { setSelected(id); if (beside && id && id !== COVER && id !== part?.id) setPanel({ part: id }); }} onPatch={patchPart} onRemove={removePart}
-    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null && !beside} />;
+    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} onEditorReady={handleEditorReady} disabled={locked} grip={!phone} toolsHidden={panel !== null && !beside} />;
   const menu = <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">

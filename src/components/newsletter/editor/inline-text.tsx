@@ -1,6 +1,6 @@
 /** Harvest-owned: a text part of the email edited where it stands. Same Tiptap formats as the shared rich-text editor; the editor's one small toolbar drives it. */
 "use client";
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { EditorContent, Extension, useEditor, type Editor } from "@tiptap/react";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -35,16 +35,31 @@ const mergePills = (names: TagNames) => Extension.create({
 });
 
 export default function InlineText({ value, names, onChange, onEditor, label }: { value: RichDoc; names: TagNames; onChange: (doc: RichDoc) => void; onEditor: (editor: Editor | null) => void; label: string }) {
+  const namesKey = `${names.firstName ?? ""}\0${names.ministryName ?? ""}`;
+  const extensions = useMemo(() => [...richTextExtensions(), mergePills(names)], // eslint-disable-next-line react-hooks/exhaustive-deps
+    [namesKey]);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+  const lastEmittedRef = useRef<RichDoc | null>(value);
   const editor = useEditor({
-    immediatelyRender: false, extensions: [...richTextExtensions(), mergePills(names)], content: value,
+    immediatelyRender: false, extensions, content: value,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true",
       class: "outline-none [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_a]:underline [&_p]:my-1" } },
-    onUpdate: ({ editor: current }) => onChange(current.getJSON() as RichDoc),
+    onUpdate: ({ editor: current }) => {
+      const next = current.getJSON() as RichDoc;
+      lastEmittedRef.current = next;
+      onChangeRef.current(next);
+    },
   });
   useEffect(() => { onEditor(editor); return () => onEditor(null); }, [editor, onEditor]);
-  // Undo and templates change the text from outside: show it, without moving the cursor while the person types.
+  // Undo and templates change the text from outside: show it, without moving the cursor or composing text while the person types.
   useEffect(() => {
-    if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(value)) editor.commands.setContent(value, { emitUpdate: false });
+    if (!editor || editor.isDestroyed || value === lastEmittedRef.current) return;
+    if (editor.view.composing) return;
+    if (JSON.stringify(editor.getJSON()) !== JSON.stringify(value)) {
+      lastEmittedRef.current = value;
+      editor.commands.setContent(value, { emitUpdate: false });
+    }
   }, [editor, value]);
   return <EditorContent editor={editor} />;
 }

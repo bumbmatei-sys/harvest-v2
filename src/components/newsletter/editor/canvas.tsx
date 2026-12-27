@@ -2,7 +2,7 @@
  *  renderer's own HTML, the same that is sent; the texts it marks can be typed where they stand. Tapping a block shows its bar. */
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -20,7 +20,7 @@ import { emailColors } from "@/lib/email/email-theme-registry";
 import { useAppDark } from "@/hooks/use-app-dark";
 import { safeHref } from "@/lib/rich-text";
 import { fit, maxLength } from "@/lib/email/limits";
-import { caretAt, caretToEnd, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
+import { caretAt, drawPills, leavePill, marked, readText, writeText, type Tag } from "@/components/newsletter/editor/merge-text";
 import { cn } from "@/lib/utils";
 
 const InlineText = dynamic(() => import("@/components/newsletter/editor/inline-text"), { ssr: false });
@@ -43,33 +43,61 @@ const fieldNames: Record<string, string> = { heading: "heading", text: "text", k
 /** The blocks with a picture of their own that a tap changes. */
 const pictured: ReadonlySet<EmailBlock["type"]> = new Set(["hero", "verse", "image", "video", "signoff", "imageText"]);
 
+/** Read the plain-text caret offset inside an editable element so redraws never jump the caret to the end. */
+function readCaretOffset(element: HTMLElement): number | null {
+  const selection = window.getSelection();
+  if (!selection || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0);
+  if (!element.contains(range.endContainer)) return null;
+  const before = range.cloneRange();
+  before.selectNodeContents(element);
+  before.setEnd(range.endContainer, range.endOffset);
+  return before.toString().length;
+}
+
 /** One part in the list, which can be dragged by the grip in its toolbar. */
 function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; chosen: boolean; children: (grip: ReactNode, below: boolean) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
-  // Computer: no room above the first part of the email (the card cuts off what stands over it), right under the screen's header, or where the
-  // tools would cover the button that ends the part before. A phone (the part itself is the handle) docks them at the bottom instead.
   const [below, setBelow] = useState(false), node = useRef<HTMLLIElement | null>(null);
   useLayoutEffect(() => {
+    if (!chosen) return;
     const place = () => {
       const part = node.current;
       if (!part) return;
       const top = part.getBoundingClientRect().top, button = part.previousElementSibling?.querySelector("[data-email-button]");
-      setBelow(part.offsetTop < 56 || top < 140 || Boolean(button && top - button.getBoundingClientRect().bottom < 56));
+      const next = part.offsetTop < 56 || top < 140 || Boolean(button && top - button.getBoundingClientRect().bottom < 56);
+      setBelow((prev) => prev === next ? prev : next);
     };
-    if (!chosen) return;
     place();
-    // Again once a new part has been brought into view.
-    const later = setTimeout(place, 800);
-    return () => clearTimeout(later);
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; place(); });
+    };
+    window.addEventListener("resize", schedule, { passive: true });
+    window.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule);
+    };
   }, [chosen]);
   const ref = useCallback((element: HTMLLIElement | null) => { node.current = element; setNodeRef(element); }, [setNodeRef]);
   const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
     className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
-  return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip, below)}</li>;
+  const handleTouchStart: React.TouchEventHandler<HTMLLIElement> | undefined = hold
+    ? (event) => {
+      const target = event.target as HTMLElement | null;
+      // Never start a block drag while the person is tapping or selecting inside editable text or a control.
+      if (target?.closest("[data-edit], [contenteditable='true'], [contenteditable='plaintext-only'], input, textarea, button, a")) return;
+      (listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> | undefined)?.(event);
+    }
+    : undefined;
+  return <li ref={ref} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} onTouchStart={handleTouchStart} {...props}>{children(grip, below)}</li>;
 }
 
 /** The chosen part's outline. It follows what is drawn (a card ends before the space under it), 4px outside. */
-function Frame() {
+const Frame = memo(function Frame() {
   const node = useRef<HTMLSpanElement>(null), [gap, setGap] = useState({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     const body = node.current?.parentElement;
@@ -85,9 +113,9 @@ function Frame() {
     observer.observe(body);
     body.addEventListener("load", measure, true);
     return () => { observer.disconnect(); body.removeEventListener("load", measure, true); };
-  });
+  }, []);
   return <span ref={node} aria-hidden="true" data-frame="" className="pointer-events-none absolute -inset-x-1 z-10 rounded-[26px] border-[2.5px] border-[var(--hv-blue)]" style={{ top: gap.top - 4, bottom: gap.bottom - 4 }} />;
-}
+});
 
 /** How much of the bottom of the screen the on-screen keyboard covers. */
 function useKeyboardHeight(active: boolean) {
@@ -95,7 +123,10 @@ function useKeyboardHeight(active: boolean) {
   useEffect(() => {
     const view = window.visualViewport;
     if (!active || !view) return;
-    const measure = () => setHeight(Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)));
+    const measure = () => {
+      const next = Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop));
+      setHeight((prev) => prev === next ? prev : next);
+    };
     view.addEventListener("resize", measure); view.addEventListener("scroll", measure);
     measure();
     return () => { view.removeEventListener("resize", measure); view.removeEventListener("scroll", measure); };
@@ -117,19 +148,22 @@ const stored = (block: EmailBlock, field: string) => block.type === "header" && 
 
 /** One block's HTML, as sent. It is not redrawn while the person types in it, so typing is never disturbed; it is redrawn at once when it becomes
  *  chosen (its words are then shown with the merge tags, not a reader's names) and when the stored words differ from the drawn ones (Undo). */
-function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { html: string; block: EmailBlock; chosen: boolean; labels: (field: string) => string; names: TagNames; onPatch: Patch; onPicture: (id: string) => void }) {
+const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { html: string; block: EmailBlock; chosen: boolean; labels: (field: string) => string; names: TagNames; onPatch: Patch; onPicture: (id: string) => void }) {
   const node = useRef<HTMLDivElement>(null), shown = useRef({ html: "", chosen: false, words: {} as Record<string, string> });
+  const composing = useRef(false);
   const latest = useRef({ block, chosen, onPatch, onPicture, names });
   useEffect(() => { latest.current = { block, chosen, onPatch, onPicture, names }; });
   useLayoutEffect(() => {
     const element = node.current;
-    if (!element) return;
+    if (!element || composing.current) return;
     const active = document.activeElement as HTMLElement | null, inside = Boolean(active && element.contains(active));
     const texts = () => [...element.querySelectorAll<HTMLElement>("[data-edit]")];
     const stale = shown.current.html !== html || shown.current.chosen !== chosen;
     const redraw = stale && (!inside || shown.current.chosen !== chosen || texts().some((text) => shown.current.words[text.dataset.edit!] !== stored(block, text.dataset.edit!)));
-    // The text the cursor was in, or the one the focused link holds.
-    const held = redraw && inside ? (active!.closest<HTMLElement>("[data-edit]") ?? active!.querySelector<HTMLElement>("[data-edit]"))?.dataset.edit : undefined;
+    // Preserve the exact field and caret offset across unavoidable redraws (e.g. Undo/Redo or selecting).
+    const activeEdit = redraw && inside ? (active!.closest<HTMLElement>("[data-edit]") ?? active!.querySelector<HTMLElement>("[data-edit]")) : null;
+    const held = activeEdit?.dataset.edit;
+    const savedOffset = activeEdit ? readCaretOffset(activeEdit) : null;
     if (redraw) {
       element.innerHTML = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate">${html}</table>`;
       // Nothing here goes anywhere: without an address a link neither takes the focus nor asks to leave the page.
@@ -143,12 +177,15 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
     }
     if (pictured.has(block.type)) for (const picture of element.querySelectorAll("img, [background]")) picture.setAttribute("data-canvas-picture", "");
     const again = held && chosen ? texts().find((text) => text.dataset.edit === held) : undefined;
-    if (again) caretToEnd(again);
+    if (again) caretAt(again, Math.min(savedOffset ?? readText(again).length, readText(again).length));
   });
   useEffect(() => {
     const element = node.current;
     if (!element) return;
+    const onCompositionStart = () => { composing.current = true; };
+    const onCompositionEnd = (event: Event) => { composing.current = false; typed(event); };
     const typed = (event: Event) => {
+      if (composing.current) return;
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-edit]");
       if (!target) return;
       const { block: now, onPatch: patch, names: tags } = latest.current, field = target.dataset.edit!;
@@ -165,19 +202,26 @@ function Drawn({ html, block, chosen, labels, names, onPatch, onPicture }: { htm
       if (target.closest("a")) event.preventDefault();
       if (latest.current.chosen && target.closest("[data-canvas-picture]") && !target.closest("[data-edit]")) latest.current.onPicture(latest.current.block.id);
     };
-    const moved = () => leavePill(element);
+    const moved = () => { if (!composing.current) leavePill(element); };
+    element.addEventListener("compositionstart", onCompositionStart);
+    element.addEventListener("compositionend", onCompositionEnd);
     element.addEventListener("input", typed); element.addEventListener("click", tapped); document.addEventListener("selectionchange", moved);
     // Also at the key itself: the browser reports a tap's selection a moment later than a fast typist's first letter.
     element.addEventListener("keydown", moved);
-    return () => { element.removeEventListener("input", typed); element.removeEventListener("click", tapped); element.removeEventListener("keydown", moved); document.removeEventListener("selectionchange", moved); };
+    return () => {
+      element.removeEventListener("compositionstart", onCompositionStart);
+      element.removeEventListener("compositionend", onCompositionEnd);
+      element.removeEventListener("input", typed); element.removeEventListener("click", tapped); element.removeEventListener("keydown", moved); document.removeEventListener("selectionchange", moved);
+    };
   }, []);
   return <div ref={node} data-drawn="" />;
-}
+});
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, disabled, grip, toolsHidden }: {
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; onMove: (id: string, by: number) => void; onCopy: (id: string) => void; /** A new block under this one. */ onAdd: () => void;
   /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** "Edit": every setting of the block. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
+  /** Lifecycle-driven focus callback when an inline rich-text editor mounts/unmounts. */ onEditorReady?: (blockId: string, editor: Editor | null) => void;
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen block. */ grip?: boolean;
 }) {
   const docked = !grip, keyboard = useKeyboardHeight(docked);
@@ -187,14 +231,25 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   // One bar at a time on a text block: the letters' tools while its words are being written, the block's otherwise.
   const writing = useEditorState({ editor, selector: ({ editor: now }) => Boolean(now && !now.isDestroyed && now.isFocused) });
   const insert = useTranslations("NewsletterCampaigns.editor"), names = useMemo(() => ({ firstName: insert("firstName"), ministryName: insert("ministryName") }), [insert]);
-  const keepEditor = useCallback((next: Editor | null) => setEditor(next), []);
+  const selectedRef = useRef(selected);
+  const onEditorReadyRef = useRef(onEditorReady);
+  useEffect(() => {
+    selectedRef.current = selected;
+    onEditorReadyRef.current = onEditorReady;
+  }, [selected, onEditorReady]);
+  const keepEditor = useCallback((next: Editor | null) => {
+    setEditor(next);
+    if (selectedRef.current) onEditorReadyRef.current?.(selectedRef.current, next);
+  }, []);
   const images = useMemo(() => new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])), [doc, tenantId]);
   const [openedOn] = useState(() => new Date());
   const context = useMemo(() => ({ unsubscribe: "https://preview.example.test/unsubscribe", preview: true, editing: true, sentOn: openedOn, images }), [images, openedOn]);
-  // As a reader gets it, and, for the chosen block, with each merge tag marked, so it stands as a pill and typing never writes a name into the email.
+  // As a reader gets it, and, only when a non-text block is selected, with merge tags marked as pills.
   const read = useMemo(() => renderEmail(doc, { ...context, firstName, ministryName }), [doc, context, firstName, ministryName]);
   const pills = useMemo(() => ({ firstName: names.firstName, ministryName: ministryName || names.ministryName }), [names, ministryName]);
-  const typing = useMemo(() => renderEmail(doc, { ...context, firstName: marked("firstName", pills.firstName), ministryName: marked("ministryName", pills.ministryName) }), [doc, context, pills]);
+  const selectedBlock = useMemo(() => selected ? doc.blocks.find((block) => block.id === selected) : undefined, [doc.blocks, selected]);
+  const needsTyping = Boolean(selectedBlock && selectedBlock.type !== "text" && !disabled);
+  const typing = useMemo(() => needsTyping ? renderEmail(doc, { ...context, firstName: marked("firstName", pills.firstName), ministryName: marked("ministryName", pills.ministryName) }) : null, [needsTyping, doc, context, pills]);
   const labels = useCallback((field: string) => rich(fieldNames[field.split(".").at(-1)!] ?? "text"), [rich]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the block where it was.
   useEffect(() => {
@@ -208,8 +263,8 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     editor.on("selectionUpdate", clear); editor.on("focus", clear);
     return () => { editor.off("selectionUpdate", clear); editor.off("focus", clear); };
   }, [editor, docked]);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
-  const ids = doc.blocks.map((block) => block.id);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
+  const ids = useMemo(() => doc.blocks.map((block) => block.id), [doc.blocks]);
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
   const hint = (words: string, mark: string) => <span className="em-muted block px-4 py-2 text-[15px]" style={{ color: emailColors.muted }} {...{ [mark]: "" }}>{words}</span>;
 
@@ -217,15 +272,15 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     <style>{read.css}</style>
     <style>{editingCss}</style>
     {dark && <style>{nightRules(read.night)}</style>}
-    {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block w-full overflow-hidden rounded-[22px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-muted/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
-      <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} className="block h-auto w-full" /></button></div>
+      <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} width={600} height={338} className="block size-full object-cover" /></button></div>
       : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="em-muted flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ color: emailColors.muted }}>
         <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col">
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);
-        const html = (chosen ? typing : read).parts[index + 1] ?? "";
+        const html = (chosen && typing ? typing : read).parts[index + 1] ?? "";
         return <Part key={block.id} id={block.id} hold={!grip && !disabled} chosen={selected === block.id} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
@@ -241,9 +296,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
             {!chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
             </div>
             {chosen && !toolsHidden && <>
-              {/* Under the block; for a tall one it stays in reach above the screen's own buttons. */}
-              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
-                className="sticky z-20 mx-auto mt-1 flex w-fit flex-col items-center gap-1">
+              {/* Overlay positioning avoids shifting subsequent blocks vertically when selecting or deselecting. */}
+              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : undefined}
+                className={cn(docked ? "sticky z-20 mx-auto -mb-14 mt-1 flex w-fit flex-col items-center gap-1" : "absolute left-1/2 top-full z-20 mt-1 flex w-fit -translate-x-1/2 flex-col items-center gap-1")}>
                 {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
                   <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
                 : <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg">
@@ -254,8 +309,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
                   <Tool label={t("remove", { label })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" className="text-destructive" /></Tool>
                   <Button type="button" className="min-h-11 rounded-full px-4" aria-label={rich("editPart", { label })} onClick={(event) => { event.stopPropagation(); onOpenPart(block.id); }} data-edit-part=""><Pencil aria-hidden="true" />{rich("edit")}</Button>
                 </div>}
+                {!docked && <button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button>}
               </div>
-              <div className="flex justify-center py-1"><button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button></div>
+              {docked && <div className="pointer-events-none absolute -bottom-5 left-1/2 z-20 -translate-x-1/2"><button type="button" aria-label={rich("addBelow")} onClick={(event) => { event.stopPropagation(); onAdd(); }} data-add-below="" className="pointer-events-auto grid size-11 place-items-center rounded-full bg-popover text-[var(--hv-blue)] shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Plus aria-hidden="true" className="size-5" /></button></div>}
             </>}</>}
         </Part>; })}
     </ol>
