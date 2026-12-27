@@ -24,8 +24,15 @@ test("a saved item is on its list after Back and under the Create sheet, without
   await save(page);
   await expect(page).toHaveURL(/\/crm\/companies\/[^/?]+$/);
   await expect(listed(page, "Hope Food Bank")).toBeVisible();
-  await page.goBack();
-  await expect(page).toHaveURL(/\/crm\/companies$/);
+  // Back can show the cached list with no connection. It updates when the connection returns.
+  await page.context().setOffline(true);
+  try {
+    await page.goBack();
+    await expect(page).toHaveURL(/\/crm\/companies$/);
+    await expect(listed(page, "No organizations yet")).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
   await expect(listed(page, "Hope Food Bank")).toBeVisible();
 
   // A rename on the record, then Back to the list.

@@ -56,7 +56,13 @@ export function ContentList({ tenantId, timeZone, initial }: { tenantId: string;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, search, attempt]);
 
-  useOnNewServerData(initial, () => { if (status === "all" && !search) setData(initial); else void load(null); });
+  useOnNewServerData(initial, () => {
+    if (status !== "all" || search) { void load(null); return; }
+    asked.current++;
+    setData(initial);
+    setBusy(false);
+    setError(false);
+  });
 
   const can = (source: ContentSource) => data.readable.includes(source) || data.failed.includes(source);
   const creates = [

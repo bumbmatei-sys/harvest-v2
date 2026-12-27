@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { dataChangedEvent, isChange } from "@/lib/data-changed";
+import { isChange } from "@/lib/data-changed";
 
 /**
  * Nothing that was saved waits for a reload to appear (founder, 26 Dec 2026). The browser keeps pages it has shown, and Back draws the kept copy, so
@@ -14,17 +14,27 @@ export function FreshPages() {
   const router = useRouter();
   const pathname = usePathname();
   const renderedPath = useRef(pathname);
+  const dirty = useRef(false);
+  const refreshing = useRef<string | null>(null);
   useLayoutEffect(() => { renderedPath.current = pathname; }, [pathname]);
+  const flush = useCallback(() => {
+    const target = refreshing.current;
+    if (!target || target !== renderedPath.current || target !== window.location.pathname || !navigator.onLine) return;
+    refreshing.current = null;
+    dirty.current = false;
+    router.refresh();
+  }, [router]);
+  useEffect(() => { flush(); }, [pathname, flush]);
+
   useEffect(() => {
     const send = window.fetch;
-    let old = false, timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = (target: string) => {
+      refreshing.current = target;
       if (timer !== undefined) return;
-      // Let Next restore the history entry and batch writes that settle in the same turn.
       timer = setTimeout(() => {
         timer = undefined;
-        old = false;
-        router.refresh();
+        flush();
       });
     };
     const watched: typeof window.fetch = async (input, init) => {
@@ -34,17 +44,24 @@ export function FreshPages() {
       const from = window.location.pathname;
       const response = await send.call(window, input, init);
       if (response.ok && !response.redirected) {
-        old = true;
-        if (window.location.pathname !== from) refresh();
-        window.dispatchEvent(new Event(dataChangedEvent));
+        dirty.current = true;
+        if (window.location.pathname !== from) refresh(window.location.pathname);
       }
       return response;
     };
     window.fetch = watched;
     // Same-page history is used by Settings and drawers. Let those controls finish their own URL and focus updates.
-    const back = () => { if (old && window.location.pathname !== renderedPath.current) refresh(); };
+    const back = () => {
+      if (dirty.current && window.location.pathname !== renderedPath.current) refresh(window.location.pathname);
+    };
     window.addEventListener("popstate", back, true);
-    return () => { if (window.fetch === watched) window.fetch = send; window.removeEventListener("popstate", back, true); clearTimeout(timer); };
-  }, [router]);
+    window.addEventListener("online", flush);
+    return () => {
+      if (window.fetch === watched) window.fetch = send;
+      window.removeEventListener("popstate", back, true);
+      window.removeEventListener("online", flush);
+      clearTimeout(timer);
+    };
+  }, [flush]);
   return null;
 }

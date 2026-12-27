@@ -13,12 +13,14 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useServerRows } from "@/hooks/use-server-rows";
 
+const noEvents: readonly FeedItem[] = [];
+
 /**
  * The free app's Notifications (FA-4; prototype personal-account.js `notifications`): All and Unread chips, the unread count with Mark all read, and
  * the community notices as one card of rows. Only community notices exist today, so the prototype's Learning and Events chips are left out. Mark all
  * read uses each community's own read route, as the community bell does.
  */
-export function NotificationsScreen({ initial, initialEvents = [], reminders = [], waiting = false }: {
+export function NotificationsScreen({ initial, initialEvents = noEvents, reminders = [], waiting = false }: {
   /** Something above this list still waits for an answer: it never says all is read while it does. */ waiting?: boolean; initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
   const t = useTranslations("AccountScreens.notifications"), shared = useTranslations("Notifications");
   const [items, setItems] = useServerRows(initial), [filter, setFilter] = useState<"all" | "unread">("all");

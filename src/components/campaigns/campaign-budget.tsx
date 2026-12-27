@@ -19,7 +19,6 @@ import { useRequest } from "@/hooks/use-request";
 import { budgetCategories, spentPercent, type BudgetCategory, type BudgetExpense, type BudgetLine, type CampaignBudgetView } from "@/lib/campaign-budget";
 import { centsText, formatCents, parseCents } from "@/lib/fundraising";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
-import { useServerRows } from "@/hooks/use-server-rows";
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 /** Planned amounts may be zero; everything else goes through the fundraising cents parser. */
@@ -77,7 +76,7 @@ function CategoryField({ options, defaultValue }: { options: readonly BudgetCate
 export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = null, ledgerHref = null }: { tenantId: string; campaignId: string; initial: CampaignBudgetView; /** Where Record gift and Record expense open (the Finance project budget tab), for owners and admins. */ ledgerHref?: string | null; /** Funds raised by the campaign's fundraiser (owners and admins with Giving), a fourth figure beside planned, spent and remaining. */ raisedCents?: string | null }) {
   const today = useMinistryToday();
   const t = useTranslations("CampaignBudget"), locale = useLocale(), format = useFormatter(), request = useRequest();
-  const [view, setView] = useServerRows(initial), [error, setError] = useState("");
+  const [view, setView] = useState(initial), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/campaigns/${campaignId}/budget`;
   const currency = view.currency, money = (cents: string) => currency ? formatCents(cents, currency, locale) : centsText(cents);
   const date = (value: string) => format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });

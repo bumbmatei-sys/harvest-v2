@@ -27,8 +27,8 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
   const t = useTranslations("MinistryHome.activity");
   const format = useFormatter(), locale = useLocale();
   const request = useRequest();
-  const [rows, setRows] = useServerRows(initial.rows);
-  const [next, setNext] = useServerRows(initial.next);
+  const [page, setPage] = useServerRows(initial);
+  const { rows, next } = page;
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   async function more() {
@@ -37,8 +37,9 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
     const result = await request<ActivityPage>(`/api/workspaces/${tenantId}/home/activity?cursor=${encodeURIComponent(next)}`, { method: "GET" });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    setRows((current) => [...current, ...result.data.rows]);
-    setNext(result.data.next);
+    setPage((current) => current === page
+      ? { ...current, rows: [...current.rows, ...result.data.rows], next: result.data.next }
+      : current);
   }
 
   const { today, yesterday } = initial;

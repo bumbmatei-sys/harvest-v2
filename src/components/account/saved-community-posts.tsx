@@ -21,7 +21,9 @@ export function useSavedPosts(initial: SavedPostPage) {
     if (page.next === null) return;
     setBusy(true); setError(false);
     const result = await request<SavedPostPage>(`/api/account/saved-posts?offset=${page.next}`, { method: "GET" });
-    if (result.ok) setPage((now) => ({ items: [...now.items, ...result.data.items.filter((item) => !now.items.some((have) => have.postId === item.postId))], next: result.data.next }));
+    if (result.ok) setPage((now) => now === page
+      ? { items: [...now.items, ...result.data.items.filter((item) => !now.items.some((have) => have.postId === item.postId))], next: result.data.next }
+      : now);
     else setError(true);
     setBusy(false);
   }
@@ -29,7 +31,9 @@ export function useSavedPosts(initial: SavedPostPage) {
     setBusy(true); setError(false);
     const result = await request("/api/account/saved-posts", { method: "PUT", body: { postId, saved: false } });
     // The next page starts one earlier once a row is gone.
-    if (result.ok) setPage((now) => ({ items: now.items.filter((item) => item.postId !== postId), next: now.next === null ? null : Math.max(0, now.next - 1) }));
+    if (result.ok) setPage((now) => now.items.some((item) => item.postId === postId)
+      ? { items: now.items.filter((item) => item.postId !== postId), next: now.next === null ? null : Math.max(0, now.next - 1) }
+      : now);
     else setError(true);
     setBusy(false);
     return result.ok;
