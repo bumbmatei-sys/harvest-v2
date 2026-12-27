@@ -1,3 +1,4 @@
+import { articleBlocksImageIds, isArticleBlocksEnvelope, renderArticleBlocks } from "../lib/article-blocks";
 import { sanitizeBlogBody } from "../lib/blog";
 import { safeDocHref, type DocNode } from "../lib/docs";
 import { parseVideoLink } from "../lib/email/video";
@@ -80,7 +81,27 @@ export function exportBlogHtml(raw: unknown, platform: ExternalBlogPlatform, ima
     warnings.add("editor_block");
     return children();
   };
-  const bodyHtml = (sanitizeBlogBody(raw).content ?? []).map((node) => render(node)).filter((html) => {
+  const sanitized = sanitizeBlogBody(raw);
+  if (isArticleBlocksEnvelope(sanitized)) {
+    const safeImages = new Map<string, string>();
+    for (const id of articleBlocksImageIds(sanitized.doc)) {
+      const value = imageUrl(id);
+      const url = value ? URL.parse(value) : null;
+      if (!url || url.protocol !== "https:" || url.username || url.password) {
+        warnings.add("image_unavailable");
+        continue;
+      }
+      safeImages.set(id, url.href);
+    }
+    const { parts } = renderArticleBlocks(sanitized.doc, { images: safeImages, preview: false });
+    const bodyHtml = parts.filter((html) => {
+      if (html.length <= maxBlock) return true;
+      warnings.add("wix_block_limit");
+      return false;
+    }).join("");
+    return { bodyHtml, warnings: [...warnings] };
+  }
+  const bodyHtml = (sanitized.content ?? []).map((node) => render(node)).filter((html) => {
     if (html.length <= maxBlock) return true;
     warnings.add("wix_block_limit");
     return false;

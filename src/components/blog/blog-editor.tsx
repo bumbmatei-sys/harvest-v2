@@ -28,6 +28,7 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
+import { ArticleBlocksEditor } from "@/components/blog/article-blocks-editor";
 import { BlogArticleCard } from "@/components/blog/blog-card";
 import { PublishDrawer } from "@/components/blog/publish-drawer";
 import { blogImageNode } from "@/components/blog/blog-image-node";
@@ -41,8 +42,10 @@ import { NamesQuestion } from "@/components/names-question";
 import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
 import { AlbumFileInput, AlbumPanel, AlbumScreen, UnsavedCaptions } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
-import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogStatus } from "@/lib/blog";
+import { articleBlocksImageIds, articleBlocksText, isArticleBlocksEnvelope } from "@/lib/article-blocks";
+import { blogImageIds, blogLimits, blogPath, blogSlugProblem, derivedExcerpt, publishProblems, readingMinutes, type BlogBody, type BlogStatus } from "@/lib/blog";
 import { contentStats, type DocContent } from "@/lib/docs";
+import type { EmailDocument } from "@/lib/email/blocks";
 import type { StatusTone } from "@/lib/status-tone";
 import { notify } from "@/lib/toast";
 import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
@@ -63,7 +66,8 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
   const titleField = useAutoGrow(fields.title);
-  const [body, setBody] = useState<DocContent>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
+  const [body, setBody] = useState<BlogBody>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
+  const isBlocks = isArticleBlocksEnvelope(body);
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
   // "Schedule as blog" in Docs arrives asking for the drawer.
   const query = useSearchParams();
@@ -75,22 +79,23 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
   const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
-  const [placed, setPlaced] = useState(() => (initial.post.body.content ?? []).some((node) => node.type === "blogAlbum"));
+  const [placed, setPlaced] = useState(() => !isArticleBlocksEnvelope(initial.post.body) && (initial.post.body.content ?? []).some((node) => node.type === "blogAlbum"));
   const photoCount = album.album?.photos.length ?? 0;
   /** The album screen on a phone; on a computer the panel is beside the page, so only the choosing of photos opens. */
   function openAlbum() { if (window.matchMedia("(max-width: 1023.98px)").matches) setAlbumOpen(true); else if (!photoCount) albumInput.current?.click(); }
-  function addAlbum() { if (!placed) surface.current?.insertContent({ type: "blogAlbum" }); setPlaced(true); openAlbum(); }
+  function addAlbum() { if (!placed && !isBlocks) surface.current?.insertContent({ type: "blogAlbum" }); setPlaced(true); openAlbum(); }
   const dirty = bodyDirty || !same(fields, saved);
   const set = (patch: Partial<Fields>) => setFields((current) => ({ ...current, ...patch }));
   const autoSlug = !post.slugLocked && /^draft-[a-f0-9]{8}$/.test(fields.slug);
   const slugProblem = slugIssue ?? (autoSlug ? null : blogSlugProblem(fields.slug));
-  const currentBody = () => readBody.current?.() ?? body;
+  const currentBody = (): BlogBody => isBlocks ? body : (readBody.current?.() ?? body);
   /** Leaving the write step takes the text off the screen: what was typed is held first, and comes back with it. */
   function goTo(next: Step) {
-    if (next !== "write" && readBody.current) { setBody(readBody.current()); readBody.current = null; }
+    if (next !== "write" && !isBlocks && readBody.current) { setBody(readBody.current()); readBody.current = null; }
     setStep(next);
   }
-  const [words, setWords] = useState(() => contentStats(initial.post.body).words + blogImageIds(initial.post.body).length);
+  const blockWords = (doc: EmailDocument) => articleBlocksText(doc, settings.title).split(/\s+/).filter(Boolean).length + articleBlocksImageIds(doc).length;
+  const [words, setWords] = useState(() => isArticleBlocksEnvelope(initial.post.body) ? blockWords(initial.post.body.doc) : contentStats(initial.post.body).words + blogImageIds(initial.post.body).length);
   const missing = publishProblems({ title: fields.title, slug: autoSlug ? "ok" : fields.slug, body: words > 0 ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } : null }, album.album?.photos.length ?? 0);
 
   function fail(result: { error: string; details?: Record<string, string | number> }) {
@@ -176,6 +181,39 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <UnsavedCaptions state={album} />
     <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <span>{again("reloadWarning")}</span>}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
+      {isArticleBlocksEnvelope(body) ? (
+      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border bg-card p-4 sm:p-6" data-blog-write data-blog-body>
+        <div className="mx-auto w-full max-w-3xl space-y-3" data-blog-composer-head>
+          <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
+          <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
+            className="field-sizing-content block min-h-11 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-0 sm:text-4xl" />
+          {fields.coverFileId && cover.url && <div className="relative overflow-hidden rounded-lg border" data-blog-cover-preview>
+            <img src={cover.url} alt="" className="aspect-[16/9] max-h-64 w-full object-cover" /></div>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" className="min-h-11 px-2 text-muted-foreground lg:min-h-9" onClick={() => setDialog("cover")}><ImageIcon aria-hidden="true" />{fields.coverFileId ? t("changeCover") : t("addCover")}</Button>
+            {fields.coverFileId && <Button type="button" variant="ghost" className="min-h-11 px-2 text-muted-foreground lg:min-h-9" onClick={() => set({ coverFileId: null })}>{t("removeCover")}</Button>}
+          </div>
+          {album.album?.project && <Label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 py-2 shadow-soft" data-blog-show-project>
+            <span className="min-w-0"><span className="block font-medium">{albumText("showProject")}</span><span className="block truncate text-xs font-normal text-muted-foreground">{album.album.project.name}</span></span>
+            <Switch checked={fields.showProject} onCheckedChange={(on) => set({ showProject: on })} /></Label>}
+        </div>
+        <div className="mx-auto w-full max-w-3xl">
+          <ArticleBlocksEditor
+            origin={origin}
+            tenantId={tenantId}
+            ministryName={settings.title}
+            doc={body.doc}
+            onChange={(nextDoc) => {
+              bodyEdits.current++;
+              setBody({ kind: "harvest-blocks-v1", doc: nextDoc });
+              setBodyDirty(true);
+              setWords(blockWords(nextDoc));
+            }}
+          />
+        </div>
+        {!placed && <div className="mx-auto w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>}
+      </div>
+      ) : (
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-13.5rem-env(safe-area-inset-bottom))] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
         extraExtensions={extensions}
@@ -198,6 +236,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         onChange={(read) => { readBody.current = read; bodyEdits.current++; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
       </div>
+      )}
       {(placed || photoCount > 0) && <aside aria-label={albumText("title")} className="w-80 shrink-0 self-start overflow-y-auto rounded-2xl bg-card p-4 shadow-soft max-lg:hidden lg:max-h-[calc(100dvh-8rem)] xl:w-96" data-album-side>
         <h2 className="mb-3 text-sm font-semibold">{albumText("heading", { count: photoCount })}</h2>
         <AlbumPanel narrow tenantId={tenantId} postId={initial.post.id} state={album} coverId={fields.coverFileId} onCover={(fileId) => set({ coverFileId: fileId })} />

@@ -90,7 +90,7 @@ describe("articles", () => {
     const post = await write(p.owner, p.tenant, "Advent hope", { excerpt: "  Waiting with hope.  ", seoTitle: "Advent hope at our church", coverFileId: picture });
     expect(post).toMatchObject({ title: "Advent hope", slug: "advent-hope", excerpt: "Waiting with hope.", coverFileId: picture, status: "draft", slugLocked: false });
     const withImage = await saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: post.version, title: "Advent hope", body: body("Look.", [{ type: "blogImage", attrs: { fileId: picture, alt: "Candles" } }]) });
-    expect(withImage.body.content?.[1]).toEqual({ type: "blogImage", attrs: { fileId: picture, alt: "Candles" } });
+    expect("content" in withImage.body ? withImage.body.content?.[1] : undefined).toEqual({ type: "blogImage", attrs: { fileId: picture, alt: "Candles" } });
     expect(await status(saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: withImage.version, title: "x", coverFileId: otherPicture }))).toBe(400);
     expect(await status(saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: withImage.version, title: "x", shareFileId: pdf }))).toBe(400);
     expect(await status(saveBlogPost(f.db, p.owner, p.tenant, post.id, { version: withImage.version, title: "x", body: body("x", [{ type: "blogImage", attrs: { fileId: otherPicture } }]) }))).toBe(400);
@@ -203,7 +203,7 @@ describe("public reads", () => {
     const feed = await publicBlogFeed(f.db, "blog-ministry");
     expect(feed!.items.length).toBeGreaterThan(10);
     expect(feed!.items.length).toBeLessThanOrEqual(20);
-    expect(feed!.items[0].body.type).toBe("doc");
+    expect("type" in feed!.items[0].body ? feed!.items[0].body.type : undefined).toBe("doc");
     expect(feed!.items.map((i) => i.title)).not.toContain("Secret draft");
   });
 

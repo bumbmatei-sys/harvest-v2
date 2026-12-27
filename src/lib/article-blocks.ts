@@ -41,7 +41,7 @@ export function emailDocFromLegacyBody(body: DocContent | null | undefined, bran
   };
 }
 
-/** Extracts plain text for excerpts, word counts, and reading time using the existing Newsletter renderer. */
+/** Extracts plain text for excerpts, word counts, and reading time using the existing Newsletter renderer (excluding email footer). */
 export function articleBlocksText(doc: EmailDocument, ministryName = ""): string {
   return renderEmail(doc, {
     unsubscribe: "https://preview.example.test/unsubscribe",
@@ -50,7 +50,24 @@ export function articleBlocksText(doc: EmailDocument, ministryName = ""): string
     ministryName,
     sentOn: new Date(0),
     images: new Map(),
-  }).text;
+  }).bodyText;
+}
+
+/** Renders block-based article body content using the shared Newsletter renderer without the email unsubscribe footer. */
+export function renderArticleBlocks(
+  doc: EmailDocument,
+  options: { ministryName?: string; images?: ReadonlyMap<string, string>; preview?: boolean; sentOn?: Date } = {},
+) {
+  const rendered = renderEmail(doc, {
+    unsubscribe: "https://preview.example.test/unsubscribe",
+    preview: options.preview ?? false,
+    firstName: "",
+    ministryName: options.ministryName ?? "",
+    sentOn: options.sentOn ?? new Date(0),
+    images: options.images ?? new Map(),
+  });
+  const bodyHtml = rendered.parts.filter(Boolean).join("");
+  return { parts: rendered.parts, bodyHtml, text: rendered.bodyText, css: rendered.css, night: rendered.night };
 }
 
 /** Collects every fileId referenced by blocks or cover in a block-based article. */

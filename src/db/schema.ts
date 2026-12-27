@@ -5362,7 +5362,7 @@ export const blogPosts = pgTable("blog_posts", {
   slug: text("slug").notNull(),
   title: text("title").notNull().default(""),
   excerpt: text("excerpt"),
-  body: jsonb("body").$type<import("../lib/docs").DocContent>().notNull(),
+  body: jsonb("body").$type<import("../lib/blog").BlogBody>().notNull(),
   imageIds: uuid("image_ids").array().notNull().default(sql`'{}'::uuid[]`),
   coverFileId: uuid("cover_file_id").references(() => files.id, { onDelete: "set null" }),
   shareFileId: uuid("share_file_id").references(() => files.id, { onDelete: "set null" }),

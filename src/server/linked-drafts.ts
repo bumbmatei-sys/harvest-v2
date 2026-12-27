@@ -5,6 +5,7 @@ import type { Database, Transaction } from "../db/client";
 import { communities, communityMemberships, docPages, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { draftPayload, formFromItem, newLesson } from "../lib/catalog";
+import { articleBlocksText, isArticleBlocksEnvelope } from "../lib/article-blocks";
 import { docText, sanitizeDocContent, type DocContent, type DocNode } from "../lib/docs";
 import { blankDocument } from "../lib/email/templates";
 import { asParagraphs, asText, draftSources, draftTargets, maxLines, oneLine, targetFits, type DraftOrigin, type DraftSource, type DraftTarget, type Line, type MadeDraft, type NowLine, type SourceText } from "../lib/linked-drafts";
@@ -72,7 +73,8 @@ export async function readSource(db: Database, user: string, tenant: string, sou
   const root = `/workspaces/${tenant}`;
   if (source.kind === "article") {
     const { post } = await getBlogPost(db, user, tenant, source.id);
-    return { title: post.title, time: null, place: null, text: lines(post.excerpt, ...blocks(post.body)), version: post.version, href: `${root}/blog/${source.id}` };
+    const bodyLines = isArticleBlocksEnvelope(post.body) ? lines(articleBlocksText(post.body.doc)) : blocks(post.body);
+    return { title: post.title, time: null, place: null, text: lines(post.excerpt, ...bodyLines), version: post.version, href: `${root}/blog/${source.id}` };
   }
   if (source.kind === "event") {
     const event = await getEvent(db, user, tenant, source.id);
