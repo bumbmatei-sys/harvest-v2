@@ -80,7 +80,8 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 
 ## Also open from the same evening
 
-- U10-07: "Request a correction" in Settings, Privacy, Personal data. The last step of U10; may use migration 0427.
+- U10-07, "Request a correction", is merged (#1169, migration 0427). Small leftover: one line in the form that says the person's name and email go to the ministry with the request.
+- App menu at 360 px (#1175): the word Communities touches the panel's edge, and in Edit the blue check of the top row is slightly cut.
 - After #1173: `src/components/home/community-rows.tsx:16` uses the person's avatar for communities (seen only with the earlier menus switched on); and when the profile picture fails to save after Continue, say so. Watch `onboarding-first-run:319` and `onboarding-u09:55`, which failed once and then passed.
 - Unstable test: `tests/e2e/event-checkin.spec.ts:349` reads the browser's storage while the sign-in page is still loading after sign-out ("Execution context was destroyed"). Let the reading be tried again until the page stands still; the check itself stays as strict.
 - The test site runs main `b36af627`; migration 0426 and later are not applied there yet. Apply the migrations first, then deploy with `cf-staging.yml`.
