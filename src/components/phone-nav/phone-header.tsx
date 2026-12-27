@@ -1,7 +1,8 @@
 "use client";
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
+import { ExtraMenuRowContext } from "@/components/extra-menu-row";
 import Link from "next/link";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode, useContext } from "react";
 import { subscribeTitleAction, titleAction } from "./title-action";
 import { useTranslations } from "next-intl";
 import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
@@ -142,7 +143,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
   /** The open ministry; none: the personal app, whose Settings, Customize Home and Notifications are its own screens. */ tenantId?: string; busy: boolean; error?: string; onSignOut: () => void;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter();
+  const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter(), extra = useContext(ExtraMenuRowContext);
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");
@@ -172,6 +173,7 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
         <button type="button" className={optionClass} onClick={() => { onClose(); if (tenantId) requestNotifications(); else if (!navigationBlocked("/account/notifications")) router.push("/account/notifications"); }}><Row icon={icon(BellIcon)} title={t("phoneNotificationsRow")} detail={t("phoneNotificationsDetail")} end={chevron} /></button>
       </>}
       <Link href="/account/help" onClick={onClose} className={optionClass}><Row icon={icon(ConnectIcon)} title={t("phoneHelp")} detail={t("phoneHelpDetail")} end={chevron} /></Link>
+      {extra && <Link href={extra.href} prefetch={false} onClick={onClose} className={optionClass} data-extra-row=""><Row icon={icon(PeopleIcon)} title={extra.label} end={chevron} /></Link>}
       {error && <p role="alert" className="py-2 text-sm text-destructive">{error}</p>}
       <button type="button" className={optionClass} disabled={busy} onClick={onSignOut}><Row icon={icon(LogOut)} title={t("signOut")} /></button>
     </PhoneSheetContent>

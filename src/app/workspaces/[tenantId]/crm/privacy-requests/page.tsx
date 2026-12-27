@@ -35,7 +35,8 @@ export default async function PrivacyRequestsPage({ params, searchParams }: { pa
   const day = (date: Date) => format.dateTime(date, { month: "long", day: "numeric", timeZone });
   const requests: PrivacyRequest[] = list.requests.map((row) => ({
     id: row.id, kind: row.kind as PrivacyRequest["kind"], version: row.version, verification: row.verification as PrivacyRequest["verification"], outcome: row.outcome as PrivacyRequest["outcome"],
-    contactId: row.contactName === null ? null : row.contactId, name: row.contactName, asked: day(row.receivedAt), deadline: day(row.deadline),
+    contactId: row.contactName === null ? null : row.contactId, name: row.contactName ?? (row.personName || row.personEmail),
+    from: row.wrong !== null && row.shouldBe !== null && row.personEmail !== null ? { email: row.personEmail, wrong: row.wrong, shouldBe: row.shouldBe } : null, asked: day(row.receivedAt), deadline: day(row.deadline),
     daysLeft: daysToDeadline(row.deadline, now, timeZone), closed: row.closedAt ? format.dateTime(row.closedAt, { month: "short", day: "numeric", timeZone }) : null,
   }));
   return <PrivacyRequests tenantId={tenantId} requests={requests} page={page} hasMore={list.hasMore} />;
