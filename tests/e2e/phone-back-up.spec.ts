@@ -48,4 +48,46 @@ test("a record's arrow leads to its list, and Back from there never returns to t
   await arrow.click();
   await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/crm/companies/${company}`));
+
+  // A settings page has no page above its address: up is its section, not Home.
+  await page.goto(`${root}/crm/settings/fields`, { timeout: 120_000 });
+  await hydrated();
+  await arrow.click();
+  await expect(page).toHaveURL(new RegExp(`${root}/crm/people$`), { timeout: 90_000 });
+});
+
+// Leaving what is not saved yet: once left, the phone's Back does not bring it back.
+test("after leaving a draft or a changed form, Back does not return to it", async ({ page }) => {
+  test.setTimeout(400_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  const hydrated = () => expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 90_000 });
+  const back = page.getByRole("link", { name: "Back", exact: true }).filter({ visible: true });
+
+  const draft = (await (await page.request.post(`/api${root}/campaigns/drafts`, { headers: { origin, "Idempotency-Key": "up-draft" }, data: { type: "conference" } })).json()).id as string;
+  await page.goto(`${root}/home`, { timeout: 120_000 });
+  await hydrated();
+  await page.goto(`${root}/campaigns/drafts/${draft}`, { timeout: 120_000 });
+  await hydrated();
+  await page.getByRole("textbox", { name: "Project Name" }).fill("Harvest supper");
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`${root}/campaigns/drafts$`), { timeout: 90_000 });
+  await page.goBack();
+  await expect(page).not.toHaveURL(new RegExp(draft));
+
+  const form = (await (await page.request.post(`/api${root}/crm/forms`, { headers: { origin }, data: { template: "prayer", destination: { type: "people" } } })).json()).id as string;
+  await page.goto(`${root}/crm/forms`, { timeout: 120_000 });
+  await hydrated();
+  // Opened from the list inside the app, as a person does.
+  await page.locator(`a[href="${root}/crm/forms/${form}"]`).filter({ visible: true }).first().click();
+  await expect(page.getByRole("textbox", { name: "Form title" })).toBeVisible({ timeout: 90_000 });
+  // The save never arrives, so the change is still unsaved when the arrow is pressed.
+  await page.route(`**/crm/forms/${form}`, (route) => route.request().method() === "GET" ? route.continue() : route.abort());
+  await page.getByRole("textbox", { name: "Form title" }).fill("Half a change");
+  await page.locator("[data-phone-back]").click();
+  await page.getByRole("alertdialog", { name: "Leave this form?" }).getByRole("button", { name: "Leave", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${root}/crm/forms$`), { timeout: 90_000 });
+  await page.goBack();
+  await expect(page).not.toHaveURL(new RegExp(form));
 });

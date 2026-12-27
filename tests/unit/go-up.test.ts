@@ -48,6 +48,9 @@ describe("up", () => {
     expect(upPath(`${m}/crm/tasks`, new URLSearchParams("project=p1"))).toBe(`${m}/crm/tasks/lists`);
   });
 
+  it.each([["social/compose", "social/publish"], ["crm/settings/fields", "crm/people"], ["crm/settings/pipelines", "crm/pipelines"], ["giving/ways-to-give", "giving/gifts"]])(
+    "%s goes up to its section, not past it to Home", (from, to) => expect(upPath(`${m}/${from}`)).toBe(`${m}/${to}`));
+
   it("goes back only when the target is directly under the current page", () => {
     const list = "http://h/l?q=a", record = "http://h/l/1", other = "http://h/o";
     expect(stepsBack([list, record], 1, "/l")).toBe(1);
