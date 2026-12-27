@@ -12,6 +12,7 @@ import { Logo } from "@/components/public-ministry/ministry-page";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import type { PublicMinistryModel } from "@/lib/public-ministry";
 import type { PublicGiveData } from "@/server/public-give";
+import { goUp } from "@/lib/go-up";
 
 /**
  * The public give page: the ministry's own ways to give, directly (founder drawings, 24 Dec 2026). There is no amount step until a payment provider is
@@ -23,7 +24,7 @@ export function GiveFlow({ model, give, reports = false }: { model: PublicMinist
   const base = `/@${encodeURIComponent(model.handle)}`;
   return <div data-public-ministry className="min-h-dvh bg-background text-foreground">
     <div className="mx-auto max-w-[760px] pb-10">
-      <PhoneDetailHeader title={t("title")} backLabel={tm("back")} onBack={() => router.push(base)}
+      <PhoneDetailHeader title={t("title")} backLabel={tm("back")} onBack={() => goUp(router, base)}
         action={<PhoneRoundButton label={t("share")} data-give-share="" onClick={() => setSharing(true)}><Share aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>} />
       <main id="main-content" className="px-4">
         <div className="mt-3 mb-4 flex items-center gap-2.5"><Logo model={model} size="size-11 text-sm" /><div><small className="block text-xs text-muted-foreground">{t("givingTo")}</small><h1 className="text-[19px] font-bold tracking-[-.6px]">{model.name}</h1></div></div>

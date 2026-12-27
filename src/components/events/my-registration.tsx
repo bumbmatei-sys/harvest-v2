@@ -16,6 +16,7 @@ import { getCheckInPass } from "@/lib/event-checkin/client";
 import { mapsHref } from "@/lib/link-in-bio";
 import type { PhoneTone } from "@/lib/phone-apps";
 import type { MyEvent } from "@/server/my-events";
+import { goUp } from "@/lib/go-up";
 
 function Line({ icon, tone, title, detail, href }: { icon: typeof Bell; tone: PhoneTone; title: string; detail?: string; href?: string }) {
   const body = <><AppTile app={{ icon, tone }} className="size-9" />
@@ -41,7 +42,7 @@ export function MyRegistrationScreen({ event, person, changeHref }: { event: MyE
   const minutes = event.reminderMinutes;
   const reminder = !minutes || cancelled ? null : minutes % 1440 === 0 ? t("daysBefore", { count: minutes / 1440 }) : minutes % 60 === 0 ? t("hoursBefore", { count: minutes / 60 }) : t("minutesBefore", { count: minutes });
   return <main id="main-content" className="mx-auto min-h-dvh max-w-[520px] bg-background pb-10" data-registration="">
-    <div className="phone-header-curve phone-header-pin mb-3" data-registration-state=""><PhoneDetailHeader title={event.title} subtitle={state} backLabel={t("back")} onBack={() => router.push("/account/events")} /></div>
+    <div className="phone-header-curve phone-header-pin mb-3" data-registration-state=""><PhoneDetailHeader title={event.title} subtitle={state} backLabel={t("back")} onBack={() => goUp(router, "/account/events")} /></div>
     <div className="space-y-3 px-4">
       {cancelled && event.cancelMessage && <div className="rounded-[18px] bg-foreground/[0.05] px-4 py-3" data-cancel-message="">{event.hostName && <p className="mb-1 text-xs text-muted-foreground" data-cancel-from="">{t("from", { name: event.hostName })}</p>}
         <p className="text-sm whitespace-pre-line break-words">{event.cancelMessage}</p></div>}

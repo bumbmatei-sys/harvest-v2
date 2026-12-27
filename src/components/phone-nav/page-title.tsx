@@ -2,15 +2,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { goUp } from "@/lib/go-up";
 import { useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
 import { PhoneRoundButton } from "./create-button";
 
-/** The round back button of the phone header on pages without section pills (detail, editor, settings): history back, else the section's list. */
-export function PhoneBackButton({ fallback }: { fallback: string }) {
+/** The round back button of the phone header on pages without section pills (detail, editor, settings): one level up, never back into a record just left. */
+export function PhoneBackButton({ up }: { up: string }) {
   const t = useTranslations("ComponentsAppShell");
   const router = useRouter();
-  return <PhoneRoundButton label={t("phoneBack")} data-phone-back className="lg:hidden" onClick={() => { if (window.history.length > 1) router.back(); else router.push(fallback); }}>
+  return <PhoneRoundButton label={t("phoneBack")} data-phone-back className="lg:hidden" onClick={() => goUp(router, up)}>
     <ArrowLeft aria-hidden="true" className="size-[18px]" />
   </PhoneRoundButton>;
 }

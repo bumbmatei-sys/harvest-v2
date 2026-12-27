@@ -167,7 +167,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
       // Started from a person: go back to them, with this project chosen.
       const person = localStorage.getItem(draftPersonKey(initial.id));
       localStorage.removeItem(draftPersonKey(initial.id));
-      router.push(person ? `/workspaces/${tenantId}/crm/people/${encodeURIComponent(person)}?add=${result.data.campaignId}` : `/workspaces/${tenantId}/campaigns/${result.data.campaignId}`); return;
+      router.replace(person ? `/workspaces/${tenantId}/crm/people/${encodeURIComponent(person)}?add=${result.data.campaignId}` : `/workspaces/${tenantId}/campaigns/${result.data.campaignId}`); return;
     }
     setFinishing(false);
     if (result.status === 409) { stale(); return; }
