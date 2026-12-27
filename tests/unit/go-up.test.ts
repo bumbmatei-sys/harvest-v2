@@ -59,4 +59,11 @@ describe("up", () => {
     expect(stepsBack([list, other, record], 2, "/l")).toBe(0);
     expect(stepsBack([record], 0, "/l")).toBe(0);
   });
+
+  it("takes somewhere pressed by its whole address: the same path with another query is another page", () => {
+    const list = "http://h/l?q=a", record = "http://h/l/1";
+    expect(stepsBack([list, record], 1, "/l?q=a", true)).toBe(1);
+    expect(stepsBack([list, record], 1, "/l?q=b", true)).toBe(0);
+    expect(stepsBack(["http://h/c?draft=1", "http://h/c"], 1, "/c?draft=2", true)).toBe(0);
+  });
 });

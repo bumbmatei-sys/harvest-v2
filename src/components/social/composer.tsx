@@ -308,7 +308,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const { destination: leavingTo, setDestination: setLeavingTo } = guard;
   // The guard holds back in-app addresses only, so the path of the one it held is enough.
   // The composer is not kept under the destination, so the phone's Back cannot return to the post just left (src/lib/go-up.ts).
-  const goTo = useCallback((href: string) => { const url = new URL(href, window.location.href); goUp(router, url.pathname + url.search + url.hash, { saved: true }); }, [router]);
+  const goTo = useCallback((href: string) => { const url = new URL(href, window.location.href); goUp(router, url.pathname + url.search + url.hash, { saved: true, exact: true }); }, [router]);
   const keep = useRef<() => Promise<void>>(async () => undefined);
   useEffect(() => { keep.current = async () => {
     if (uploading(stateRef.current)) { setError(t("blockedUploading")); setAskLeave(true); return; }

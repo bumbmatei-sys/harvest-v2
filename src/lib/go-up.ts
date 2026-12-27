@@ -43,10 +43,10 @@ export function upPath(pathname: string, query?: { get(name: string): string | n
 
 /**
  * Goes up to `href`. Without the browser's Navigation API (older browsers) it always replaces. A page with unsaved changes asks first: history steps reach
- * its guard by themselves, a replace does not. `saved` is for a screen that has just saved, before its guard has heard.
+ * its guard by themselves, a replace does not. `saved` is for a screen that has just saved, before its guard has heard; `exact` for somewhere pressed.
  */
-export function goUp(router: { replace(href: string): void }, href: string, { saved = false } = {}) {
-  const steps = stepsDown(href);
+export function goUp(router: { replace(href: string): void }, href: string, { saved = false, exact = false } = {}) {
+  const steps = stepsDown(href, exact);
   if (steps > 0) window.history.go(-steps);
   else if (saved || !navigationBlocked(href)) router.replace(href);
 }

@@ -70,7 +70,7 @@ export function useUnsavedChangesGuard(guarded: boolean) {
   function leave() {
     guardedRef.current = false;
     if (!destination) return;
-    const steps = stepsDown(destination);
+    const steps = stepsDown(destination, true);
     if (steps > 0) history.go(-steps); else location.replace(destination);
   }
   /** For an editor that has just kept the work itself: stop asking, so it can go where it was headed. */
