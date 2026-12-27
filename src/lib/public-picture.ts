@@ -1,3 +1,5 @@
+import { normalizeImageFilename, normalizeImageMime } from "./files";
+
 /**
  * A picture re-encoded on the device before it is uploaded, so nothing a camera hides in it (place, device, time) leaves the phone. Every upload of a
  * picture that can become public goes through here. Other files pass unchanged. A picture the browser cannot open is refused (throws), never sent as is.
@@ -6,6 +8,17 @@ const pictures = ["image/jpeg", "image/png", "image/webp"];
 /** No wider or taller than this: larger than any screen shows, and within what the newsletter accepts. */
 export const publicPictureEdge = 4000;
 const endings: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
+export type PublicPictureErrorCode = "decode" | "canvas" | "encode" | "unsupported_output";
+
+export class PublicPictureError extends Error {
+  readonly code: PublicPictureErrorCode;
+  constructor(code: PublicPictureErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "PublicPictureError";
+    this.code = code;
+  }
+}
 
 /**
  * A JPEG a browser has just written, without its APP13 and comment blocks: an iPhone may add an empty APP13 of its own, and the server refuses any. Only
@@ -27,28 +40,34 @@ export async function withoutJpegNotes(picture: Blob): Promise<Blob> {
 }
 
 export async function withoutHiddenData(file: File, edge: number = publicPictureEdge): Promise<File> {
-  if (!pictures.includes(file.type)) return file;
+  const inputMime = normalizeImageMime(file.type);
+  if (!pictures.includes(inputMime)) return file;
   // "from-image" turns the picture the way the camera meant before that note is dropped.
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch (cause) {
+    throw new PublicPictureError("decode", "Could not read this image in your browser. Try a JPG, PNG, or WebP file.", { cause });
+  }
   try {
     const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
     const context = canvas.getContext("2d");
-    if (!context) throw new Error();
+    if (!context) throw new PublicPictureError("canvas", "Your browser could not prepare this image for upload.");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     let out: Blob | null = null;
     // A large result is tried again at lower quality; PNG has no quality and stays as drawn.
     for (const quality of [0.92, 0.8, 0.65]) {
-      out = await new Promise<Blob | null>((done) => canvas.toBlob(done, file.type, quality));
-      if (!out || out.size <= file.size || file.type === "image/png") break;
+      out = await new Promise<Blob | null>((done) => canvas.toBlob(done, inputMime, quality));
+      if (!out || out.size <= file.size || inputMime === "image/png") break;
     }
-    if (!out) throw new Error();
+    if (!out) throw new PublicPictureError("encode", "Could not convert this image to a safe format.");
     out = await withoutJpegNotes(out);
     // A browser that cannot write this type answers with another one (PNG): the name follows what was written.
-    const ending = endings[out.type];
-    if (!ending) throw new Error();
-    const name = out.type === file.type ? file.name : `${file.name.replace(/\.[^.]*$/, "")}.${ending}`;
-    return new File([out], name, { type: out.type });
+    const outMime = normalizeImageMime(out.type);
+    if (!endings[outMime]) throw new PublicPictureError("unsupported_output", "This image format could not be saved safely.");
+    const name = normalizeImageFilename(file.name, outMime);
+    return new File([out], name, { type: outMime });
   } finally { bitmap.close(); }
 }
 
