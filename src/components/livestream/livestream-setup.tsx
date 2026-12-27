@@ -25,6 +25,7 @@ import { coverAccept, uploadEventCover } from "@/lib/event-cover";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { LiveCover, liveCoverSrc } from "./live-cover";
 import { useLiveTime } from "./live-time";
+import { UpLink } from "@/components/shared/up-link";
 
 export type SetupEvent = { id: string; title: string; provider_video_id: string; scheduled_start: string; scheduled_end: string | null; state: LiveState;
   comments_mode: (typeof liveCommentsModes)[number]; version: number; cover_file_id: string | null; prayers_enabled: boolean; reminder_minutes: number | null; public_page?: boolean };
@@ -141,7 +142,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
   return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 pb-28 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-live-setup={state}>
     <div className="contents lg:hidden"><BuilderHeader title={saved ? saved.title : t("newStream")} savedNote={states(state)} backHref={back} onPreview={watch ? () => go(watch) : undefined} menu={menu} /></div>
     <div className="hidden items-center gap-3 lg:flex">
-      <PhoneRoundButton asChild label={t("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
+      <PhoneRoundButton asChild label={t("back")}><UpLink href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></UpLink></PhoneRoundButton>
       <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-bold tracking-tight">{t("title")}</h1><p className="text-sm text-muted-foreground">{states(state)}</p></div>
       {watch && <PhoneRoundButton asChild label={t("preview")}><Link href={watch} prefetch={false}><Eye aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       {menu}

@@ -1,0 +1,59 @@
+import { readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { NOT_PAGES, stepsBack, upPath } from "../../src/lib/go-up";
+
+const app = resolve(__dirname, "../../src/app");
+/** Every page address, dynamic segments as `*`; route groups are not part of an address and a catch-all matches nothing above it. */
+function pages(dir = app, parts: string[] = []): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory()
+    ? pages(join(dir, entry.name), entry.name.startsWith("(") ? parts : [...parts, entry.name.startsWith("[[") ? "**" : entry.name.startsWith("[") ? "*" : entry.name])
+    : entry.name === "page.tsx" ? [`/${parts.join("/")}`] : []);
+}
+
+describe("up", () => {
+  it("knows every address above a page that has no page of its own", () => {
+    const all = new Set(pages()), missing = new Set<string>();
+    for (const page of all) {
+      const parts = page.split("/");
+      for (let length = 2; length < parts.length; length++) {
+        const above = parts.slice(0, length).join("/");
+        if (!all.has(above) && !all.has(`${above}/**`) && /^\/(workspaces|account)/.test(above)) missing.add(above);
+      }
+    }
+    expect([...NOT_PAGES].sort()).toEqual([...missing].sort());
+  });
+
+  const m = "/workspaces/t1";
+  it.each([
+    [`${m}/campaigns/p1`, `${m}/campaigns`],
+    [`${m}/campaigns/p1/boards`, `${m}/campaigns/p1`],
+    [`${m}/campaigns`, `${m}/home`],
+    [`${m}/crm/people/c1`, `${m}/crm/people`],
+    [`${m}/crm/people/c1/statements/2026`, `${m}/crm/people/c1`],
+    [`${m}/crm/people`, `${m}/home`],
+    [`${m}/crm/deals/d1`, `${m}/crm/pipelines`],
+    [`${m}/events/e1`, `${m}/events`],
+    [`${m}/events/e1/edit`, `${m}/events/e1`],
+    [`${m}/crm/forms/f1`, `${m}/crm/forms`],
+    [`${m}/products/x1`, `${m}/products`],
+    [`${m}/communities/c1/edit`, `${m}/communities`],
+    [`${m}/docs/d1`, `${m}/docs`],
+    [`${m}/home`, "/"],
+    ["/account/notes/n1", "/account/notes"],
+    ["/account", "/"],
+  ])("%s goes up to %s", (from, to) => expect(upPath(from)).toBe(to));
+
+  it("takes a task list opened from Task lists back there", () => {
+    expect(upPath(`${m}/crm/tasks`, new URLSearchParams("project=p1"))).toBe(`${m}/crm/tasks/lists`);
+  });
+
+  it("goes back only when the target is directly under the current page", () => {
+    const list = "http://h/l?q=a", record = "http://h/l/1", other = "http://h/o";
+    expect(stepsBack([list, record], 1, "/l")).toBe(1);
+    // A sheet that was closed on the record leaves a second entry of it.
+    expect(stepsBack([list, record, record], 2, "/l")).toBe(2);
+    expect(stepsBack([list, other, record], 2, "/l")).toBe(0);
+    expect(stepsBack([record], 0, "/l")).toBe(0);
+  });
+});

@@ -14,12 +14,13 @@ import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { articleKinds, blogPath, type ArticleKind } from "@/lib/blog";
 import type { BioArticle } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
+import { goUp } from "@/lib/go-up";
 
 export function BlogArticleList({ handle, page, title, intro, link, posts, kind, both }: { handle: string; /** The ministry's published page address, which is not the blog's. */ page: string | null;
   title: string; intro: string | null; /** The list's full address, for Share. */ link: string; posts: BioArticle[]; kind?: ArticleKind; /** Both kinds are public: the chips show. */ both: boolean }) {
   const t = useTranslations("Blog.public"), router = useRouter(), [sharing, setSharing] = useState(false);
   return <div className="-mx-4 lg:-mx-6">
-    <PublicSheetPage title={t("articles")} backLabel={t("back")} onBack={page ? () => router.push(`/@${encodeURIComponent(page)}`) : undefined}
+    <PublicSheetPage title={t("articles")} backLabel={t("back")} onBack={page ? () => goUp(router, `/@${encodeURIComponent(page)}`) : undefined}
       action={<PhoneRoundButton label={t("share")} data-blog-share="" onClick={() => setSharing(true)}><Share aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}>
       <div className="@container space-y-3">
         {intro && <p className="px-1 text-center text-sm text-muted-foreground" data-blog-intro>{intro}</p>}

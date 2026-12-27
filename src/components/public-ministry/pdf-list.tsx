@@ -10,12 +10,13 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PublicSheetPage } from "@/components/public-sheet-page";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import type { BioPdf } from "@/lib/link-in-bio";
+import { goUp } from "@/lib/go-up";
 
 export function PdfList({ handle, name, link, files }: { handle: string; name: string; /** The list's full address, for Share. */ link: string; files: BioPdf[] }) {
   const t = useTranslations("LinkInBio.public"), tm = useTranslations("PublicMinistry"), router = useRouter(), [sharing, setSharing] = useState(false);
   return <div className="min-h-dvh bg-background text-foreground">
     <div className="mx-auto w-full max-w-3xl pb-10">
-      <PublicSheetPage title={t("pdfsTitle")} backLabel={tm("back")} onBack={() => router.push(`/@${encodeURIComponent(handle)}`)}
+      <PublicSheetPage title={t("pdfsTitle")} backLabel={tm("back")} onBack={() => goUp(router, `/@${encodeURIComponent(handle)}`)}
         action={<PhoneRoundButton label={t("share")} data-pdfs-share="" onClick={() => setSharing(true)}><Share aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}>
         <main id="main-content">
           <h1 className="sr-only">{name}</h1>

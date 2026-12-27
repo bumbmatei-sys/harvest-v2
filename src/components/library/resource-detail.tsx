@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { fileBytes, filePicture } from "@/lib/member-files";
 import { isPdf, resourceSourceHref, type MyResource } from "@/lib/my-resources";
 import { forgetOtherPeople } from "@/lib/offline-files";
+import { goUp } from "@/lib/go-up";
 
 /** A file this small is read when its screen opens, to draw its first page and count its pages. */
 const previewBytes = 25 * 1024 * 1024;
@@ -24,7 +25,7 @@ const previewBytes = 25 * 1024 * 1024;
 /** The phone top bar of a file's screen: back to the files, and the way to the course or product it belongs to. */
 export function ResourceDetailHeader({ resource }: { resource: MyResource }) {
   const t = useTranslations("Library"), router = useRouter();
-  return <div className="phone-header-curve phone-header-pin w-full lg:hidden"><PhoneDetailHeader title="" backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header"
+  return <div className="phone-header-curve phone-header-pin w-full lg:hidden"><PhoneDetailHeader title="" backLabel={t("back")} onBack={() => goUp(router, "/account/resources")} testId="resource-detail-header"
     action={<DropdownMenu>
       <DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">

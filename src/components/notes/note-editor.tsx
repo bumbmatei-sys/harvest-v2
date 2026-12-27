@@ -22,6 +22,7 @@ import { noteDraftKey } from "@/lib/note-draft";
 import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
 import { docToNote, noteBodyLimit, notePasteHtml, noteToDoc } from "@/lib/note-markdown";
 import type { DocContent } from "@/lib/docs";
+import { goUp } from "@/lib/go-up";
 
 /** The slash and insert items Markdown can keep; everything else is left out. */
 const offered = new Set(["paragraph", "h1", "h2", "h3", "h4", "bulleted", "numbered", "checklist", "codeBlock", "quote", "divider", "bold", "italic", "underline", "strike", "inlineCode", "clear"]);
@@ -184,9 +185,9 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     }
     if (!row) return t("copyFailed");
     dirty.current = false; removed.current = true; setUnsaved(false);
-    router.push(`/account/notes/${row.id}`); router.refresh();
+    router.replace(`/account/notes/${row.id}`); router.refresh();
   }
-  async function back() { if (await flush()) { router.push("/account/notes"); router.refresh(); } }
+  async function back() { if (await flush()) { goUp(router, "/account/notes"); router.refresh(); } }
   async function remove() {
     window.clearTimeout(timer.current); window.clearTimeout(longest.current); removed.current = true;
     while (running.current) await running.current;

@@ -191,7 +191,8 @@ test("landing editor: fallback preserves multi-entry and forward destinations", 
   await page.getByRole("button", { name: "Leave page", exact: true }).click(); await expect(page).toHaveURL(new RegExp(`${campaignList}$`));
   // Create a forward destination, return cleanly to the editor, then edit before Forward.
   await page.goto(editor); await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-  await page.getByRole("main").getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click(); await expect(page).toHaveURL(new RegExp(`${root}$`)); await page.goBack();
+  // A plain client navigation: the editor's own Back goes up without leaving the editor in history, so it makes no forward destination.
+  await page.evaluate((to) => (window as unknown as { next: { router: { push(href: string): void } } }).next.router.push(to), root); await expect(page).toHaveURL(new RegExp(`${root}$`)); await page.goBack();
   await expect(page).toHaveURL(new RegExp(`${link.id}/landing$`));
   await page.getByLabel("Welcome heading (optional)", { exact: true }).fill("Forward draft");
   await page.evaluate(() => history.forward()); await expect(page.getByRole("alertdialog")).toBeVisible();
