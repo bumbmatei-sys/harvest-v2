@@ -215,7 +215,7 @@ async function shellMatrix(page: Page) {
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
     // The shell can render before the streamed People page replaces its loading skeleton.
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
-    await expect(logo).toBeVisible();
+    await expect(sidebar.locator("[data-ministry-header] [data-ministry-mark]")).toBeVisible();
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
     await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();
