@@ -61,10 +61,12 @@ export function CommunityShelfEditor({ tenantId, communityId, initial, writable 
     setView((current) => ({ ...current, shelves: { ...current.shelves, [kind]: next } })); setBusy(true); setError("");
     const result = await request<Shelf>(endpoint, { method: "PUT", body: { kind, order: next.order, featured: next.featured } });
     setBusy(false);
-    if (!result.ok) {
-      setError(result.error);
-      setView((current) => current.shelves[kind] === next ? { ...current, shelves: { ...current.shelves, [kind]: previous } } : current);
+    if (result.ok) {
+      setView((current) => ({ ...current, shelves: { ...current.shelves, [kind]: result.data } }));
+      return;
     }
+    setError(result.error);
+    setView((current) => current.shelves[kind] === next ? { ...current, shelves: { ...current.shelves, [kind]: previous } } : current);
   }
   function feature(kind: CatalogKind, id: string) {
     const shelf = shelves[kind];
