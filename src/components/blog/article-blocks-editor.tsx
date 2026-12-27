@@ -1,13 +1,15 @@
 "use client";
-/** Writing block editor: directly reuses the stabilized Newsletter EmailCanvas, BlockSettings, and AddParts
+/** Writing block editor: directly reuses the stabilized Newsletter EmailCanvas, BlockSettings, ImagePicker, and AddParts
  *  without duplicating any block schema, picker, settings form, or editing engine (Point 40). */
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { EmailCanvas } from "@/components/newsletter/editor/canvas";
+import { COVER, EmailCanvas } from "@/components/newsletter/editor/canvas";
 import { BlockSettings } from "@/components/newsletter/block-settings";
+import { ImagePicker } from "@/components/newsletter/image-picker";
 import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawer";
 import { moveBlock, newId, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 
@@ -34,15 +36,21 @@ export function ArticleBlocksEditor({
   disabled?: boolean;
   suggestions?: boolean;
 }) {
+  const phone = useMediaQuery("(max-width: 1023.98px)");
   const d = useTranslations("NewsletterCampaigns.defaults");
+  const e = useTranslations("NewsletterCampaigns.editor");
   const r = useTranslations("NewsletterCampaigns.one");
   const types = useTranslations("NewsletterCampaigns.blocks");
   const app = useTranslations("ComponentsAppShell");
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addView, setAddView] = useState<AddView>("tiles");
   const [rowBack, setRowBack] = useState<{ back: () => void } | null>(null);
+
+  const docRef = useRef(doc);
+  useEffect(() => { docRef.current = doc; }, [doc]);
 
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
   const editingBlock = useMemo(
@@ -52,9 +60,23 @@ export function ArticleBlocksEditor({
 
   const updateBlocks = useCallback(
     (fn: (blocks: EmailBlock[]) => EmailBlock[]) => {
-      onChange({ ...doc, blocks: fn(doc.blocks) });
+      const current = docRef.current;
+      const next = { ...current, blocks: fn(current.blocks) };
+      docRef.current = next;
+      onChange(next);
     },
-    [doc, onChange],
+    [onChange],
+  );
+
+  const changeCover = useCallback(
+    (patch: Record<string, unknown>) => {
+      const current = docRef.current;
+      const cover = { imageUrl: "", alt: "", ...current.cover, ...patch };
+      const next: EmailDocument = { ...current, cover: cover.fileId || cover.imageUrl ? cover : undefined };
+      docRef.current = next;
+      onChange(next);
+    },
+    [onChange],
   );
 
   const patchPart = useCallback(
@@ -79,12 +101,12 @@ export function ArticleBlocksEditor({
 
   const removePart = useCallback(
     (id: string) => {
-      if (doc.blocks.length <= 1) return;
+      if (docRef.current.blocks.length <= 1) return;
       updateBlocks((list) => list.filter((b) => b.id !== id));
       if (selected === id) setSelected(null);
       if (editingId === id) setEditingId(null);
     },
-    [doc.blocks.length, selected, editingId, updateBlocks],
+    [selected, editingId, updateBlocks],
   );
 
   const movePart = useCallback(
@@ -100,7 +122,7 @@ export function ArticleBlocksEditor({
   const copyPart = useCallback(
     (id: string) => {
       const cloneId = newId();
-      updateBlocks((list) => list.flatMap((b) => (b.id === id ? [b, { ...b, id: cloneId }] : [b])));
+      updateBlocks((list) => list.flatMap((b) => (b.id === id ? [b, { ...structuredClone(b), id: cloneId }] : [b])));
       setSelected(cloneId);
     },
     [updateBlocks],
@@ -129,10 +151,11 @@ export function ArticleBlocksEditor({
         onCopy={copyPart}
         onAdd={() => setAdding(true)}
         onOpenPart={(id) => setEditingId(id)}
-        onPicture={(id) => setEditingId(id === "cover" ? null : id)}
+        onPicture={(id) => (id === COVER ? setCoverOpen(true) : setEditingId(id))}
         onReorder={reorder}
         disabled={disabled}
-        toolsHidden={adding || editingBlock !== null}
+        grip={!phone}
+        toolsHidden={adding || coverOpen || editingBlock !== null}
       />
       {!disabled && (
         <Button type="button" variant="outline" className="min-h-11 w-full rounded-full" onClick={() => setAdding(true)} data-article-add-block="">
@@ -140,6 +163,11 @@ export function ArticleBlocksEditor({
           {r("add")}
         </Button>
       )}
+      <PhoneSheet open={coverOpen} onOpenChange={setCoverOpen}>
+        <PhoneSheetContent fit title={e("coverTitle")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-cover-drawer="">
+          <ImagePicker tenantId={tenantId} id="article-cover" label={e("coverTitle")} fileId={doc.cover?.fileId} url={doc.cover?.imageUrl ?? ""} alt={doc.cover?.alt ?? ""} decorative={doc.cover?.decorative} requireAlt={false} onChange={changeCover} />
+        </PhoneSheetContent>
+      </PhoneSheet>
       <PhoneSheet open={adding} onOpenChange={(open) => { if (!open) { setAdding(false); setAddView("tiles"); } }}>
         <PhoneSheetContent fit title={r("addBlock")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-add-drawer="">
           <AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} />
