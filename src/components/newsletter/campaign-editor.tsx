@@ -155,13 +155,15 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     return filledIn.current ? await persist(draftRef.current, true) === true : true;
   }
   async function sendTest() {
-    if (!validRef.current) {
-      notify.error(e("fixFields"));
-      return;
-    }
-    if (!lockedRef.current && !(await storeAll())) {
-      notify.error(saveRef.current === "conflict" ? e("conflict") : e("saveFailed"));
-      return;
+    if (!lockedRef.current) {
+      if (!validRef.current) {
+        notify.error(e("fixFields"));
+        return;
+      }
+      if (!(await storeAll())) {
+        notify.error(saveRef.current === "conflict" ? e("conflict") : e("saveFailed"));
+        return;
+      }
     }
     const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
     setTestResult({ ok: result.ok, at: Date.now() });
@@ -237,26 +239,26 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     let elsewhere = false, handed = false, scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const inputs = ["pointerdown", "keydown", "wheel"] as const;
     const next = (event: Event) => { if (event.target !== holder) elsewhere = true; };
-    const removeListeners = () => {
-      if (scrollTimer !== null) { clearTimeout(scrollTimer); scrollTimer = null; }
+    const removeInputListeners = () => {
       for (const type of inputs) document.removeEventListener(type, next, { capture: true });
-      holder?.removeEventListener("blur", hand);
     };
     const hand = () => {
       if (handed) return;
       handed = true;
       taking.current = false;
-      removeListeners();
+      holder?.removeEventListener("blur", hand);
       if (pendingFocusRef.current?.blockId === block.id) pendingFocusRef.current = null;
       if (holder) {
         const words = holder.value;
         holder.remove();
         if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
       }
-      if (cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
+      if (scrollTimer === null && cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
     };
     const cancelPending = () => {
       elsewhere = true;
+      if (scrollTimer !== null) { clearTimeout(scrollTimer); scrollTimer = null; }
+      removeInputListeners();
       hand();
     };
     cleanupFocusRef.current = cancelPending;
@@ -269,12 +271,13 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     // Bring the newly added part into view once the drawer finishes closing, unless the user already interacted elsewhere.
     scrollTimer = setTimeout(() => {
       scrollTimer = null;
-      for (const type of inputs) document.removeEventListener(type, next, { capture: true });
-      if (!handed && !elsewhere) {
+      removeInputListeners();
+      if (!elsewhere) {
         const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
         added?.scrollIntoView({ block: "center" });
       }
       if (block.type !== "text") hand();
+      else if (handed && cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
     }, 350);
   }
   function removePart(id: string) {

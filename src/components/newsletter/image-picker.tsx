@@ -25,13 +25,13 @@ type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: nu
  * pick a ministry image, or use a secure link; alt text is required unless the image is marked decorative. Uploaded images are used
  * only once the server's safety check has passed. Modelled on the event cover picker; no kit code.
  */
-export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, row = false, art, onArt }: {
+export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, row = false, art, artOptions, onArt }: {
   tenantId: string; id: string; label: string; fileId?: string; url: string; urlKey?: string; alt: string; decorative?: boolean;
   onChange: (patch: Record<string, unknown>, key?: string) => void; videoUrl?: string; suggestions?: boolean; requireAlt?: boolean;
   /** One row in a block's options: the picture, its name and "Change", which opens the choices. */
   row?: boolean;
-  /** The ready picture that shows while none of one's own is chosen, and how to choose another. */
-  art?: ArtId; onArt?: (art: ArtId) => void;
+  /** The ready picture that shows while none of one's own is chosen, allowed options, and how to choose another. */
+  art?: ArtId; artOptions?: readonly ArtId[]; onArt?: (art: ArtId) => void;
 }) {
   const t = useTranslations("NewsletterCampaigns.images"), f = useTranslations("NewsletterCampaigns.fields"), request = useCrmRequest();
   const [status, setStatus] = useState<Status>({ kind: "idle" }), [dragging, setDragging] = useState(false), [libraryOpen, setLibraryOpen] = useState(false);
@@ -101,7 +101,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       {suggestButton}
       <Dialog open={changing} onOpenChange={setChanging}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-picture-dialog="">
         <DialogHeader><DialogTitle>{f("changePicture")}</DialogTitle></DialogHeader>
-        {onArt && <ul className="grid grid-cols-3 gap-2" data-ready-pictures="">{artIds.map((one) => <li key={one} className="min-w-0">
+        {onArt && <ul className="grid grid-cols-3 gap-2" data-ready-pictures="">{(artOptions ?? artIds).map((one) => <li key={one} className="min-w-0">
           <button type="button" aria-label={f(`options.${one}`)} aria-pressed={!chosen && art === one} onClick={() => { setChanging(false); setStatus({ kind: "idle" }); onArt(one); }}
             className="flex min-h-11 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl p-1 text-center outline-none aria-pressed:ring-2 aria-pressed:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <img src={`/email/${one}.jpg`} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
