@@ -185,9 +185,8 @@ async function shellMatrix(page: Page) {
   await expect(inset).toHaveCSS("border-top-width", "0px");
   await expect(trigger).toBeVisible();
   await expect(footer.getByRole("button", { name: /^Switch to/ })).toBeVisible();
-  const logo = sidebar.locator('img');
-  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(sidebar.locator("[data-ministry-header]")).toBeVisible();
+  await expect(sidebar.locator("[data-ministry-header] [data-ministry-mark]")).not.toBeEmpty();
   // Keyboard access to the relocated brand radio group.
   for (const [name, slug] of [["Original", "original"], ["Terracotta", "terracotta"]] as const) {
     await openAppearance(page);
