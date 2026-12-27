@@ -217,13 +217,15 @@ const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch,
   return <div ref={node} data-drawn="" />;
 });
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden }: {
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden, mode = "email" }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; onMove: (id: string, by: number) => void; onCopy: (id: string) => void; /** A new block under this one. */ onAdd: () => void;
   /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** "Edit": every setting of the block. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
   /** Lifecycle-driven focus callback when an inline rich-text editor mounts/unmounts. */ onEditorReady?: (blockId: string, editor: Editor | null) => void;
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen block. */ grip?: boolean;
+  /** Reused by Writing with email-only chrome (unsubscribe footer, greeting hint, merge-tag pills) hidden. */ mode?: "email" | "article";
 }) {
+  const isArticle = mode === "article";
   const docked = !grip, keyboard = useKeyboardHeight(docked);
   const dark = useAppDark();
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
@@ -244,11 +246,11 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const images = useMemo(() => new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])), [doc, tenantId]);
   const [openedOn] = useState(() => new Date());
   const context = useMemo(() => ({ unsubscribe: "https://preview.example.test/unsubscribe", preview: true, editing: true, sentOn: openedOn, images }), [images, openedOn]);
-  // As a reader gets it, and, only when a non-text block is selected, with merge tags marked as pills.
+  // As a reader gets it, and, only when a non-text block is selected in email mode, with merge tags marked as pills.
   const read = useMemo(() => renderEmail(doc, { ...context, firstName, ministryName }), [doc, context, firstName, ministryName]);
   const pills = useMemo(() => ({ firstName: names.firstName, ministryName: ministryName || names.ministryName }), [names, ministryName]);
   const selectedBlock = useMemo(() => selected ? doc.blocks.find((block) => block.id === selected) : undefined, [doc.blocks, selected]);
-  const needsTyping = Boolean(selectedBlock && selectedBlock.type !== "text" && !disabled);
+  const needsTyping = Boolean(!isArticle && selectedBlock && selectedBlock.type !== "text" && !disabled);
   const typing = useMemo(() => needsTyping ? renderEmail(doc, { ...context, firstName: marked("firstName", pills.firstName), ministryName: marked("ministryName", pills.ministryName) }) : null, [needsTyping, doc, context, pills]);
   const labels = useCallback((field: string) => rich(fieldNames[field.split(".").at(-1)!] ?? "text"), [rich]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the block where it was.
@@ -293,7 +295,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
               : html ? <Drawn html={html} block={block} chosen={chosen} labels={labels} names={pills} onPatch={onPatch} onPicture={onPicture} />
                 : hint(block.type === "text" ? t("writeHere") : label, block.type === "text" ? "data-text-hint" : "data-empty-part")}
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
-            {!chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
+            {!isArticle && !chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
             </div>
             {chosen && !toolsHidden && <>
               {/* Overlay positioning avoids shifting subsequent blocks vertically when selecting or deselecting. */}
@@ -316,7 +318,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         </Part>; })}
     </ol>
     </SortableContext></DndContext>
-    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: read.footer }} onClick={(event) => event.preventDefault()} /></table>
+    {!isArticle && <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: read.footer }} onClick={(event) => event.preventDefault()} /></table>}
   </div>;
 }
 
