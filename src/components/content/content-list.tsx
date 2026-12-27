@@ -25,6 +25,7 @@ import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { StatusTone } from "@/lib/status-tone";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 const tones: Record<ContentState, StatusTone> = { draft: "neutral", scheduled: "info", missed: "danger", sending: "pending", published: "success", partial: "warning", failed: "danger", cancelled: "neutral" };
 const apps: Record<ContentSource, string> = { post: "social", email: "newsletter", article: "website" };
@@ -54,6 +55,14 @@ export function ContentList({ tenantId, timeZone, initial }: { tenantId: string;
     // `load` reads the current status and search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, search, attempt]);
+
+  useOnNewServerData(initial, () => {
+    if (status !== "all" || search) { void load(null); return; }
+    asked.current++;
+    setData(initial);
+    setBusy(false);
+    setError(false);
+  });
 
   const can = (source: ContentSource) => data.readable.includes(source) || data.failed.includes(source);
   const creates = [

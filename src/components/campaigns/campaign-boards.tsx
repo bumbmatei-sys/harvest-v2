@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useRequest } from "@/hooks/use-request";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Editing = { status: TaskStatus; task: BoardTask | null; typed?: Typed } | null;
 // Column dots use theme tokens only.
@@ -32,7 +33,7 @@ const dots: Record<TaskStatus, string> = { todo: "size-2 shrink-0 rounded-full b
  */
 export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenantId: string; campaignId: string; initial: CampaignBoardsView; today: string }) {
   const t = useTranslations("CampaignBoards"), tw = useTranslations("CampaignWizard"), format = useFormatter(), request = useRequest();
-  const [view, setView] = useState(initial), [board, setBoard] = useState<BoardKey>((initial.boards.find((entry) => entry.tasks.length > 0) ?? initial.boards[0])?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("list");
+  const [view, setView] = useServerRows(initial), [board, setBoard] = useState<BoardKey>((initial.boards.find((entry) => entry.tasks.length > 0) ?? initial.boards[0])?.key ?? "general"), [layout, setLayout] = useState<"board" | "list">("list");
   const [error, setError] = useState(""), [announcement, setAnnouncement] = useState(""), [editing, setEditing] = useState<Editing>(null), [busy, setBusy] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve()), versions = useRef<Record<string, number>>({});
   const api = `/api/workspaces/${tenantId}/campaigns/${campaignId}/boards`;

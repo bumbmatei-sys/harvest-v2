@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, BookOpen, PackageOpen, Plus, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/empty-state";
 import { useRequest } from "@/hooks/use-request";
 import { move, type CatalogKind, type CatalogVisibility } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type ShelfOption = { id: string; kind: CatalogKind; slug: string; title: string; visibility: CatalogVisibility; linked: boolean; position: number | null; featured: boolean };
 type Shelf = { order: string[]; featured: string | null };
@@ -29,8 +30,12 @@ const shelfOf = (items: ShelfOption[], kind: CatalogKind): Shelf => {
  */
 export function CommunityShelfEditor({ tenantId, communityId, initial, writable }: { tenantId: string; communityId: string; initial: ShelfOption[]; writable: boolean }) {
   const t = useTranslations("CommunityShelf"), request = useRequest();
-  const [items, setItems] = useState(initial);
-  const [shelves, setShelves] = useState<Record<CatalogKind, Shelf>>(() => ({ course: shelfOf(initial, "course"), download: shelfOf(initial, "download") }));
+  const firstView = useMemo(() => ({
+    items: initial,
+    shelves: { course: shelfOf(initial, "course"), download: shelfOf(initial, "download") },
+  }), [initial]);
+  const [view, setView] = useServerRows(firstView);
+  const { items, shelves } = view;
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/communities/${communityId}/catalog`;
 
@@ -40,16 +45,28 @@ export function CommunityShelfEditor({ tenantId, communityId, initial, writable 
     const result = await request<{ linked: boolean }>(`${endpoint}/${item.id}`, on ? { method: "PUT", body: { position: Math.min(shelf.order.length, 1000) } } : { method: "DELETE" });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    setItems((current) => current.map((row) => (row.id === item.id ? { ...row, linked: on } : row)));
-    setShelves((current) => ({ ...current, [item.kind]: on ? { ...shelf, order: [...shelf.order, item.id] }
-      : { order: shelf.order.filter((id) => id !== item.id), featured: shelf.featured === item.id ? null : shelf.featured } }));
+    setView((current) => {
+      const currentShelf = current.shelves[item.kind];
+      const order = on
+        ? currentShelf.order.includes(item.id) ? currentShelf.order : [...currentShelf.order, item.id]
+        : currentShelf.order.filter((id) => id !== item.id);
+      return {
+        items: current.items.map((row) => row.id === item.id ? { ...row, linked: on } : row),
+        shelves: { ...current.shelves, [item.kind]: { order, featured: !on && currentShelf.featured === item.id ? null : currentShelf.featured } },
+      };
+    });
   }
   async function arrange(kind: CatalogKind, next: Shelf) {
     const previous = shelves[kind];
-    setShelves((current) => ({ ...current, [kind]: next })); setBusy(true); setError("");
+    setView((current) => ({ ...current, shelves: { ...current.shelves, [kind]: next } })); setBusy(true); setError("");
     const result = await request<Shelf>(endpoint, { method: "PUT", body: { kind, order: next.order, featured: next.featured } });
     setBusy(false);
-    if (!result.ok) { setError(result.error); setShelves((current) => ({ ...current, [kind]: previous })); }
+    if (result.ok) {
+      setView((current) => ({ ...current, shelves: { ...current.shelves, [kind]: result.data } }));
+      return;
+    }
+    setError(result.error);
+    setView((current) => current.shelves[kind] === next ? { ...current, shelves: { ...current.shelves, [kind]: previous } } : current);
   }
   function feature(kind: CatalogKind, id: string) {
     const shelf = shelves[kind];

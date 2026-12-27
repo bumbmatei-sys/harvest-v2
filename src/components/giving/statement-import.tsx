@@ -32,6 +32,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Upload = { file: File; headers: string[]; samples: string[][]; lines: number };
 type Result = { staged: number; dropped: number; duplicates: number };
@@ -65,7 +66,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
   const [upload, setUpload] = useState<Upload | null>(null), [imported, setImported] = useState<(Result & { fileName: string; lines: number }) | null>(null);
   const [columns, setColumns] = useState<(StatementField | null)[]>([]);
   const [formats, setFormats] = useState<Pick<StatementMapping, "dateFormat" | "decimalSeparator">>({ dateFormat: "iso", decimalSeparator: "auto" });
-  const [page, setPage] = useState(initial), [changing, setChanging] = useState<StatementRow | null>(null), [chosen, setChosen] = useState<StatementRow | null>(null);
+  const [page, setPage] = useServerRows(initial), [changing, setChanging] = useState<StatementRow | null>(null), [chosen, setChosen] = useState<StatementRow | null>(null);
   const [sheet, setSheet] = useState<"file" | "columns" | "menu" | null>(null), [discarding, setDiscarding] = useState(false), [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   /** Gifts recorded here since the last upload, counted beside those the upload found already recorded. */
@@ -78,7 +79,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     const next = await request<StatementPage>(`${endpoint}?page=1`, { method: "GET" });
     if (!next.ok) { setError(next.error); return; }
     setPage(next.data);
-  }, [endpoint, request]);
+  }, [endpoint, request, setPage]);
 
   async function inspect() {
     setError(""); setNotice("");

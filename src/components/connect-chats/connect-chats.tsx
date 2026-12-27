@@ -23,6 +23,7 @@ import { browserTimeZone } from "@/lib/social/time";
 import { memberInitials } from "@/lib/community-members";
 import { harvestHref, harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
 import { searchIncludes } from "@/lib/search-fold";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Filter = "all" | "direct" | "unread" | "community";
 
@@ -33,7 +34,7 @@ type Filter = "all" | "direct" | "unread" | "community";
  */
 export function ConnectChats({ rows: initial, communities, views = false }: { /** Communities is the other view of Connect (off: chats alone). */ views?: boolean; rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
   const t = useTranslations("MyConnect"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
-  const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
+  const [rows, setRows] = useServerRows(initial), [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
   const [text, setText] = useState(""), [open, setOpen] = useState(true), [readFailed, setReadFailed] = useState(false);
   // The viewer's own zone and day are known only in the browser.
   const [clock, setClock] = useState<{ now: Date; timeZone: string } | null>(null);

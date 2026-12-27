@@ -10,17 +10,20 @@ import { SheetPanel, ToolGroup, ToolRow, ToolRows, sheetPrimary, sheetSecondary 
 import { request } from "@/hooks/use-request";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import type { SavedPost } from "@/server/saved-posts";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type SavedPostPage = { items: SavedPost[]; next: number | null };
 
 /** The saved posts one screen holds: more pages on request, and removing one. */
 export function useSavedPosts(initial: SavedPostPage) {
-  const [page, setPage] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false);
+  const [page, setPage] = useServerRows(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false);
   async function loadMore() {
     if (page.next === null) return;
     setBusy(true); setError(false);
     const result = await request<SavedPostPage>(`/api/account/saved-posts?offset=${page.next}`, { method: "GET" });
-    if (result.ok) setPage((now) => ({ items: [...now.items, ...result.data.items.filter((item) => !now.items.some((have) => have.postId === item.postId))], next: result.data.next }));
+    if (result.ok) setPage((now) => now === page
+      ? { items: [...now.items, ...result.data.items.filter((item) => !now.items.some((have) => have.postId === item.postId))], next: result.data.next }
+      : now);
     else setError(true);
     setBusy(false);
   }
@@ -28,7 +31,9 @@ export function useSavedPosts(initial: SavedPostPage) {
     setBusy(true); setError(false);
     const result = await request("/api/account/saved-posts", { method: "PUT", body: { postId, saved: false } });
     // The next page starts one earlier once a row is gone.
-    if (result.ok) setPage((now) => ({ items: now.items.filter((item) => item.postId !== postId), next: now.next === null ? null : Math.max(0, now.next - 1) }));
+    if (result.ok) setPage((now) => now.items.some((item) => item.postId === postId)
+      ? { items: now.items.filter((item) => item.postId !== postId), next: now.next === null ? null : Math.max(0, now.next - 1) }
+      : now);
     else setError(true);
     setBusy(false);
     return result.ok;

@@ -25,6 +25,7 @@ import { notify } from "@/lib/toast";
 import { dayPrint, zoneDay } from "@/lib/booking-ui";
 import { cn } from "@/lib/utils";
 import type { BookingOverview, BookingTab, TeamBooking } from "@/lib/booking";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type BookingsView = "booked" | "meetings" | "times";
 
@@ -36,8 +37,8 @@ const which3 = ["coming", "past", "cancelled"] as const;
 export function BookingsScreen({ tenantId, view, overview: given, coming, shareLink, openId = null, mail = false, zones }: { /** Every time zone, listed on the server. */ zones: string[]; tenantId: string; view: BookingsView; overview: BookingOverview; coming: TeamBooking[]; /** The public page's address, built on the server. */ shareLink: string | null; /** A booking to open (from a notice). */ openId?: string | null; /** Emails are sent. */ mail?: boolean }) {
   const t = useTranslations("Booking"), format = useFormatter(), router = useRouter(), request = useRequest();
   const base = `/workspaces/${tenantId}/bookings`, wide = useMediaQuery("(min-width: 1024px)");
-  const [overview, setOverview] = useState(given), [which, setWhich] = useState<BookingTab>("coming"), [other, setOther] = useState<{ which: BookingTab; items: TeamBooking[] } | null>(null);
-  const [upcoming, setUpcoming] = useState(coming), [open, setOpen] = useState<string | null>(openId), [version, setVersion] = useState(0);
+  const [overview, setOverview] = useServerRows(given), [which, setWhich] = useState<BookingTab>("coming"), [other, setOther] = useState<{ which: BookingTab; items: TeamBooking[] } | null>(null);
+  const [upcoming, setUpcoming] = useServerRows(coming), [open, setOpen] = useState<string | null>(openId), [version, setVersion] = useState(0);
   const zone = useOwnZone(overview.me.timeZone);
   useEffect(() => {
     if (which === "coming" && version === 0) return;
@@ -48,7 +49,7 @@ export function BookingsScreen({ tenantId, view, overview: given, coming, shareL
       if (which === "coming") setUpcoming(result.data.items); else setOther({ which, items: result.data.items });
     });
     return () => { current = false; };
-  }, [which, version, tenantId, request]);
+  }, [which, version, tenantId, request, setUpcoming]);
   const items = which === "coming" ? upcoming : other?.which === which ? other.items : null;
   const days = [...new Set((items ?? []).map((item) => zoneDay(item.startsAt, zone)))];
   const canShare = !!shareLink && overview.kinds.some((kind) => kind.active);
