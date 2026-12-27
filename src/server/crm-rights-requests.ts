@@ -1,7 +1,7 @@
 import { and, desc, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { contacts, crmRightsRequests } from "../db/schema";
+import { contacts, crmCorrectionNotes, crmRightsRequests } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -41,7 +41,10 @@ async function assertLinkable(tx: Transaction, tenant: string, contactId: string
 export function listRightsRequests(db: Database, user: string, workspace: string, page: string | null) {
   const offset = (z.coerce.number().int().min(1).max(10_000).parse(page ?? 1) - 1) * 50;
   return withTenant(db, user, z.uuid().parse(workspace), "connect:privacy", async (tx, tenant) => {
-    const rows = await tx.select({ ...getTableColumns(crmRightsRequests), contactName: contacts.name }).from(crmRightsRequests)
+    // 0427: a request the person sent from Settings names them and carries their words while it is open.
+    const rows = await tx.select({ ...getTableColumns(crmRightsRequests), contactName: contacts.name,
+      personName: crmCorrectionNotes.personName, personEmail: crmCorrectionNotes.personEmail, wrong: crmCorrectionNotes.wrong, shouldBe: crmCorrectionNotes.shouldBe }).from(crmRightsRequests)
+      .leftJoin(crmCorrectionNotes, and(eq(crmCorrectionNotes.tenantId, crmRightsRequests.tenantId), eq(crmCorrectionNotes.requestId, crmRightsRequests.id)))
       .leftJoin(contacts, and(eq(contacts.tenantId, crmRightsRequests.tenantId), eq(contacts.id, crmRightsRequests.contactId), isNull(contacts.erasedAt)))
       .where(eq(crmRightsRequests.tenantId, tenant))
       // Open ones first, the most urgent on top, across every page; then the closed ones, newest first.

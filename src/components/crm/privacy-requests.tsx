@@ -28,7 +28,7 @@ const kinds = ["access", "erasure", "correction", "restriction", "objection", "p
 const refusals = ["manifestly_unfounded", "excessive", "identity_not_verified", "legal_exemption"] as const;
 export type PrivacyRequest = {
   id: string; kind: typeof kinds[number]; version: number; verification: "pending" | "verified" | "failed"; outcome: "fulfilled" | "refused" | "withdrawn" | null;
-  contactId: string | null; name: string | null; asked: string; deadline: string; daysLeft: number; closed: string | null;
+  contactId: string | null; name: string | null; /** Sent from Settings: who, and what they wrote, while the request is open. */ from: { email: string; wrong: string; shouldBe: string } | null; asked: string; deadline: string; daysLeft: number; closed: string | null;
 };
 
 const kindIcon = { access: FileText, erasure: Trash2, correction: PenLine, restriction: Lock, objection: Lock, portability: FileText };
@@ -110,6 +110,9 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
   return <div className="flex flex-col gap-3">
     <p className="text-center text-sm text-muted-foreground">{t("askedOn", { kind: t(`kinds.${item.kind}`), date: item.asked })}</p>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {item.from && <dl data-privacy-words="" className="rounded-2xl bg-[var(--hv-field)] px-4 py-3 text-sm [&_dd]:mb-3 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-muted-foreground">
+      <dt>{t("wrong")}</dt><dd>{item.from.wrong}</dd><dt>{t("shouldBe")}</dt><dd>{item.from.shouldBe}</dd>
+      <dt className="[overflow-wrap:anywhere]">{t("sentBy", { email: item.from.email })}</dt></dl>}
     <div className="overflow-hidden rounded-2xl bg-[var(--hv-field)] [&>*]:relative">
       <div className={cn(row, line)}><span aria-hidden="true" className={cn(tile, "bg-[var(--hv-tile-orange)]")}><Clock className="size-5" /></span>
         <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{t("answerBy", { date: item.deadline })}</span>

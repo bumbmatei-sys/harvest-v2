@@ -49,12 +49,17 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   for (const name of ["Home", "Inbox", "People"]) await expect(dock(page).getByRole("link", { name })).toBeVisible();
   const targets = await dock(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => { const b = n.getBoundingClientRect(); return [b.width, b.height]; }));
   for (const [w, h] of targets) { expect(w).toBeGreaterThanOrEqual(44); expect(h).toBeGreaterThanOrEqual(44); }
+  // The app-grid button is the big one (founder, 26 Dec 2026): at least 48px high and wider than a tab.
+  const tools = (await dock(page).getByRole("button", { name: "Open applications" }).boundingBox())!;
+  expect(tools.height).toBeGreaterThanOrEqual(48);
+  expect(tools.width).toBeGreaterThan(targets[0]![0]! * 1.2);
   await checks(page, "dock");
 
   // The grid opens inside the dock, lists the tools this person can open, and a tool opens its real screen.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   await expect(page.locator("[data-app-grid]")).toBeVisible();
-  const names = await page.locator("[data-app-grid] li").allInnerTexts();
+  // The names, not the whole cells: the calendar icon writes today's day and date.
+  const names = await page.locator("[data-app-grid] [data-app-label]").allInnerTexts();
   expect(names.map((n) => n.trim())).toEqual(expect.arrayContaining(["Tasks", "Calendar", "Docs", "Files", "Communities"]));
   expect(names.map((n) => n.trim())).not.toContain("People");
   for (const box of await page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
@@ -62,6 +67,12 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") !== null)).toBe(true);
   expect(await page.evaluate(() => document.activeElement?.closest("[data-app-dock]") !== null)).toBe(true);
   await checks(page, "grid-open");
+  // On the narrowest phone the larger grid fits without scrolling and nothing goes sideways.
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.locator("[data-app-grid]").evaluate((grid) => grid.scrollHeight - grid.clientHeight)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect((await page.locator("[data-app-grid] a > span").first().boundingBox())!.width).toBeGreaterThanOrEqual(52);
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Edit pins and unpins Home favorites (saved in the person's Home layout), and Done leaves Edit.
   await page.locator("[data-app-edit]").click();
@@ -111,7 +122,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await viewer.page.goto(`${root}/home`);
   await expect(viewer.page.locator("[data-hydrated=true]")).toBeVisible();
   await phoneToolsOpen(viewer.page);
-  const viewerApps = (await viewer.page.locator("[data-app-grid] li").allInnerTexts()).map((n) => n.trim());
+  const viewerApps = (await viewer.page.locator("[data-app-grid] [data-app-label]").allInnerTexts()).map((n) => n.trim());
   for (const name of ["Finance", "Newsletter", "Forms"]) expect(viewerApps).not.toContain(name);
   for (const href of await viewer.page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href")))) expect(href).toMatch(new RegExp(`^${root}/`));
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);

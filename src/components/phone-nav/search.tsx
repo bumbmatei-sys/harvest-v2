@@ -82,7 +82,7 @@ export function SearchResults({ results: { wanted, records, apps, pages }, done 
   return <>
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
             {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(); go(hit.href); }} className={rowClass}>
-              <Link href={hit.href} onClick={() => done()} data-search-kind={hit.kind}><AppTile app={{ id: recordKindApp[hit.kind] ?? "more", icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />
+              <Link href={hit.href} onClick={() => done()} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />
                 <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{hit.title}</span><span className="block truncate text-xs text-[var(--hv-count)]">{t(`phoneSearchKinds.${hit.kind}`)}</span></span></Link>
             </CommandItem>)}
           </CommandGroup>}

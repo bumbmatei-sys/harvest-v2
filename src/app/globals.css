@@ -683,7 +683,3 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* The public frame's own top space, which the page's cover pulls itself up by. */
   body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
 }
-
-/* The tiles that are not app icons: the icons' shape, tile and hairline rim (theme tokens `--hv-icon-*`), with the line symbol in the row's colour. */
-[data-app-tile] { position: relative; isolation: isolate; mask: var(--tile-shape); background-color: var(--hv-icon-rim) !important; }
-[data-app-tile]::before { content: ""; position: absolute; inset: 1px; z-index: -1; mask: var(--tile-shape); background: linear-gradient(var(--hv-icon-tile-top), var(--hv-icon-tile-bottom)); }

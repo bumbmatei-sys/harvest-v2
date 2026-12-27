@@ -835,3 +835,12 @@ export const importScreenReference = {
   approvedOn: "2026-12-23",
   files: ["src/components/builder/screen-bar.tsx", "src/components/builder/full-screen.ts", "src/components/crm/imports/import-screen.tsx", "src/components/builder/screen-parts.tsx", "src/components/giving/statement-import.tsx"],
 } as const;
+
+/** The app icons, one to one from the drawings the founder approved (docs/design/reference/app-icons): symbols from Ionicons and Phosphor, both MIT (docs/ui-sources.md). */
+export const appIconReference = {
+  item: "approved app icon drawings; Ionicons 8.1.1 and Phosphor 2.1.1 symbols",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-27",
+  files: ["src/components/phone-nav/app-icon.tsx", "src/components/phone-nav/app-icon-art.tsx", "src/components/phone-nav/tile-shape.ts"],
+} as const;

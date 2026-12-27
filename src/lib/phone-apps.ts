@@ -44,6 +44,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },
+  booking: { icon: CalendarIcon, tone: "rose" }, browser: { icon: DiscoverIcon, tone: "blue" },
   more: { icon: GridIcon, tone: "slate" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
@@ -51,8 +52,8 @@ const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone
   settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
-export function phoneAppPresentation(id: string): { id: string; icon: AppIcon; tone: PhoneTone } {
-  return { id, ...(presentation[id] ?? personalExtraPresentation[id] ?? presentation.more) };
+export function phoneAppPresentation(id: string): { icon: AppIcon; tone: PhoneTone } {
+  return presentation[id] ?? personalExtraPresentation[id] ?? presentation.more;
 }
 /** The dock's fixed destinations or the grid's tools from the model's groups (each opens the group's current or first page). */
 export function appsFromGroups(groups: readonly CompactGroup[], pinnable: readonly string[]): PhoneApp[] {
@@ -69,7 +70,7 @@ export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boo
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false, tools: false };
 /** The personal tools behind the `tools` gate. */
 const personalTools = ["notes", "prayer", "calendar", "serving"];
-const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ label: id, ...phoneAppPresentation(id), href, active, pinnable });
+const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
  * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
