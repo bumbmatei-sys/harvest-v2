@@ -108,7 +108,7 @@ export const team = definePart(z.object({ ...base, type: z.literal("team"), head
   fields: [["heading", "text"]],
   rows: { fields: [["imageUrl", "picture"], ["name", "text"], ["role", "text"]], max: 6, empty: { name: "", role: "", imageUrl: "", alt: "" } },
   summary: (block) => block.heading,
-  pictures: (block) => block.items,
+  pictures: (block) => block.items.map((item) => ({ imageUrl: item.imageUrl, fileId: item.fileId, alt: item.alt ?? "", decorative: item.decorative })),
   render(block, kit) {
     const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.name.trim() || item.fileId || item.imageUrl);
     if (!items.length && !block.heading.trim()) return empty;
