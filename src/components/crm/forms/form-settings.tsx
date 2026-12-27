@@ -86,7 +86,7 @@ export function FormSettingsPanel({ form, destinations, members, invite, onSetti
     {!newsletter && <Section id="after" title={t("after.title")} open={open.after} onOpen={set("after")}>
       <Row label={t("after.saveTo")} htmlFor="set-destination">
         <NativeSelect id="set-destination" className="w-full max-lg:min-h-11" value={destValue} onChange={(e) => onDestination(e.target.value)}>
-          <NativeSelectOption value="">{t("after.notSet")}</NativeSelectOption>{destinations.map((d) => <NativeSelectOption key={d.value} value={d.value}>{d.label}</NativeSelectOption>)}</NativeSelect></Row>
+          <NativeSelectOption value="">{t("after.notSet")}</NativeSelectOption>{destinations.map((d) => <NativeSelectOption key={d.value} value={d.value}>{d.label.replace(/^Pipeline:\s*/i, "")}</NativeSelectOption>)}</NativeSelect></Row>
       <Row label={t("after.owner")} htmlFor="set-owner">
         <div className="min-w-0 space-y-1">
           <SearchableSelect id="set-owner" ariaLabel={t("after.owner")} className="w-full" value={s.ownerId ?? undefined} onChange={(value) => onSettings((x) => ({ ...x, ownerId: value ?? null }))}
