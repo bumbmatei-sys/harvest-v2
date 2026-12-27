@@ -101,10 +101,11 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       {suggestButton}
       <Dialog open={changing} onOpenChange={setChanging}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined} data-picture-dialog="">
         <DialogHeader><DialogTitle>{f("changePicture")}</DialogTitle></DialogHeader>
-        {onArt && <ul className="grid grid-cols-3 gap-2" data-ready-pictures="">{artIds.map((one) => <li key={one}>
+        {onArt && <ul className="grid grid-cols-3 gap-2" data-ready-pictures="">{artIds.map((one) => <li key={one} className="min-w-0">
           <button type="button" aria-label={f(`options.${one}`)} aria-pressed={!chosen && art === one} onClick={() => { setChanging(false); setStatus({ kind: "idle" }); onArt(one); }}
-            className="block min-h-11 w-full overflow-hidden rounded-xl outline-none aria-pressed:ring-2 aria-pressed:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <img src={`/email/${one}.jpg`} alt="" className="aspect-[4/3] w-full object-cover" /></button></li>)}</ul>}
+            className="flex min-h-11 w-full min-w-0 flex-col gap-1 overflow-hidden rounded-xl p-1 text-center outline-none aria-pressed:ring-2 aria-pressed:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <img src={`/email/${one}.jpg`} alt="" className="aspect-[4/3] w-full rounded-lg object-cover" />
+            <span className="w-full truncate text-xs text-muted-foreground">{f(`options.${one}`)}</span></button></li>)}</ul>}
         {actions}
       </DialogContent></Dialog>
     </> : <>
