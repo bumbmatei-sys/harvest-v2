@@ -61,7 +61,7 @@ Rules that stay in force: `CLAUDE.md`, one shared fix instead of copies, existin
 - [ ] **11. The title at the top left opens a drawer only when there is something in it.** Tasks and Projects have one page, but the title opens the account switch. Wanted: arrow and drawer only with two or more pages this person may open (like Giving); otherwise plain text that cannot be pressed. (Started in #1170.)
 - [ ] **12. Switching accounts moves entirely under the profile picture**, in every app and on Home. Nothing from the old top-left menu may get lost. (Started in #1170.)
 - [ ] **13. Order of the profile picture menu:** Switch account, Settings, Harvest team (Harvest staff only), Help, Sign out.
-- [ ] **14. "Harvest team" in that menu**, with a way back to the app. Built and reviewed in #1164. After it, the approved screens of #1125 (Home, Ministries, Team, History) still have to be joined to main with a new migration number.
+- [x] **14. "Harvest team" in that menu**, with a way back to the app. Merged in #1164 (now below Help; point 13 sets the order). After it, the approved screens of #1125 (Home, Ministries, Team, History) are joined to main in that pull request (migration 0428), but its database tests, browser tests and screenshots must still run, after #1169 (0427).
 - [ ] **15. Home shows the ministry's own logo, not the Harvest wheat.** Also in Switch account and the computer's side menu; initials when there is no logo. Check why a picture chosen in onboarding does not show: not used there, lost, or waiting for the file check. The wheat stays for Harvest itself. (Started in #1170.)
 - [ ] **16. A gray scroll line shows at the right edge of the phone screen.** Hide it on touch screens, also inside drawers such as the + menu. (Started in #1170.)
 
