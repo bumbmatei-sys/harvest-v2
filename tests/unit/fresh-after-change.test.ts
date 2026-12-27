@@ -42,5 +42,18 @@ describe("a saved item shows without a reload", () => {
     expect(isChange("PUT", "https://storage.example.test/api/upload", origin)).toBe(false);
     for (const path of ["/api/web-vitals", "/api/auth/sign-out", "/api/communities/grace/presence"]) expect(isChange("POST", path, origin)).toBe(false);
     expect(isChange("POST", "/sign-in", origin)).toBe(false);
+    expect(isChange("TRACE", "/api/workspaces/1/companies", origin)).toBe(false);
+  });
+  it("does not invalidate pages for background heartbeats or POST lookups", () => {
+    const page = "https://app.example.test/account/churches";
+    for (const path of [
+      "/api/communities/grace/live/meeting/heartbeat",
+      "/api/public/churches/map",
+      "/api/public/churches/nearby",
+      "/api/workspace-invitations/preview",
+      "/api/workspaces/ministry/newsletter/recipient-estimate",
+      "/api/account/onboarding/resume",
+    ]) expect(isChange("POST", path, page)).toBe(false);
+    expect(isChange("DELETE", "/api/workspaces/ministry/crm/tasks/task", page)).toBe(true);
   });
 });

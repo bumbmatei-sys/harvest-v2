@@ -49,6 +49,22 @@ test("a saved item is on its list after Back and under the Create sheet, without
   await page.goBack();
   await expect(page).toHaveURL(/\/campaigns$/);
   await expect(listed(page, "Winter shelter")).toBeVisible();
+  await listed(page, "Winter shelter").click();
+  await expect(page).toHaveURL(/\/campaigns\/[^/?]+$/);
+  await page.locator("[data-project-options]").filter({ visible: true }).click();
+  const project = page.locator("[data-project-sheet]");
+  await project.getByRole("button", { name: /^Archive project/ }).click();
+  const archive = project.getByRole("button", { name: "Archive project", exact: true });
+  const archiveUrl = "**/api/workspaces/*/campaigns/*/archive";
+  await page.route(archiveUrl, (route) => route.abort("internetdisconnected"), { times: 1 });
+  await archive.click();
+  await expect(project.getByRole("alert")).toBeVisible();
+  await expect(page.locator("[data-project-archived-note]")).toHaveCount(0);
+  await archive.click();
+  await expect(page.locator("[data-project-archived-note]")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/campaigns$/);
+  await expect(listed(page, "Winter shelter")).toHaveCount(0);
 
   // Lists that keep their own rows: the new one appears under the sheet it was made from, and a typed search stays.
   await page.goto(`${root}/courses`);
@@ -74,4 +90,10 @@ test("a saved item is on its list after Back and under the Create sheet, without
   await page.getByRole("dialog").locator("#qn-task-title").fill("Call the volunteers");
   await save(page);
   await expect(listed(page, "Call the volunteers")).toBeVisible();
+  const task = page.locator("main li", { hasText: "Call the volunteers" });
+  await task.locator("[data-task-row-open]").click();
+  const taskSheet = page.getByRole("dialog", { name: "Task" });
+  await taskSheet.getByRole("button", { name: "Delete task" }).click();
+  await expect(taskSheet).toBeHidden();
+  await expect(task).toHaveCount(0);
 });
