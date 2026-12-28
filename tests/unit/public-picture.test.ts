@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasHiddenData, withoutJpegNotes } from "../../src/lib/public-picture";
+import { hasHiddenData, PublicPictureError, withoutJpegNotes } from "../../src/lib/public-picture";
 
 const bytes = (...parts: (string | number[])[]) => new Uint8Array(parts.flatMap((part) => typeof part === "string" ? [...Buffer.from(part, "latin1")] : part));
 describe("notes hidden in a stored picture", () => {
@@ -30,5 +30,14 @@ describe("notes hidden in a stored picture", () => {
     expect(hasHiddenData(jpeg(exif([0x0112, 0x011a, 0x011b, 0x0128])))).toBe(false);
     for (const note of [0x8825, 0x010f, 0x0132]) expect(hasHiddenData(jpeg(exif([0x0112, note])))).toBe(true);
     expect(hasHiddenData(jpeg(exif([0x0112], 200)))).toBe(true);
+  });
+  it("carries only the error code and optional cause on PublicPictureError", () => {
+    const cause = new Error("decoder failed");
+    const err = new PublicPictureError("DECODE", { cause });
+    expect(err).toBeInstanceOf(Error);
+    expect(err.name).toBe("PublicPictureError");
+    expect(err.code).toBe("DECODE");
+    expect(err.message).toBe("DECODE");
+    expect(err.cause).toBe(cause);
   });
 });

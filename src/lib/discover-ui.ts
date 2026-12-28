@@ -71,7 +71,35 @@ export const publicHref = (card: { type: DiscoverType; slug: string }) => `/${ca
 export type OwnListing = {
   type: DiscoverType; id: string; name: string; published: boolean; optIn: boolean; optInManagedBy: "community_settings" | "listing";
   category: string | null; language: string | null; review: { state: ReviewState; reason: string | null }; listed: boolean; version: number;
+  materialChange?: boolean;
 };
+
+export type DiscoverListingStatus = {
+  badge: ReviewState;
+  message: "suspended" | "rejected" | "needsPublished" | "optedOut" | "materialPending" | "pending" | "approved" | "notSynced";
+};
+
+/** Resolves the truthful owner-facing Discover status and badge state from eligibility, opt-in, projection presence, review state and material-change hash mismatch. */
+export function discoverListingStatus(input: {
+  eligible: boolean;
+  optIn: boolean;
+  listed: boolean;
+  reviewState: ReviewState;
+  materialChange?: boolean;
+}): DiscoverListingStatus {
+  if (input.reviewState === "suspended") return { badge: "suspended", message: "suspended" };
+  if (input.reviewState === "rejected") return { badge: "rejected", message: "rejected" };
+  if (!input.eligible) return { badge: "not_requested", message: "needsPublished" };
+  if (!input.optIn) return { badge: "not_requested", message: "optedOut" };
+  if (input.materialChange && (input.reviewState === "pending" || input.reviewState === "approved")) {
+    return { badge: "pending", message: "materialPending" };
+  }
+  if (input.reviewState === "pending") return { badge: "pending", message: "pending" };
+  if (input.reviewState === "approved") {
+    return input.listed ? { badge: "approved", message: "approved" } : { badge: "not_requested", message: "notSynced" };
+  }
+  return { badge: "not_requested", message: "pending" };
+}
 
 /** While paid selling is closed no amount leaves the server with a listing (the price sorts still run in the database). */
 export function withoutAmounts<T extends { free: boolean; priceCents?: number | null; currency?: string | null }>(items: T[]): T[] {

@@ -18,7 +18,7 @@ import { parseVideoLink } from "@/lib/email/video";
 import { cn } from "@/lib/utils";
 
 type Library = { id: string; name: string; path: string | null }[];
-type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: number } | { kind: "scanning"; fileId: string } | { kind: "error"; problem: ImageProblem; fileId?: string };
+type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: number } | { kind: "scanning"; fileId: string } | { kind: "error"; problem: ImageProblem; fileId?: string; message?: string };
 
 /**
  * One image control for every email picture (cover, image block, hero, image with text, video thumbnail): upload from the device,
@@ -52,14 +52,14 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
     const result = await uploadNewsletterImage(tenantId, file, { signal: abort.current.signal,
       onPhase: (phase) => setStatus((s) => s.kind === "busy" ? { ...s, phase } : s), onProgress: (progress) => setStatus((s) => s.kind === "busy" ? { ...s, progress } : s) });
     if (abort.current.signal.aborted) { setStatus({ kind: "idle" }); return; }
-    if (!result.ok) setStatus({ kind: "error", problem: result.problem, fileId: result.fileId });
+    if (!result.ok) setStatus({ kind: "error", problem: result.problem, fileId: result.fileId, message: result.message });
     else if (result.state === "scanning") setStatus({ kind: "scanning", fileId: result.fileId });
     else choose(result.fileId);
   }
   async function check(file: string) {
     setStatus({ kind: "busy", phase: "verifying", progress: 100 });
     const result = await confirmNewsletterImage(tenantId, file);
-    if (!result.ok) setStatus({ kind: "error", problem: result.problem, fileId: result.fileId });
+    if (!result.ok) setStatus({ kind: "error", problem: result.problem, fileId: result.fileId, message: result.message });
     else if (result.state === "scanning") setStatus({ kind: "scanning", fileId: result.fileId });
     else choose(result.fileId);
   }
@@ -142,7 +142,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       <span className="flex gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => void check(status.fileId)}>{t("checkAgain")}</Button>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setStatus({ kind: "idle" })}>{t("dismiss")}</Button></span></div>}
     {status.kind === "error" && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive" role="alert" data-testid="image-error">
-      <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{t(`problems.${status.problem}`, { mb: newsletterImageMaxMb, px: newsletterImageMaxPixels })}</span>
+      <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? t(`problems.${status.problem}`, { mb: newsletterImageMaxMb, px: newsletterImageMaxPixels })}</span>
       <Button type="button" variant="outline" className="min-h-11" onClick={() => status.fileId && (status.problem === "interrupted" || status.problem === "failed") ? void check(status.fileId) : pick()}>
         {status.problem === "interrupted" || status.problem === "failed" ? t("tryAgain") : t("chooseAnother")}</Button></div>}
 
