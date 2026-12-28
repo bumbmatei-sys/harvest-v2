@@ -8,6 +8,7 @@ import type { LaunchOutcome, LaunchSpec, LoosePayload } from "./contract";
 import { AdsProviderError } from "./port";
 import type { AdsDeps } from "./registry";
 import { AccessError } from "../permissions";
+import { checkCapacity } from "../plans";
 import { message } from "../../i18n/messages";
 
 type Request = typeof adsLaunchRequests.$inferSelect;
@@ -34,6 +35,9 @@ export async function createLaunchRequest(db: Database, user: string, workspace:
     const payload = bodyOf(input.kind, input.payload);
     ownerOnlyRaw(payload, role);
     await loadAccount(tx, tenant, payload.adAccountId);
+    if (input.kind === "campaign" || (input.kind === "boost" && !payload.existingAdSetId)) {
+      await checkCapacity(tx, tenant, "managedAds", 1);
+    }
     const [row] = await tx.insert(adsLaunchRequests).values({ tenantId: tenant, adAccountId: payload.adAccountId, kind: input.kind, payload, createdBy: user }).returning();
     await audit(tx, tenant, user, "launch_draft", row.id, { kind: input.kind });
     return { request: launchView(row) };
@@ -149,6 +153,9 @@ export async function launchRequest(db: Database, user: string, workspace: strin
     if (isRefusedCategory(row.payload as { specialAdCategories?: string[] })) throw refusedPolicy();
     const ctx = await loadAccount(tx, tenant, row.adAccountId, true);
     if (ctx.account.status !== "active") throw invalid("ACCOUNT_NOT_ACTIVE");
+    if (row.status === "reviewed" && (row.kind === "campaign" || (row.kind === "boost" && !(row.payload as LoosePayload).existingAdSetId))) {
+      await checkCapacity(tx, tenant, "managedAds", 1);
+    }
     const access = providerAccess(ctx, deps);
     const spec = await toSpec(tx, tenant, row, access.query, input.idempotencyKey, false);
     try {

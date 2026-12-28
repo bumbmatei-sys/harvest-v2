@@ -3,6 +3,8 @@ import { autoDmCapabilities, autoDmOpen, autoDmRuleInput, matchAutoDm, renderAut
 import { FakeProvider } from "./fake-provider";
 import { credentialBinding, openCredential } from "./credential-envelope";
 import type { InboxMedia, InboxReplyQuery } from "./inbox-contract";
+import { exceedsLimit, planLimit, type PlanId } from "../../lib/plan-catalog";
+import { planEnforcementEnabled } from "../plans";
 import { SocialProviderError, type SocialProvider, type SocialSender } from "./port";
 import type { SocialCredential } from "./types";
 
@@ -116,6 +118,16 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
         const requestHash = createHmac("sha256", recipientKey).update(JSON.stringify([
           idempotencyKey, recipient, rendered, attachment ? job.file_id : null, quickReplies,
         ])).digest("hex");
+        if (planEnforcementEnabled()) {
+          const { rows: [planStatus] } = await pool.query<{ plan: string; staff_override: string | null; exempt: boolean; used: string | number }>(
+            "select plan, staff_override, exempt, used from public.ministry_auto_dm_plan_status($1)", [job.tenant_id]);
+          if (planStatus && !planStatus.exempt && planStatus.staff_override !== "all_features") {
+            const limit = planLimit(planStatus.plan as PlanId, "autoDmRuns");
+            if (exceedsLimit(Number(planStatus.used ?? 0), 1, limit)) {
+              await finish("skipped", "limit"); continue;
+            }
+          }
+        }
         const { rows: [{ state }] } = await pool.query<{ state: string }>(
           "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
           [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);

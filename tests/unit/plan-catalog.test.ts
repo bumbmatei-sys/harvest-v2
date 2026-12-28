@@ -27,6 +27,8 @@ describe("plan catalog (PR #589 section 3)", () => {
       socialAccounts: [0, 2, 4, 8],
       newsletterSends: [0, 5_000, 15_000, 30_000],
       automations: [0, 5, 50, 200],
+      autoDmRuns: [0, 100, 250, 1_000],
+      managedAds: [0, 10, 25, 100],
     } as const;
     for (const meter of meterIds) {
       const [free, starter, pro, organization] = expected[meter];

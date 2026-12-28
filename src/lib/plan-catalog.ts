@@ -17,7 +17,7 @@ export type PlanId = (typeof planIds)[number];
 // Counted by the usage service in src/server/plans.ts. Each meter counts canonical records once (see that file's contract).
 export const meterIds = [
   "seats", "contacts", "activeProjects", "tasks", "communities", "communityMembers", "courses", "digitalProducts", "activeEvents",
-  "activeForms", "qrCodes", "activeFundraisers", "storageBytes", "socialAccounts", "newsletterSends", "automations",
+  "activeForms", "qrCodes", "activeFundraisers", "storageBytes", "socialAccounts", "newsletterSends", "automations", "autoDmRuns", "managedAds",
 ] as const;
 export type MeterId = (typeof meterIds)[number];
 
@@ -47,6 +47,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     limits: {
       seats: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1, communityMembers: 50, courses: 1, digitalProducts: 1,
       activeEvents: 1, activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageBytes: 250 * MB, socialAccounts: 0, newsletterSends: 0, automations: 0,
+      autoDmRuns: 0, managedAds: 0,
     },
     features: { websiteBuilder: false, customDomain: false, officeIntegrations: false, customRoles: false, multiCampus: false, externalBlogs: false },
   },
@@ -56,7 +57,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     limits: {
       seats: 2, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 3, communityMembers: 500, courses: 6,
       digitalProducts: 6, activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageBytes: 10 * GB, socialAccounts: 2,
-      newsletterSends: 5_000, automations: 5,
+      newsletterSends: 5_000, automations: 5, autoDmRuns: 100, managedAds: 10,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: false, multiCampus: false, externalBlogs: true },
   },
@@ -66,7 +67,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     limits: {
       seats: 5, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 12, communityMembers: 5_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
-      activeFundraisers: "unlimited", storageBytes: 25 * GB, socialAccounts: 4, newsletterSends: 15_000, automations: 50,
+      activeFundraisers: "unlimited", storageBytes: 25 * GB, socialAccounts: 4, newsletterSends: 15_000, automations: 50, autoDmRuns: 250, managedAds: 25,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: false, externalBlogs: true },
   },
@@ -76,7 +77,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     limits: {
       seats: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 20_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
-      activeFundraisers: "unlimited", storageBytes: 50 * GB, socialAccounts: 8, newsletterSends: 30_000, automations: 200,
+      activeFundraisers: "unlimited", storageBytes: 50 * GB, socialAccounts: 8, newsletterSends: 30_000, automations: 200, autoDmRuns: 1_000, managedAds: 100,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: true, externalBlogs: true },
   },

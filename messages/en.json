@@ -991,7 +991,9 @@
       "storageBytes": "storage",
       "socialAccounts": "connected social accounts",
       "newsletterSends": "newsletter emails this month",
-      "automations": "active automations"
+      "automations": "active automations",
+      "autoDmRuns": "auto-DM runs this month",
+      "managedAds": "managed ad campaigns"
     },
     "features": {
       "websiteBuilder": "The website builder",
@@ -1002,6 +1004,8 @@
       "socialAccounts": "Connected social accounts",
       "newsletterSends": "Newsletter sends",
       "automations": "Automations",
+      "autoDmRuns": "Auto-DM runs",
+      "managedAds": "Managed ads",
       "externalBlogs": "External blog connections"
     },
     "names": {

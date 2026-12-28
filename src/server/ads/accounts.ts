@@ -7,6 +7,7 @@ import { audit, failureCode, invalid, loadAccount, parse, providerAccess, provid
 import type { RemoteAudience, RemoteCampaign, RemoteConversionDestination, RemoteHealth, RemoteLeadForm } from "./contract";
 import { AdsProviderError } from "./port";
 import type { AdsDeps } from "./registry";
+import { checkCapacity } from "../plans";
 
 const MAX_TREE_PAGES = 20;
 const jsonLimited = (value: unknown, max = 16_000) => { const v = value && typeof value === "object" ? value as Record<string, unknown> : {}; return JSON.stringify(v).length <= max ? v : {}; };
@@ -37,6 +38,11 @@ export async function linkAdAccounts(db: Database, user: string, workspace: stri
   return withAds(db, user, workspace, deps, async (tx, tenant) => {
     const rows = [];
     for (const a of remote.slice(0, 100)) {
+      const [existing] = await tx.select({ id: adsAccounts.id, status: adsAccounts.status }).from(adsAccounts)
+        .where(and(eq(adsAccounts.tenantId, tenant), eq(adsAccounts.connectionId, connectionId), eq(adsAccounts.externalRef, a.ref))).limit(1);
+      if (a.status === "active" && existing?.status !== "active") {
+        await checkCapacity(tx, tenant, "socialAccounts", 1);
+      }
       const values = { tenantId: tenant, connectionId, network: a.network, externalRef: a.ref, name: a.name.slice(0, 200) || a.ref, currency: a.currency, timezone: a.timezone, status: a.status, createdBy: user };
       const [row] = await tx.insert(adsAccounts).values(values).onConflictDoUpdate({ target: [adsAccounts.tenantId, adsAccounts.connectionId, adsAccounts.externalRef],
         set: { name: values.name, currency: a.currency, timezone: a.timezone, status: a.status, version: sql`${adsAccounts.version} + 1`, updatedAt: sql`now()` } }).returning();
