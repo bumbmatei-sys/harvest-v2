@@ -5,7 +5,9 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmTasks, ministryProfileFields, ministryProfiles, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
+import { auditLogs, crmTasks, discoverControls, discoverListings, ministryProfileFields, ministryProfiles, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
+import { syncListing } from "./communities";
+import { refreshDiscoverListing } from "./discover/refresh";
 import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
@@ -38,12 +40,29 @@ export function updateWorkspaceTheme(db: Database, userId: string, workspace: st
   });
 }
 
+/** Keeps existing Discover control and listing projections in step when the ministry name or audience changes. */
+async function refreshWorkspaceDiscover(tx: Transaction, tenantId: string) {
+  const controls = await tx.select({ resourceType: discoverControls.resourceType, resourceId: discoverControls.resourceId })
+    .from(discoverControls).where(eq(discoverControls.tenantId, tenantId));
+  const listings = await tx.select({ resourceType: discoverListings.resourceType, resourceId: discoverListings.resourceId })
+    .from(discoverListings).where(eq(discoverListings.tenantId, tenantId));
+  const seen = new Set<string>();
+  for (const row of [...controls, ...listings]) {
+    const key = `${row.resourceType}:${row.resourceId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (row.resourceType === "community") await syncListing(tx, tenantId, row.resourceId);
+    else await refreshDiscoverListing(tx, tenantId, row.resourceType, row.resourceId);
+  }
+}
+
 /** Creates a ministry (internally a workspace). `audience` is required by the HTTP route; null means unspecified. */
 export async function updateWorkspaceAudience(db: Database, userId: string, workspace: string, data: unknown) {
   const { audience } = z.object({ audience: z.enum(audiences) }).strict().parse(data);
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ audience: workspaces.audience }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ audience }).where(eq(workspaces.tenantId, tenantId)).returning();
+    if (previous?.audience !== audience) await refreshWorkspaceDiscover(tx, tenantId);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.audience_update", targetId: tenantId, metadata: { audience, ...(previous?.audience ? { previousAudience: previous.audience } : {}) } });
     return row;
   });
@@ -63,6 +82,7 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
     // The screen that renamed is told the version before and after, so its own next save is not the one refused.
     const [moved] = named ? await tx.update(ministryProfiles).set({ version: sql`${ministryProfiles.version} + 1` })
       .where(eq(ministryProfiles.tenantId, tenantId)).returning({ version: ministryProfiles.version }) : [];
+    if (previous?.name !== name) await refreshWorkspaceDiscover(tx, tenantId);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.rename", targetId: tenantId, metadata: { name, ...(previous ? { previousName: previous.name } : {}) } });
     return { name: row.name, ...(moved ? { profileVersion: { before: moved.version - 1, after: moved.version } } : {}) };
   });
