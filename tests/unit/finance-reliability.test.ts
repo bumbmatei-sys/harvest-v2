@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { budgetCurrencyOf } from "../../src/lib/campaign-budget";
+import { budgetCurrencyOf, firstBudgetCurrency } from "../../src/lib/campaign-budget";
 import { givingSchedule, MAX_SCHEDULE_STEPS } from "../../src/server/giving-recurrences";
 import type { Transaction } from "../../src/db/client";
 
@@ -17,6 +17,12 @@ describe("budgetCurrencyOf fallback", () => {
   it("prefers a supported draft currency over the fallback and rejects unsupported draft currencies", () => {
     expect(budgetCurrencyOf("GBP", "RON")).toBe("GBP");
     expect(budgetCurrencyOf("JPY", "EUR")).toBeNull();
+  });
+
+  it("picks the first supported currency from an ordered list or defaults to USD", () => {
+    expect(firstBudgetCurrency([])).toBe("USD");
+    expect(firstBudgetCurrency(["JPY", "EUR", "RON"])).toBe("EUR");
+    expect(firstBudgetCurrency(["GBP", "RON"])).toBe("GBP");
   });
 });
 

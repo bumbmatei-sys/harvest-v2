@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
-import { budgetCurrencyOf } from "../lib/campaign-budget";
+import { budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { can } from "../lib/permissions";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
@@ -255,7 +255,7 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     // Gifts are searched by who gave only by someone who may see that.
     const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
-    const primaryCurrency = budgetCurrencyOf((await currencyOrder(tx, tenantId))[0] ?? null) ?? "USD";
+    const primaryCurrency = firstBudgetCurrency(await currencyOrder(tx, tenantId));
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`

@@ -4,7 +4,8 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput, MAX_EXPENSES_PER_CAMPAIGN,
+  budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput,
+  firstBudgetCurrency, MAX_EXPENSES_PER_CAMPAIGN,
   type BudgetCategory, type BudgetCategoryTotal, type BudgetTotals, type CampaignBudgetView,
 } from "../lib/campaign-budget";
 import { idempotencyKeyInput, type FundraisingCurrency } from "../lib/fundraising";
@@ -38,8 +39,10 @@ async function mapped<T>(work: Promise<T>, conflict: MessageKey): Promise<T> {
 const audit = (tx: Transaction, tenantId: string, userId: string, action: string, target: string, metadata: Record<string, string>) =>
   tx.insert(auditLogs).values({ tenantId, actorId: userId, action, targetId: target, metadata });
 
+// Non-finance campaigns:read callers see no rows from currencyOrder() under RLS, so when a draftless campaign has no budget lines yet,
+// they fall back to "USD" while owners/admins see the ministry's primary currency. Existing budget lines below keep all roles aligned.
 async function fallbackCurrency(tx: Transaction, tenantId: string): Promise<FundraisingCurrency> {
-  return budgetCurrencyOf((await currencyOrder(tx, tenantId))[0] ?? null) ?? "USD";
+  return firstBudgetCurrency(await currencyOrder(tx, tenantId));
 }
 
 /** The campaign (not found when unknown; archived ones are read-only) and its budget currency. */
@@ -47,7 +50,11 @@ async function campaignOf(tx: Transaction, tenantId: string, campaignId: string,
   const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
   if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
   const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
-  return draft ? budgetCurrencyOf(draft.budget.currency) : budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
+  if (draft) return budgetCurrencyOf(draft.budget.currency);
+  const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
+    .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
+  if (line) return budgetCurrencyOf(line.currency);
+  return budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
 }
 
 /** Writes need a supported currency, and every row already recorded must be in it (one currency per campaign). */

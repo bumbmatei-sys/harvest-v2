@@ -38,6 +38,10 @@ export function budgetCurrencyOf(draftCurrency: string | null, fallback: Fundrai
   return (fundraisingCurrencies as readonly string[]).includes(draftCurrency) ? draftCurrency as FundraisingCurrency : null;
 }
 
+/** First supported fundraising currency from an ordered list (e.g. currencyOrder), or USD if none match. */
+export const firstBudgetCurrency = (currencies: readonly string[]): FundraisingCurrency =>
+  (currencies.find((currency) => (fundraisingCurrencies as readonly string[]).includes(currency)) as FundraisingCurrency | undefined) ?? "USD";
+
 export type BudgetLine = { id: string; category: BudgetCategory; plannedCents: string; version: number };
 export type BudgetExpense = {
   id: string; spentOn: string; amountCents: string; category: BudgetCategory; description: string; payee: string | null; reference: string | null;

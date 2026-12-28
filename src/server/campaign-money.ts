@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignBudgetLines, campaignDrafts, campaigns } from "../db/schema";
 import { message, type MessageKey } from "../i18n/messages";
-import { budgetCategories, budgetCurrencyOf } from "../lib/campaign-budget";
+import { budgetCategories, budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { can } from "../lib/permissions";
 import { planInput, type MoneyTransaction } from "../lib/money-screen";
@@ -27,14 +27,18 @@ const sqlState = (error: unknown): string | undefined => {
 };
 
 async function fallbackCurrency(tx: Transaction, tenantId: string) {
-  return budgetCurrencyOf((await currencyOrder(tx, tenantId))[0] ?? null) ?? "USD";
+  return firstBudgetCurrency(await currencyOrder(tx, tenantId));
 }
 
 async function budgetCurrency(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
   const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
   if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
   const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
-  return draft ? budgetCurrencyOf(draft.budget.currency) : budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
+  if (draft) return budgetCurrencyOf(draft.budget.currency);
+  const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
+    .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
+  if (line) return budgetCurrencyOf(line.currency);
+  return budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
 }
 
 type Row = Omit<MoneyTransaction, "name" | "detail"> & { donor: string | null; method: string | null; note: string | null; category: string };
