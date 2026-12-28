@@ -1,6 +1,6 @@
 # From the website to a plan: pricing, sign-up and subscription
 
-**Status:** Parked by the founder on 24 December 2026. The prices and the app's own pricing screens are approved and go ahead with steps 1 and 2; steps 3 to 7 wait until the founder asks for the website. Written as a proposal the same day. Conversion and monetization requirements approved on 28 December are recorded in section 10; this does not lift the implementation pause or authorize activation. The founder's directive of the same day asked for this document. When the website is built it starts on yearly and marks Pro as recommended, like the app. Nothing here allows checkout, billing, a real provider or a deployment.
+**Status:** Parked by the founder on 24 December 2026. The prices and the app's own pricing screens are approved and go ahead with steps 1 and 2; steps 3 to 7 wait until the founder asks for the website. Written as a proposal the same day. Conversion and monetization requirements approved on 28 December are recorded in section 10; competitive positioning and communications emphasis are approved in section 11; this does not lift the implementation pause or authorize activation. The founder's directive of the same day asked for this document. When the website is built it starts on yearly and marks Pro as recommended, like the app. Nothing here allows checkout, billing, a real provider or a deployment.
 **Prices and allowances:** only in [the pricing PRD](freemium-pricing-business-model.md). This document repeats none of them.
 **Builds on:** [pricing decision](../decisions/2026-12-24-pricing-and-provider-strategy.md), [add-ons and billing design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md), [order of work for plans](../plans/plans-and-addons-roadmap.md).
 
@@ -149,14 +149,14 @@ Only the app's builders change the catalog. Only one builder at a time works in 
 
 ## 10. Founder-approved conversion and monetization direction (28 December 2026)
 
-**Approval boundary:** The founder approved the following PRD requirements on 28 December after reviewing the conversion strategy inspired by [this retail conversion reel](https://www.instagram.com/reel/DhVooY5uXRY/). Translate the principles to ministry SaaS, not a retail cart. This is a documentation-only extension of the existing website-to-app journey, not a second marketing/billing system. The existing website implementation pause, launch contract, privacy gates, LLC prerequisite, payment activation gates and separate deployment/merge approval remain. Competitive positioning and homepage headline decisions will be reviewed separately; they are not approved by this entry.
+**Approval boundary:** The founder approved the following PRD requirements on 28 December after reviewing the conversion strategy inspired by [this retail conversion reel](https://www.instagram.com/reel/DhVooY5uXRY/). Translate the principles to ministry SaaS, not a retail cart. This is a documentation-only extension of the existing website-to-app journey, not a second marketing/billing system. The existing website implementation pause, launch contract, privacy gates, LLC prerequisite, payment activation gates and separate deployment/merge approval remain. Competitive positioning and homepage messaging were subsequently approved in §11.
 
 The canonical [pricing PRD](freemium-pricing-business-model.md), [billing design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md), [onboarding PRD](unified-onboarding.md), [roadmap](../plans/plans-and-addons-roadmap.md) and sections 2–9 above remain the owners of their respective plan catalog, checkout, permissions, quotas, lifecycle and setup rules. The following requirements extend them only where needed. Existing Free/Personal/Enterprise behavior and Starter, Pro and Max prices, allowances, annual default, recommendation and discount are unchanged. Keep provider-neutral public UI; Dodo remains the confirmed SaaS billing provider, not the separate donation or commerce flows.
 
 ### 10.1 Marketing website: earn trust, communicate the outcome
 
 - Near the relevant CTA, place substantiated trust information: accurate security/privacy and payment claims, clear cancellation terms, genuinely consented testimonials and real, sanitized Harvest screenshots. Use no invented reviews, metrics, certification badges, testimonials or guarantees. Show only available capabilities as available.
-- Write benefit-first copy (what the ministry can accomplish and time/friction saved, not an inventory of modules), tailored to approved public audiences: churches, ministries and nonprofit organizations. Preserve product audience scope and leave final positioning for separate founder review. Use specific real workflows and lightweight interactive product previews or short demo videos from genuine product captures with sample data, clearly labeled where appropriate.
+- Write benefit-first copy (what the ministry can accomplish and time/friction saved, not an inventory of modules), tailored to approved public audiences: churches, ministries and nonprofit organizations. Preserve product audience scope and use the approved positioning and communications emphasis in §11. Use specific real workflows and lightweight interactive product previews or short demo videos from genuine product captures with sample data, clearly labeled where appropriate.
 - Address objections at the associated decision point: availability, what is included/not included, provider versus Harvest fees, usage/reset rules, migration/import and data ownership, security, onboarding complexity, cancellation/downgrade and support. Keep the CTA relevant and consistent across sections, with easy paths to plan comparison and signup.
 - Mobile-first pricing comparison and registration handoff, fast loading, responsive keyboard/touch controls, accessible focus and reduced motion. Prefer progressive disclosure and static/optimized assets rather than slowing the site for decorative demos. Test the same journey on phone and desktop.
 
@@ -210,3 +210,82 @@ Use the existing journeys A–D and [unified onboarding PRD](unified-onboarding.
 | Post-launch | Advanced offer administration, automatic recommendation/segmentation/retention campaigns and experimentation platform. Add only after real feedback; avoid separate new systems and unapproved outreach. |
 
 Add to current acceptance checks: public website remains available with a stale/unavailable app catalog under section 3 rules; expected price/discount/renewal/total in monthly and yearly quotes; mixed bundle/pack quantities, no stacked or preselected extras; offer expiry after selection and price/version change prompts; redemption race/retry, unauthorized actor/cross-ministry and provider webhook failure; active grandfathered rate survives public offer disabling and eligible transitions; reduction/cancel/grace/refund/restore reflect disclosed terms and retain readable/exportable records; mobile/desktop paywall return and dismissal; telemetry/survey consent/minimization/no private data, aggregate accuracy and cancellation not impeded. Validate margin cases before promotion, including high-cost connection tier. Use existing independent-review and exact-head CI/release gates. No runtime tests, new services, code, UI kit selection, live billing, public deployment or implementation authorization result from this documentary change.
+
+## 11. Founder-approved competitive positioning and marketing narrative (28 December 2026)
+
+**Authority:** Founder approved the market positioning recovered from the 27 December competitor discussion, plus an explicit instruction on 28 December to make **Newsletter and Social Media Scheduler** prominent differentiators. This extends the message/content direction of §10.1, not the feature scope, pricing or provider activation. Use the existing [end-to-end ministry workflows](end-to-end-ministry-workflows.md), [public-mode / social / newsletter PRD](public-mode-social-discover-navigation.md), [launch contract](professional-v1-launch-scope.md) and Constitution as the sources of product scope and behavior; do not create duplicate systems or separate implementation tickets.
+
+### 11.1 Position and brand promise
+
+**Harvest — From reaching people to making disciples.**
+
+Supporting copy: **One connected platform to manage your ministry, reach your community and equip believers to grow in their faith.**
+
+Position Harvest as a ministry operating system rather than another church management tool. Organizing a ministry is the means, advancing its mission is the purpose. Public messaging hierarchy, in order: advance ministry and make disciples; connect the entire operation and outreach; simplify fragmented software and duplicate work; save time and reduce software costs where demonstrable; access professional tools at affordable prices. Sell the mission first, then demonstrate the software.
+
+Use the approved public audience wording (churches, ministries and nonprofit organizations). Evangelists and missionaries remain first-class supported product use cases within the existing launch contract; do not reverse the previous public audience copy decision by adding a new top-level evangelist category. Retain the free personal experience for believers alongside professional ministry tools; no paid barrier to personal spiritual life. Introduce the mission with a clear primary free-start CTA and secondary product-exploration CTA, with availability/coming-soon states governed by §6. Do not equate spiritual outcomes with marketing sales conversions.
+
+### 11.2 Five differentiation pillars
+
+| Pillar | What the marketing website should communicate |
+|---|---|
+| One connected ministry ecosystem | Less fragmentation: one platform links canonical ministry information, teams, outreach, communications, follow-up, giving and discipleship instead of repeated manual entry or isolated subscriptions. Show actual handoffs, not just feature counts. |
+| Great Commission first | Professional ministry management is in service of reaching people, consent-aware follow-up, equipping believers and making disciples; ordinary church administration is not the whole story. |
+| Two-sided ecosystem | Ministry operations and the free personal experience belong to the same ecosystem, with strict ownership, consent and confidentiality boundaries. A believer's independent private life is not a ministry CRM record. |
+| Accessible, professional and affordable | Simple for small ministries, capacity for bigger organizations, transparent plans and optional capacity; demonstrate value without an unverified claim to be cheapest or promising savings to every ministry. |
+| Founder–market fit | Use accurate, founder-approved first-hand experience in evangelism, missions, discipleship and church operations to explain why Harvest exists; no invented customer evidence, endorsements or results. |
+
+### 11.3 Competitive strategy (internal reference, not public comparative claims)
+
+The 27 December discussion is a qualitative starting point, not a fresh verified competitor feature/price inventory. Re-validate current public evidence before publishing named comparisons; never claim competitors lack a capability merely because this positioning emphasizes it.
+
+| Competitor/category | Strategic emphasis identified in discussion | Harvest focus |
+|---|---|---|
+| ChurchTools | Church administration | Connected outreach, communications, follow-up and discipleship |
+| Planning Center | Church operations | Broader connected ministry workflows |
+| Tithely | Giving and church tools | Integrated ministry ecosystem |
+| Pushpay | Giving and engagement | Accessibility, affordability and coherent workflows |
+| Gloo | AI, communications and infrastructure | Simple, accessible workflows; do not try to match enterprise AI scale |
+| Always Foundation | Evangelism and follow-up interoperability | Full ministry lifecycle; explore interoperability as a potential partner, not an integration commitment |
+| ChurchSpring | Church digital presence | Operations, outreach and discipleship beyond a website |
+| SWAPP | Church applications | Professional ministry and free personal experiences together |
+
+Do not compete on maximum feature count, lowest price regardless of economics, enterprise complexity, duplicating competitors or unsupported superiority claims. Differentiate by how tools connect, ease of use, purpose, trust and real customer outcomes. Do not promise partnerships, unshipped integrations, automated actions, AI or platform support beyond verified readiness.
+
+### 11.4 Show communications as signature ministry capabilities
+
+**Newsletter and Social Media Scheduler must receive first-class visibility in the homepage story, platform overview and dedicated feature/solution content.** They are major practical wins for churches, ministries and nonprofits, not buried bullets in a feature matrix. Demonstrate that Harvest can help a team plan and communicate consistently without requiring its operational and outreach information to live in different tools.
+
+- **Social Media Scheduler / unified social inbox:** show approved real captures of the planner calendar and queue, multi-account composer with platform-specific variations, scheduling, supported account/community engagement and applicable social analytics. Benefits: coordinated posts for events, teaching, mission updates and fundraising; less repeated work; a team can manage and respond to supported social messages/comments from a shared ministry workflow. Use provider/platform capabilities only where verified; social inbox is not the personal Office email, newsletter reply route or community chat. Do not promise every network/action or unsupported Auto-DM channel.
+- **Newsletter:** show real campaign composer, consented audience/list management, signup forms and available aggregate analytics. Benefits: keep supporters and congregations informed, share mission and ministry updates, announce events, invite participation and nurture relationships through relevant communications. Distinguish newsletter broadcasts from ordinary mail and follow-up; show recipient consent/purpose, sender domain readiness, review and unsubscribe protections. No claim that tracking, delivery, sending or domain setup is live before its existing readiness gates.
+- **Together:** illustrate a ministry planning an event or writing one approved update, explicitly preparing linked newsletter and social drafts, independently reviewing/scheduling/sending through the existing canonical systems, seeing permitted engagement, and following up when appropriate. No automatic cross-posting/sending, contact creation, cross-channel consent or audience sharing implied. Reuse shared project/event/asset/source references as described in the existing workflows; a content example does not authorize or invent a new editor, automation or cross-channel inbox.
+- Explain the advantage of bringing operations, communications and discipleship into one connected environment, with actual plan allowances from the single catalog and no blanket claim that every external tool is replaced. Feature landing page CTAs lead to the same plan/start journeys, not separate checkout or billing products.
+
+### 11.5 Website storytelling: a connected ministry lifecycle
+
+Illustrate the optional, repeatable operational lifecycle already recorded in the Constitution and workflow PRD: **Plan → Equip → Fund → Reach → Connect → Disciple → Multiply → Review**. This is a story about how the tools support a ministry, not a spiritual funnel, compulsory workflow or assessment of faith.
+
+| Lifecycle stage | Show a concrete workflow using verified functionality |
+|---|---|
+| Plan | Projects, tasks, event or campaign planning |
+| Equip | Team coordination, resources and training |
+| Fund | Fundraising, giving records and transparent finances; no unsupported claim of processing funds |
+| Reach | Events, newsletters, social planner/composer, approved publication and evangelistic outreach |
+| Connect | QR response/registration, permission-aware CRM and unified social inbox/follow-up |
+| Disciple | Communities, courses and ongoing relationships |
+| Multiply | Equip believers to serve and extend ministry reach, without claiming guaranteed spiritual outcomes |
+| Review | Permitted operational analytics, campaign/communication results and next steps, no believer scoring |
+
+Make this journey more prominent than a wall of isolated feature tiles. For example, show an outreach organizer creating a campaign, assigning the team, preparing newsletter invitations and scheduling social posts, raising support, connecting through eligible QR forms, assigning consent-aware follow-up, inviting people to communities and sharing course resources. Show desktop/mobile real sample-data screenshots, explicitly identify separately gated or unavailable steps, and avoid using real ministry contact/response content in previews. Also show other genuine journeys: weekly church communications (service/event announcement, newsletter, planned social posts and inbox); ministry/nonprofit initiative and supporter updates; missionary trip or ministry teaching repurposed into consented newsletter/social drafts and learning resources. Reuse the canonical examples in the end-to-end workflows PRD rather than inventing additional functionality.
+
+### 11.6 Discoverability, audience landing pages and growth narrative
+
+Use established search intent to acquire relevant visitors, then introduce the connected platform. Candidate dedicated search-intent/feature pages (combine overlaps, do not create thin duplicate pages): church management software; ministry management software; church CRM; Christian nonprofit management software; evangelism follow-up software; discipleship management software; church fundraising software; church social media management / social media scheduler for churches and ministries; church and ministry newsletter software / church email newsletters; Christian community platforms. These are messaging/SEO priorities, not claims about keyword volumes or a new website product feature. Preserve existing domain routing/reserved public paths. Indexing and publication wait for the public launch gates; use unique relevant copy and true feature availability.
+
+| Stage | Positioning |
+|---|---|
+| Initial launch | One connected platform for ministry |
+| Growth | The operating system for Christian ministries |
+| Long-term vision | A global connected Christian ecosystem |
+
+The long-term vision guides strategy, not launch promises or extra scope. Website acceptance: primary hero and feature/story hierarchy express ministry outcomes; newsletter and social scheduler both have prominent, distinct benefits and concrete real-product proof; supported audiences are represented; feature readiness/plan claims are verified against actual code and catalog; content is deduplicated and mobile-accessible. All trust, consent, CTA, analytics, scope and release requirements in §10 apply. Any named comparative marketing, deeper integrations, new product work or live deployment requires its own applicable review/approval.
