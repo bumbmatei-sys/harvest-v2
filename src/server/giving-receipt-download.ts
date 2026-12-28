@@ -31,7 +31,7 @@ function giftLine(entry: GivingEntry) {
   return `${entry.date}  ${status}  ${entry.currency} ${formatCents(entry.amountCents)}${entry.fundName ? `  ${entry.fundName}` : ""}`;
 }
 
-export function givingPdf(document: GiftReceipt | Statement) {
+export async function givingPdf(document: GiftReceipt | Statement) {
   const lines = header(document);
   let name: string;
   if ("gift" in document) {
@@ -48,7 +48,7 @@ export function givingPdf(document: GiftReceipt | Statement) {
     }
   }
   lines.push("", document.message, document.footer);
-  return new Response(new Uint8Array(printableTextPdf(lines)), { headers: {
+  return new Response(new Uint8Array(await printableTextPdf(lines)), { headers: {
     "Content-Type": "application/pdf", "Content-Disposition": downloadDisposition(`${name}.pdf`), "Cache-Control": "private, no-store",
   } });
 }

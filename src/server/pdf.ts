@@ -1,3 +1,9 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
+
 /** PDF strings: printable ASCII only (Type 1 standard fonts), with PDF escapes. */
 export function pdfText(value: string) {
   return value.replace(/[^\x20-\x7e]/g, "?").replace(/([\\()])/g, "\\$1");
@@ -13,43 +19,112 @@ export function writePdf(objects: string[]) {
   return Buffer.from(body, "latin1");
 }
 
-// WinAnsi covers Latin-1. Retain base Latin letters when the standard font lacks an accent.
-function printablePdfText(value: string) {
-  return value.normalize("NFC").replace(/[^\x20-\x7e\xa0-\xff]/gu, (character) => {
-    const base = character.normalize("NFD").replace(/\p{Mark}/gu, "");
-    return /^[A-Za-z]$/.test(base) ? base : "?";
-  }).replace(/([\\()])/g, "\\$1");
+let cachedFontBytes: Promise<Uint8Array> | undefined;
+
+async function readUnicodeFontBytes(): Promise<Uint8Array> {
+  const candidates = [
+    join(process.cwd(), "src/server/fonts/NotoSans-Regular.ttf"),
+    fileURLToPath(new URL("./fonts/NotoSans-Regular.ttf", import.meta.url)),
+  ];
+  let lastError: unknown;
+  for (const path of candidates) {
+    try {
+      return new Uint8Array(await readFile(path));
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
-// A4, with fixed-width lines so wrapping and pagination are independent of the caller's text.
-export function printableTextPdf(lines: string[]) {
-  const width = 595, height = 842, margin = 44, leading = 15, columns = 76;
-  const perPage = Math.floor((height - 2 * margin) / leading);
-  const wrapped = lines.flatMap((line) => line.split(/\r?\n/).flatMap((paragraph) => {
-    const words = paragraph.split(/\s+/).flatMap((word) => word.match(new RegExp(`.{1,${columns}}`, "gu")) ?? [""]);
-    const output: string[] = [];
-    let current = "";
-    for (const word of words) {
-      if (!current || current.length + word.length + 1 <= columns) current += (current ? " " : "") + word;
-      else {
-        if (current) output.push(current);
-        current = word;
-      }
-    }
-    output.push(current);
-    return output;
-  }));
-  const pages = Array.from({ length: Math.max(1, Math.ceil(wrapped.length / perPage)) }, (_, i) => wrapped.slice(i * perPage, (i + 1) * perPage));
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + 2 * i} 0 R`).join(" ")}] /Count ${pages.length} >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
-  ];
-  for (const page of pages) {
-    const content = `BT /F1 11 Tf ${leading} TL ${margin} ${height - margin} Td\n${page.map((line) => `(${printablePdfText(line)}) Tj T*`).join("\n")}\nET`;
-    const contentObject = objects.length + 2;
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentObject} 0 R >>`,
-      `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`);
+function loadUnicodeFontBytes(): Promise<Uint8Array> {
+  if (!cachedFontBytes) {
+    cachedFontBytes = readUnicodeFontBytes().catch((error) => {
+      cachedFontBytes = undefined;
+      throw error;
+    });
   }
-  return writePdf(objects);
+  return cachedFontBytes;
 }
+
+function sanitizeLine(value: string): string {
+  return value.normalize("NFC").replace(/\t/g, "  ").replace(/[\x00-\x1f\x7f]/g, "");
+}
+
+function breakLongWord(word: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+  const chunks: string[] = [];
+  let current = "";
+  for (const char of Array.from(word)) {
+    const candidate = current + char;
+    if (current && font.widthOfTextAtSize(candidate, fontSize) > maxWidth) {
+      chunks.push(current);
+      current = char;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function wrapParagraph(paragraph: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
+  const clean = sanitizeLine(paragraph);
+  if (!clean.trim()) return [""];
+  const words = clean.split(/\s+/).filter(Boolean);
+  const output: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      output.push(current);
+      current = "";
+    }
+    if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
+      current = word;
+    } else {
+      const broken = breakLongWord(word, font, fontSize, maxWidth);
+      output.push(...broken.slice(0, -1));
+      current = broken[broken.length - 1] ?? "";
+    }
+  }
+  output.push(current);
+  return output;
+}
+
+// A4 Unicode PDF using bundled OFL 1.1 Noto Sans with font subsetting, measured wrapping, and multi-page pagination.
+export async function printableTextPdf(lines: string[]): Promise<Buffer> {
+  const width = 595.28;
+  const height = 841.89;
+  const margin = 48;
+  const fontSize = 10.5;
+  const leading = 15;
+  const maxWidth = width - 2 * margin;
+  const textColor = rgb(0.1, 0.1, 0.12);
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.registerFontkit(fontkit);
+  const font = await pdfDoc.embedFont(await loadUnicodeFontBytes(), { subset: true });
+
+  const wrapped = lines.flatMap((line) => line.split(/\r?\n/).flatMap((paragraph) => wrapParagraph(paragraph, font, fontSize, maxWidth)));
+  const perPage = Math.max(1, Math.floor((height - 2 * margin) / leading));
+  const pageCount = Math.max(1, Math.ceil(wrapped.length / perPage));
+
+  for (let p = 0; p < pageCount; p++) {
+    const page = pdfDoc.addPage([width, height]);
+    const slice = wrapped.slice(p * perPage, (p + 1) * perPage);
+    let y = height - margin - fontSize;
+    for (const line of slice) {
+      if (line) {
+        page.drawText(line, { x: margin, y, size: fontSize, font, color: textColor });
+      }
+      y -= leading;
+    }
+  }
+
+  return Buffer.from(await pdfDoc.save());
+}
+
