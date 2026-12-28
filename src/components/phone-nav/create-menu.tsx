@@ -42,9 +42,9 @@ export function QuickCreateProvider({ ministryName, children }: { ministryName?:
  */
 export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, ministryName, personal = false }: {
   ministryName?: string;
-  /** Kinds the open screen suggests (phone sheet only): they carry a "Suggested" tag. */
+  /** Kinds the open screen suggests (phone sheet only): grouped into a highlighted "Suggested here" section at the top. */
   suggested?: ReadonlySet<string>;
-  /** The personal sheet (missing-screens reference, `create()`): a "Personal" line over plain rows with a chevron, the open screen's row first; no search, description or tag. */
+  /** The personal sheet (missing-screens reference, `create()`): a "Personal" line over plain rows with a chevron, suggested rows highlighted first; no search. */
   personal?: boolean;
   groups: PhoneCreateGroup[];
   /** The control that opens the menu (default: the phone dock's round + button). The desktop sidebar passes its Create button. */
@@ -131,8 +131,8 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
             wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />}
         <CommandList className="max-h-none flex-1 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
           {suggestedRows.length > 0 && (
-            <div data-suggested-section="" className="mb-2 rounded-[16px] border border-primary/20 bg-primary/[0.08] p-2">
-              <p className="px-2 pt-1 pb-1 text-xs font-semibold text-primary">{t("phoneSuggestedHere")}</p>
+            <div data-suggested-section="" role="group" aria-labelledby={`${id}-suggested`} className="mb-2 rounded-[16px] border border-primary/20 bg-primary/[0.08] p-2">
+              <p id={`${id}-suggested`} className="px-2 pt-1 pb-1 text-xs font-semibold text-primary">{t("phoneSuggestedHere")}</p>
               <div className="flex flex-col gap-0.5">
                 {suggestedRows.map((row) => renderRow(row, true))}
               </div>

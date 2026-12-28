@@ -22,7 +22,7 @@ type Tab = typeof tabs[number];
 
 /** The page frame shared by the ministry page and the give flow: header with optional back and share, then the content, then the floating pill. */
 export function PublicFrame({ title, back, share, shareUrl, children, pill, handle, centered = false }: {
-  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
+  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; handle: string;
 }) {
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
