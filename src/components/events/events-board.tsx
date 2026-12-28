@@ -42,7 +42,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   phone?: { filter: EventsFilter | "all"; past: EventItem[]; /** Past only: the address that also loads the next older events. */ olderHref?: string; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
 }) {
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
-  const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
+  const [selected, setSelected] = useState<Date | null>(null), [prevMonth, setPrevMonth] = useState(month), hydrated = useHydrated();
+  if (month !== prevMonth) { setPrevMonth(month); setSelected(null); }
   const day = parseDate(date, new Date(now)), [query, setQuery] = useRemembered<string>("search", "");
   const phoneList = usePhoneList(), menu = useUnifiedMenu(), unified = useNarrow() && menu, [recent, setRecent] = useState(false);
   // "all" is the unified phone's alone: until it is known to be one (and on desktop) the list is the upcoming one.

@@ -147,31 +147,31 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     let drag: { pointerId: number; startX: number; startY: number; active: boolean; captured: boolean; hovered: HTMLElement | null } | null = null
     let suppressClick = false, suppressTimer = 0, dispatching = false
 
-    const clearHover = () => {
-      drag?.hovered?.removeAttribute("data-glass-pending")
-      if (drag) drag.hovered = null
+    const clearHover = (target = drag) => {
+      target?.hovered?.removeAttribute("data-glass-pending")
+      if (target) target.hovered = null
     }
-    const release = () => {
-      if (drag?.captured) {
-        try { row.releasePointerCapture(drag.pointerId) } catch { /* already released */ }
-        drag.captured = false
+    const release = (target: NonNullable<typeof drag>) => {
+      if (target.captured) {
+        target.captured = false
+        try { row.releasePointerCapture(target.pointerId) } catch { /* already released */ }
       }
     }
     const cancelScrub = () => {
-      if (!drag) return
-      const wasActive = drag.active
-      clearHover()
-      release()
+      const current = drag
+      if (!current) return
       drag = null
-      if (wasActive) {
+      clearHover(current)
+      release(current)
+      if (current.active) {
         row.removeAttribute("data-glass-moving")
         previewRef.current?.(null)
       }
     }
     const onDown = (event: PointerEvent) => {
+      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return
       suppressClick = false
       clearTimeout(suppressTimer)
-      if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return
       const hit = event.target instanceof Element ? event.target.closest<HTMLElement>(scrubItems) : null
       if (hit && !row.contains(hit)) return
       drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, active: false, captured: false, hovered: null }
@@ -204,15 +204,16 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       }
     }
     const onUp = (event: PointerEvent) => {
-      if (!drag || event.pointerId !== drag.pointerId) return
-      if (!drag.active) { drag = null; return }
-      const targetItem = drag.hovered
-      const wasCaptured = drag.captured
+      const current = drag
+      if (!current || event.pointerId !== current.pointerId) return
+      if (!current.active) { drag = null; return }
+      const targetItem = current.hovered
+      const wasCaptured = current.captured
       const found = row.querySelectorAll<HTMLElement>(items)
       const chosenNow = found.length === 1 ? found[0] : null
-      clearHover()
-      release()
       drag = null
+      clearHover(current)
+      release(current)
       if (wasCaptured || targetItem !== chosenNow) {
         suppressClick = true
         clearTimeout(suppressTimer)
