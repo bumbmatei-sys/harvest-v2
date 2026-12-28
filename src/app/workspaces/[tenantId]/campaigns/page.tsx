@@ -49,13 +49,15 @@ export default async function CampaignsPage({ params, searchParams }: {
   const phoneRows = result.campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name, type: campaign.type, status: campaign.status, mission: campaign.mission, endDate: campaign.endDate, tasks: campaign.tasks,
     progress: campaign.taskProgress }));
   return <PhoneListHead className="space-y-4">
-    <div {...phoneListFlat} className="flex flex-wrap items-start justify-between gap-3">
-      <div {...phoneListFlat}><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></div>
+    <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-3">
+      <div {...phoneListFlat} className="flex min-w-0 items-center gap-2.5">
+        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+        <Badge variant="secondary" className="rounded-md tabular-nums max-lg:hidden">{t("count", { count: result.total })}</Badge>
+      </div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-1 lg:gap-2">
         <div className="contents max-lg:hidden">
-        <Badge variant="secondary">{t("count", { count: result.total })}</Badge>
-        <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>
-        {canStart && <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
+        <Button variant="outline" asChild className="min-h-11 lg:min-h-9"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>
+        {canStart && <Button asChild className="min-h-11 lg:min-h-9"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
         </div>
         <PhoneLinksSheet title={t("phoneTitle")} label={t("moreActions")} links={[{ id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>

@@ -8,8 +8,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
-import { Archive, PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
+import { Archive, Check, PenLine, Plus, Search, Settings, SlidersHorizontal, Trophy, UsersRound, X } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -20,7 +21,7 @@ import { memberInitials } from "@/lib/community-members";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { ChipRow } from "@/components/discover/discover-chips";
+import { ChipRow, type Chip } from "@/components/discover/discover-chips";
 import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
@@ -40,6 +41,31 @@ export type CommunityViews = { created: string; joined: string; /** Offered whil
 function useCommunityChips(views: CommunityViews, view: ToolView, onView: (view: ToolView) => void) {
   const v = useTranslations("ViewPills");
   return useOneRowChips((["created", "joined", "archived"] as const).filter((id) => views[id]).map((id) => ({ id, label: v(id), href: views[id]!, active: views.active === id })), view, onView, views.active === "created" ? ["recent"] : []);
+}
+
+function CommunitiesDesktopBar({ chips, label, query, onQuery, searchLabel }: { chips: Chip[]; label: string; query: string; onQuery: (value: string) => void; searchLabel: string }) {
+  const crm = useTranslations("Crm");
+  return <div className="flex flex-wrap items-center justify-between gap-2 phone-list:hidden lg:flex-nowrap">
+    <ChipRow label={label} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={chips} />
+    <div className="flex shrink-0 items-center gap-2 max-lg:w-full">
+      <div className="relative w-full lg:w-64">
+        <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="min-h-11 rounded-[12px] border-border bg-card ps-9 lg:h-9 lg:min-h-9 lg:rounded-md dark:bg-card" />
+      </div>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" size="icon" aria-label={crm("filters")} title={crm("filters")} className="size-9 shrink-0 max-lg:hidden"><SlidersHorizontal className="size-4" aria-hidden="true" /></Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-48 p-1.5">
+          <div className="flex flex-col gap-0.5">
+            {chips.map((chip) => chip.href
+              ? <Button key={chip.id} variant="ghost" size="sm" asChild className="justify-between font-normal"><Link href={chip.href}>{chip.label}{chip.active && <Check className="size-4" aria-hidden="true" />}</Link></Button>
+              : <Button key={chip.id} type="button" variant="ghost" size="sm" className="justify-between font-normal" onClick={chip.onSelect}>{chip.label}{chip.active && <Check className="size-4" aria-hidden="true" />}</Button>)}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  </div>;
 }
 
 function CommunitiesPhoneHead({ views, query, onQuery, count, add, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; view: ToolView; onView: (view: ToolView) => void }) {
@@ -129,7 +155,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
         </ItemGroup>
       )
     ) : phoneList && empty}</div>
-    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }
@@ -163,7 +189,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
         }))} />
       ) : phoneRows && empty}</div>
     )}
-    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!phoneRows && empty} /></div>
   </>;
 }
@@ -174,7 +200,7 @@ export function ArchivedCommunitiesTable({ tenantId, communities, owner, views }
   const shown = communities.filter((community) => matches(community.name, query));
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shown.length} add={null} view={view} onView={setView} />
-    <ChipRow label={t("title")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={t("title")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     {shown.length ? <ItemGroup className="gap-2" aria-label={t("title")} data-archived-communities="">
       {shown.map((community) => <Item key={community.id} role="listitem" variant="outline" className="min-h-16 flex-wrap rounded-2xl bg-card shadow-soft">
         <ItemMedia><Avatar aria-hidden="true" className="size-14 rounded-[12px] border">
