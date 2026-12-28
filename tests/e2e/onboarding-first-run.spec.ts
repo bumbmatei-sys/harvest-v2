@@ -66,7 +66,7 @@ async function planPage(page: Page) {
   await expect(page.locator('.ob-plan-list > li[data-plan="pro"] > button')).toContainText(dollars(planCatalog.pro.price.monthlyCents));
   await interval.getByRole("radio", { name: /^Yearly/ }).click();
   await shot(page, "plan");
-  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events, courses, forms and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
+  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events and forms, ${limit("starter", "courses")} courses and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
     ["organization", `${limit("organization", "seats")} admins, several church locations`], ["free", `${limit("free", "tasks")} tasks`]] as const) {
     const name = planCatalog[plan].label;
     const row = page.getByRole("button", { name: new RegExp(`^${name} `) });
