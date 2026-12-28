@@ -2,8 +2,9 @@
 import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { CalendarDays, Check, ChevronRight, Plus, Search } from "lucide-react";
+import { CalendarMonthBar } from "@/components/calendar/calendar-month-bar";
+import { CalendarWeekStrip } from "@/components/calendar/calendar-week-strip";
 import { addDays, dayOf, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -99,8 +100,15 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
     if (await write(editing ? { action: "save", id: editing.id, version: editing.version, ...fields } : { action: "create", ...fields, location: String(form.get("location") ?? "") })) { setDay(dueOn); setAdding(false); setEditing(null); setOpenKey(null); }
   }
   const chips = (["day", "week"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: view === id, onSelect: () => setView(id) }));
-  const round = "size-11 rounded-full text-muted-foreground";
   const openNew = () => { setError(""); setAdding(true); };
+  const weekDays = week.map((value) => ({
+    key: value,
+    ariaLabel: fmt(value, { weekday: "long", month: "long", day: "numeric" }),
+    weekday: fmt(value, { weekday: "narrow" }),
+    dayNumber: Number(value.slice(8)),
+    hasItems: items.some((item) => item.day === value),
+    selected: value === day,
+  }));
   const groupTitle = wanted ? t("results") : view === "week" ? t("thisWeek") : fmt(day, { weekday: "short", month: "short", day: "numeric" });
   const rowOf = (item: CalendarItem) => {
     const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), clock(item.time), item.place].filter(Boolean).join(" · ");
@@ -114,34 +122,26 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
 
   return <div>
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newReminder"), onClick: openNew }}>
-      <div className="flex items-center justify-between gap-2">
-        <Month className="text-[17px] font-semibold" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</Month>
-        <div className="flex items-center gap-1.5">
-          <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-9" onClick={() => move(0)}>{t("today")}</Button>
-          <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newReminder")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
-          {/* Desktop: Day and Week sit in the month's row. */}
-          <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 ms-3 flex-nowrap px-0 max-lg:hidden" />
-        </div>
-      </div>
+      <CalendarMonthBar
+        heading={fmt(day, { month: "long", year: "numeric" })}
+        headingAs={Month}
+        previousLabel={t("previous")}
+        todayLabel={t("today")}
+        nextLabel={t("next")}
+        onPrevious={() => move(-7)}
+        onToday={() => move(0)}
+        onNext={() => move(7)}
+      >
+        <PhoneRoundButton label={t("newReminder")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+        {/* Desktop: Day and Week sit in the month's row. */}
+        <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 ms-3 flex-nowrap px-0 max-lg:hidden" />
+      </CalendarMonthBar>
       {/* Desktop: the search the phone header offers. */}
       <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
         <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
       </InputGroup>
-      <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
-        {week.map((value) => {
-          const has = items.some((item) => item.day === value), selected = value === day;
-          return <button key={value} type="button" aria-pressed={selected} aria-label={fmt(value, { weekday: "long", month: "long", day: "numeric" })} data-day={value}
-            className={cn("flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[13px] py-[9px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-[var(--hv-accent-text)] text-[var(--background)]" : "bg-[var(--hv-slot)]")}
-            onClick={() => { setDay(value); setView("day"); }}>
-            <span aria-hidden="true">{fmt(value, { weekday: "narrow" })}</span>
-            <b className="text-sm" aria-hidden="true">{Number(value.slice(8))}</b>
-            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-[var(--background)]" : "bg-[color-mix(in_oklab,var(--primary)_65%,var(--hv-slot))]") : "bg-transparent")} />
-          </button>;
-        })}
-      </div>
+      <CalendarWeekStrip label={t("weekLabel")} days={weekDays} onSelect={(value) => { setDay(value); setView("day"); }} />
       <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0 lg:hidden" />
       {/* Desktop keeps its own day heading; phones use the group's. */}
       <h2 className="text-muted-foreground text-sm font-medium max-lg:hidden">{wanted || view === "week" ? groupTitle : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>

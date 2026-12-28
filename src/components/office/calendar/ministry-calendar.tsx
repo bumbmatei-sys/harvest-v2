@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/empty-state";
+import { CalendarMonthBar } from "@/components/calendar/calendar-month-bar";
+import { CalendarWeekStrip } from "@/components/calendar/calendar-week-strip";
 import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { dayKey, wallClock, type CalendarEvent } from "@/lib/event-view";
@@ -90,6 +92,19 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
   // The grid's own rule, so an event of several days is listed on each of them.
   const dayList = getAllEventsForDay(list, date);
   const kinds = ["all", "event", "task", ...(posts ? ["post" as const] : [])] as const;
+  const phoneWeekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(weekStart, i);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return {
+      key,
+      ariaLabel: new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(d),
+      weekday: new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(d),
+      dayNumber: d.getDate(),
+      hasItems: getAllEventsForDay(list, d).length > 0,
+      selected: key === day,
+    };
+  });
+  const phoneMonthHeading = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(date);
 
   return <div className="space-y-4" data-ministry-calendar="" data-view={view}>
     <header className="flex flex-wrap items-center justify-between gap-3">
@@ -106,7 +121,33 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
           </DropdownMenuContent></DropdownMenu>
       </div>
     </header>
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    {/* Phone: matches Personal Calendar with shared month bar and 7-day strip. */}
+    <div className="space-y-3 lg:hidden">
+      <CalendarMonthBar
+        heading={phoneMonthHeading}
+        previousLabel={t("previous.week")}
+        todayLabel={t("today")}
+        nextLabel={t("next.week")}
+        onPrevious={() => go({ date: addWeeks(date, -1) })}
+        onToday={() => go({ date: new Date() })}
+        onNext={() => go({ date: addWeeks(date, 1) })}
+      />
+      <CalendarWeekStrip
+        label={t("week")}
+        days={phoneWeekDays}
+        onSelect={(key) => go({ date: new Date(`${key}T00:00:00`) })}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup type="single" variant="outline" value={kind} onValueChange={(value) => { if (value) setKind(value as "all" | Kind); }} aria-label={t("filter")}>
+          {kinds.map((value) => <ToggleGroupItem key={value} value={value} className={choice}>{t(`kinds.${value}`)}</ToggleGroupItem>)}
+        </ToggleGroup>
+        <ToggleGroup type="single" variant="outline" value={view} onValueChange={(value) => { if (value) go({ view: value as "month" | "week" }); }} aria-label={t("view")}>
+          <ToggleGroupItem value="month" className={choice}>{t("month")}</ToggleGroupItem><ToggleGroupItem value="week" className={choice}>{t("week")}</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+    </div>
+    {/* Desktop: existing toolbar. */}
+    <div className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <div className="flex items-center gap-1">
         <Button type="button" variant="outline" size="icon" aria-label={t(`previous.${view}`)} onClick={() => step(-1)}><ChevronLeft aria-hidden="true" /></Button>
         <Button type="button" variant="outline" onClick={() => go({ date: new Date() })}>{t("today")}</Button>
@@ -125,10 +166,15 @@ export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view,
     {(truncated || postsCut) && <p role="status" data-calendar-truncated="" className="text-sm text-muted-foreground">{t("truncated")}</p>}
     {postsFailed && <p role="status" className="text-sm text-muted-foreground">{t("postsFailed")}</p>}
     {view === "month" ? <>
-      <MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} />
+      <div className="max-lg:hidden">
+        <MonthCalendar hideHeader weekStartsOn={1} namespace="OfficeCalendar.month" currentDate={date} events={list} selectedDay={date} renderChip={chip} monthHref={() => pathname} onDaySelect={(next) => go({ date: next })} />
+      </div>
       <section aria-labelledby="ministry-day" className="rounded-xl border bg-card p-2">
         <h3 id="ministry-day" className="px-3 py-2 text-sm font-medium">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date)}</h3>
-        {dayList.length ? dayList.map(rowFor) : <EmptyState icon={CalendarDays} size="compact" title={t("emptyDay")} />}
+        {dayList.length ? dayList.map(rowFor) : <>
+          <EmptyState icon={CalendarDays} illustration="emptyEvents" title={t("emptyDay")} className="lg:hidden" />
+          <EmptyState icon={CalendarDays} size="compact" title={t("emptyDay")} className="max-lg:hidden" />
+        </>}
       </section>
     </> : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("week")} className="max-h-[42rem] overflow-y-auto rounded-xl outline-none [&_[data-slot=week-view]>div:first-child]:rounded-t-xl focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <WeekView mode="week" openAt={8} currentDate={weekStart} events={list} label={t("week")} zoneLabel={timeZone.split("/").pop()!.replaceAll("_", " ")} renderChip={block} allDay={{ label: t("allDay"), render: allDayChip }} onEventSelect={open}
