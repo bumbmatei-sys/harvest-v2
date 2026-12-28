@@ -283,7 +283,7 @@ describe("staging Wrangler config", () => {
     expect(real.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@harvest-fixture.org"] }]);
     expect(prepare({ CF07_STAGING_REAL_EMAIL_FROM: "fixture@example.invalid" }).error).toMatch(/CF07_STAGING_REAL_EMAIL_FROM/);
     const committedStaging = JSON.parse(readFileSync("cloudflare/staging.json", "utf8"));
-    expect(parseSender(committedStaging.CF07_STAGING_REAL_EMAIL_FROM).email).toBe("noreply@theharvestos.com");
+    expect(parseSender(committedStaging.CF07_STAGING_REAL_EMAIL_FROM).email).toBe("noreply@mail.theharvest.io");
     // The recipient list is a Worker secret, never in a committed file.
     expect(Object.keys(committedStaging).some((key) => /ALLOWLIST/.test(key))).toBe(false);
   }, 30_000);

@@ -23,11 +23,11 @@ function useRoleDetail() {
     return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) });
   };
 }
-/** The ministry's picture (its logo, or the wheat), name, role and member count, and a check on the current ministry. */
+/** The ministry's picture (its own, or its initials), name, role and member count, and a check on the current ministry. */
 function MinistryRow({ item, current }: { item: SwitcherMinistry; current: boolean }) {
   const detail = useRoleDetail()(item);
   return <>
-    <MinistryMark logoUrl={item.logoUrl} />
+    <MinistryMark name={item.name} logoUrl={item.logoUrl} />
     <span className="min-w-0 flex-1"><span data-workspace-name className="block truncate text-sm font-medium">{item.name}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span>
     {current && <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />}
   </>;
@@ -35,7 +35,7 @@ function MinistryRow({ item, current }: { item: SwitcherMinistry; current: boole
 
 /** A closing ministry's row: the ministry's circle, its name and the days left. */
 function ClosingRow({ name, detail }: { name: string; detail: string }) {
-  return <><MinistryMark /><span className="min-w-0 flex-1"><span data-workspace-name className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span></>;
+  return <><MinistryMark name={name} /><span className="min-w-0 flex-1"><span data-workspace-name className="block truncate text-sm font-medium">{name}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span></>;
 }
 
 /**

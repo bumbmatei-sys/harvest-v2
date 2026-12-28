@@ -16,6 +16,7 @@ import { HomeCalendarPhone } from "@/components/home/home-calendar-phone";
 import type { FocusRow } from "@/components/home/home-focus";
 import { uuidInput } from "@/lib/contact-input";
 import { dayKey } from "@/lib/event-view";
+import { timeZoneOrDefault } from "@/lib/time-zone";
 import { AccessState } from "@/components/access-state";
 import { OfficeCalendar } from "@/components/office/calendar/calendar";
 import { MinistryCalendar } from "@/components/office/calendar/ministry-calendar";
@@ -42,14 +43,19 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const asked = query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date) && !Number.isNaN(Date.parse(`${query.date}T00:00:00Z`)) ? query.date : null;
   // The unified phone: what is coming (overdue, today and later dated tasks, the next events); the Office calendar stays for desktop and behind "Connect calendar" in the ••• sheet.
   const now = new Date();
-  const home = await ministryHomeOverview(getDb(), session.user.id, tenantId, now, { schedule: true }).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-  const format = await getFormatter(), t = await getTranslations("MinistryHome"), d = await getTranslations("MinistryHome.dashboard");
-  const timeZone = home?.timeZone ?? "UTC";
+  // The ministry's zone comes with the ministry read above, so what is coming and the calendar's own read can run side by side: each waits for
+  // the database once for every query, one after another, and the page no longer waits for one and then the other.
+  const timeZone = timeZoneOrDefault(workspace.timeZone);
   // The month grid (or week) around the chosen day, a day wider on both sides so no time zone loses an edge.
   const chosen = asked ?? dayKey(now.toISOString(), timeZone), at = Date.parse(`${chosen}T12:00:00Z`), dayMs = 86_400_000;
   const monthStart = Date.parse(`${chosen.slice(0, 7)}-01T00:00:00Z`);
   const from = new Date(view === "month" ? monthStart - 8 * dayMs : at - 8 * dayMs), to = new Date(view === "month" ? monthStart + 45 * dayMs : at + 8 * dayMs);
-  const own = query.connect === "1" ? null : await ministryCalendar(getDb(), session.user.id, tenantId, from, to).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
+  const refused = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
+  const [home, own] = await Promise.all([
+    ministryHomeOverview(getDb(), session.user.id, tenantId, now, { schedule: true }).catch(refused),
+    query.connect === "1" ? null : ministryCalendar(getDb(), session.user.id, tenantId, from, to).catch(refused),
+  ]);
+  const format = await getFormatter(), t = await getTranslations("MinistryHome"), d = await getTranslations("MinistryHome.dashboard");
   const today = dayKey(now.toISOString(), timeZone), tomorrow = dayKey(new Date(now.getTime() + 86_400_000).toISOString(), timeZone), week = dayKey(new Date(now.getTime() + 6 * 86_400_000).toISOString(), timeZone);
   const clocks = await clockLocale(session.user.id);
   // "Today · 14:00", "Tomorrow · 10:30", "Sunday · 11:00", "Jan 5 · 11:00"; a campaign task has a day and no time.

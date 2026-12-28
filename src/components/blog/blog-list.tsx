@@ -35,6 +35,7 @@ import { formatScheduled } from "@/lib/newsletter-schedule";
 import type { StatusTone } from "@/lib/status-tone";
 import { notify } from "@/lib/toast";
 import type { BlogListRow, BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Tab = "all" | BlogStatus;
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
@@ -48,7 +49,7 @@ type Pending = { kind: "delete" | "unpublish"; row: BlogListRow } | null;
  */
 export function BlogList({ origin, tenantId, initial }: { origin: string; tenantId: string; initial: { settings: BlogOwnerSettings; posts: BlogListRow[] } }) {
   const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter(), phone = useIsMobile(), unified = useUnifiedPhone();
-  const [settings, setSettings] = useState(initial.settings), [rows, setRows] = useState(initial.posts);
+  const [settings, setSettings] = useServerRows(initial.settings), [rows, setRows] = useServerRows(initial.posts);
   const [tab, setTab] = useRemembered<Tab>("tab", "all"), [query, setQuery] = useRemembered<string>("search", ""), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const [pending, setPending] = useState<Pending>(null), [settingsOpen, setSettingsOpen] = useState(false);
   // The phone create menu (`?create=article`) brings the New article button into focus; creating the draft stays the person's own tap (no draft from an address).

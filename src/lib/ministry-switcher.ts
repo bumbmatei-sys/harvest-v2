@@ -1,7 +1,12 @@
 /** Search appears only for people who belong to more than this many ministries. */
 export const MINISTRY_SEARCH_THRESHOLD = 5;
 
-export type SwitcherMinistry = { tenantId: string; name: string; role: string; memberCount?: number; /** The ministry's logo address when the shell knows one; without it the pixel wheat shows. */ logoUrl?: string | null };
+export type SwitcherMinistry = { tenantId: string; name: string; role: string; memberCount?: number; /** The ministry's own picture, when it has one; without it its initials show. */ logoUrl?: string | null };
+
+/** The signed-in address of a ministry's picture. The file is in the address, so a changed picture is drawn at once. */
+export function ministryLogoHref(tenantId: string, fileId: string): string {
+  return `/api/workspaces/${tenantId}/profile/images/logo?v=${encodeURIComponent(fileId)}`;
+}
 
 /** Up to two initials from the first two words of a ministry name; "M" when the name has no letters or digits. */
 export function ministryInitials(name: string): string {

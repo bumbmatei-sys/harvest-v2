@@ -40,6 +40,7 @@ import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
 import { LedgerBalancePanel } from "./ledger-balance-panel";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 type Tab = "all" | LedgerType;
 const tabs: readonly Tab[] = ["all", "income", "expense"];
@@ -75,9 +76,9 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
   const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
 
-  const load = useCallback(async (next: LedgerFilters, offset = 0) => {
+  const load = useCallback(async (next: LedgerFilters, offset = 0, quiet = false) => {
     const mine = ++seq.current;
-    if (offset) setMore(true); else setState("loading");
+    if (offset) setMore(true); else if (!quiet) setState("loading");
     const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset }, search.current)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
@@ -93,6 +94,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
     if (saved) queueMicrotask(() => { setFilters(saved); void load(saved); });
   }, [tenantId, load]);
   const reload = () => { setOpen(null); void load(filters); };
+  useOnNewServerData(initial, () => void load(filters, 0, true));
 
   // Search runs on the server over the whole ledger, a moment after typing stops.
   const needle = query.trim();

@@ -683,3 +683,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* The public frame's own top space, which the page's cover pulls itself up by. */
   body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
 }
+
+/* Touch phones show no scroll bars (founder, 26 Dec 2026): the grey line at the screen's edge, on pages and in drawers alike. Scrolling is unchanged. */
+@media (pointer: coarse) and (max-width: 767px) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
+}

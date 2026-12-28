@@ -12,6 +12,7 @@ import { useCrmRequest } from "@/components/crm/request";
 import { SaveClash } from "@/components/save-clash";
 import { theirSave } from "@/lib/their-save";
 import type { Answers, Question } from "@/lib/questions";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type ApplicationRow = { id: string; name: string; status: "pending" | "info_requested" | "approved" | "declined" | "withdrawn"; answers: Answers;
   questionsVersion: number; infoRequest: string | null; reviewerNote: string | null; createdAt: string | Date; updatedAt: string | Date };
@@ -20,7 +21,7 @@ export type ApplicationQueue = { questions: Question[]; questionsVersion: number
 /** C07: the community's application queue for owners and admins. Reviewer notes stay private to staff. */
 export function CommunityApplications({ endpoint, initial }: { endpoint: string; initial: ApplicationQueue }) {
   const t = useTranslations("CommunityApplications"), format = useFormatter(), request = useCrmRequest();
-  const [queue, setQueue] = useState(initial), [openId, setOpenId] = useState<string | null>(null);
+  const [queue, setQueue] = useServerRows(initial), [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState(""), [note, setNote] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The note as it was opened, and another reviewer's newer one when they saved first.
   const [wasNote, setWasNote] = useState<string | null>(null), [clash, setClash] = useState<{ note: string | null; body: Record<string, unknown> } | null>(null);

@@ -96,7 +96,8 @@ test("content that is scrolled scrolls instead of closing, and the grip still cl
 test("a short menu is as tall as its rows and closes on a swipe from its content", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-phone-switcher], [data-phone-account-sheet], [data-phone-page-sheet]");
-  await page.getByRole("button", { name: /switch account/i }).tap();
+  // A one-page screen's title is plain text, so the account drawer is opened by the picture.
+  await page.getByRole("button", { name: "Your account", exact: true }).tap();
   const box = await still(sheet);
   // The personal drawer holds the ministries and the account rows: as tall as they are, still under the 80% a long one stops at.
   expect(box.height).toBeLessThan(844 * 0.8 - 20);

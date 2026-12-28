@@ -20,9 +20,9 @@ export function MinistryHeader({ ministries, selected, name, logoUrl }: { minist
     <SidebarMenu><SidebarMenuItem>
       <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild onPointerDown={() => { byPointer.current = true; }} onKeyDown={() => { byPointer.current = false; }}>{collapsed
-          ? <SidebarMenuButton ref={trigger} className={railEntry} data-ministry-header=""><RailFace icon={<MinistryMark logoUrl={logoUrl} />} name={name} /><span className="sr-only">{t("switchMinistry")}</span></SidebarMenuButton>
+          ? <SidebarMenuButton ref={trigger} className={railEntry} data-ministry-header=""><RailFace icon={<MinistryMark name={name} logoUrl={logoUrl} />} name={name} /><span className="sr-only">{t("switchMinistry")}</span></SidebarMenuButton>
           : <SidebarMenuButton ref={trigger} size="lg" className="h-auto min-h-11 gap-2 rounded-[10px] py-1" data-ministry-header="">
-            <MinistryMark logoUrl={logoUrl} />
+            <MinistryMark name={name} logoUrl={logoUrl} />
             <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-tight font-semibold wrap-break-word text-sidebar-accent-foreground">{name}</span>
             <ChevronsUpDown aria-hidden="true" className="text-muted-foreground" /><span className="sr-only">{t("switchMinistry")}</span>
           </SidebarMenuButton>}</DropdownMenuTrigger>

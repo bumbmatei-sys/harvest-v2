@@ -13,6 +13,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ListInDiscover } from "./list-in-discover";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Tab = "all" | DiscoverType;
 const typeIcons = { community: UsersRound, course: GraduationCap, product: Package } as const;
@@ -22,7 +23,7 @@ const typeIcons = { community: UsersRound, course: GraduationCap, product: Packa
  * Courses and products are also listed from the Publish step of their editor (the same card). A community's switch lives in its own settings and the panel links there.
  */
 export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; initial: OwnListing[]; canEdit: boolean }) {
-  const t = useTranslations("DiscoverScreens"), [items, setItems] = useState(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
+  const t = useTranslations("DiscoverScreens"), [items, setItems] = useServerRows(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
   const counts = { all: items.length, ...Object.fromEntries(discoverTypeOrder.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
   const visible = tab === "all" ? items : items.filter((item) => item.type === tab);
   const columns: DataTableColumn[] = [
