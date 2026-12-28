@@ -37,7 +37,7 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 
 ## 3. Complete ministry entitlement matrix
 
-**28 December founder revision:** Admin seats and the additional administrator price in §4 are updated to the approved values. Other previously approved allowance revisions and their coordinated catalog/entitlement implementation remain recorded in [feedback PR #1165, point 57L](../plans/test-site-feedback.md); reconcile those rows during 57L. This documentation update does not activate billing or change existing runtime limits.
+**28 December founder revision:** Admin seats, the additional administrator price in §4 and the newsletter allowance (0 / 5,000 / 15,000 / 30,000 monthly) are updated to the approved values. Other previously approved allowance revisions and their coordinated catalog/entitlement implementation remain recorded in [feedback PR #1165, point 57L](../plans/test-site-feedback.md); reconcile those rows during 57L. This documentation update does not activate billing or change existing runtime limits.
 
 | Entitlement | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
@@ -57,7 +57,7 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 | File storage | 500 MB | 10 GB | 25 GB | 50 GB |
 | External connections, one shared pool | 0 | 2 | 4 | 8 |
 | Office requests (mail, calendar, files) | Not included | Fair use | Fair use | Fair use |
-| Newsletter emails/month | 0 | 5,000 | 10,000 | 11,000 |
+| Newsletter emails/month | 0 | 5,000 | 15,000 | 30,000 |
 | Nonessential notification emails/month | 0 | 1,000 | 2,000 | 3,000 |
 | Social messages and sent Office mail/month | 0 | 1,000 | 2,500 | 5,000 |
 | Auto-DM runs/month | 0 | 100 | 250 | 500 |
@@ -163,7 +163,7 @@ Free demonstrates the integrated product: one admin, 100 contacts, one project/c
 
 ## 7. Unit economics and sustainability
 
-Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, with connections at $1:
+Goal: at least 70% gross margin, monthly and yearly. **The following is the historical 24 December founder estimate**, with connections at $1; it is not the latest forecast. The revised launch allowances, including the 28 December newsletter increase, and the recalculated normal-use, stress-case and portfolio contribution estimates are recorded in [point 57L](../plans/test-site-feedback.md). Revalidate them before paid activation; the new downside results require review and are not an approved exception to the 65% floor.
 
 | Plan | Month | Cost | Margin | Year | Cost | Margin |
 |---|---:|---:|---:|---:|---:|---:|
@@ -174,7 +174,7 @@ Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, wit
 These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
 
 - The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
-- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. That is at $0.10 per 1,000 newsletter emails. Our own account pays $0.16, which makes it 63.3 to 66%, just under the 65% floor for Starter and Max. The founder accepted this on 24 December 2026; prices and email amounts stay.
+- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. That is at $0.10 per 1,000 newsletter emails. Our own account pays $0.16, which makes it 63.3 to 66%, just under the 65% floor for Starter and Max. The founder accepted that historical exception on 24 December 2026; the 28 December email-allowance increase supersedes the earlier email amounts, not the margin targets or approval gates.
 - While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
 - The real cost of a free ministry decides the result. Measure it in the pilot.
 - X, and one Google account billed three times by today's code are not in the estimate.
@@ -256,4 +256,4 @@ The founder approved the order of work and these six points:
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |
 | 6 | Add-ons on a yearly plan | Charged for the rest of that year, on one invoice |
 
-Unchanged from the founder's document, and worth another look after the pilot: Max includes only 1,000 more newsletter emails than Pro, and Free has no AI.
+The founder approved the revised monthly newsletter allowances on 28 December: Starter 5,000, Pro 15,000, Max 30,000 (Free 0). Max now has twice Pro's newsletter allowance, and Free still has no AI. Subscription and add-on prices remain unchanged; the historical 24 December margin exception does not automatically extend to the new downside scenarios in point 57L.
