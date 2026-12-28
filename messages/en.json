@@ -16805,7 +16805,9 @@
       "removeConsequence": "It also leaves the published report.",
       "cancel": "Cancel",
       "ended": "This trip has ended. You can still see and remove your photos."
-    }
+    },
+    "docBlocks": "Document",
+    "paragraph": "Paragraph"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

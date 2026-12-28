@@ -61,6 +61,7 @@ export function ArticleBlocksEditor({
   const r = useTranslations("NewsletterCampaigns.one");
   const types = useTranslations("NewsletterCampaigns.blocks");
   const rt = useTranslations("RichText");
+  const blog = useTranslations("Blog");
   const app = useTranslations("ComponentsAppShell");
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -270,11 +271,11 @@ export function ArticleBlocksEditor({
         <PhoneSheetContent fit title={r("addBlock")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-add-drawer="">
           <div className="flex flex-col gap-4">
             {addView === "tiles" && (
-              <section aria-label={types("text")} data-article-doc-presets="">
-                <h3 className="mb-2 px-1 text-[15px] font-semibold">{types("text")}</h3>
+              <section aria-label={blog("docBlocks")} data-article-doc-presets="">
+                <h3 className="mb-2 px-1 text-[15px] font-semibold">{blog("docBlocks")}</h3>
                 <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {docPresets.map(({ id, labelKey, Icon, doc: starter }) => {
-                    const label = labelKey === "text" ? types("text") : rt(labelKey);
+                    const label = labelKey === "text" ? blog("paragraph") : rt(labelKey);
                     return (
                       <li key={id}>
                         <Button
