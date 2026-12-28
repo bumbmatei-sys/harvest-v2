@@ -1,14 +1,20 @@
 import { putFile, PutError } from "@/lib/put-file";
-import { withoutHiddenData } from "@/lib/public-picture";
+import { PublicPictureError, type PublicPictureErrorCode, withoutHiddenData } from "@/lib/public-picture";
 import { sha256Hex } from "@/lib/event-cover";
 import { normalizeImageFilename, normalizeImageMime, sniffImageMime } from "@/lib/files";
 import { newsletterImageMaxBytes, newsletterImageMaxPixels, newsletterImageMimes, newsletterImageProblem } from "./image-limits";
 
-export type ImageProblem = "type" | "size" | "dimensions" | "rejected" | "interrupted" | "failed" | "scan";
+export type ImageProblem = "type" | "size" | "dimensions" | "rejected" | "decode" | "canvas" | "encode" | "unsupported_output" | "interrupted" | "failed" | "scan";
 export type ImagePhase = "preparing" | "uploading" | "verifying";
 export type ImageResult =
   | { ok: true; state: "ready" | "scanning"; fileId: string }
-  | { ok: false; problem: ImageProblem; fileId?: string; /** Actionable error message from client decoding or the server response. */ message?: string };
+  | { ok: false; problem: ImageProblem; fileId?: string; /** Actionable error message from the server response. */ message?: string };
+const pictureProblem: Record<PublicPictureErrorCode, ImageProblem> = {
+  DECODE: "decode",
+  CANVAS: "canvas",
+  ENCODE: "encode",
+  UNSUPPORTED_OUTPUT: "unsupported_output",
+};
 type Summary = { id: string; status: "pending" | "uploaded" | "quarantined" | "ready" };
 type Grant = { url: string; method: string; headers: Record<string, string> };
 const json = async <T>(response: Response) => (await response.json().catch(() => null)) as T | null;
@@ -59,14 +65,16 @@ export async function confirmNewsletterImage(tenantId: string, fileId: string): 
 export async function uploadNewsletterImage(tenantId: string, chosen: File, hooks: { onPhase: (phase: ImagePhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<ImageResult> {
   const early = newsletterImageProblem(chosen);
   if (early) return { ok: false, problem: early };
-  const prepared = await resolveNewsletterImage(chosen);
+  let prepared: File | null;
+  try { prepared = await resolveNewsletterImage(chosen); }
+  catch { return { ok: false, problem: "rejected" }; }
   if (!prepared) return { ok: false, problem: "type" };
   hooks.onPhase("preparing");
   let file: File;
   try { file = await withoutHiddenData(prepared, newsletterImageMaxPixels); }
   catch (error) {
-    const message = error instanceof Error && error.message.trim() ? error.message.trim() : undefined;
-    return message ? { ok: false, problem: "rejected", message } : { ok: false, problem: "rejected" };
+    if (error instanceof PublicPictureError) return { ok: false, problem: pictureProblem[error.code] };
+    return { ok: false, problem: "rejected" };
   }
   const finalMime = normalizeImageMime(file.type);
   if (!(newsletterImageMimes as readonly string[]).includes(finalMime)) return { ok: false, problem: "type" };

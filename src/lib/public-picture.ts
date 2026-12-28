@@ -9,12 +9,12 @@ const pictures = ["image/jpeg", "image/png", "image/webp"];
 export const publicPictureEdge = 4000;
 const endings: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-export type PublicPictureErrorCode = "decode" | "canvas" | "encode" | "unsupported_output";
+export type PublicPictureErrorCode = "DECODE" | "CANVAS" | "ENCODE" | "UNSUPPORTED_OUTPUT";
 
 export class PublicPictureError extends Error {
   readonly code: PublicPictureErrorCode;
-  constructor(code: PublicPictureErrorCode, message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  constructor(code: PublicPictureErrorCode, options?: { cause?: unknown }) {
+    super(code, options);
     this.name = "PublicPictureError";
     this.code = code;
   }
@@ -47,13 +47,13 @@ export async function withoutHiddenData(file: File, edge: number = publicPicture
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch (cause) {
-    throw new PublicPictureError("decode", "Could not read this image in your browser. Try a JPG, PNG, or WebP file.", { cause });
+    throw new PublicPictureError("DECODE", { cause });
   }
   try {
     const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
     const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
     const context = canvas.getContext("2d");
-    if (!context) throw new PublicPictureError("canvas", "Your browser could not prepare this image for upload.");
+    if (!context) throw new PublicPictureError("CANVAS");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     let out: Blob | null = null;
     // A large result is tried again at lower quality; PNG has no quality and stays as drawn.
@@ -61,11 +61,11 @@ export async function withoutHiddenData(file: File, edge: number = publicPicture
       out = await new Promise<Blob | null>((done) => canvas.toBlob(done, inputMime, quality));
       if (!out || out.size <= file.size || inputMime === "image/png") break;
     }
-    if (!out) throw new PublicPictureError("encode", "Could not convert this image to a safe format.");
+    if (!out) throw new PublicPictureError("ENCODE");
     out = await withoutJpegNotes(out);
     // A browser that cannot write this type answers with another one (PNG): the name follows what was written.
     const outMime = normalizeImageMime(out.type);
-    if (!endings[outMime]) throw new PublicPictureError("unsupported_output", "This image format could not be saved safely.");
+    if (!endings[outMime]) throw new PublicPictureError("UNSUPPORTED_OUTPUT");
     const name = normalizeImageFilename(file.name, outMime);
     return new File([out], name, { type: outMime });
   } finally { bitmap.close(); }

@@ -129,19 +129,37 @@ describe("uploadNewsletterImage", () => {
     expect(mocks.withoutHiddenData).toHaveBeenCalledWith(expect.any(File), 4000);
   });
 
-  it("surfaces actionable decode errors from withoutHiddenData", async () => {
+  it("maps PublicPictureError codes to localized problem keys without leaking raw exception text", async () => {
     const file = new File([jpegBytes], "broken.jpg", { type: "image/jpeg" });
-    mocks.withoutHiddenData.mockRejectedValue(
-      new PublicPictureError("decode", "Could not read this image in your browser. Try a JPG, PNG, or WebP file."),
-    );
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    expect(await uploadNewsletterImage("t1", file, hooks())).toEqual({
-      ok: false,
-      problem: "rejected",
-      message: "Could not read this image in your browser. Try a JPG, PNG, or WebP file.",
-    });
+    for (const [code, problem] of [
+      ["DECODE", "decode"],
+      ["CANVAS", "canvas"],
+      ["ENCODE", "encode"],
+      ["UNSUPPORTED_OUTPUT", "unsupported_output"],
+    ] as const) {
+      mocks.withoutHiddenData.mockRejectedValueOnce(new PublicPictureError(code));
+      expect(await uploadNewsletterImage("t1", file, hooks())).toEqual({ ok: false, problem });
+    }
+
+    mocks.withoutHiddenData.mockRejectedValueOnce(new Error("DOMException: internal decoder state"));
+    expect(await uploadNewsletterImage("t1", file, hooks())).toEqual({ ok: false, problem: "rejected" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns rejected when reading the file header throws", async () => {
+    const unreadable = new File([jpegBytes], "broken.jpg", { type: "image/jpeg" });
+    vi.spyOn(unreadable, "slice").mockReturnValue({
+      arrayBuffer: () => Promise.reject(new Error("NotReadableError")),
+    } as unknown as Blob);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await uploadNewsletterImage("t1", unreadable, hooks())).toEqual({ ok: false, problem: "rejected" });
+    expect(mocks.withoutHiddenData).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
