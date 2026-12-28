@@ -28,7 +28,7 @@ const topClearance = () => {
     return title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 0
   }
   let bottom = 0
-  for (const header of document.querySelectorAll("header, .phone-header-curve")) {
+  for (const header of document.querySelectorAll('header, .phone-header-curve, [data-testid="phone-detail-header"]')) {
     const rect = header.getBoundingClientRect()
     if (!rect.height || rect.top >= 140 || rect.bottom <= 0 || getComputedStyle(header).visibility === "hidden") continue
     for (const control of header.querySelectorAll("a, button")) {

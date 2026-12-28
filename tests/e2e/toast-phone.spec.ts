@@ -88,10 +88,10 @@ test("a phone editor without a dock keeps its save bar uncovered", async ({ page
   await expect(toast).toBeVisible();
   await title.fill("Sunday notes, again");
   await expect(save).toBeVisible();
-  const back = page.getByTestId("phone-detail-back").first();
+  const back = page.locator('[data-phone-back], [data-testid="phone-detail-back"]').first();
   await expect.poll(async () => {
     const a = await toast.boundingBox(), b = await save.boundingBox(), c = await back.boundingBox();
-    return !!a && !!b && a.y + a.height <= b.y && a.y < 200 && (!c || a.y >= c.y + c.height);
+    return !!a && !!b && !!c && a.y + a.height <= b.y && a.y < 200 && a.y >= c.y + c.height;
   }).toBe(true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-editor.png` });

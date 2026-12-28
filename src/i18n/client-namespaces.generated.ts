@@ -7,7 +7,7 @@ export const rootNamespaces = ["Accessibility","AccountMenu","AccountScreens.hel
 export const scopeNamespaces = {
   "account": ["AccountProfile","AccountScreens.notifications","AccountScreens.saved","Appeal","Bible","Blog.team","Catalog.author","CheckIn","CommunityEditor.roles","CommunityNotifications","CommunityPhone.events","ComponentsCopyButton","Connect","Creator","Directories","DiscoverScreens","Docs","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","ImageSlot","Invitations","JoinDialog","Library","MinisterProfile","Ministers","MinistryHome","MinistryQuestions","MyCalendar","MyCommunities","MyConnect","MyLearning","MyNotes","MyPrayers","MyRegistration","MyServing","NextStep.actions","NextStep.serve","Onboarding","PersonalHome.activity","PersonalHome.body","PublicEvent","Questions","ServingInvites","Volunteers"],
   "bible": ["Bible","Carousel","CommunityNotifications","FreeApp","FreeShell","Invitations","ReadingPlans"],
-  "blog": ["Blog.public","PhotoViewer","ShareLink"],
+  "blog": ["Blog.public","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","PhotoViewer","ShareLink"],
   "booking": ["Booking.picker","Booking.visitor"],
   "c": ["HostedForm","Intake","Invitations","LandingEditor"],
   "campaign-invitations": ["CampaignInvitation","CampaignWizard"],
@@ -35,7 +35,7 @@ export const scopeNamespaces = {
   "subscribe": ["CrmForms.defaults","CrmForms.field","CrmForms.newsletterForm","CrmForms.public","HostedForm","NewsletterForms.hosted"],
   "welcome": ["Connect","Creator","Events","ImageSlot","Onboarding"],
   "workspaces/[tenantId]/appearance": [],
-  "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable","ComponentsStickySaveBar","Docs","LinkedDrafts","LinkedRecords","NamesQuestion","PhotoViewer"],
+  "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable","ComponentsStickySaveBar","Docs","LinkedDrafts","LinkedRecords","NamesQuestion","NewsletterCampaigns.add","NewsletterCampaigns.blocks","NewsletterCampaigns.canvas","NewsletterCampaigns.defaults","NewsletterCampaigns.editor","NewsletterCampaigns.fields","NewsletterCampaigns.images","NewsletterCampaigns.one","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","PhotoViewer","RichText"],
   "workspaces/[tenantId]/bookings": ["Booking"],
   "workspaces/[tenantId]/browser": ["OfficeBrowser"],
   "workspaces/[tenantId]/calendar": ["Events","MinistryCalendar","MinistryHome","Office","OfficeCalendar","OfficeMail.person","SocialPublish.planner","Volunteers.availability"],
