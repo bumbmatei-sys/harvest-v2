@@ -40,7 +40,7 @@ test("a bottom sheet springs back from a short drag, closes on a swipe, and asks
   await page.goto("/account/calendar");
   await expect(page.locator("[data-calendar-month]")).toBeVisible();
   const sheet = page.locator("[data-calendar-form]"), question = page.getByRole("alertdialog", { name: "Discard your changes?" });
-  const open = async () => { await page.getByRole("button", { name: "New event", exact: true }).filter({ visible: true }).first().tap(); return still(sheet); };
+  const open = async () => { await page.getByRole("button", { name: "New reminder", exact: true }).filter({ visible: true }).first().tap(); return still(sheet); };
 
   const box = await open();
   await swipe(sheet, 80, 800);
@@ -49,12 +49,12 @@ test("a bottom sheet springs back from a short drag, closes on a swipe, and asks
   await expect(sheet).toHaveCount(0);
 
   await open();
-  await sheet.getByRole("textbox", { name: "Event name" }).fill("Synthetic coffee");
-  await sheet.getByRole("textbox", { name: "Event name" }).blur();
+  await sheet.getByRole("textbox", { name: "Reminder" }).fill("Synthetic coffee");
+  await sheet.getByRole("textbox", { name: "Reminder" }).blur();
   await swipe(sheet, 420, 300);
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Keep editing" }).tap();
-  await expect(sheet.getByRole("textbox", { name: "Event name" })).toHaveValue("Synthetic coffee");
+  await expect(sheet.getByRole("textbox", { name: "Reminder" })).toHaveValue("Synthetic coffee");
 });
 
 // The desktop-layout upload spec (files.spec.ts) runs in Safari on a computer; this is the same upload at phone size.

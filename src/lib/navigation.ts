@@ -668,7 +668,7 @@ export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: Ph
 export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[]; /** Communities where a private message can start. */ message?: readonly { slug: string; name: string }[] };
 /**
  * The personal + sheet's own rows (missing-screens reference, Personal → Create), in its order, each a form over an existing service: a private note, a private
- * message to a member of one of the person's communities (only when there is one), a private prayer, a personal reminder and a personal event (the calendar's form). Bookmark has
+ * message to a member of one of the person's communities (only when there is one), and a personal reminder. Bookmark has
  * nothing to save to yet.
  */
 export function personalCreateGroup(message: FreeCreateOptions["message"] = []): PhoneCreateGroup {
@@ -676,8 +676,6 @@ export function personalCreateGroup(message: FreeCreateOptions["message"] = []):
     { id: "personalNote", label: "createNote", icon: NotebookPen, href: "/account/notes", active: false, tone: 3, quick: { kind: "myNote", tenantId: "" } },
     ...(message.length ? [{ id: "newMessage", label: "createNewMessage" as const, icon: MessageSquareText, href: "/account/connect", active: false, tone: 0 as const, quick: { kind: "message" as const, tenantId: "", communities: message } }] : []),
     { id: "personalReminder", label: "createReminder", icon: AlarmClock, href: "/account/calendar", active: false, tone: 1, quick: { kind: "myReminder", tenantId: "" } },
-    // The calendar's own "New event" form.
-    { id: "personalEvent", label: "createPersonalEvent", icon: CalendarDays, href: "/account/calendar?new=1", active: false, tone: 0 },
   ];
   return { id: "personal", label: "createPersonal", items };
 }

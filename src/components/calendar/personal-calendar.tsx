@@ -2,10 +2,9 @@
 import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, dayOf, withoutNewItem, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
+import { addDays, dayOf, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
@@ -42,10 +41,6 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
   // The reminder being edited, as it was when Edit was tapped: the form and the save use only this, so a failed read or a newer version never turns it into a new one.
   const [editing, setEditing] = useState<{ id: string; version: number; title: string; day: string; time: string | null } | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { if (openKey === null) forgetOpenItem(); }, [openKey]);
-  // The + sheet's "Personal event" opens the new-event form here.
-  // `?new=1` (the + menu's "Personal event") opens the form and is cleared through the router, so asking again opens it again.
-  const router = useRouter(), asked = useSearchParams().get("new") === "1";
-  useEffect(() => { const open = () => { if (!asked) return; setAdding(true); router.replace(withoutNewItem(window.location.href), { scroll: false }); }; open(); }, [asked, router]);
   useEffect(() => { const check = () => { if (openReminder && !stillAsked(openReminder)) setOpenKey(null); }; check(); }, [openReminder]);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
@@ -118,14 +113,14 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
   };
 
   return <div>
-    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newReminder"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-2">
         <Month className="text-[17px] font-semibold" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</Month>
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
           <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-9" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <PhoneRoundButton label={t("newReminder")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
           {/* Desktop: Day and Week sit in the month's row. */}
           <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 ms-3 flex-nowrap px-0 max-lg:hidden" />
         </div>
@@ -150,7 +145,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
       <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0 lg:hidden" />
       {/* Desktop keeps its own day heading; phones use the group's. */}
       <h2 className="text-muted-foreground text-sm font-medium max-lg:hidden">{wanted || view === "week" ? groupTitle : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
-      <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
+      <ToolGroup title={groupTitle} add={{ label: t("newReminder"), onClick: openNew }}>
         {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
           : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
             : shown.length === 0 ? <EmptyState icon={CalendarDays} {...(wanted ? { size: "compact" as const } : { illustration: "emptyEvents" as const })} title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
@@ -175,10 +170,10 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
         </div>}
     </ResponsivePanel>
 
-    <ResponsivePanel name="data-calendar-form" title={t(editing ? "editReminder" : "newEventTitle")} busy={busy} open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
+    <ResponsivePanel name="data-calendar-form" title={t(editing ? "editReminder" : "newReminderTitle")} busy={busy} open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
       {(adding || editing) &&
         <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <QuickField id="cal-title" label={t(editing ? "reminder" : "eventName")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
+          <QuickField id="cal-title" label={t("reminder")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
           <div className="grid grid-cols-2 gap-3">
             <QuickField id="cal-date" label={t("date")}><DatePicker id="cal-date" name="date" required defaultValue={editing?.day ?? day} /></QuickField>
             <QuickField id="cal-time" label={quick("time")} optional={quick("optional")}><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></QuickField>
@@ -186,7 +181,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", syn
           {!editing && <QuickField id="cal-place" label={t("location")} optional={quick("optional")}><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></QuickField>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <p className="text-muted-foreground text-xs">{t("private")}</p>
-          <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t(editing ? "saveChanges" : "addToCalendar")}</Button>
+          <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t(editing ? "saveChanges" : "addReminder")}</Button>
         </form>}
     </ResponsivePanel>
   </div>;
