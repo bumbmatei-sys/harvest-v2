@@ -84,7 +84,7 @@ export function ListInDiscover({ tenantId, type, id, canEdit, initial, community
       : statusText;
     const row = "flex min-h-14 items-center justify-between gap-3 border-b border-[var(--hv-row-line)] text-[15px] last:border-b-0";
     return <div data-slot="list-in-discover" className="space-y-2">
-      <div className="rounded-[20px] bg-card px-3 shadow-soft">
+      <div className="rounded-[18px] bg-[var(--hv-field)] px-3">
         {listing && <><div className={row}><label htmlFor={`${switchId}-category`}>{t("card.category")}</label>{categorySelect}</div>
           <div className={row}><label htmlFor={`${switchId}-language`}>{t("card.language")}</label>{languageSelect}</div></>}
         {community && !community.optIn && <div className={row}><label htmlFor={switchId}>{t("card.switch")}</label><Switch id={switchId} checked={false} disabled={!canEdit} onCheckedChange={community.onOptInChange} /></div>}
