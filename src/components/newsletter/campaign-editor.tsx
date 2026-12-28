@@ -379,8 +379,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <Button type="button" variant="outline" className={cn(builderMainButton, "flex-1 bg-card")} onClick={() => setPanel("add")} data-add-open><Plus aria-hidden="true" />{r("add")}</Button>
         <Button type="button" className={cn(builderMainButton, "flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
       </div>}</>
-      : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:sticky xl:top-[4.5rem] xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:pb-1">
+      : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
+        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:pb-1">
           {beside && part ? <section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={types(part.type)} data-editor-drawer="part">
             <div className="mb-3 grid grid-cols-[44px_1fr_44px] items-center gap-2"><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full bg-muted" aria-label={app("phoneBack")} onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
               <h2 className="truncate text-center text-[17px] font-semibold">{rowBack ? r("rowTitle") : types(part.type)}</h2></div>
