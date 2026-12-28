@@ -237,6 +237,9 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       if (!drag || event.pointerId !== drag.pointerId) return
       cancelScrub()
     }
+    const onDragStart = (event: DragEvent) => {
+      event.preventDefault()
+    }
     const onClickCapture = (event: MouseEvent) => {
       if (!suppressClick || dispatching) return
       event.preventDefault()
@@ -250,6 +253,7 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     row.addEventListener("pointerup", onUp)
     row.addEventListener("pointercancel", onCancel)
     row.addEventListener("lostpointercapture", onLostCapture)
+    row.addEventListener("dragstart", onDragStart)
     row.addEventListener("click", onClickCapture, { capture: true })
     return () => {
       cancelScrub()
@@ -259,6 +263,7 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       row.removeEventListener("pointerup", onUp)
       row.removeEventListener("pointercancel", onCancel)
       row.removeEventListener("lostpointercapture", onLostCapture)
+      row.removeEventListener("dragstart", onDragStart)
       row.removeEventListener("click", onClickCapture, { capture: true })
     }
   }, [scrub, items])

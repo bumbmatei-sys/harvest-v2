@@ -118,7 +118,7 @@ for (const [device, size] of Object.entries(sizes)) test(`the older windows in t
     });
     await test.step(`personal event, ${device}`, async () => {
       await ready("/account/calendar");
-      await press(/New event|Add event/);
+      await press("New reminder");
       await formWindow(page, dialog, "personal-event");
     });
     await test.step(`church filters, ${device}`, async () => {
