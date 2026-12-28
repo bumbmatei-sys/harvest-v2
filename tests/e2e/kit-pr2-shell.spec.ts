@@ -52,8 +52,8 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   await page.locator("[data-ministry-header]").click();
   await expect(page.getByRole("menuitem").last()).toHaveText("All ministries");
   await expect(page.getByRole("menuitem", { name: "All ministries" })).toHaveAttribute("href", "/");
-  // The sidebar switcher shows the header's picture, not initials.
-  await expect(page.getByRole("menu")).not.toContainText("GC");
+  // A ministry without a picture shows its initials, never Harvest's wheat (founder, 26 Dec 2026).
+  await expect(page.getByRole("menu")).toContainText("GC");
   await page.keyboard.press("Escape");
   await expect(navigation.locator("[data-workspace-name]")).toHaveCount(0);
   await expect(navigation.getByRole("button", { name: /^Switch ministry/ })).toHaveCount(0);
@@ -65,8 +65,8 @@ test("ministry switcher in the account menu: list, current, roles, members, navi
   const current = ministryItem(page, "Grace Church"), other1 = ministryItem(page, "Hope Outreach");
   await expect(current).toHaveAttribute("aria-current", "true");
   await expect(current).toContainText("Owner · 2 members");
-  // The same picture as the sidebar switcher (the wheat without a logo), not initials.
-  await expect(current).not.toContainText("GC");
+  // The same mark as the sidebar switcher: the initials, without a picture.
+  await expect(current).toContainText("GC");
   await expect(current.locator("svg.lucide-check")).toHaveCount(1);
   await expect(other1).not.toHaveAttribute("aria-current", "true");
   await expect(other1).toContainText("Admin · 2 members");

@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item form-layout14 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (reused for the ministry page, 2026-12-05). Visual reference only: the cover band with the overlapping logo; each image's control is a round button on the image (PhoneRoundButton, button-group15) opening the shared DropdownMenu; sections stack their title above the fields through the shared FormSection. Local changes: docs/ui-sources.md. */
 /* eslint-disable @next/next/no-img-element -- the logo and cover are short-lived signed redirects from the server; not optimisable */
 "use client";
+import { useRouter } from "next/navigation";
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -26,8 +27,7 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
   draftKey, ministryPageLimits as limits, pageIssues, saveBody, toDraft,
-  type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility,
-} from "@/lib/ministry-page";
+  type ImageField, type MinistryPageDraft, type MinistryPageRead, type TextField, type Visibility, logoChanged } from "@/lib/ministry-page";
 
 const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fields[field] === "string" ? `${read.fields[field]}?v=${read.version}` : null;
 
@@ -37,7 +37,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
  * elsewhere is never overwritten (Reload). Only an owner may make a contact email or phone public (the server's rule).
  */
 export function MinistryPageEditor({ tenantId, initial, owner, directory }: { tenantId: string; initial: MinistryPageRead; owner: boolean; directory?: React.ReactNode }) {
-  const t = useTranslations("MinistryPage"), request = useRequest();
+  const t = useTranslations("MinistryPage"), request = useRequest(), router = useRouter();
   const endpoint = `/api/workspaces/${tenantId}/profile`;
   const [read, setRead] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
@@ -68,7 +68,7 @@ export function MinistryPageEditor({ tenantId, initial, owner, directory }: { te
     if (!result.ok) { setBusy(false); if (result.status === 409) setConflict(true); else setError(result.error); return; }
     const fresh = await request<MinistryPageRead>(endpoint, { method: "GET" });
     setBusy(false);
-    if (fresh.ok) reset(fresh.data); else setError(fresh.error);
+    if (fresh.ok) { reset(fresh.data); if (logoChanged(read, fresh.data)) router.refresh(); } else setError(fresh.error);
     notify.success(t("saved"));
   }
   async function pick(field: ImageField, file: { id: string }) {

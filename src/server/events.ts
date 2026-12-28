@@ -91,16 +91,26 @@ async function restOfWindow(tx: Transaction, tenant: string, window: { from: str
   }
   return all;
 }
-/** Several date windows (each at most 99 days) in one actor's transaction, each event once. */
-async function listWindows(db: Database, user: string, tenant: string, windows: { from: string; to: string }[]) {
+/** Every event of each date window (each at most 99 days), all windows read in one actor's transaction. */
+export async function listEventsByWindow(db: Database, user: string, tenantId: string, windows: { from: string; to: string }[]) {
+  const tenant = uuid.safeParse(tenantId);
+  if (!eventsEnabled() || !tenant.success) throw new AccessError(404, message("Errors.communityNotFound"));
+  return readWindows(db, user, tenant.data, windows);
+}
+async function readWindows(db: Database, user: string, tenant: string, windows: { from: string; to: string }[]) {
   return withEventActor(db, user, tenant, async (tx) => {
     const rows = (await tx.execute<{ result: EventResponse<EventRecord[]> }>(
       sql`select public.events_operate(${tenant}::uuid, null::uuid, 'list', w.value) as result from jsonb_array_elements(${JSON.stringify(windows)}::jsonb) with ordinality as w(value, n) order by w.n`)).rows;
-    const events = new Map<string, EventRecord>();
-    for (const [index, row] of rows.entries()) for (const event of await restOfWindow(tx, tenant, windows[index]!, resultData(row.result))) events.set(event.id, event);
-    // An event that crosses a window boundary is in both windows.
-    return [...events.values()];
+    const found: EventRecord[][] = [];
+    for (const [index, row] of rows.entries()) found.push(await restOfWindow(tx, tenant, windows[index]!, resultData(row.result)));
+    return found;
   });
+}
+/** Several date windows together, each event once: one that crosses a window boundary is in both. */
+async function listWindows(db: Database, user: string, tenant: string, windows: { from: string; to: string }[]) {
+  const events = new Map<string, EventRecord>();
+  for (const event of (await readWindows(db, user, tenant, windows)).flat()) events.set(event.id, event);
+  return [...events.values()];
 }
 export async function listEvents(db: Database, user: string, tenantId: string, raw: unknown) {
   const range = z.object({ from: datetime, to: datetime }).strict().parse(raw);

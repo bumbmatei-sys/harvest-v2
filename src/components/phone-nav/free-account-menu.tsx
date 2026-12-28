@@ -9,7 +9,7 @@ import { signOut as signOutDevice } from "@/lib/sign-out";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMyPhoto } from "@/hooks/use-my-photo";
 import { authClient } from "@/lib/auth-client";
-import { AccountSheet, ProfileAvatar } from "./phone-header";
+import { AccountSheet, ProfileAvatar, SwitcherSheet } from "./phone-header";
 import { ClosingMinistriesProvider } from "@/components/ministry-closing/closing-ministries";
 import { useMyMinistries } from "./use-my-ministries";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -25,11 +25,11 @@ import { initials } from "@/lib/initials";
  */
 export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false, home = false, button = true, open: held, onOpenChange }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; /** The personal Home: the header's picture and title open the sheet, which leaves out the rows Home has buttons for. */ home?: boolean; button?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
   const photo = useMyPhoto();
-  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
+  const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [switching, setSwitching] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
   // The header may hold the sheet open itself (its picture or title opens it); else the button here does.
   const open = held ?? own, setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   // Which ministries to list and whether to offer starting one: asked once, when the sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
-  const { ministries: places, closing, failed, retry } = useMyMinistries(open && signedIn);
+  const { ministries: places, closing, failed, retry } = useMyMinistries((open || switching) && signedIn);
   useEffect(() => {
     if (!open || !signedIn || !initial || email) return;
     let live = true;
@@ -66,7 +66,7 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
       { id: "communities", kind: "link", label: t("communities"), icon: MessagesSquare, href: "/account/communities" },
     ] },
     { id: "help", label: t("groupSupport"), rows: [
-      { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help" },
+      { id: "helpCentre", kind: "link", label: t("help"), icon: CircleHelp, href: "/account/help", settings: "help" },
       { id: "resources", kind: "link", label: t("resources"), icon: BookOpen, href: "/resources/start" },
       { id: "rights", kind: "link", label: t("responseRights"), icon: SlidersHorizontal, href: "/connect/rights" },
     ] },
@@ -77,7 +77,10 @@ export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, note
   ];
   if (initial) return <>
     {button && <PhoneRoundButton plain label={t("account")} data-free-account="" aria-haspopup="dialog" onClick={() => setOpen(true)}>{name ? <ProfileAvatar name={name} size="header" online /> : icon}</PhoneRoundButton>}
-    <ClosingMinistriesProvider value={closing}><AccountSheet open={open} onClose={() => setOpen(false)} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} /></ClosingMinistriesProvider>
+    <ClosingMinistriesProvider value={closing}>
+      <AccountSheet open={open} onClose={() => setOpen(false)} onSwitch={() => { setOpen(false); setSwitching(true); }} name={name || t("personalAccount")} email={email} places={{ ministries: places, failed, onRetry: retry }} home={home} busy={busy} error={error ? t("signOutFailed") : undefined} onSignOut={() => void signOut()} />
+      <SwitcherSheet open={switching} onClose={() => setSwitching(false)} name={name ?? ""} ministries={places} failed={failed} onRetry={retry} />
+    </ClosingMinistriesProvider>
   </>;
   return <Sheet open={open} onOpenChange={setOpen}>
     <PhoneRoundButton plain label={t("account")} data-free-account="" onClick={() => setOpen(true)}>{icon}</PhoneRoundButton>

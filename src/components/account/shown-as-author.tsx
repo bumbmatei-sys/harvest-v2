@@ -6,11 +6,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useRequest } from "@/hooks/use-request";
 import type { MyAuthorChoice } from "@/server/authors";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /** One row per ministry and kind (courses and products, or articles) where the person is shown; nothing at all when there is none. */
 export function ShownAsAuthor({ initial }: { /** Null when the list could not be read with the page. */ initial: MyAuthorChoice[] | null }) {
   const t = useTranslations("Catalog.author"), request = useRequest();
-  const [rows, setRows] = useState(initial), [busy, setBusy] = useState(""), [error, setError] = useState("");
+  const [rows, setRows] = useServerRows(initial), [busy, setBusy] = useState(""), [error, setError] = useState("");
   async function stop({ tenantId, kind }: MyAuthorChoice) {
     setBusy(`${tenantId}:${kind}`); setError("");
     const result = await request<MyAuthorChoice[]>("/api/account/authors", { method: "PUT", body: { tenantId, kind } });

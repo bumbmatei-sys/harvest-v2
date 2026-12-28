@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
 import type { ChecklistItem } from "@/lib/campaign-wizard";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type ChecklistRow = { item: ChecklistItem; done: boolean; automatic: boolean; doneAt: string | null };
 
@@ -18,7 +19,7 @@ export type ChecklistRow = { item: ChecklistItem; done: boolean; automatic: bool
  */
 export function CampaignChecklist({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: ChecklistRow[] }) {
   const t = useTranslations("CampaignWizard.checklist"), request = useRequest();
-  const [rows, setRows] = useState(initial), [error, setError] = useState(""), [saving, setSaving] = useState<string | null>(null);
+  const [rows, setRows] = useServerRows(initial), [error, setError] = useState(""), [saving, setSaving] = useState<string | null>(null);
   const done = rows.filter((row) => row.done).length;
   async function toggle(item: ChecklistItem, next: boolean) {
     setSaving(item); setError("");

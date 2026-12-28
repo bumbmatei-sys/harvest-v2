@@ -185,9 +185,8 @@ async function shellMatrix(page: Page) {
   await expect(inset).toHaveCSS("border-top-width", "0px");
   await expect(trigger).toBeVisible();
   await expect(footer.getByRole("button", { name: /^Switch to/ })).toBeVisible();
-  const logo = sidebar.locator('img');
-  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(sidebar.locator("[data-ministry-header]")).toBeVisible();
+  await expect(sidebar.locator("[data-ministry-header] [data-ministry-mark]")).not.toBeEmpty();
   // Keyboard access to the relocated brand radio group.
   for (const [name, slug] of [["Original", "original"], ["Terracotta", "terracotta"]] as const) {
     await openAppearance(page);
@@ -216,7 +215,7 @@ async function shellMatrix(page: Page) {
     await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
     // The shell can render before the streamed People page replaces its loading skeleton.
     await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();
-    await expect(logo).toBeVisible();
+    await expect(sidebar.locator("[data-ministry-header] [data-ministry-mark]")).toBeVisible();
     // The rail shows section icons (founder, 4 Dec 2026); People is the People section's icon, its pages open in a flyout.
     await expect(sidebar.getByRole("button", { name: railSection, exact: true })).toBeVisible();
     await expect(footer.getByRole("button", { name: "Account menu" })).toBeVisible();

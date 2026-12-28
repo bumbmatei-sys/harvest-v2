@@ -1,6 +1,8 @@
 /** Derived from Shadcn UI Kit item list-block2 (premium), registry retrieved 2026-12-05 (registry @shadcnuikit/list-block2, preview https://shadcnuikit.com/blocks/dashboard-ui/list; read from the registry JSON with the environment token), approved 2026-12-05 (phone Settings list): a small muted heading over a card of divided Item rows (icon tile, title, chevron) and a separate destructive row. Switch rows follow list-block3 (approved 2026-11-27). Kit layout and markup, rewritten as a shared Harvest list; local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/settings-link";
+import type { SettingsSectionId } from "@/lib/settings-sections";
 import { createContext, useContext, useId } from "react";
 import { ChevronRight, Copy, type LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -17,7 +19,7 @@ type RowBase = { id: string; label: string; icon: LucideIcon; /** A long label b
 /** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), only shows a value, or shows a value to copy (an ID). */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
-  | { kind: "link"; href: string }
+  | { kind: "link"; href: string; /** Opens this part of the Settings pop-up over the page where the shell is there; `href` is the way without it. */ settings?: SettingsSectionId }
   | { kind: "switch"; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
   | { kind: "value" }
   | { kind: "copy"; value: string }
@@ -63,7 +65,7 @@ function ListRow({ item }: { item: SettingsListRow }) {
   if (item.kind === "value" || item.kind === "copy") return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id}><RowInner item={item} end={item.kind === "copy" ? <CopyButton name={item.label} value={item.value} /> : undefined} /></Item>;
   return <div role="listitem" className="border-b last:border-b-0">
     <Item size="sm" variant="outline" className={cn(row, "border-0 hover:bg-muted/60")} asChild data-settings-row={item.id}>
-      {item.kind === "link" ? <Link href={item.href} prefetch={false}><RowInner item={item} end={chevron} /></Link>
+      {item.kind === "link" ? item.settings ? <SettingsLink section={item.settings} over alone href={item.href}><RowInner item={item} end={chevron} /></SettingsLink> : <Link href={item.href} prefetch={false}><RowInner item={item} end={chevron} /></Link>
         : <button type="button" onClick={item.onSelect} disabled={item.disabled}><RowInner item={item} end={chevron} /></button>}
     </Item>
   </div>;
@@ -83,7 +85,8 @@ function ReferenceRow({ item }: { item: SettingsListRow }) {
   if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
   if (item.kind === "copy") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}<CopyButton name={item.label} value={item.value} /></div>;
   const chevron = item.chevron === false || (item.destructive && !item.chevron) ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
-  if (item.kind === "link") return <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
+  if (item.kind === "link") return item.settings ? <SettingsLink section={item.settings} over alone href={item.href} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</SettingsLink>
+    : <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
   return <button type="button" className={cls} onClick={item.onSelect} disabled={item.disabled} data-settings-row={item.id}>{tile}{label}{value}{chevron}</button>;
 }
 

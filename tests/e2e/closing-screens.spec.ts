@@ -142,7 +142,8 @@ test("an owner with another open ministry finds the closing one from its notice 
   await shot(guest, "switcher-desktop");
   await guest.setViewportSize({ width: 390, height: 844 });
   await guest.goto("/account/communities");
-  const menu = await openAccountMenu(guest);
+  await (await openAccountMenu(guest)).getByRole("button", { name: /^Switch account/ }).click();
+  const menu = guest.locator("[data-phone-switcher]");
   await expect(menu.locator("[data-closing-row]")).toContainText("Closing, 30 days left");
   await shot(guest, "switcher-phone");
   await menu.locator("[data-closing-row]").click();

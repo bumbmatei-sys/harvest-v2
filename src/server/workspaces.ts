@@ -9,6 +9,7 @@ import { auditLogs, crmTasks, ministryProfileFields, ministryProfiles, users, wo
 import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
+import { ministryLogoHref } from "../lib/ministry-switcher";
 import { lockSetup } from "./onboarding-resume";
 import type { WishInterval, WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
@@ -177,7 +178,9 @@ export const listWorkspaces = cache(async function listWorkspaces(db: Database, 
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
     // Explicit tenant filter, backed by row-level security on the tenant context set above.
     const [members] = await tx.select({ count: sql<number>`count(*)::int` }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId));
-    return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0 };
+    // The ministry's own picture, so every switcher and header shows it; a role that may not read the profile gets no row, and initials.
+    const [logo] = await tx.select({ value: ministryProfileFields.value }).from(ministryProfileFields).where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "logo")));
+    return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0, ...(typeof logo?.value === "string" ? { logoUrl: ministryLogoHref(tenantId, logo.value) } : {}) };
   }).catch((error: unknown) => { if (isMinistryClosing(error)) return undefined; throw error; })));
   return listed.filter((row) => row !== undefined);
 });

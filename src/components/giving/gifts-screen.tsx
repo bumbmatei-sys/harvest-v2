@@ -35,6 +35,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 type State = "recorded" | "reversed";
 type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string; monthEnd: string; currency: string };
@@ -81,9 +82,9 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
   const receiptHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/gifts/${entry.id}/receipt`;
   const fundraisingHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/fundraising/${entry.fundraisingId}`;
 
-  const load = useCallback(async (offset = 0) => {
+  const load = useCallback(async (offset = 0, quiet = false) => {
     const mine = ++seq.current;
-    if (offset) setMore(true); else setState("loading");
+    if (offset) setMore(true); else if (!quiet) setState("loading");
     const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income", from: from.current, to: to.current }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
@@ -91,7 +92,9 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
     setState("ready");
     setPage((current) => offset ? { ...result.data, entries: [...current.entries, ...result.data.entries] } : result.data);
   }, [ledger, request]);
-  const reload = () => { setOpen(null); void load(); router.refresh(); };
+  const reload = () => { setOpen(null); router.refresh(); };
+  // Read again after a save (here or from Create): ask for this search and these dates once more, without blanking the list.
+  useOnNewServerData(initial, () => void load(0, true));
 
   // Search runs on the server over every gift, a moment after typing stops.
   const needle = query.trim();

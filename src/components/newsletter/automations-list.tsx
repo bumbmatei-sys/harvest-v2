@@ -29,6 +29,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import type { StatusTone } from "@/lib/status-tone";
 import type { AutomationTrigger } from "@/lib/newsletter-automations";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 export type AutomationRow = { id: string; name: string; state: string; trigger: AutomationTrigger; stepCount: number; running: number; completed: number; stopped: number };
 type Options = { lists: { id: string; name: string }[]; forms: { id: string; name: string }[] };
@@ -41,7 +42,7 @@ const tones: Record<string, StatusTone> = { draft: "neutral", active: "success",
  */
 export function AutomationsList({ tenantId, automations, options, names }: { tenantId: string; automations: AutomationRow[]; options: Options; names: { lists: Record<string, string>; forms: Record<string, string> } }) {
   const t = useTranslations("NewsletterAutomations"), c = useTranslations("NewsletterAutomations.create"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList();
-  const [rows, setRows] = useState(automations), [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [rows, setRows] = useServerRows(automations), [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("automation", () => setOpen(true));
   const [newList, setNewList] = useState<string | null>(null), [newForm, setNewForm] = useState(false);
   const [name, setName] = useState(c("nameDefault")), [kind, setKind] = useState<"form" | "list">(options.forms.length ? "form" : "list"), [formId, setFormId] = useState(options.forms[0]?.id ?? ""), [listId, setListId] = useState(options.lists[0]?.id ?? "");

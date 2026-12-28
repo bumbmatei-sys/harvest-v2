@@ -22,6 +22,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 export type MoneyProject = { id: string; name: string };
 export type MoneyData = { view: CampaignBudgetView; transactions: MoneyTransaction[] | null };
@@ -80,6 +81,8 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     setData({ view: budget.data, transactions: list && list.ok ? list.data.transactions : null });
     setState("ready");
   }, [api, request]);
+  // Something was saved outside these sheets, such as an expense from Create: read this project's money again.
+  useOnNewServerData(initialData, () => void load(projectId));
   const changeProject = (id: string) => { setProjectId(id); setFilter("all"); setMessage(""); void load(id); syncUrl(tab, id); };
   const changeTab = (next: "finance" | "budget") => { setTab(next); setFilter("all"); setMessage(""); syncUrl(next, projectId); window.scrollTo(0, 0); };
   const done = (text: string, removed = false) => { if (removed) opener.current = null; setSheet(null); setMessage(text); void load(projectId); window.scrollTo(0, 0); };
