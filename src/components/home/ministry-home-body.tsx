@@ -20,7 +20,7 @@ import { resetMinistryHomePrefs, saveMinistryHomePrefs, type MinistryPrefs } fro
 export type HomeApp = { id: string; label: string; href: string };
 export type QuickCard = { id: "tasks" | "followUps" | "messages" | "events"; count: number; sub: string; href: string };
 export type WorkRow = { id: string; title: string; subtitle: string; end: string; overdue: boolean; href: string };
-export type ProjectRow = { id: string; name: string; subtitle: string; percent: number; href: string };
+export type ProjectRow = { id: string; name: string; subtitle: string; percent: number | null; href: string };
 export type LinkRow = { id: string; title: string; subtitle: string; href: string; kind?: string };
 
 // From 1024px (founder, 22 Dec 2026: desktop gets everything the phone has) the same sections stand in two columns as cards, above the dashboard's
@@ -135,7 +135,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     </HomeGroup>,
     activeProjects: projects && <HomeGroup {...group("activeProjects")}>
       {projects.length > 0 ? <ul>{projects.map((project) => <li key={project.id} data-home-project>
-        <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile app="projects" />} end={<span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span>} />
+        <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile app="projects" />}
+          end={project.percent !== null ? <span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span> : undefined} />
       </li>)}</ul> : empty(t("noProjects"))}
     </HomeGroup>,
     recent: recent && <HomeGroup {...group("recent")}>

@@ -20,9 +20,9 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { recallView, rememberView } from "@/lib/remembered-view";
 import { cn } from "@/lib/utils";
-import type { campaignTypes } from "@/lib/campaigns";
+import { taskPercent, type campaignTypes } from "@/lib/campaigns";
 
-/** The checklist progress a campaign list row may carry (a server read being added separately). The bar shows only when it is present. */
+/** Task completion progress a campaign list row may carry (null when a project has no tasks). The bar shows only when it is present. */
 export type CampaignListProgress = { done: number; total: number };
 export type CampaignPhoneRow = {
   id: string; name: string; type: (typeof campaignTypes)[number]; status: "draft" | "active"; mission: string | null; endDate: string | null; tasks: number;
@@ -33,7 +33,7 @@ const chips = ["all", "active"] as const;
 type ChipId = (typeof chips)[number];
 
 const layout = z.enum(["list", "cards"]);
-const percentOf = (row: CampaignPhoneRow) => row.progress && row.progress.total > 0 ? Math.round((row.progress.done / row.progress.total) * 100) : null;
+const percentOf = (row: CampaignPhoneRow) => row.progress ? taskPercent(row.progress.done, row.progress.total) : null;
 
 /**
  * The project list: search, the chips All / Active / Completed and the count, then the projects. A phone shows one card each (Harvest Mobile M6, navigation

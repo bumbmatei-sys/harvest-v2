@@ -47,7 +47,7 @@ export default async function CampaignsPage({ params, searchParams }: {
     {data.page * data.pageSize < data.total && <PaginationItem><Button variant="outline" className="h-11 lg:h-9" asChild><Link href={`${root}?page=${data.page + 1}${suffix}`}>{t("next")}</Link></Button></PaginationItem>}
   </PaginationContent></Pagination>;
   const phoneRows = result.campaigns.map((campaign) => ({ id: campaign.id, name: campaign.name, type: campaign.type, status: campaign.status, mission: campaign.mission, endDate: campaign.endDate, tasks: campaign.tasks,
-    progress: (campaign as { progress?: { done: number; total: number } | null }).progress ?? null }));
+    progress: campaign.taskProgress }));
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-start justify-between gap-3">
       <div {...phoneListFlat}><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></div>
