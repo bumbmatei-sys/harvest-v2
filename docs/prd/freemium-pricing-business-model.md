@@ -37,9 +37,11 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 
 ## 3. Complete ministry entitlement matrix
 
+**28 December founder revision:** Admin seats and the additional administrator price in §4 are updated to the approved values. Other previously approved allowance revisions and their coordinated catalog/entitlement implementation remain recorded in [feedback PR #1165, point 57L](../plans/test-site-feedback.md); reconcile those rows during 57L. This documentation update does not activate billing or change existing runtime limits.
+
 | Entitlement | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
-| Admin seats | 1 | 3 | 15 | 50 |
+| Admin seats | 1 | 2 | 5 | 15 |
 | CRM contacts | 100 | Unlimited | Unlimited | Unlimited |
 | Active projects / ministry campaigns | 1 | Unlimited | Unlimited | Unlimited |
 | Tasks / Kanban | 50 | Unlimited | Unlimited | Unlimited |
@@ -97,7 +99,7 @@ Paid plans only. Monthly for what stays, packs for what is used up. Costs, margi
 
 | Add-on | Price | Kind | Direct provider cost | Direct margin |
 |---|---:|---|---:|---:|
-| One administrator | $3/month | Monthly | Varies | To measure |
+| One administrator | $5/month | Monthly | Varies | To measure |
 | 25 GB storage | $2/month | Monthly | $0.46 | 77% |
 | 50 GB storage | $4/month | Monthly | $0.93 | 77% |
 | 100 GB storage | $8/month | Monthly | $1.85 | 77% |
