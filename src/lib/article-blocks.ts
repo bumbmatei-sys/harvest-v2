@@ -1,9 +1,9 @@
 /** Pure helpers for reusing the stabilized Newsletter EmailDocument block schema inside Writing (Point 40).
  *  Zero second block schema: all block definitions, validation, and rendering come from src/lib/email/. */
-import type { DocContent } from "@/lib/docs";
-import { defaultBrand, documentFileIds, newId, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { renderEmail } from "@/lib/email/render";
-import type { RichBlock, RichDoc } from "@/lib/rich-text";
+import type { DocContent } from "./docs";
+import { defaultBrand, documentFileIds, newId, type BrandKit, type EmailBlock, type EmailDocument } from "./email/blocks";
+import { renderEmail } from "./email/render";
+import type { RichBlock, RichDoc } from "./rich-text";
 
 /** Marker wrapping a Newsletter-engine EmailDocument inside a Writing post without losing legacy DocContent support. */
 export type ArticleBlocksEnvelope = {
