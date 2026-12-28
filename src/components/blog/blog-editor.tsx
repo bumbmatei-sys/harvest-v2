@@ -39,7 +39,7 @@ import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 import { Images } from "lucide-react";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { NamesQuestion } from "@/components/names-question";
-import { AlbumContext, AlbumRow, blogAlbumNode } from "@/components/blog/blog-album-node";
+import { AlbumContext, AlbumGrid, blogAlbumNode } from "@/components/blog/blog-album-node";
 import { AlbumFileInput, AlbumPanel, AlbumScreen, UnsavedCaptions } from "@/components/blog/album-panel";
 import { useAlbum } from "@/components/blog/use-album";
 import { articleBlocksImageIds, articleBlocksText, isArticleBlocksEnvelope } from "@/lib/article-blocks";
@@ -207,6 +207,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             ministryName={settings.title}
             doc={body.doc}
             showCover={false}
+            onAddAlbum={addAlbum}
             onChange={(nextDoc) => {
               bodyEdits.current++;
               setBody({ kind: "harvest-blocks-v1", doc: nextDoc });
@@ -215,13 +216,16 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             }}
           />
         </div>
-        {!placed && <div className="mx-auto w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>}
+        {photoCount > 0 && <div className="mx-auto w-full max-w-3xl"><button type="button" onClick={openAlbum} aria-label={albumText("edit", { count: photoCount })}
+          className="block w-full overflow-hidden rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-album-block>
+          <AlbumGrid tenantId={tenantId} fileIds={album.album!.photos.map((photo) => photo.fileId)} />
+        </button></div>}
       </div>
       ) : (
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-13.5rem-env(safe-area-inset-bottom))] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
         extraExtensions={extensions}
-        below={!placed && <div className="mx-auto mt-4 w-full max-w-3xl"><button type="button" className="block w-full rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={addAlbum} data-album-add><AlbumRow title={albumText("addAlbum")} hint={albumText("choose_many")} /></button></div>} slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture") }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }]}
+        slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture"), album: addAlbum }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }, { label: albumText("addAlbum"), icon: Images, onSelect: addAlbum }]}
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
           <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}

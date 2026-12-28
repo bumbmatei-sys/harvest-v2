@@ -3,7 +3,7 @@
  *  without duplicating any block schema, picker, settings form, or editing engine (Point 40). */
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { Heading2, Heading3, List, ListOrdered, Pilcrow, Plus, Quote } from "lucide-react";
+import { Heading2, Heading3, Images, List, ListOrdered, Pilcrow, Plus, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -44,6 +44,7 @@ export function ArticleBlocksEditor({
   suggestions = false,
   showCover = true,
   handleRef,
+  onAddAlbum,
 }: {
   origin: string;
   tenantId: string;
@@ -54,6 +55,7 @@ export function ArticleBlocksEditor({
   suggestions?: boolean;
   showCover?: boolean;
   handleRef?: RefObject<ArticleBlocksEditorHandle | null>;
+  onAddAlbum?: () => void;
 }) {
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const d = useTranslations("NewsletterCampaigns.defaults");
@@ -295,6 +297,35 @@ export function ArticleBlocksEditor({
                       </li>
                     );
                   })}
+                  {onAddAlbum && (
+                    <li>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11 w-full justify-start gap-2 rounded-xl"
+                        data-add-album=""
+                        onClick={() => {
+                          const slashTarget = slashTargetRef.current;
+                          slashTargetRef.current = null;
+                          if (slashTarget) {
+                            updateBlocks((list) =>
+                              list.map((b) =>
+                                b.id === slashTarget.blockId && b.type === "text"
+                                  ? { ...b, doc: stripBareSlashAt(b.doc, slashTarget.paragraphIndex) }
+                                  : b,
+                              ),
+                            );
+                          }
+                          setAdding(false);
+                          setAddView("tiles");
+                          requestAnimationFrame(onAddAlbum);
+                        }}
+                      >
+                        <Images aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="truncate">{blog("album.addAlbum")}</span>
+                      </Button>
+                    </li>
+                  )}
                 </ul>
               </section>
             )}

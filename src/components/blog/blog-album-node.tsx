@@ -22,14 +22,20 @@ export const blogAlbumNode = Node.create({
 
 function AlbumView({ selected }: ReactNodeViewProps) {
   const context = useContext(AlbumContext), t = useTranslations("Blog.album");
-  const photos = context?.state.album?.photos ?? [], shown = photos.slice(0, 6), more = photos.length - shown.length;
+  const photos = context?.state.album?.photos ?? [];
   return <NodeViewWrapper className={`my-4 rounded-2xl ${selected ? "ring-2 ring-ring" : ""}`}>
     <button type="button" contentEditable={false} onClick={() => context?.open()} aria-label={t("edit", { count: photos.length })}
       className="block w-full overflow-hidden rounded-2xl text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-album-block>
       {photos.length === 0 ? <AlbumRow hint={t("choose_many")} title={t("addAlbum")} />
-        : <span className="grid grid-cols-3 gap-1.5">{shown.map((photo, index) => <Thumb key={photo.fileId} tenantId={context!.tenantId} fileId={photo.fileId} more={index === shown.length - 1 ? more : 0} />)}</span>}
+        : <AlbumGrid tenantId={context!.tenantId} fileIds={photos.map((photo) => photo.fileId)} />}
     </button>
   </NodeViewWrapper>;
+}
+
+/** Compact grid of up to 6 album thumbnails with an overflow count badge. */
+export function AlbumGrid({ tenantId, fileIds }: { tenantId: string; fileIds: readonly string[] }) {
+  const shown = fileIds.slice(0, 6), more = fileIds.length - shown.length;
+  return <span className="grid grid-cols-3 gap-1.5">{shown.map((fileId, index) => <Thumb key={fileId} tenantId={tenantId} fileId={fileId} more={index === shown.length - 1 ? more : 0} />)}</span>;
 }
 
 function Thumb({ tenantId, fileId, more }: { tenantId: string; fileId: string; more: number }) {

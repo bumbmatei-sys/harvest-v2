@@ -82,13 +82,13 @@ export function filterSlash(query: string, labelOf: (item: SlashItem) => string,
  * Text, lists and rich blocks name slash items above (one source of truth); attachments and media are actions of the editor that hosts the surface
  * (`InsertMediaKind`), offered disabled when the host has none.
  */
-export type InsertMediaKind = "file" | "camera" | "picture" | "video";
+export type InsertMediaKind = "file" | "camera" | "picture" | "album" | "video";
 export type PhoneInsertEntry = { slash: string } | { media: InsertMediaKind };
 export const phoneInsertGroups: readonly { id: "attachments" | "text" | "lists" | "rich" | "media"; entries: readonly PhoneInsertEntry[] }[] = [
   { id: "attachments", entries: [{ media: "file" }, { media: "camera" }, { slash: "linkRelated" }] },
   { id: "text", entries: [{ slash: "h1" }, { slash: "h2" }, { slash: "h3" }, { slash: "h4" }] },
   { id: "lists", entries: [{ slash: "bulleted" }, { slash: "numbered" }, { slash: "checklist" }] },
   { id: "rich", entries: [{ slash: "codeBlock" }, { slash: "quote" }] },
-  { id: "media", entries: [{ media: "picture" }, { media: "video" }, { media: "file" }] },
+  { id: "media", entries: [{ media: "picture" }, { media: "album" }, { media: "video" }, { media: "file" }] },
 ];
 export const slashItem = (id: string) => slashItems.find((item) => item.id === id);

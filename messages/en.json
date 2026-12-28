@@ -10432,6 +10432,7 @@
         "file": "File",
         "camera": "Camera",
         "picture": "Picture",
+        "album": "Add album",
         "video": "Video"
       }
     },
