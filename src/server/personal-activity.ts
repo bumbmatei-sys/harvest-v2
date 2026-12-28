@@ -18,7 +18,7 @@ const query = z.object({
 }).strict().refine(({ from, to }) => !from || !to || from <= to);
 
 // User-written titles can themselves contain private content. Never fetch them for the feed; screens name each entry by its type, from the message catalogue.
-const hrefs: Record<ActivityType, string> = { note: "/account/notes", prayer: "/account/prayer", reminder: "/account/calendar", church: "/account/churches" };
+const hrefs: Record<ActivityType, string> = { note: "/account/notes", prayer: "/account/communities", reminder: "/account/calendar", church: "/account/churches" };
 
 /** A prayer or a reminder opens on its own sheet (a reminder on its day); the other kinds open their list. */
 const itemHref = (type: ActivityType, id: string, dueOn: string | null) => type === "prayer" || (type === "reminder" && dueOn) ? personalItemHref(type, id, dueOn) : hrefs[type];

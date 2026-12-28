@@ -24,6 +24,7 @@ import { useOwnZone } from "@/hooks/use-own-zone";
 import { notify } from "@/lib/toast";
 import { dayPrint, zoneDay } from "@/lib/booking-ui";
 import { cn } from "@/lib/utils";
+import { goUp } from "@/lib/go-up";
 import type { BookingOverview, BookingTab, TeamBooking } from "@/lib/booking";
 import { useServerRows } from "@/hooks/use-server-rows";
 
@@ -91,7 +92,7 @@ export function BookingsScreen({ tenantId, view, overview: given, coming, shareL
 
   return <div className="min-w-0 max-lg:-mx-4 max-lg:-mt-4" data-bookings="" data-density="comfortable" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list">
     <div className="phone-header-curve phone-header-pin lg:hidden">
-      <PhoneDetailHeader strong title={t("title")} backLabel={t("back")} onBack={() => (window.history.length > 1 ? router.back() : router.push(`/workspaces/${tenantId}`))} action={bookedFilter || undefined} />
+      <PhoneDetailHeader strong title={t("title")} backLabel={t("back")} onBack={() => goUp(router, `/workspaces/${tenantId}/home`)} action={bookedFilter || undefined} />
     </div>
     <div className="space-y-4 max-lg:px-4 max-lg:pt-4 max-lg:pb-8">
       <div className="flex items-center justify-between gap-3 max-lg:sr-only">

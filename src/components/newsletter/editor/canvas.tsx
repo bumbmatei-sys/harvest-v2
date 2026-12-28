@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Bold, ChevronDown, ChevronUp, Copy, Ellipsis, GripVertical, ImagePlus, Italic, Link as LinkIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bold, ChevronDown, ChevronUp, Copy, Ellipsis, GripVertical, Heading2, Heading3, ImagePlus, Italic, Link as LinkIcon, List, Pencil, Plus, Quote, Trash2 } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -73,7 +73,7 @@ function Part({ id, gripLabel, hold, children, className, ...props }: Omit<React
 }
 
 /** The chosen part's outline. It follows what is drawn (a card ends before the space under it), 4px outside. */
-const Frame = memo(function Frame() {
+const Frame = memo(function Frame({ quiet = false }: { quiet?: boolean }) {
   const node = useRef<HTMLSpanElement>(null), [gap, setGap] = useState({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     const body = node.current?.parentElement;
@@ -90,7 +90,7 @@ const Frame = memo(function Frame() {
     body.addEventListener("load", measure, true);
     return () => { observer.disconnect(); body.removeEventListener("load", measure, true); };
   }, []);
-  return <span ref={node} aria-hidden="true" data-frame="" className="pointer-events-none absolute -inset-x-1 z-10 rounded-[26px] border-[2.5px] border-[var(--hv-blue)]" style={{ top: gap.top - 4, bottom: gap.bottom - 4 }} />;
+  return <span ref={node} aria-hidden="true" data-frame="" className={cn("pointer-events-none absolute -inset-x-1 z-10", quiet ? "rounded-xl border border-border/60" : "rounded-[26px] border-[2.5px] border-[var(--hv-blue)]")} style={{ top: gap.top - 4, bottom: gap.bottom - 4 }} />;
 });
 
 /** How much of the bottom of the screen the on-screen keyboard covers. */
@@ -193,13 +193,21 @@ const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch,
   return <div ref={node} data-drawn="" />;
 });
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, disabled, grip, toolsHidden }: {
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, onRemoveEmpty, onArrowEdge, onSlashInsert, focusRequest, onFocusRequestHandled, disabled, grip, toolsHidden, mode = "email", showCover = true }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; onMove: (id: string, by: number) => void; onCopy: (id: string) => void; /** A new block under this one. */ onAdd: () => void;
   /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** "Edit": every setting of the block. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
   /** Lifecycle-driven focus callback when an inline rich-text editor mounts/unmounts. */ onEditorReady?: (blockId: string, editor: Editor | null) => void;
+  /** Article mode: remove an empty text block on Backspace and return true if handled. */ onRemoveEmpty?: (blockId: string) => boolean;
+  /** Article mode: move focus to the previous (-1) or next (+1) text block at edges; return true if handled. */ onArrowEdge?: (blockId: string, direction: -1 | 1) => boolean;
+  /** Article mode: typing "/" at the start of an empty paragraph triggers block insertion below. */ onSlashInsert?: (blockId: string, paragraphIndex: number) => void;
+  /** Imperative focus target for a text block (e.g. Title Enter handoff or cross-block arrow navigation). */ focusRequest?: { blockId: string; where: "start" | "end"; seq: number } | null;
+  onFocusRequestHandled?: (seq: number) => void;
   disabled?: boolean; /** A pop-up is open over the email. */ toolsHidden?: boolean; /** Computer only: the drag handle for the chosen block. */ grip?: boolean;
+  /** Reused by Writing with email-only chrome (unsubscribe footer, greeting hint, merge-tag pills) hidden. */ mode?: "email" | "article";
+  /** Whether to render the canvas cover control (hidden when a host editor such as BlogEditor owns the cover). */ showCover?: boolean;
 }) {
+  const isArticle = mode === "article";
   const docked = !grip, keyboard = useKeyboardHeight(docked);
   const dark = useAppDark();
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
@@ -220,11 +228,11 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const images = useMemo(() => new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])), [doc, tenantId]);
   const [openedOn] = useState(() => new Date());
   const context = useMemo(() => ({ unsubscribe: "https://preview.example.test/unsubscribe", preview: true, editing: true, sentOn: openedOn, images }), [images, openedOn]);
-  // As a reader gets it, and, only when a non-text block is selected, with merge tags marked as pills.
+  // As a reader gets it, and, only when a non-text block is selected in email mode, with merge tags marked as pills.
   const read = useMemo(() => renderEmail(doc, { ...context, firstName, ministryName }), [doc, context, firstName, ministryName]);
   const pills = useMemo(() => ({ firstName: names.firstName, ministryName: ministryName || names.ministryName }), [names, ministryName]);
   const selectedBlock = useMemo(() => selected ? doc.blocks.find((block) => block.id === selected) : undefined, [doc.blocks, selected]);
-  const needsTyping = Boolean(selectedBlock && selectedBlock.type !== "text" && !disabled);
+  const needsTyping = Boolean(!isArticle && selectedBlock && selectedBlock.type !== "text" && !disabled);
   const typing = useMemo(() => needsTyping ? renderEmail(doc, { ...context, firstName: marked("firstName", pills.firstName), ministryName: marked("ministryName", pills.ministryName) }) : null, [needsTyping, doc, context, pills]);
   const labels = useCallback((field: string) => rich(fieldNames[field.split(".").at(-1)!] ?? "text"), [rich]);
   // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the block where it was.
@@ -244,15 +252,15 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
   const hint = (words: string, mark: string) => <span className="em-muted block px-4 py-2 text-[15px]" style={{ color: emailColors.muted }} {...{ [mark]: "" }}>{words}</span>;
 
-  return <div data-email-canvas="" className="em-bg relative rounded-[20px] px-2 py-2 shadow-soft sm:px-4" style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
+  return <div data-email-canvas="" className={cn("em-bg relative", isArticle ? "rounded-none px-0 py-2 shadow-none" : "rounded-[20px] px-2 py-2 shadow-soft sm:px-4")} style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
     <style>{read.css}</style>
     <style>{editingCss}</style>
     {dark && <style>{nightRules(read.night)}</style>}
-    {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-muted/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    {showCover && (doc.cover ? <div onPointerDown={() => onSelect(COVER)}><button type="button" onClick={() => onPicture(COVER)} data-canvas-picture="" className="block aspect-[16/9] w-full overflow-hidden rounded-[22px] bg-muted/40 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {/* eslint-disable-next-line @next/next/no-img-element -- the email's own cover, shown as the reader gets it */}
       <img src={doc.cover.fileId ? publicFilePath(tenantId, doc.cover.fileId) : doc.cover.imageUrl} alt={doc.cover.alt} width={600} height={338} className="block size-full object-cover" /></button></div>
       : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="em-muted flex min-h-11 w-full items-center justify-center gap-2 rounded-xl text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ color: emailColors.muted }}>
-        <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
+        <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>)}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col">
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);
@@ -262,27 +270,34 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
             <div className="relative" data-part-body="">
-            {selected === block.id && <Frame />}
+            {selected === block.id && <Frame quiet={isArticle} />}
             {block.type === "text" && chosen
-              ? <div className="em-ink relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={pills} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
+              ? <div className="em-ink relative px-1.5 py-2 text-[17px] leading-[26px] sm:px-3.5"><InlineText names={pills} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)}
+                  onRemoveEmpty={isArticle && onRemoveEmpty ? () => onRemoveEmpty(block.id) : undefined}
+                  onArrowEdge={isArticle && onArrowEdge ? (direction) => onArrowEdge(block.id, direction) : undefined}
+                  onSlashInsert={isArticle && onSlashInsert ? (paragraphIndex) => onSlashInsert(block.id, paragraphIndex) : undefined}
+                  focusRequest={isArticle && focusRequest?.blockId === block.id ? { where: focusRequest.where, seq: focusRequest.seq } : null}
+                  onFocusRequestHandled={isArticle ? onFocusRequestHandled : undefined} />
                 {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="em-muted pointer-events-none absolute inset-x-3.5 top-2" style={{ color: emailColors.muted }} data-text-hint="">{t("writeHere")}</span>}</div>
               : html ? <Drawn html={html} block={block} chosen={chosen} labels={labels} names={pills} onPatch={onPatch} onPicture={onPicture} />
                 : hint(block.type === "text" ? t("writeHere") : label, block.type === "text" ? "data-text-hint" : "data-empty-part")}
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
-            {!chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
+            {!isArticle && !chosen && !disabled && greetingOnly(block) && hint(t("writeNews"), "data-news-hint")}
             </div>
             {chosen && !toolsHidden && <>
               {/* Kept in clear flow under the selected block so toolbar and add-below never collide or obscure adjacent blocks. */}
               <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
-                className="sticky z-20 mx-auto mt-1.5 flex w-fit flex-col items-center gap-1">
-                {block.type === "text" && (writing || linking) ? <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg"><TextTools editor={editor} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />
+                className={cn("sticky z-20 mx-auto mt-1.5 flex w-fit flex-col items-center gap-1", isArticle && "max-w-[calc(100vw-2rem)]")}>
+                {block.type === "text" && (writing || linking) ? <div className={cn("flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}><TextTools editor={editor} rich={isArticle} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink"), ...(isArticle ? { h2: rt("h2"), h3: rt("h3"), bullet: rt("bullet"), quote: rt("quote") } : {}) }} />
+                  {isArticle && <Tool label={rich("addBelow")} onClick={onAdd}><Plus aria-hidden="true" /></Tool>}
                   <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
-                : <div className="flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg">
+                : <div className={cn("flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}>
                   <Tool label={rich("moveUp", { label })} disabled={index === 0} onClick={() => onMove(block.id, -1)}><ChevronUp aria-hidden="true" /></Tool>
                   <Tool label={rich("moveDown", { label })} disabled={index === doc.blocks.length - 1} onClick={() => onMove(block.id, 1)}><ChevronDown aria-hidden="true" /></Tool>
                   {grip && handle}
                   <Tool label={rich("copyPart", { label })} onClick={() => onCopy(block.id)}><Copy aria-hidden="true" /></Tool>
                   <Tool label={t("remove", { label })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" className="text-destructive" /></Tool>
+                  {isArticle && <Tool label={rich("addBelow")} onClick={onAdd}><Plus aria-hidden="true" /></Tool>}
                   <Button type="button" className="min-h-11 rounded-full px-4" aria-label={rich("editPart", { label })} onClick={(event) => { event.stopPropagation(); onOpenPart(block.id); }} data-edit-part=""><Pencil aria-hidden="true" />{rich("edit")}</Button>
                 </div>}
               </div>
@@ -291,7 +306,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         </Part>; })}
     </ol>
     </SortableContext></DndContext>
-    <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: read.footer }} onClick={(event) => event.preventDefault()} /></table>
+    {!isArticle && <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: read.footer }} onClick={(event) => event.preventDefault()} /></table>}
   </div>;
 }
 
@@ -301,8 +316,25 @@ function Tool({ label, onClick, pressed, disabled, children }: { label: string; 
     className={cn("size-11 rounded-full", pressed && "bg-accent")}>{children}</Button>;
 }
 
-function TextTools({ editor, labels, onLinking }: { editor: Editor | null; /** The address box is open: these tools stay. */ onLinking: (open: boolean) => void; labels: { bold: string; italic: string; link: string; address: string; add: string; unlink: string } }) {
-  const state = useEditorState({ editor, selector: ({ editor: e }) => e ? { bold: e.isActive("bold"), italic: e.isActive("italic"), link: e.isActive("link") } : null });
+function TextTools({ editor, labels, onLinking, rich = false }: {
+  editor: Editor | null;
+  /** The address box is open: these tools stay. */
+  onLinking: (open: boolean) => void;
+  rich?: boolean;
+  labels: { bold: string; italic: string; link: string; address: string; add: string; unlink: string; h2?: string; h3?: string; bullet?: string; quote?: string };
+}) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e ? {
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      link: e.isActive("link"),
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      bullet: e.isActive("bulletList"),
+      quote: e.isActive("blockquote"),
+    } : null,
+  });
   const [open, setOpened] = useState(false), [href, setHref] = useState("");
   const setOpen = (next: boolean) => { setOpened(next); onLinking(next); };
   const chain = () => editor!.chain().focus();
@@ -312,6 +344,12 @@ function TextTools({ editor, labels, onLinking }: { editor: Editor | null; /** T
     setOpen(false); setHref("");
   }
   return <>
+    {rich && labels.h2 && labels.h3 && labels.bullet && labels.quote && <>
+      <Tool label={labels.h2} pressed={Boolean(state?.h2)} onClick={() => editor && chain().toggleHeading({ level: 2 }).run()}><Heading2 aria-hidden="true" /></Tool>
+      <Tool label={labels.h3} pressed={Boolean(state?.h3)} onClick={() => editor && chain().toggleHeading({ level: 3 }).run()}><Heading3 aria-hidden="true" /></Tool>
+      <Tool label={labels.bullet} pressed={Boolean(state?.bullet)} onClick={() => editor && chain().toggleBulletList().run()}><List aria-hidden="true" /></Tool>
+      <Tool label={labels.quote} pressed={Boolean(state?.quote)} onClick={() => editor && chain().toggleBlockquote().run()}><Quote aria-hidden="true" /></Tool>
+    </>}
     <Tool label={labels.bold} pressed={Boolean(state?.bold)} onClick={() => editor && chain().toggleBold().run()}><Bold aria-hidden="true" /></Tool>
     <Tool label={labels.italic} pressed={Boolean(state?.italic)} onClick={() => editor && chain().toggleItalic().run()}><Italic aria-hidden="true" /></Tool>
     {state?.link ? <Tool label={labels.unlink} pressed onClick={() => chain().unsetLink().run()}><LinkIcon aria-hidden="true" /></Tool>

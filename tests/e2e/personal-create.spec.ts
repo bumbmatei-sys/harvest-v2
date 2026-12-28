@@ -43,8 +43,8 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await page.goto("/account/welcome");
   await openCreate(page);
   const rows = sheet(page).locator("[data-create-kind]");
-  // Note, Prayer, Reminder; no community to message in yet. No search or descriptions (missing-screens reference).
-  await expect(rows).toHaveText(["Note", "Prayer", "Reminder", "Personal event"]);
+  // Note, Reminder, Personal event; no community to message in yet. No search or descriptions (missing-screens reference).
+  await expect(rows).toHaveText(["Note", "Reminder", "Personal event"]);
   await expect(sheet(page).getByRole("combobox")).toHaveCount(0);
   await audit(page, "personal-create");
   await page.keyboard.press("Escape");
@@ -59,17 +59,6 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await expect(sheet(page)).toHaveCount(0);
   const saved = await (await page.request.get("/api/account/notes")).json();
   expect(saved.notes.map((note: { title: string; body: string }) => [note.title, note.body])).toEqual([["Synthetic sermon notes", "Be still."]]);
-
-  // Prayer, added from the + on the Prayer screen: listed first, saved, and listed without a reload.
-  await page.goto("/account/prayer");
-  await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Prayer");
-  await openCreate(page);
-  await expect(rows.first()).toHaveAttribute("data-create-kind", "prayer");
-  await rows.first().click();
-  await sheet(page).getByLabel("Prayer for").fill("Synthetic outreach");
-  await audit(page, "personal-create-prayer");
-  await sheet(page).getByRole("button", { name: "Save prayer" }).click();
-  await expect(page.getByTestId("prayer-row").filter({ hasText: "Synthetic outreach" })).toBeVisible();
 
   // Reminder from the + on Calendar: today's list shows it without a reload.
   await page.goto("/account/calendar");
@@ -115,28 +104,10 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
     await expect(page.locator("[data-calendar-form]")).toHaveCount(0);
   }
 
-  // Activity rows open the prayer or the reminder itself.
+  // Activity rows open the reminder itself.
   await page.goto("/account/activity");
   // Activity is a screen of its own on a phone: its name and Back.
   await expect(page.getByTestId("account-phone-header")).toContainText("Activity");
-  await page.locator('[data-activity-row="prayer"] a').click();
-  await expect(page.locator("[data-prayer-detail]")).toContainText("Synthetic outreach");
-  // Closing it drops it from the address: adding another prayer (which remounts the list) does not reopen it.
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/\/account\/prayer$/);
-  await openCreate(page);
-  await rows.first().click();
-  await sheet(page).getByLabel("Prayer for").fill("Second synthetic prayer");
-  await sheet(page).getByRole("button", { name: "Save prayer" }).click();
-  await expect(page.getByTestId("prayer-row").filter({ hasText: "Second synthetic prayer" })).toBeVisible();
-  await expect(page.locator("[data-prayer-detail]")).toHaveCount(0);
-  // Nor does Back after leaving the screen.
-  await page.locator("[data-app-dock]").getByRole("link", { name: "Home" }).click();
-  await expect(page).toHaveURL(/\/account\/welcome$/);
-  await page.goBack();
-  await expect(page.getByTestId("prayer-row").first()).toBeVisible();
-  await expect(page.locator("[data-prayer-detail]")).toHaveCount(0);
-  await page.goto("/account/activity");
   await page.locator('[data-activity-row="reminder"] a').click();
   await expect(page.locator("[data-calendar-detail]")).toContainText("Call the prayer team");
   await page.keyboard.press("Escape");
@@ -167,7 +138,7 @@ test("personal Create with a community: New message (people load) and Post in th
     await member.goto("/account/welcome");
     await openCreate(member);
     const rows = sheet(member).locator("[data-create-kind]");
-    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Personal event", "Post in Discipleship"]);
+    await expect(rows).toHaveText(["Note", "New message", "Reminder", "Personal event", "Post in Discipleship"]);
     await audit(member, "personal-create-community");
     await rows.filter({ hasText: "New message" }).click();
     await expect(sheet(member)).toContainText("Personal · Direct message");

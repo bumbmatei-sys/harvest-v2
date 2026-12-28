@@ -163,7 +163,7 @@ test("keyboard path through the sidebar's steps", async ({ page }) => {
   await expect(write).not.toHaveAttribute("aria-current", "step");
 });
 
-test("phone: no sidebar column, the article editor keeps its own steps", async ({ page }) => {
+test("phone: no sidebar column and no 1-checkmark step rail on the article editor", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
@@ -171,7 +171,7 @@ test("phone: no sidebar column, the article editor keeps its own steps", async (
   const { url } = await setup(page);
   for (const scheme of ["light", "dark"] as const) {
     await setColorMode(page, scheme, `${url}?step=settings`);
-    await expect(page.locator("[data-editor-phone-steps]")).toBeVisible();
+    await expect(page.locator("[data-editor-phone-steps]")).toHaveCount(0);
     await expect(page.locator("[data-sidebar='sidebar']")).toHaveCount(0);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await axe(page);
@@ -189,9 +189,10 @@ test("five widths in light and dark: axe, no overflow, sidebar from 1024px, prev
     await setColorMode(page, scheme, `${url}?step=settings`);
     for (const [width, height] of [[360, 780], [390, 844], [768, 1024], [1280, 900], [1440, 1000]] as const) {
       await page.setViewportSize({ width, height });
-      // Below 1024px the article editor has its own phone steps; from there the editing sidebar holds its steps.
+      // Below 1024px the article editor omits the 1-checkmark rail; from there the editing sidebar holds its steps.
       const desktop = width >= 1024;
-      await expect(page.locator(desktop ? "[data-editor-hosted]" : "[data-editor-phone-steps]")).toBeVisible();
+      await expect(page.locator("[data-editor-hosted]")).toBeVisible();
+      await expect(page.locator("[data-editor-phone-steps]")).toHaveCount(0);
       if (desktop) await expect(sidebar(page)).toBeVisible();
       await expect(page.getByRole("complementary", { name: "Preview" })).toBeVisible({ visible: width >= 1280 });
       expect(await overflow(page)).toBeLessThanOrEqual(0);

@@ -112,7 +112,7 @@ it("leaves the article when its project goes and the photos when their adder's a
 it("starts a report with a place for its album, and lets the public lists show one kind or both", async () => {
   const project = await createCampaign(f.db, p.owner, p.tenant, { name: "Kinds trip", type: "mission_trip" }, crypto.randomUUID());
   const draft = await createBlogPost(f.db, p.owner, p.tenant, undefined, project.id);
-  expect((draft.body.content ?? []).map((node) => node.type)).toEqual(["paragraph", "blogAlbum"]);
+  expect("content" in draft.body ? (draft.body.content ?? []).map((node) => node.type) : []).toEqual(["paragraph", "blogAlbum"]);
   const out = async (title: string, campaignId?: string) => { const post = await report(title, campaignId); return changeBlogPostState(f.db, p.owner, p.tenant, post.id, { action: "publish", version: post.version, namesChecked: true }); };
   const trip = await out("A report without photos yet", project.id), plain = await out("Just an article");
   const handle = (await f.admin.query("select handle from blog_settings where tenant_id=$1", [p.tenant])).rows[0].handle as string;

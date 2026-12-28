@@ -42,7 +42,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
   for (const name of ["Daniel Grant", "Ruth Lane"]) await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name } });
   const failures: string[] = [], seen: string[] = [];
   for (const url of [`${root}/crm/people`, `${root}/crm/companies`, `${root}/crm/tasks`, `${root}/events`, `${root}/docs`, `${root}/files`, `${root}/communities`, `${root}/crm/forms`, `${root}/courses`, `${root}/products`, "/account/serving",
-    "/account/notes", "/account/prayer", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
+    "/account/notes", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
     const response = await page.goto(url);
     expect(response?.ok(), url).toBe(true);
     await page.waitForLoadState("networkidle").catch((error: Error) => { throw new Error(`${url} never went quiet: ${error.message}`); });

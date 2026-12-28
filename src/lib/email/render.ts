@@ -17,6 +17,8 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   images?: ReadonlyMap<string, string>;
   /** Editor preview only: lets uploaded images use this app's own (possibly http) origin. Never set on a send path. */
   preview?: boolean;
+  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths without enabling preview/http URLs. */
+  allowBlogPaths?: boolean;
   /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. */
   assetOrigin?: string;
   /** The day the email goes out, written beside the ministry's name. */
@@ -84,6 +86,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       const mapped = context.images?.get(fileId);
       if (!mapped) return null;
       if (httpsUrl(mapped)) return httpsUrl(mapped);
+      if ((context.preview || context.allowBlogPaths) && /^\/blog\/[a-z0-9-]{3,30}\/images\/[0-9a-f-]{36}$/.test(mapped)) return mapped;
       if (context.preview && /^\/api\/files\/public\/[0-9a-f-]{36}\/[0-9a-f-]{36}$/.test(mapped)) return mapped;
       if (context.preview) try { const u = new URL(mapped); return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : null; } catch { return null; }
       return null;
@@ -189,6 +192,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const html = `<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]--><style>${css}</style></head>`
     + `<body class="em-bg" style="margin:0;padding:0;background:${canvas}">${hidden}<table role="presentation" class="em-bg" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${canvas}" style="background:${canvas}"><tr><td class="em-outer" align="center" style="padding:20px 16px 10px">`
     + `<table role="presentation" class="em-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;text-align:left">${rendered.map(p => p.html).join("")}${footerHtml}</table></td></tr></table></body></html>`;
+  const bodyText = rendered.map(p => p.text).filter(Boolean).join("\n\n").trim();
   const text = [preheader, ...rendered.map(p => p.text), footerText].filter(Boolean).join("\n\n").trim();
-  return { html, text, css: css.slice(0, css.indexOf("@media (prefers-color-scheme:dark)")), night: css.slice(css.indexOf("@media (prefers-color-scheme:dark){") + "@media (prefers-color-scheme:dark){".length, -1), canvas, font, footer: footerHtml, parts: rendered.map((part) => part.html), headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
+  return { html, text, bodyText, css: css.slice(0, css.indexOf("@media (prefers-color-scheme:dark)")), night: css.slice(css.indexOf("@media (prefers-color-scheme:dark){") + "@media (prefers-color-scheme:dark){".length, -1), canvas, font, footer: footerHtml, parts: rendered.map((part) => part.html), headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } };
 }

@@ -21,7 +21,7 @@ const missing = NOT_PAGES.map((pattern) => new RegExp(`^${pattern.replaceAll("*"
 
 /** Pages whose address says nothing about where they belong, and the section page each one is part of. */
 const PARENTS: Record<string, string> = {
-  "social/compose": "social/publish", "crm/settings/fields": "crm/people", "crm/settings/pipelines": "crm/pipelines", "giving/ways-to-give": "giving/gifts",
+  "social/compose": "social/planner", "crm/settings/fields": "crm/people", "crm/settings/pipelines": "crm/pipelines", "giving/ways-to-give": "giving/gifts",
 };
 
 /** The page one level up. `query` is the current one: a task list opened from Task lists goes back to Task lists. */

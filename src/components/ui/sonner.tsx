@@ -20,11 +20,23 @@ const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc($
 const dockInView = () => !document.querySelector(':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]')
   && !(window.visualViewport && isKeyboardOpen(window.innerHeight, window.visualViewport.height))
   && !!document.querySelector("[data-phone-dock]")?.getClientRects().length
-/** A tall panel's title and close button reach up to where a phone message sits: messages then start under the title. */
+/** A tall panel's title and close button, or a screen's top header bar, reach up to where a phone message sits: messages then start under them. */
 const topClearance = () => {
   const panel = [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')].at(-1)
-  const title = panel?.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
-  return title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 0
+  if (panel) {
+    const title = panel.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
+    return title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 0
+  }
+  let bottom = 0
+  for (const header of document.querySelectorAll('header, .phone-header-curve, [data-testid="phone-detail-header"]')) {
+    const rect = header.getBoundingClientRect()
+    if (!rect.height || rect.top >= 140 || rect.bottom <= 0 || getComputedStyle(header).visibility === "hidden") continue
+    for (const control of header.querySelectorAll("a, button")) {
+      const box = control.getBoundingClientRect()
+      if (box.height > 0 && box.width > 0 && box.top < 140 && box.bottom > 0) bottom = Math.max(bottom, box.bottom)
+    }
+  }
+  return bottom ? Math.ceil(bottom) + 12 : 0
 }
 function watchPage(changed: () => void) {
   const observer = new MutationObserver(changed)

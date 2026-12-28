@@ -41,6 +41,9 @@ test("the Harvest team row: none for a visitor, a member of the public or a mini
     await openMenu();
     const row = page.locator("[data-account-menu] [data-extra-row]");
     await expect(row).toHaveText("Harvest team");
+    const desktopLabels = await page.locator("[data-account-menu] [role='menuitem']").allTextContents();
+    expect(desktopLabels.findIndex((text) => text.includes("Settings"))).toBeLessThan(desktopLabels.findIndex((text) => text.includes("Harvest team")));
+    expect(desktopLabels.findIndex((text) => text.includes("Harvest team"))).toBeLessThan(desktopLabels.findIndex((text) => text.includes("Help")));
     await shots(page, "menu-computer");
     await row.click();
     await expect(page).toHaveURL(/\/platform\//);
@@ -56,6 +59,9 @@ test("the Harvest team row: none for a visitor, a member of the public or a mini
     await page.locator("[data-phone-account]").click();
     const sheetRow = page.locator("[data-phone-account-sheet] [data-extra-row]");
     await expect(sheetRow).toHaveText("Harvest team");
+    const phoneLabels = await page.locator("[data-phone-account-sheet] :is(a, button)").allTextContents();
+    expect(phoneLabels.findIndex((text) => text.includes("Settings"))).toBeLessThan(phoneLabels.findIndex((text) => text.includes("Harvest team")));
+    expect(phoneLabels.findIndex((text) => text.includes("Harvest team"))).toBeLessThan(phoneLabels.findIndex((text) => text.includes("Help")));
     expect((await sheetRow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shots(page, "menu-phone");
     await sheetRow.click();

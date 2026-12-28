@@ -1,14 +1,14 @@
 /** Derived from Shadcn UI Kit item command1 (premium), registry retrieved 2026-12-04, approved 4 Dec 2026 (phone Docs and blog editor). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Camera, File, Film, Image as ImageIcon } from "lucide-react";
+import { Camera, File, Film, Image as ImageIcon, Images } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { phoneInsertGroups, slashItem, type InsertMediaKind, type SlashItem } from "@/components/docs/editor/slash-items";
 import { slashLabel } from "@/components/docs/editor/slash-command";
 
-const mediaIcon = { file: File, camera: Camera, picture: ImageIcon, video: Film } as const;
+const mediaIcon = { file: File, camera: Camera, picture: ImageIcon, album: Images, video: Film } as const;
 
 /**
  * The phone insert menu in a bottom drawer: the kit's Command (search field, empty line, groups of icon items) with the founder's groups
@@ -26,7 +26,7 @@ export function InsertDrawer({ open, onOpenChange, onPick, onMedia, exclude = []
       <CommandList className="max-h-none px-1 pb-3">
         <CommandEmpty>{t("slashNone")}</CommandEmpty>
         {phoneInsertGroups.map((group) => {
-          const rows = group.entries.filter((e) => "slash" in e ? !exclude.includes(e.slash) && slashItem(e.slash) : !noMedia);
+          const rows = group.entries.filter((e) => "slash" in e ? !exclude.includes(e.slash) && slashItem(e.slash) : e.media === "album" ? !noMedia && Boolean(onMedia.album) : !noMedia);
           if (!rows.length) return null;
           return <CommandGroup key={group.id} heading={t(`insertMenu.groups.${group.id}`)}>
             {rows.map((entry) => {

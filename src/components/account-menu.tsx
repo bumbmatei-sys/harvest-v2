@@ -128,8 +128,8 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
         </DropdownMenuGroup>}
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open(undefined, triggerRef.current); }}><Settings aria-hidden="true" className={iconSize} /><span className="flex-1">{t("settings")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
-          <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open("help", triggerRef.current); }}><CircleHelp aria-hidden="true" className={iconSize} /><span className="flex-1">{t("phoneHelp")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
           {extra && <DropdownMenuItem asChild className={row}><Link href={extra.href} prefetch={false} onClick={leave} data-extra-row=""><UsersRound aria-hidden="true" className={iconSize} /><span className="flex-1">{extra.label}</span><ChevronRight aria-hidden="true" className={iconSize} /></Link></DropdownMenuItem>}
+          <DropdownMenuItem className={row} onSelect={() => { leave(); settings?.open("help", triggerRef.current); }}><CircleHelp aria-hidden="true" className={iconSize} /><span className="flex-1">{t("phoneHelp")}</span><ChevronRight aria-hidden="true" className={iconSize} /></DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuGroup className={block}>
           <DropdownMenuItem className={row} disabled={busy} onSelect={onSignOut}><LogOut aria-hidden="true" className={iconSize} />{t("signOut")}</DropdownMenuItem>

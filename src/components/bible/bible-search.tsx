@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { useBibleClient } from "@/lib/bible/client";
 import { BibleLoadError } from "./load-error";
-import { formatReference, parseReference, readerHref } from "@/lib/bible/reference";
+import { formatReference, parseChapterKey, parseReference, readerHref, DEFAULT_CHAPTER } from "@/lib/bible/reference";
+import { goUp } from "@/lib/go-up";
 import type { BibleSearchHit } from "@/lib/bible/types";
 import { VerseList, VerseListEmpty, VerseSearch } from "./verse-list";
 
@@ -49,7 +50,7 @@ export function BibleSearch() {
   }
 
   return <div className="mx-auto w-full max-w-2xl space-y-4" data-bible-search="">
-    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("searchTitle", { version })} backLabel={t("back")} onBack={() => router.back()} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("searchTitle", { version })} backLabel={t("back")} onBack={() => goUp(router, readerHref(version, parseChapterKey(params.get("ref")) ?? DEFAULT_CHAPTER))} /></div>
     <h1 className="max-lg:sr-only text-page-title font-semibold tracking-tight">{t("searchTitle", { version })}</h1>
     <VerseSearch label={t("searchPlaceholder")} value={query} onChange={setQuery} autoFocus />
     {typed && <Button type="button" variant="outline" className="min-h-11 w-full justify-start gap-2 rounded-full bg-card shadow-soft" onClick={() => router.push(readerHref(version, typed, typed.verse))} data-go-reference="">

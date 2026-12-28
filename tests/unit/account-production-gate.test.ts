@@ -20,6 +20,7 @@ const open: Record<string, string> = {
   "src/app/account/activity/page.tsx": "the person's own activity; gated content is left out of it",
   "src/app/account/delete/page.tsx": "deleting the account",
   "src/app/account/downloads/page.tsx": "only redirects to Resources, which is gated",
+  "src/app/account/prayer/page.tsx": "only redirects to Communities, which is gated",
   "src/app/account/help/page.tsx": "help",
   "src/app/account/onboarding/page.tsx": "the account's first set-up",
   "src/app/account/preferences/appearance/page.tsx": "appearance",
@@ -69,6 +70,13 @@ describe("account pages and APIs in production with nothing switched on", () => 
     const handlers = methods.filter((method) => method in module_);
     expect(handlers.length).toBeGreaterThan(0);
     for (const method of handlers) expect(await notFound(() => module_[method](new Request("https://example.test/api?from=2026-01-01&to=2026-01-02", { method, ...(method === "GET" ? {} : { body: "{}" }) }), params)), method).toBe("404");
+  }, 60_000);
+  it("src/app/account/prayer/page.tsx redirects to /account/communities", async () => {
+    const page = (await import(join(root, "src/app/account/prayer/page.tsx"))) as { default: (...args: unknown[]) => unknown };
+    vi.stubEnv("NODE_ENV", "production");
+    let digest = "";
+    try { await page.default(params); } catch (error) { digest = String((error as { digest?: unknown }).digest ?? ""); }
+    expect(digest).toMatch(/^NEXT_REDIRECT;[^;]*;\/account\/communities;/);
   }, 60_000);
   // Activity stays open, but what it would list of Notes, Prayer and Calendar is not even read while those are closed.
   it("Activity reads no notes, prayers or reminders while they are closed", async () => {

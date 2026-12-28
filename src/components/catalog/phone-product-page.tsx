@@ -17,6 +17,7 @@ import { LookInside } from "./landing/look-inside";
 import { LandingRatingSummary } from "./landing/landing-rating-summary";
 import { LandingReviewCard, Stars } from "./landing/landing-review-card";
 import { initials } from "@/lib/initials";
+import { goUp } from "@/lib/go-up";
 
 type Tab = "overview" | "included" | "reviews";
 const pageSize = 6;
@@ -40,7 +41,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
     ...(data.included.length ? [{ id: "included" as const, label: t("included") }] : []),
     ...(data.reviews.length || reviewForm ? [{ id: "reviews" as const, label: t("reviews") }] : [])];
   const [tab, setTab] = useState<Tab>("overview"), [shown, setShown] = useState(pageSize);
-  const back = () => (window.history.length > 1 ? router.back() : router.push("/discover"));
+  const back = () => goUp(router, "/discover");
   const who = data.author?.name ?? data.host;
   const creator = <>
     <Avatar aria-hidden="true" className="size-8">{data.author?.photoSrc && <AvatarImage src={data.author.photoSrc} alt="" />}<AvatarFallback>{initials(who)}</AvatarFallback></Avatar>
@@ -49,7 +50,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
 
   return <div className="-mx-4 -mt-[calc(0.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]" data-catalog-phone="">
     <div className="phone-header-curve phone-header-pin"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={back} /></div>
-    <div className="space-y-5 px-4 pt-2">
+    <div className="space-y-5 px-4 pt-3">
       <div className="relative aspect-[12/5] overflow-hidden rounded-2xl bg-muted" data-catalog-phone-cover="">
         <CatalogCover src={data.coverSrc} kind={data.kind} seed={data.slug} className="absolute inset-0 size-full" />
       </div>

@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NOT_PAGES, stepsBack, upPath } from "../../src/lib/go-up";
@@ -48,7 +48,7 @@ describe("up", () => {
     expect(upPath(`${m}/crm/tasks`, new URLSearchParams("project=p1"))).toBe(`${m}/crm/tasks/lists`);
   });
 
-  it.each([["social/compose", "social/publish"], ["crm/settings/fields", "crm/people"], ["crm/settings/pipelines", "crm/pipelines"], ["giving/ways-to-give", "giving/gifts"]])(
+  it.each([["social/compose", "social/planner"], ["crm/settings/fields", "crm/people"], ["crm/settings/pipelines", "crm/pipelines"], ["giving/ways-to-give", "giving/gifts"]])(
     "%s goes up to its section, not past it to Home", (from, to) => expect(upPath(`${m}/${from}`)).toBe(`${m}/${to}`));
 
   it("goes back only when the target is directly under the current page", () => {
@@ -78,5 +78,27 @@ describe("up", () => {
     expect(stepsBack([list, record], 1, "/l?q=a", true)).toBe(1);
     expect(stepsBack([list, record], 1, "/l?q=b", true)).toBe(0);
     expect(stepsBack(["http://h/c?draft=1", "http://h/c"], 1, "/c?draft=2", true)).toBe(0);
+  });
+
+  it("has no unapproved page-level router.back() or history.back() in src/components or src/offline", () => {
+    const root = resolve(__dirname, "../..");
+    const allowed = new Set([
+      "src/components/side-pane/side-pane-context.tsx",
+      "src/components/crm/reports/reports-phone-unified.tsx",
+    ]);
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(dir, entry.name);
+      return entry.isDirectory() ? walk(full) : /\.[tj]sx?$/.test(entry.name) ? [full] : [];
+    });
+    const hits: string[] = [];
+    for (const dir of ["src/components", "src/offline"]) {
+      for (const file of walk(join(root, dir))) {
+        const rel = file.slice(root.length + 1);
+        if (allowed.has(rel)) continue;
+        const text = readFileSync(file, "utf8");
+        if (/\b(?:router|history)\.back\(\)/.test(text)) hits.push(rel);
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });

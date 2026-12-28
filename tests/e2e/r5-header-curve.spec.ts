@@ -48,7 +48,7 @@ test("Header curve: every phone header has no line and a rounded top under it", 
   const screens: [string, string, boolean][] = [
     ["home", `${root}/home`, true], ["people", `${root}/crm/people`, true], ["record", `${root}/crm/people/${contacts[0]}`, true], ["settings", `${root}/settings`, true],
     ["tasks", `${root}/crm/tasks`, false], ["events", `${root}/events`, false], ["docs", `${root}/docs`, false], ["files", `${root}/files`, false], ["communities", `${root}/communities`, false],
-    ["my-home", "/account/welcome", true], ["connect", "/account/connect", true], ["notes", "/account/notes", false], ["prayer", "/account/prayer", false],
+    ["my-home", "/account/welcome", true], ["connect", "/account/connect", true], ["notes", "/account/notes", false],
     ["my-communities", "/account/communities", true], ["preferences", "/account/preferences", false], ["bible", "/bible", true],
   ];
   const failures: string[] = [];
@@ -107,7 +107,7 @@ test("Header curve: every phone header has no line and a rounded top under it", 
   }
   // Scrolled: every header that is not the Bible reader's stays put, on the shells that scroll the page and on the one that scrolls its own area.
   await page.setViewportSize({ width: 390, height: 640 });
-  for (const url of [`${root}/crm/people`, `${root}/settings`, "/account/welcome", "/account/connect", "/account/prayer", "/account/preferences", "/bible/books", "/account/communities"]) {
+  for (const url of [`${root}/crm/people`, `${root}/settings`, "/account/welcome", "/account/connect", "/account/preferences", "/bible/books", "/account/communities"]) {
     await page.goto(url);
     await page.locator(".phone-header-curve:visible").first().waitFor();
     await page.waitForLoadState("networkidle");

@@ -5362,7 +5362,7 @@ export const blogPosts = pgTable("blog_posts", {
   slug: text("slug").notNull(),
   title: text("title").notNull().default(""),
   excerpt: text("excerpt"),
-  body: jsonb("body").$type<import("../lib/docs").DocContent>().notNull(),
+  body: jsonb("body").$type<import("../lib/blog").BlogBody>().notNull(),
   imageIds: uuid("image_ids").array().notNull().default(sql`'{}'::uuid[]`),
   coverFileId: uuid("cover_file_id").references(() => files.id, { onDelete: "set null" }),
   shareFileId: uuid("share_file_id").references(() => files.id, { onDelete: "set null" }),
@@ -5399,7 +5399,7 @@ export const blogPosts = pgTable("blog_posts", {
   check("blog_posts_slug", sql.raw(`"blog_posts"."slug" ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$' and position('--' in "blog_posts"."slug") = 0 and "blog_posts"."slug" not in ('rss', 'feed', 'images', 'page')`)),
   check("blog_posts_title", sql.raw(`length("blog_posts"."title") <= 200 and "blog_posts"."title" = btrim("blog_posts"."title")`)),
   check("blog_posts_text", sql.raw(`${blogText(`"blog_posts"."excerpt"`, 300)} and ${blogText(`"blog_posts"."seo_title"`, 70)} and ${blogText(`"blog_posts"."seo_description"`, 160)}`)),
-  check("blog_posts_body", sql`jsonb_typeof(${t.body}) = 'object' and ${t.body}->>'type' = 'doc' and pg_column_size(${t.body}) <= 524288`),
+  check("blog_posts_body", sql`jsonb_typeof(${t.body}) = 'object' and pg_column_size(${t.body}) <= 524288 and (${t.body}->>'type' = 'doc' or (${t.body}->>'kind' = 'harvest-blocks-v1' and jsonb_typeof(${t.body}->'doc') = 'object' and jsonb_typeof(${t.body}->'doc'->'blocks') = 'array'))`),
   check("blog_posts_images", sql`cardinality(${t.imageIds}) <= 50 and array_position(${t.imageIds}, null) is null`),
   check("blog_posts_status", sql`${t.status} in ('draft', 'scheduled', 'published')
     and ((${t.status} = 'scheduled') = (${t.publishAt} is not null))
