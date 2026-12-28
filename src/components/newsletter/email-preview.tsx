@@ -35,17 +35,23 @@ export function EmailPreview({ tenantId, doc, preheader, ministryName, firstName
 export function EmailThumbnail({ doc, ministryName, title, width = 640, className }: { doc: EmailDocument; ministryName: string; title: string; width?: number; className?: string }) {
   // `preview` points Harvest's own pictures at this app, so they show here.
   const dark = useAppDark();
-  const html = useMemo(() => { const drawn = renderEmail(doc, { ...sample, ministryName, firstName: "Ana", preview: true });
-    return dark ? drawn.html.replace("</head>", `<style>${drawn.night}</style></head>`) : drawn.html; }, [doc, ministryName, dark]);
+  const html = useMemo(() => {
+    const drawn = renderEmail(doc, { ...sample, ministryName, firstName: "Ana", preview: true });
+    // Hide the inner document scrollbar in scaled thumbnails and apply dark mode rules when active.
+    const thumbnailCss = `html,body{overflow:hidden;scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}${dark ? drawn.night : ""}`;
+    return drawn.html.replace("</head>", `<style>${thumbnailCss}</style></head>`);
+  }, [doc, ministryName, dark]);
   const frame = useRef<HTMLDivElement>(null), [scale, setScale] = useState(0.4);
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
-    const observer = new ResizeObserver(() => { if (node.clientWidth) setScale(node.clientWidth / width); });
+    const measure = () => { if (node.clientWidth) setScale(node.clientWidth / width); };
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   }, [width]);
-  return <div ref={frame} className={cn("relative h-44 w-full overflow-hidden rounded-lg border bg-card", className)} aria-hidden="true">
-    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[1600px] max-w-none origin-top-left border-0" style={{ width, transform: `scale(${scale})` }} />
+  return <div ref={frame} className={cn("relative h-56 w-full overflow-hidden rounded-lg border bg-muted/30", className)} aria-hidden="true">
+    <iframe title={title} sandbox="" srcDoc={html} tabIndex={-1} loading="lazy" className="pointer-events-none absolute left-0 top-0 h-[1600px] max-w-none origin-top-left overflow-hidden border-0" style={{ width, transform: `scale(${scale})` }} />
   </div>;
 }
