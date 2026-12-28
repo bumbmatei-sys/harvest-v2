@@ -5,7 +5,7 @@ import { eventsEnabled } from "@/server/events-mode";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
-const tools = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "connect"] as const;
+const tools = ["bible", "library", "learning", "notes", "saved", "events", "serving", "churches", "communities", "calendar", "connect"] as const;
 
 /** A personal tool's old place in Settings: calendar sync for the calendar, otherwise Settings itself (no tool has settings of its own yet). */
 export default async function ApplicationSettings({ params }: { params: Promise<{ tool: string }> }) {

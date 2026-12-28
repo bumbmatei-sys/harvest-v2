@@ -24,13 +24,14 @@ export default async function Ministers() {
   if (!ministerDirectoryEnabled()) notFound();
   const session = await pageSession("personal");
   const t = await getTranslations("Ministers"), brand = (await getTranslations("Invitations"))("personalBrand");
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", page: "churches", title: t("title"), signedIn: true, name: session.user.name, returnTo: "/account/ministers", create: await freeCreateOptions(getDb(), session.user.id) };
+  const both = churchDirectoryListingEnabled();
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", page: "churches", ...(both ? { directorySwitch: true } : { title: t("title") }), signedIn: true, name: session.user.name, returnTo: "/account/ministers", create: await freeCreateOptions(getDb(), session.user.id) };
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div data-account-screen="ministers">
       <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill="lg:min-h-[calc(100dvh-11rem)]"
-        personal={{ title: t("title"), switcher: churchDirectoryListingEnabled() ? <DirectorySwitch current="ministers" /> : null }} />
+        personal={{ title: t("title"), switcher: both ? <DirectorySwitch current="ministers" /> : null }} />
     </div>
   </DiscoverFrame>;
 }

@@ -66,19 +66,18 @@ const under = (pathname: string, ...paths: string[]) => paths.some((path) => pat
  * src/components/phone-nav/personal-app-gates.ts): Connect (community chat), Churches (the church directory), Saved (Discover) and My communities
  * (Communities). A closed gate hides the tile or dock button, so nobody is sent to a page that answers "not found". Missing gates count as closed.
  */
-export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean; /** Notes, Prayer, Calendar and Serving. */ tools: boolean };
+export type PersonalAppGates = { connect: boolean; churches: boolean; saved: boolean; communities: boolean; /** Notes, Calendar and Serving. */ tools: boolean };
 export const closedPersonalApps: PersonalAppGates = { connect: false, churches: false, saved: false, communities: false, tools: false };
 /** The personal tools behind the `tools` gate. */
-const personalTools = ["notes", "prayer", "calendar", "serving"];
+const personalTools = ["notes", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Churches, Calendar). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
   return [
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
-    gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     gates.tools && under(pathname, "/account/serving") && { ...extra("serving", "/account/serving", true, false), offGrid: true as const },
@@ -92,7 +91,7 @@ export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
-export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "library", "notes", "prayer"];
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "library", "notes"];
 /** Saved pins as they are drawn now: a pin of the folded-in Learning tile is the Library tile, once. `learning` stays a known id so it is still accepted. */
 export const shownFavorites = (ids: readonly string[]) => [...new Set(ids.map((id) => (id === "learning" ? "library" : id)))];
 
@@ -115,7 +114,7 @@ export function personalApps(model: { fixed: readonly CompactGroup[]; tools: rea
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {
-  task: "tasks", personalNote: "notes", newMessage: "inbox", prayer: "prayer", personalReminder: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
+  task: "tasks", personalNote: "notes", newMessage: "inbox", personalReminder: "tasks", gift: "finance", note: "docs", message: "inbox", followUp: "tasks", reminder: "tasks", invite: "people", qr: "forms", document: "docs", upload: "files", event: "calendar", campaign: "projects", person: "people", organization: "people", pipeline: "people", form: "forms",
   fundraiser: "giving", expense: "finance", socialPost: "social", adCampaign: "social", autoDm: "social", newsletter: "newsletter", automation: "newsletter",
   article: "website", linkInBio: "website", course: "courses", digitalProduct: "store", community: "communities",
 };
@@ -127,8 +126,8 @@ export const recordKindApp: Record<string, string> = { person: "people", organiz
  */
 export const phoneCreateRows: Record<string, { icon: AppIcon; label?: string }> = {
   person: { icon: PersonAddIcon }, task: { icon: TaskAddIcon }, gift: { icon: FinanceIcon }, expense: { icon: ExpenseIcon, label: "createExpenseOnly" }, note: { icon: NotesIcon },
-  message: { icon: InboxMark }, followUp: { icon: FollowUpIcon }, reminder: { icon: ReminderIcon }, personalNote: { icon: NotesIcon }, newMessage: { icon: InboxMark }, prayer: { icon: PrayerIcon }, personalReminder: { icon: ReminderIcon }, invite: { icon: InviteIcon }, qr: { icon: QrIcon }, campaign: { icon: ProjectsIcon, label: "createProject" }, event: { icon: CalendarIcon }, fundraiser: { icon: GivingIcon },
+  message: { icon: InboxMark }, followUp: { icon: FollowUpIcon }, reminder: { icon: ReminderIcon }, personalNote: { icon: NotesIcon }, newMessage: { icon: InboxMark }, personalReminder: { icon: ReminderIcon }, invite: { icon: InviteIcon }, qr: { icon: QrIcon }, campaign: { icon: ProjectsIcon, label: "createProject" }, event: { icon: CalendarIcon }, fundraiser: { icon: GivingIcon },
   document: { icon: DocsIcon }, upload: { icon: FilesIcon }, organization: { icon: OrganizationIcon }, pipeline: { icon: PipelineIcon }, form: { icon: FormsIcon },
 };
 /** The sheet's order: the reference's rows first, then the real actions it does not show; anything else follows in the menu's own order. */
-export const phoneCreateOrder = ["personalNote", "newMessage", "person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "prayer", "personalReminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;
+export const phoneCreateOrder = ["personalNote", "newMessage", "person", "task", "gift", "expense", "note", "message", "followUp", "reminder", "personalReminder", "invite", "qr", "campaign", "event", "fundraiser", "document", "upload", "organization", "pipeline", "form"] as const;

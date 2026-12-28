@@ -26,8 +26,8 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
 const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon, project: phoneAppPresentation("projects").icon, event: phoneAppPresentation("events").icon, deal: PipelineIcon, form: phoneAppPresentation("forms").icon };
-/** Not listed in the personal Search (founder, 22 Dec 2026): churches and serving are reached from Home and the home church. */
-const notPersonalSearch = new Set(["churches", "serving"]);
+/** Not listed in the personal Search (founder, 22 Dec 2026): churches and serving are reached from Home and the home church; personal prayer left for launch. */
+const notPersonalSearch = new Set(["churches", "serving", "prayer"]);
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
 const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 

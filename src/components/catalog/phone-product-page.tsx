@@ -50,7 +50,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
 
   return <div className="-mx-4 -mt-[calc(0.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]" data-catalog-phone="">
     <div className="phone-header-curve phone-header-pin"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={back} /></div>
-    <div className="space-y-5 px-4 pt-2">
+    <div className="space-y-5 px-4 pt-3">
       <div className="relative aspect-[12/5] overflow-hidden rounded-2xl bg-muted" data-catalog-phone-cover="">
         <CatalogCover src={data.coverSrc} kind={data.kind} seed={data.slug} className="absolute inset-0 size-full" />
       </div>

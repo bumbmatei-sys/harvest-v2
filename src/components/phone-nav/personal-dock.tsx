@@ -14,7 +14,7 @@ import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
 /** The row each personal screen suggests first in the + sheet (navigation reference, `create()`): the open tool or dock destination. */
-const suggestedHere: Record<string, readonly string[]> = { connect: ["newMessage"], calendar: ["personalReminder"], prayer: ["prayer"], notes: ["personalNote"] };
+const suggestedHere: Record<string, readonly string[]> = { connect: ["newMessage"], calendar: ["personalReminder"], notes: ["personalNote"] };
 
 /**
  * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`)
