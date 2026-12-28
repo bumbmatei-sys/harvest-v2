@@ -9,7 +9,12 @@ import { SocialProviderError, type SocialProvider, type SocialSender } from "./p
 import type { SocialCredential } from "./types";
 
 export const SOCIAL_AUTO_DM_SENDER_ENABLED = false;
-type Pool = { query<R extends Record<string, unknown>>(query: string, values: unknown[]): Promise<{ rows: R[] }> };
+type Queryable = { query<R extends Record<string, unknown>>(query: string, values: unknown[]): Promise<{ rows: R[] }> };
+type PoolClient = Queryable & { release(): void };
+type Pool = Queryable & {
+  connect?: () => Promise<PoolClient>;
+  transaction?: <T>(fn: (client: Queryable) => Promise<T>) => Promise<T>;
+};
 type Job = {
   tenant_id: string; id: string; connection_id: string; lease: string; state: "leased" | "unknown";
   event_type: "message.received" | "comment.received"; subject_ref: string; activity_ref: string; occurred_at: string;
@@ -118,19 +123,45 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
         const requestHash = createHmac("sha256", recipientKey).update(JSON.stringify([
           idempotencyKey, recipient, rendered, attachment ? job.file_id : null, quickReplies,
         ])).digest("hex");
+        let state: string;
         if (planEnforcementEnabled()) {
-          const { rows: [planStatus] } = await pool.query<{ plan: string; staff_override: string | null; exempt: boolean; used: string | number }>(
-            "select plan, staff_override, exempt, used from public.ministry_auto_dm_plan_status($1)", [job.tenant_id]);
-          if (planStatus && !planStatus.exempt && planStatus.staff_override !== "all_features") {
-            const limit = planLimit(planStatus.plan as PlanId, "autoDmRuns");
-            if (exceedsLimit(Number(planStatus.used ?? 0), 1, limit)) {
-              await finish("skipped", "limit"); continue;
+          const checkAndBegin = async (client: Queryable) => {
+            await client.query("select pg_advisory_xact_lock(hashtext('ministry_plan_meter'), hashtext($1::text || ':autoDmRuns'))", [job.tenant_id]);
+            const { rows: [planStatus] } = await client.query<{ plan: string; staff_override: string | null; exempt: boolean; used: string | number }>(
+              "select plan, staff_override, exempt, used from public.ministry_auto_dm_plan_status($1)", [job.tenant_id]);
+            if (planStatus && !planStatus.exempt && planStatus.staff_override !== "all_features") {
+              const limit = planLimit(planStatus.plan as PlanId, "autoDmRuns");
+              if (exceedsLimit(Number(planStatus.used ?? 0), 1, limit)) return "plan_limit";
             }
+            const { rows: [begun] } = await client.query<{ state: string }>(
+              "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
+              [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
+            return begun.state;
+          };
+          if (pool.transaction) {
+            state = await pool.transaction(checkAndBegin);
+          } else if (pool.connect) {
+            const client = await pool.connect();
+            try {
+              await client.query("BEGIN", []);
+              state = await checkAndBegin(client);
+              await client.query("COMMIT", []);
+            } catch (error) {
+              await client.query("ROLLBACK", []).catch(() => {});
+              throw error;
+            } finally {
+              client.release();
+            }
+          } else {
+            throw new Error("AUTO_DM_POOL_TRANSACTION_REQUIRED");
           }
+          if (state === "plan_limit") { await finish("skipped", "limit"); continue; }
+        } else {
+          const { rows: [begun] } = await pool.query<{ state: string }>(
+            "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
+            [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
+          state = begun.state;
         }
-        const { rows: [{ state }] } = await pool.query<{ state: string }>(
-          "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
-          [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
         if (state !== "dispatch") { await finish("skipped", state); continue; }
         try {
           const sent = await fake.dispatchInboxReply(credential, { ...query, idempotencyKey,

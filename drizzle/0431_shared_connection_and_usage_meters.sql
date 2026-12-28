@@ -36,7 +36,7 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE OR REPLACE FUNCTION public.ministry_auto_dm_plan_status(p_tenant uuid)
 RETURNS TABLE(plan text, staff_override text, exempt boolean, used bigint)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   prior text := coalesce(current_setting('app.ministry_plan_count', true), '');
   prior_tenant text := coalesce(current_setting('app.tenant_id', true), '');

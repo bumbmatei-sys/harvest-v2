@@ -144,7 +144,7 @@ export function createWorkerJobPort(env: ExecutionBindings, options: {
           const result = await runSocialInboxReplies({ query }, { fake, handoff: options.handoff ?? createReplyHandoff(), batch: 2 });
           if (result.error || result.stale) throw new Error("WORKER_INBOX_INCOMPLETE");
         } else if (job === "social_auto_dm") {
-          await runSocialAutoDm({ query }, { fake, recipientKey: Buffer.from(env.HARVEST_SOCIAL_AUTO_DM_KEY!, "hex"), limit: 2 });
+          await runSocialAutoDm({ query, transaction: (fn) => lease.transaction(fn) }, { fake, recipientKey: Buffer.from(env.HARVEST_SOCIAL_AUTO_DM_KEY!, "hex"), limit: 2 });
         } else {
           const result = await runSocialAnalyticsRefresh({ query }, fake, 2);
           if (result.stale) throw new Error("WORKER_ANALYTICS_INCOMPLETE");
