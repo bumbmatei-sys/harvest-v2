@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { adjacentTextBlockId, articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss, stripBareSlashAt } from "@/lib/article-blocks";
 import { aroundAlbum, BlogBodyError, blogImageIds, derivedExcerpt, publishProblems, readingMinutes, sanitizeBlogBody } from "@/lib/blog";
@@ -180,5 +181,28 @@ describe("article-blocks shared Newsletter engine adapter (point 40)", () => {
     });
     expect(stripBareSlashAt(slashDoc, 0)).toBe(slashDoc);
     expect(stripBareSlashAt(slashDoc, 5)).toBe(slashDoc);
+  });
+
+  it("relaxes blog_posts_body in migration 0428, schema, and snapshot for harvest-blocks-v1 without breaking legacy doc rows", () => {
+    const sql = readFileSync("drizzle/0428_blog_posts_body_blocks.sql", "utf8");
+    const schema = readFileSync("src/db/schema.ts", "utf8");
+    const snapshot = JSON.parse(readFileSync("drizzle/meta/0428_snapshot.json", "utf8")) as {
+      tables: Record<string, { checkConstraints: Record<string, { value: string }> }>;
+    };
+    const snapshotCheck = snapshot.tables["public.blog_posts"].checkConstraints.blog_posts_body.value;
+    const schemaLine = schema.split("\n").find((line) => line.includes('check("blog_posts_body"')) ?? "";
+
+    expect(sql).toContain('DROP CONSTRAINT "blog_posts_body"');
+    expect(sql).toContain('ADD CONSTRAINT "blog_posts_body" CHECK');
+
+    for (const source of [sql, schemaLine, snapshotCheck]) {
+      const normalized = source.toLowerCase().replace(/\s+/g, " ");
+      expect(normalized).toContain("jsonb_typeof(");
+      expect(normalized).toContain("<= 524288");
+      expect(normalized).toContain("->>'type' = 'doc'");
+      expect(normalized).toContain("->>'kind' = 'harvest-blocks-v1'");
+      expect(normalized).toContain("->'doc') = 'object'");
+      expect(normalized).toContain("->'doc'->'blocks') = 'array'");
+    }
   });
 });

@@ -2773,6 +2773,13 @@
       "when": 1798325765922,
       "tag": "0427_rights_correction",
       "breakpoints": true
+    },
+    {
+      "idx": 428,
+      "version": "7",
+      "when": 1798443383336,
+      "tag": "0428_blog_posts_body_blocks",
+      "breakpoints": true
     }
   ]
 }
