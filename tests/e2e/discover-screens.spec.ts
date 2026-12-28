@@ -324,10 +324,11 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await audit(page, "owner-conflict");
   await page.getByRole("dialog").getByRole("button", { name: "Reload" }).click();
   await expect(page.getByRole("dialog").getByText("Approved", { exact: true })).toBeVisible();
-  // Opting out removes it at once and keeps the approval for the same fields.
+  // Opting out removes it at once and keeps the underlying approval for the same fields; the owner UI truthfully shows it is not listed.
   await page.getByRole("dialog").getByRole("switch", { name: "List in Discover" }).click();
   await expect(page.getByRole("dialog").getByRole("switch", { name: "List in Discover" })).not.toBeChecked();
-  await expect(page.getByRole("dialog").getByText("Approved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Not listed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Opted out of Discover.")).toBeVisible();
   await anon.goto("/discover");
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toHaveCount(0);
 
