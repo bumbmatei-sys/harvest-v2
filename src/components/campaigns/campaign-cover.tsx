@@ -9,7 +9,7 @@ import type { campaignTypes } from "@/lib/campaigns";
  */
 export function CampaignCover({ tenantId, campaignId, type, coverFileId, alt }: { tenantId: string; campaignId: string; type: typeof campaignTypes[number]; coverFileId: string | null; alt: string }) {
   const cover = useEventCoverUrl(`/api/workspaces/${tenantId}/campaigns/${campaignId}`, coverFileId);
-  return <div data-slot="campaign-cover" className="aspect-[3/1] max-h-64 w-full overflow-hidden rounded-xl border bg-muted">
+  return <div data-slot="campaign-cover" className={coverFileId ? "aspect-[3/1] max-h-64 w-full overflow-hidden rounded-xl border bg-muted" : "h-[108px] max-h-28 w-full overflow-hidden rounded-xl border bg-muted"}>
     {!coverFileId ? <TypePicture type={type} className="size-full" />
       // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed storage address, not a static asset
       : cover.url && <img src={cover.url} alt={alt} onError={cover.failed} className="size-full object-cover" />}
