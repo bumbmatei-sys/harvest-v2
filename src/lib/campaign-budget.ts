@@ -32,9 +32,9 @@ export const expenseUpdateInput = z.object({
 }).strict();
 export const budgetVersionInput = z.object({ version }).strict();
 
-/** The currency a campaign budget uses: the wizard's budget currency when it is a two-decimal currency fundraising supports, USD without a wizard draft. */
-export function budgetCurrencyOf(draftCurrency: string | null): FundraisingCurrency | null {
-  if (draftCurrency === null) return "USD";
+/** The currency a campaign budget uses: the wizard's budget currency when it is a two-decimal currency fundraising supports, or the fallback (default USD) without a wizard draft. */
+export function budgetCurrencyOf(draftCurrency: string | null, fallback: FundraisingCurrency = "USD"): FundraisingCurrency | null {
+  if (draftCurrency === null) return fallback;
   return (fundraisingCurrencies as readonly string[]).includes(draftCurrency) ? draftCurrency as FundraisingCurrency : null;
 }
 
