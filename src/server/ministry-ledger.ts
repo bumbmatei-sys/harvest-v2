@@ -284,7 +284,11 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
       ),
       campaign_currency as (
-        select c.id, coalesce(d.budget->>'currency', ${budgetCurrencyOf(null, primaryCurrency)}) as currency
+        select c.id, coalesce(
+          d.budget->>'currency',
+          (select l.currency from public.campaign_budget_lines l where l.tenant_id = c.tenant_id and l.campaign_id = c.id limit 1),
+          ${budgetCurrencyOf(null, primaryCurrency)}
+        ) as currency
         from public.campaigns c
         left join public.campaign_drafts d on d.tenant_id = c.tenant_id and d.campaign_id = c.id
         where c.tenant_id = ${tenantId} ${campaignFilter}
