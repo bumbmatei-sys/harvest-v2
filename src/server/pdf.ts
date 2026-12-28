@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
@@ -258,14 +258,16 @@ function parseTrueTypeFont(bytes: Uint8Array): ParsedTrueTypeFont {
 let cachedFont: Promise<LoadedUnicodeFont> | undefined;
 
 async function readUnicodeFontBytes(): Promise<Uint8Array> {
-  const candidates = [
-    join(process.cwd(), "src/server/fonts/NotoSans-Regular.ttf"),
-    fileURLToPath(new URL("./fonts/NotoSans-Regular.ttf", import.meta.url)),
+  // Evaluate each candidate lazily inside try/catch and avoid a static `new URL("./fonts/...", import.meta.url)`
+  // literal, which webpack rewrites as an asset URL and causes `fileURLToPath` to throw before `process.cwd()` is tried.
+  const candidates: Array<() => string> = [
+    () => join(process.cwd(), "src/server/fonts/NotoSans-Regular.ttf"),
+    () => join(dirname(fileURLToPath(import.meta.url)), "fonts/NotoSans-Regular.ttf"),
   ];
   let lastError: unknown;
-  for (const path of candidates) {
+  for (const resolvePath of candidates) {
     try {
-      return new Uint8Array(await readFile(path));
+      return new Uint8Array(await readFile(resolvePath()));
     } catch (error) {
       lastError = error;
     }

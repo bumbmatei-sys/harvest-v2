@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { GET as downloadReceipt } from "../../src/app/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt/route";
 import { deleteMyAccount } from "../../src/server/account-deletion";
@@ -38,6 +39,22 @@ const refund = { reason: "refunded", confirmed: true };
 const monthly = { startsOn: "2026-01-31", amountCents: "500", currency: "USD", frequency: "monthly" };
 const general = (values: object, key = randomUUID(), user = people.owner) =>
   recordGeneralGift(fixture.db, user, people.tenant, { ...confirmed, ...values }, key);
+
+async function extractPdfText(pdfBytes: Uint8Array): Promise<string> {
+  const loadingTask = getDocument({ data: pdfBytes.slice(), verbosity: 0 });
+  const doc = await loadingTask.promise;
+  try {
+    const pages: string[] = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(""));
+    }
+    return pages.join("\n");
+  } finally {
+    await loadingTask.destroy();
+  }
+}
 
 beforeAll(async () => {
   fixture = await testDatabase({ migrationOwner: true });
@@ -125,7 +142,10 @@ it("attributes campaign pledges and refunds, numbers each ministry's documents o
   }), { params: Promise.resolve({ tenantId: tenant, entryId: gift.id }) });
   expect(response.headers.get("content-disposition")).toContain(`gift-receipt-${receipt.number}.pdf`);
   expect(response.headers.get("cache-control")).toBe("private, no-store");
-  expect(await response.text()).toMatch(/%PDF-1\.4[\s\S]*Synthetic Profile Name[\s\S]*1 Synthetic Road[\s\S]*Thank you for your gift/);
+  const pdfBytes = new Uint8Array(await response.arrayBuffer());
+  expect(Buffer.from(pdfBytes.subarray(0, 8)).toString("latin1")).toBe("%PDF-1.4");
+  const text = await extractPdfText(pdfBytes);
+  expect(text).toMatch(/Synthetic Profile Name[\s\S]*1 Synthetic Road[\s\S]*Thank you for your gift/);
 });
 
 it("matches one gift per occurrence through the seventh day and generates one bell reminder per recipient and due date", async () => {
