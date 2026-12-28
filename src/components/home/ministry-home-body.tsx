@@ -25,7 +25,7 @@ export type LinkRow = { id: string; title: string; subtitle: string; href: strin
 
 // From 1024px (founder, 22 Dec 2026: desktop gets everything the phone has) the same sections stand in two columns as cards, above the dashboard's
 // charts: counts and Favorites across, then the other groups two by two in the person's order; one left alone goes across (`wideGroups`).
-const columns = "lg:grid lg:grid-cols-2 lg:gap-4 lg:[&>*]:col-span-2";
+const columns = "lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:[&>*]:col-span-2";
 // Its heading reads like every other card's on desktop.
 const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-6 lg:shadow-soft lg:[&_h2_button]:text-base lg:[&_h2_button]:font-semibold lg:[&_h2_button]:text-foreground";
 

@@ -36,7 +36,7 @@ export function HomeDashboard({ title, action, blocks }: { title: string; /** On
         </section>
   );
   return (
-    <div data-ministry-home className="lg:[&_[data-slot=card-title]]:text-base lg:[&_[data-slot=card-title]]:font-semibold lg:[&_section>div:first-child>a]:text-sm lg:[&_section>div:first-child>a]:font-medium lg:[&_section>div:first-child>a>svg]:hidden flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
+    <div data-ministry-home className="lg:[&_[data-slot=card-title]]:text-base lg:[&_[data-slot=card-title]]:font-semibold lg:[&_section>div:first-child>a]:text-sm lg:[&_section>div:first-child>a]:font-medium lg:[&_section>div:first-child>a>svg]:hidden flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:items-start lg:gap-4 lg:[&>section]:mt-0">
       <div className="flex items-center justify-between gap-4 lg:col-span-3">
         <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:mb-0">{title}</h1>
         {action}

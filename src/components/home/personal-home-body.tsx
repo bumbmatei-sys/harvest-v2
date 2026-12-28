@@ -27,7 +27,8 @@ export type PersonalGroup = { id: Exclude<PersonalGroupId, "favorites">; title: 
  */
 const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft";
 const columns = [
-  "lg:grid lg:grid-cols-6 lg:gap-4",
+  "lg:grid lg:grid-cols-6 lg:items-start lg:gap-4",
+  "lg:[&>[data-home-side=stacked]]:self-stretch",
   "lg:[&>[data-home-verse]]:col-span-4 lg:[&>[data-home-verse]]:mb-0 lg:[&:not(:has(>[data-home-side=stacked]))>[data-home-verse]]:col-span-6",
   "lg:[&>section]:col-span-3 lg:[&>section]:mx-0 lg:[&>section]:rounded-[17px] lg:[&>section]:border lg:[&>section]:bg-card lg:[&>section]:px-4 lg:[&>section]:shadow-soft",
   "lg:[&>section[data-home-group=favorites]]:col-span-6 lg:[&>section:last-of-type:nth-of-type(even)]:col-span-6 lg:[&_[data-home-group=favorites]_ul]:flex-wrap",
