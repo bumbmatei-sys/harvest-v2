@@ -52,13 +52,15 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await page.goto("/account/saved");
   const screen = page.locator("[data-saved-phone]"), rows = screen.locator("[data-saved-row]");
   await expect(page.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Saved");
-  await expect(rows).toHaveCount(3);
-  await expect(screen.getByRole("button", { name: "Saved · 3" })).toBeVisible();
+  // Legacy prayer pins are safely filtered out; only the note and reminder render.
+  await expect(rows).toHaveCount(2);
+  await expect(screen.locator('[data-saved-row="prayer"]')).toHaveCount(0);
+  await expect(screen.getByRole("button", { name: "Saved · 2" })).toBeVisible();
   await audit(page, "saved");
 
-  // Each row opens its sheet, which links to the item's real screen (a prayer or reminder opens that very item).
+  // Each row opens its sheet, which links to the item's real screen (a reminder opens that very item).
   const sheet = page.locator("[data-saved-detail]");
-  for (const [kind, href] of [["note", /^\/account\/notes$/], ["prayer", /^\/account\/prayer\?open=/], ["reminder", /^\/account\/calendar\?open=[^&]+&day=\d{4}-\d{2}-\d{2}$/]] as const) {
+  for (const [kind, href] of [["note", /^\/account\/notes$/], ["reminder", /^\/account\/calendar\?open=[^&]+&day=\d{4}-\d{2}-\d{2}$/]] as const) {
     await screen.locator(`[data-saved-row="${kind}"]`).click();
     await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", href);
     if (kind === "note") await audit(page, "saved-detail", "[data-saved-detail]");
@@ -66,27 +68,28 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
     await expect(sheet).toBeHidden();
   }
 
-  // Filter chips narrow the list.
+  // Filter chips narrow the list; Prayers chip is omitted when legacy prayer pins are filtered out.
   const chips = screen.getByRole("navigation", { name: "Saved filters" });
-  for (const [chip, kind, title] of [["Notes", "note", "Sunday reflection"], ["Prayers", "prayer", "Peace for family"], ["Reminders", "reminder", "Call mentor"]] as const) {
+  await expect(chips.getByRole("button", { name: "Prayers" })).toHaveCount(0);
+  for (const [chip, kind, title] of [["Notes", "note", "Sunday reflection"], ["Reminders", "reminder", "Call mentor"]] as const) {
     await chips.getByRole("button", { name: chip }).click();
     await expect(rows).toHaveCount(1);
     await expect(screen.locator(`[data-saved-row="${kind}"]`)).toContainText(title);
   }
   await expect(screen.getByRole("button", { name: "Reminders · 1" })).toBeVisible();
   await chips.getByRole("button", { name: "All" }).click();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(2);
 
-  // Search filters the bookmarks and shows the empty state when nothing matches.
+  // Search filters the bookmarks and shows the empty state when nothing matches (including the hidden legacy prayer pin).
   const search = screen.getByRole("searchbox", { name: "Search saved" });
-  await search.fill("Peace");
+  await search.fill("Sunday");
   await expect(rows).toHaveCount(1);
-  await search.fill("nonexistent-pin-query");
+  await search.fill("Peace");
   await expect(screen.getByText("Nothing here yet")).toBeVisible();
   await expect(screen.getByText("Try another filter or explore Discover.")).toBeVisible();
   await audit(page, "saved-no-match");
   await search.fill("");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(2);
 
   // A failed removal keeps the item and says so.
   await page.route("**/api/account/pins", (route) =>
@@ -98,7 +101,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await sheet.getByRole("button", { name: "Remove from Saved" }).click();
   await expect(sheet.getByRole("alert")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(2);
   await page.unroute("**/api/account/pins");
 
   // A real removal persists across a reload.
@@ -107,34 +110,32 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
     page.waitForResponse((res) => res.url().endsWith("/api/account/pins") && res.request().method() === "DELETE" && res.ok()),
     sheet.getByRole("button", { name: "Remove from Saved" }).click(),
   ]);
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(1);
   await page.reload();
-  await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(2);
+  await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(1);
 
   // Desktop (1280px) has the phone's search and chips; a row opens a window in the middle of the screen, not the drawer at its foot.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(rows).toHaveCount(2);
-  await chips.getByRole("button", { name: "Prayers" }).click();
   await expect(rows).toHaveCount(1);
-  await expect(screen.getByRole("heading", { name: "Prayers · 1" }).filter({ visible: true })).toBeVisible();
+  await chips.getByRole("button", { name: "Reminders" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(screen.getByRole("heading", { name: "Reminders · 1" }).filter({ visible: true })).toBeVisible();
   // The notes link belongs to All only.
   await expect(screen.getByRole("link", { name: "Notes", exact: true })).toHaveCount(0);
   await chips.getByRole("button", { name: "All" }).click();
   await screen.locator("[data-desktop-search]").getByRole("searchbox").fill("mentor");
   await expect(rows).toHaveCount(1);
   await screen.locator("[data-desktop-search]").getByRole("searchbox").fill("");
-  await expect(rows).toHaveCount(2);
-  await screen.locator('[data-saved-row="prayer"]').click();
+  await expect(rows).toHaveCount(1);
+  await screen.locator('[data-saved-row="reminder"]').click();
   await expect(sheet).toBeVisible();
   await expect.poll(async () => { const box = await sheet.boundingBox(); return !!box && box.x > 200 && box.x + box.width < 1080 && box.y > 40 && box.y + box.height < 760; }).toBe(true);
   await audit(page, "saved-desktop-dialog", "[data-saved-detail]");
   await sheet.getByRole("button", { name: "Remove from Saved" }).click();
-  await expect(rows).toHaveCount(1);
-  // Each pin kind (note above, prayer, reminder) is removed from here; nothing else can be pinned.
-  await screen.locator('[data-saved-row="reminder"]').click();
-  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
   await expect(rows).toHaveCount(0);
-  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins?: unknown[] }).pins ?? []).toEqual([]);
+  // Both visible pin kinds (note above, reminder) are removed from here; only the hidden legacy prayer pin remains on the backend.
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins?: Array<{ itemType: string; itemId: string }> }).pins ?? [])
+    .toEqual([expect.objectContaining({ itemType: "prayer", itemId: prayer.id })]);
 
   // A verse saved in the Bible is on Saved too: the same record, under its own chip.
   const verse = await page.request.post("/api/account/bible/saved", { headers: { origin }, data: { kind: "highlight", version: "KJV", range: { book: "JHN", chapter: 3, verse: 16 }, color: "sage" } });
