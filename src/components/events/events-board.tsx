@@ -168,7 +168,12 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const clearSearch = needle ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setQuery("")}>{t("clearSearch")}</Button> : undefined;
   const desktopEmpty = noneOfFilter ? <EmptyState illustration="emptyEvents" solid title={t(noneOfFilter)} action={clearSearch} />
     : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />;
-  const phoneCalDay = selected ?? day;
+  const phoneCalDay = selected ?? (dateKey(day).slice(0, 7) === month ? day : currentDate);
+  const selectPhoneCalDay = (next: Date) => {
+    setSelected(next);
+    const nextMonth = dateKey(next).slice(0, 7);
+    if (nextMonth !== month) router.push(`${base}?view=calendar&month=${nextMonth}&date=${dateKey(next)}`);
+  };
   const phoneCalIds = new Set(getAllEventsForDay(calendarEvents, phoneCalDay).map((event) => event.id));
   const phoneCalList = events.filter((event) => phoneCalIds.has(event.id));
   return <div {...(phone ? phoneListFlat : {})} className="min-w-0 space-y-4">
@@ -191,14 +196,14 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
             previousLabel={t("previousWeek")}
             todayLabel={t("today")}
             nextLabel={t("nextWeek")}
-            onPrevious={() => setSelected(shiftDays(phoneCalDay, -7))}
-            onToday={() => setSelected(new Date(now))}
-            onNext={() => setSelected(shiftDays(phoneCalDay, 7))}
+            onPrevious={() => selectPhoneCalDay(shiftDays(phoneCalDay, -7))}
+            onToday={() => selectPhoneCalDay(new Date(now))}
+            onNext={() => selectPhoneCalDay(shiftDays(phoneCalDay, 7))}
           />
           <CalendarWeekStrip
             label={t("weekGrid")}
             days={phoneStripDays(phoneCalDay, phoneCalDay)}
-            onSelect={(key) => setSelected(parseDate(key, new Date(now)))}
+            onSelect={(key) => selectPhoneCalDay(parseDate(key, new Date(now)))}
           />
           <section aria-live="polite" className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">{format(phoneCalDay, "EEEE, MMMM d")}</h2>
