@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { backoff, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, type QueuedAction } from "../../src/lib/event-checkin/queue";
+import { backoff, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, waitingCheckInDelta, type QueuedAction } from "../../src/lib/event-checkin/queue";
 import { signOut } from "../../src/lib/sign-out";
 import { retryable, sendCheckIn } from "../../src/lib/event-checkin/client";
 import type { CheckInRecord, CheckInRequest, SendOutcome } from "../../src/lib/event-checkin/contract";
@@ -276,3 +276,43 @@ describe("flag", () => {
     expect(eventCheckInEnabled({ HARVEST_EVENT_CHECKINS: "1" })).toBe(true);
   });
 });
+
+describe("waitingCheckInDelta", () => {
+  it("collapses offline check_in then undo for the same userId to 0", () => {
+    const records = [record({ userId: "u1", checkedIn: false })];
+    const entries = [
+      action({ target: { userId: "u1" }, action: "check_in", state: "waiting", queuedAt: 1 }),
+      action({ target: { userId: "u1" }, action: "undo", state: "waiting", queuedAt: 2 }),
+    ];
+    expect(waitingCheckInDelta(entries, records)).toBe(0);
+  });
+  it("collapses offline undo then check_in for an already checked-in user to 0 and for an unchecked user to +1", () => {
+    const records = [record({ userId: "u1", checkedIn: true }), record({ userId: "u2", checkedIn: false })];
+    const entries = [
+      action({ target: { userId: "u1" }, action: "undo", state: "waiting", queuedAt: 1 }),
+      action({ target: { userId: "u1" }, action: "check_in", state: "waiting", queuedAt: 2 }),
+      action({ target: { userId: "u2" }, action: "undo", state: "waiting", queuedAt: 3 }),
+      action({ target: { userId: "u2" }, action: "check_in", state: "waiting", queuedAt: 4 }),
+    ];
+    expect(waitingCheckInDelta(entries, records)).toBe(1);
+  });
+  it("counts offline undo for an already checked-in user as -1 and ignores non-waiting entries", () => {
+    const records = [record({ userId: "u1", checkedIn: true }), record({ userId: "u2", checkedIn: false })];
+    const entries = [
+      action({ target: { userId: "u1" }, action: "undo", state: "waiting", queuedAt: 1 }),
+      action({ target: { userId: "u2" }, action: "check_in", state: "conflict", queuedAt: 2 }),
+      action({ target: { userId: "u2" }, action: "check_in", state: "rejected", queuedAt: 3 }),
+    ];
+    expect(waitingCheckInDelta(entries, records)).toBe(-1);
+  });
+  it("dedupes repeated QR passToken waiting scans and collapses check_in then undo on the same pass", () => {
+    const entries = [
+      action({ target: { passToken: "pass-1" }, action: "check_in", state: "waiting", queuedAt: 1 }),
+      action({ target: { passToken: "pass-1" }, action: "check_in", state: "waiting", queuedAt: 2 }),
+      action({ target: { passToken: "pass-2" }, action: "check_in", state: "waiting", queuedAt: 3 }),
+      action({ target: { passToken: "pass-2" }, action: "undo", state: "waiting", queuedAt: 4 }),
+    ];
+    expect(waitingCheckInDelta(entries, [])).toBe(1);
+  });
+});
+
