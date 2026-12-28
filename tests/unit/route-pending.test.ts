@@ -22,6 +22,7 @@ describe("when a click starts a page change the skeleton covers (U01-07)", () =>
     expect(click({ button: 1 })).toBeNull();
     expect(click({ modifier: true })).toBeNull();
     expect(click({ href: null })).toBeNull();
+    expect(click({ defaultPrevented: true })).toBeNull();
     expect(click({ inOwnPlaceholder: true })).toBeNull(); // the phone bars slide their own placeholder
   });
   it("waits 120 ms so a quick change never flashes it", () => expect(SKELETON_DELAY_MS).toBe(120));

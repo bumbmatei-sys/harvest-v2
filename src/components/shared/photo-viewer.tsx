@@ -20,7 +20,7 @@ export type ViewerPhoto = { id: string; src: string | null; caption?: string };
 export function PhotoViewer({ photos, open, onClose, label }: { photos: ViewerPhoto[]; open: number | null; onClose: () => void; label: string }) {
   const t = useTranslations("PhotoViewer");
   return <Dialog open={open !== null} onOpenChange={(next) => { if (!next) onClose(); }}>
-    <DialogContent showCloseButton={false} {...onDark} className="theme-preview flex h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground sm:max-w-none" data-photo-viewer>
+    <DialogContent showCloseButton={false} {...onDark} className="theme-preview flex h-dvh max-h-none w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground sm:max-w-none" data-photo-viewer>
       <DialogTitle className="sr-only">{label}</DialogTitle>
       <DialogDescription className="sr-only">{t("hint")}</DialogDescription>
       {open !== null && <Slides photos={photos} start={open} onClose={onClose} />}
