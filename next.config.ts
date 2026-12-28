@@ -50,6 +50,10 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
+    outputFileTracingIncludes: {
+      "/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt": ["./src/server/fonts/**/*"],
+      "/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]": ["./src/server/fonts/**/*"],
+    },
     // Resolve after proxy so the legacy /l redirect never runs on the internal destination.
     async rewrites() {
       return { beforeFiles: [

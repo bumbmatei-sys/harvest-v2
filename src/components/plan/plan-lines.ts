@@ -14,7 +14,7 @@ export function usePlanLines() {
     return [
       features.multiCampus ? t("campusAdmins", { count: n("seats") }) : features.customRoles ? t("rolesAdmins", { count: n("seats") }) : t("admins", { count: n("seats") }),
       t("unlimited"),
-      limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { count: n("activeEvents") }),
+      limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { events: n("activeEvents"), courses: n("courses") }),
       communities(), t("newsletter", { count: n("newsletterSends") }), social(), files,
       // Sold with the plan, not built yet.
       ...(features.websiteBuilder ? [t("websiteSoon")] : []), ...(features.customDomain ? [t("domainSoon")] : []), t("adsSoon"),
