@@ -59,7 +59,7 @@ describe("personal dock and grid", () => {
   it("keeps the reference's grid order, and pins only ids the profile accepts", () => {
     const { fixed, apps } = personal("/account/welcome");
     expect(apps.map((app) => app.id)).toEqual(personalAppIds.filter((id) => apps.some((app) => app.id === id)));
-    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "notes", "saved", "events", "prayer", "churches", "communities", "calendar", "settings"]);
+    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "notes", "saved", "events", "prayer", "churches", "communities", "calendar"]);
     for (const app of [...fixed, ...apps].filter((item) => item.pinnable)) expect(personalAppIds as readonly string[]).toContain(app.id);
     expect(fixed.find((app) => app.id === "connect")?.pinnable).toBe(false);
   });
@@ -73,8 +73,8 @@ describe("personal dock and grid", () => {
     const shut = personal("/account/welcome", closedPersonalApps);
     expect(shut.fixed.map((app) => app.id)).toEqual(["home", "discover"]);
     const ids = shut.apps.map((app) => app.id);
-    for (const id of ["churches", "saved", "communities", "notes", "prayer", "calendar", "serving"]) expect(ids).not.toContain(id);
-    expect(ids).toContain("settings");
+    for (const id of ["churches", "saved", "communities", "notes", "prayer", "calendar", "serving", "settings"]) expect(ids).not.toContain(id);
+    expect(personalAppIds).toContain("settings");
     const noTools = personal("/account/welcome", { ...open, tools: false }).apps.map((app) => app.id);
     for (const id of ["notes", "prayer", "calendar", "serving"]) expect(noTools).not.toContain(id);
     for (const gate of ["connect", "churches", "saved", "communities"] as const) {

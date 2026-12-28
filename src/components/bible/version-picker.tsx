@@ -101,8 +101,10 @@ export function LanguagePicker() {
       </CommandGroup>
     </CommandList>
   </Command>;
+  const backParams = keep(params, {});
+  const backHref = backParams ? `/bible/versions?${backParams}` : "/bible/versions";
   return <div className="mx-auto w-full max-w-2xl" data-language-picker="">
-    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => router.back()} /></div>
+    <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("selectLanguage")} backLabel={t("back")} onBack={() => goUp(router, backHref)} /></div>
     <h1 className="max-lg:sr-only mb-6 text-page-title font-semibold tracking-tight">{t("selectLanguage")}</h1>
     {failed ? <BibleLoadError onRetry={retry} /> : !groups ? <BibleListLoading /> : <Tabs defaultValue="suggested">
       <TabsList className="grid w-full grid-cols-2">

@@ -7,6 +7,7 @@ import { PublicSheetPage } from "@/components/public-sheet-page";
 import { Badge } from "@/components/ui/badge";
 import { legalDocuments, legalIds, type LegalId } from "@/content/legal/documents";
 import { printableDay } from "@/lib/calendar-day";
+import { goUp } from "@/lib/go-up";
 
 /** Text in [Gap: …] is a fact still missing; it is marked so nobody takes the page for finished. */
 function words(raw: string, contact: string | null) {
@@ -20,7 +21,7 @@ export function LegalPage({ id, contact }: { id: LegalId; contact: string | null
   const page = legalDocuments[id];
   const [year, month, day] = page.date.split("-").map(Number);
   return <main className="mx-auto min-h-dvh max-w-5xl pb-10">
-    <PublicSheetPage title={page.title} backLabel={t("back")} onBack={() => { if (window.history.length > 1) router.back(); else router.push("/"); }}>
+    <PublicSheetPage title={page.title} backLabel={t("back")} onBack={() => goUp(router, "/")}>
       <div className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-12">
         <nav aria-label={t("contents")} className="hidden lg:block">
           <ul className="sticky top-6 space-y-1 text-sm text-muted-foreground">

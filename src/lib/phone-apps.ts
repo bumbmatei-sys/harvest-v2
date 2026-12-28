@@ -72,7 +72,7 @@ export const closedPersonalApps: PersonalAppGates = { connect: false, churches: 
 const personalTools = ["notes", "prayer", "calendar", "serving"];
 const extra = (id: string, href: string | null, active: boolean, pinnable: boolean): PhoneApp => ({ id, label: id, ...phoneAppPresentation(id), href, active, pinnable });
 /**
- * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar, Settings). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
+ * The personal grid's tools that are not pages of the free navigation: the real screens outside it (Saved, Prayer, Churches, Calendar). Serving has no tile: it lives in the home church (founder, 22 Dec 2026); while its screen is open the dock still shows it, selected.
  * Nothing is invented: each has a real route, and a gated screen is left out while its gate is closed.
  */
 export function personalExtraApps(pathname: string, gates: PersonalAppGates = closedPersonalApps): PhoneApp[] {
@@ -82,11 +82,10 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
     gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     gates.tools && under(pathname, "/account/serving") && { ...extra("serving", "/account/serving", true, false), offGrid: true as const },
-    extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);
 }
 
-/** `serving` stays a known id so a pin saved before it lost its tile is still accepted (and simply not drawn).
+/** `serving` and `settings` stay known ids so pins saved before they lost their tile are still accepted (and simply not drawn).
  * The personal app's pinnable tools (those with a screen today) and Home groups, saved on the person's own profile (`user_profiles.personal_favorites`, 0263). */
 export const personalAppIds = ["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"] as const;
 export type PersonalAppId = typeof personalAppIds[number];

@@ -350,7 +350,6 @@ function UnifiedNavigationView({ nav, create, header, search, ministryName, open
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
         {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: section.id === "requests" && openRequests > 0 ? t("navRequestsCount", { count: openRequests }) : t(section.label), href: section.href,
-          // The Browser has no row of its own: its section's row (Files) is not marked for it.
           active: section.active && !(section.id === "files" && pathname.endsWith("/browser")) }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
