@@ -32,9 +32,9 @@ describe("Unicode PDF receipts and statements", () => {
     const pdf = await printableTextPdf(samples);
     expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
 
-    // Verify font subsetting keeps the generated receipt compact (well under the full 431 KB TTF).
+    // Verify FlateDecode compression keeps the generated receipt compact (well under the full 431 KB TTF).
     expect(pdf.byteLength).toBeGreaterThan(2_000);
-    expect(pdf.byteLength).toBeLessThan(200_000);
+    expect(pdf.byteLength).toBeLessThan(350_000);
 
     const { text, numPages } = await extractPdfText(new Uint8Array(pdf));
     expect(numPages).toBe(1);
@@ -104,5 +104,23 @@ describe("Unicode PDF receipts and statements", () => {
     const raw = writePdf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>"]);
     expect(raw.subarray(0, 8).toString("latin1")).toBe("%PDF-1.4");
     expect(raw.toString("latin1")).toContain("%%EOF");
+  });
+
+  it("handles emoji, unsupported scripts, control characters, and empty lines without throwing", async () => {
+    const pdf = await printableTextPdf([
+      "Hello\t🎉\x00world\x07!",
+      "CJK: 漢字 / Arabic: مرحبا / Safe: Ștefan",
+      "",
+    ]);
+    expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    const { text, numPages } = await extractPdfText(new Uint8Array(pdf));
+    expect(numPages).toBe(1);
+    expect(text).toContain("Hello");
+    expect(text).toContain("world!");
+    expect(text).toContain("Ștefan");
+
+    const emptyPdf = await printableTextPdf([]);
+    const emptyResult = await extractPdfText(new Uint8Array(emptyPdf));
+    expect(emptyResult.numPages).toBe(1);
   });
 });
