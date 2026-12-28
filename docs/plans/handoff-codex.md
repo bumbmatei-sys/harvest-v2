@@ -74,16 +74,47 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 - Per-row permission checks remain on `giving_recurrences`, `ministry_expenses`, `giving_receipt_*` and `giving_statement_*`. #1143 shows the pattern.
 - Inbox (6 s) and Newsletter (5.7 s) miss the 2.5 s target on a slow phone with a lot of data. Measure first, fix, measure again.
 
-## 5. Before real people
+## 5. Before real people (Point 53 beta readiness)
+
+Updated 28 December 2026 after Waves 1–5 merged to `main` (`#1182` editor/link-in-bio/community preview/newsletter blocks, `#1183` stale lists/calendar speed/phone header & Help/logo, `#1187` plain buttons/Forum icon/valid image uploads/Discover status, `#1188` route skeleton/scroll memory/sheet overlays, `#1190` nav/chrome/Writing editor/personal directory/launch cleanup). **Wave 6** (remaining UI/copy polish) is in flight. **Wave 7B audit** found 3 remaining code bugs to fix in focused PRs before beta sign-off:
+- Point 50: `public.event_public_rsvp` (`drizzle/0251_event_public_pages.sql:204-208`) bumps `version` on repeat `"going"` (invalidating valid QR passes); `public.event_checkin_perform` `going` (`drizzle/0385_event_guest_list.sql:45-49`) returns `not_found` on retry when already `"going"`.
+- Point 51: `paymentFingerprint` (`src/server/giving-statement-csv.ts:24-29`) collapses two genuinely identical lines within one bank statement into a single fingerprint.
+
+### Ready vs gated (beta enablement)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Core app (Home, People, Projects, Events, Communities, Services, Volunteers, Writing, Help) | **Ready on test site** | Synthetic data only; Waves 1–5 merged (`#1182`, `#1183`, `#1187`, `#1188`, `#1190`). |
+| QR connect, RSVP & door check-in | **Ready with 2 fixes** | Offline queue, tap & QR scan work; repeat `"going"` pass/retry fixes above still needed. |
+| Manual giving, expenses, recurring schedules & pledges | **Ready with 1 fix** | Idempotency keys wired for pledges/recurrences/refunds; bank-import identical-line fix above and Unicode PDF receipts (Point 52) still needed. |
+| Real email, SMS & automated messages | **Gated** | Needs `#1120` (no double send), STOP-reply storage, and booking-mail bounce isolation. |
+| Free public files & "Look inside" | **Gated** | Hidden until a real virus scanner for uploads is approved and enabled. |
+| Live payments / collection & real social providers | **Gated** | No live provider enabled; needs separate founder approval and credential-wipe fix. |
+| Plan enforcement (`HARVEST_PLAN_ENFORCEMENT=enforced`) | **Gated** | Founder decision pending on initial plan for first 5–10 ministries. |
+| Closed-ministry erasure & clean-up schedule (`#1123`) | **Gated** | Stays **off** until explicit founder approval. |
+| Legal pages, privacy text & company details | **Gated** | Needs corrected privacy text, company name/address, and lawyer review. |
+| Post-beta modules (connected drives, task board, quizzes, AI, visual automation, website builder, own domains) | **After beta** | Stays out of beta scope. |
+
+### Beta owner onboarding checklist
+
+Run on the test site with **two accounts** (a new ministry owner + a separate personal account), **phone first**, then desktop, light and dark:
+1. **Sign up & onboarding:** Create the new ministry owner, complete onboarding (time zone & currency set), and confirm Home loads cleanly.
+2. **Project & event:** Create one ministry project and one event (check title, time zone, currency, and visibility).
+3. **QR response & consent-aware follow-up:** Open the public event/connect page from the personal account, submit a QR/connect response with explicit consent choice, and confirm follow-up respects consent.
+4. **Volunteer & donor flows (where enabled):** Create a team and shift, assign/confirm as the personal account, verify in-app notice; record a synthetic manual gift/pledge and verify currency-separated totals.
+5. **Community / beginner course (optional):** Join a community or free beginner course from the personal account and verify access.
+6. **Help & reporting:** Submit a Help report with a screenshot (phone and desktop) and confirm it appears cleanly in staff Help without losing drafts.
+7. **Gated-flow check:** Confirm gated items (live payments, real emails/SMS, public file uploads, ministry erasure) remain off and clearly unavailable.
+
+### Remaining operational checks before real people
 
 - Clean-up jobs running, corrected privacy text, company name and address, a lawyer's look at the legal pages.
 - A real virus check for uploads (costs money, ask first). Free public files and "Look inside" stay hidden until then.
 - Plan limits on (`HARVEST_PLAN_ENFORCEMENT=enforced` in the deployment settings). Open question for the founder: which plan do the first 5 to 10 ministries get?
-- One list "what is on in the beta" for the founder to approve.
 - Cost warnings at the hosting, database and email companies. Dependency alerts on.
 - Phone test by the founder: Galaxy S22 Ultra, an older Android, an iPhone (Bible reader: the bars hide while scrolling).
 - Before the repository becomes private: the build needs up to 8.2 GB of memory, private runners have 8 GB.
-- Before real email: #1120, and booking mails must not be blocked by one address that always fails.
+- Before real email: `#1120`, and booking mails must not be blocked by one address that always fails.
 - Before automatic messages: a STOP reply must be stored. Before a real social provider: a credential can be wiped between claim and call.
 - Erasing a closed ministry stays **off** until the founder gives a separate yes.
 

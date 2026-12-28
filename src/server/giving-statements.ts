@@ -10,7 +10,7 @@ import { recordStatementGift } from "./fundraising";
 import { giftAttribution, giftContact, requireGivingContactAccess, supporterName } from "./giving-history";
 import { givingSchedule } from "./giving-recurrences";
 import { loadLiveContact } from "./contacts";
-import { mappedPayments, paymentFingerprint, readStatementUpload, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
+import { mappedPayments, paymentFingerprint, readStatementUpload, statementCandidates, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
 import { AccessError } from "./permissions";
 import { chargeRateLimit, rateLimitResponse } from "./request-rate-limit";
 import { withTenant } from "./tenancy";
@@ -78,7 +78,7 @@ export async function uploadGivingStatement(db: Database, user: string, workspac
       throw new AccessError(400, message("Errors.checkTheColumnMapping"));
     }
     const { payments, dropped } = mappedPayments(parsed.rows, selected.data);
-    const candidates = payments.map((row) => ({ ...row, fingerprint: paymentFingerprint(tenantId, row) }));
+    const candidates = statementCandidates(tenantId, payments);
     await lockStatementWrites(tx, tenantId);
     const recorded = await recordedPayments(tx, tenantId, candidates);
     await tx.delete(source).where(and(eq(source.tenantId, tenantId), lte(source.expiresAt, sql`statement_timestamp()`)));

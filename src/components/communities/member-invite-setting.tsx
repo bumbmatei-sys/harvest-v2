@@ -20,6 +20,6 @@ export function MemberInviteSetting({ slug, initial, disabled }: { slug: string;
     if (!response?.ok) { setOn(!enabled); notify.error(t("memberInvitesFailed")); }
   }
   return <div data-member-invite-setting="">
-    <SettingsList groups={[{ id: "member-invites", rows: [{ id: "member-invites", kind: "switch", icon: Link2, label: t("memberInvites"), checked: on, disabled: disabled || busy, onCheckedChange: (value) => void change(value) }] }]} />
+    <SettingsList className="[&_[data-slot=card]]:rounded-[18px] [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-[var(--hv-field)] [&_[data-slot=card]]:shadow-none" groups={[{ id: "member-invites", rows: [{ id: "member-invites", kind: "switch", icon: Link2, label: t("memberInvites"), checked: on, disabled: disabled || busy, onCheckedChange: (value) => void change(value) }] }]} />
   </div>;
 }

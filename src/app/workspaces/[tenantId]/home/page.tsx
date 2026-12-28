@@ -22,6 +22,7 @@ import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { appsFromGroups, defaultFavorites, ministryAppIds } from "@/lib/phone-apps";
 import { ministryHomeBody } from "@/server/home-body";
 import { MinistryHomeBody, type HomeApp, type QuickCard } from "@/components/home/ministry-home-body";
+import { taskPercent } from "@/lib/campaigns";
 import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId, homeGroupOrder } from "@/lib/home-layout";
 import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
@@ -179,7 +180,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       // The reference's end column: the time of day, or "Overdue" in red.
       end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? clock(new Date(row.at), home.timeZone) : b("workToday"),
       overdue: row.overdue, href: row.href }));
-    const projects = body.projects?.map((project) => ({ id: project.id, name: project.name, percent: project.total === 0 ? 0 : Math.round((project.done / project.total) * 100), href: `${root}/campaigns/${project.id}`,
+    const projects = body.projects?.map((project) => ({ id: project.id, name: project.name, percent: taskPercent(project.done, project.total), href: `${root}/campaigns/${project.id}`,
       subtitle: project.tasks === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: project.tasks }) })) ?? null;
     homeBody = <MinistryHomeBody first={firstCard} attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}

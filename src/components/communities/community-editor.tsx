@@ -373,7 +373,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
             {published && <MemberInviteSetting slug={data.slug} initial={!!data.memberInvitesEnabled} disabled={!writable || !data.allowInvite} />}
             {fields.visibility === "listed" && discoverTenant && <ListInDiscover compact tenantId={discoverTenant} type="community" id={data.id} initial={discoverListing} canEdit={writable}
               community={{ optIn: fields.discoverOptIn, eligible: published && data.visibility === "listed", onOptInChange: (value) => set("discoverOptIn", value) }} />}
-            {fields.visibility === "listed" && !discoverTenant && !fields.discoverOptIn && <div className={card}><Label htmlFor="community-discover" className={choice}><span className="flex-1">{t("showInDiscover")}</span>
+            {fields.visibility === "listed" && !discoverTenant && !fields.discoverOptIn && <div className={inset}><Label htmlFor="community-discover" className={choice}><span className="flex-1">{t("showInDiscover")}</span>
               <Checkbox id="community-discover" checked={false} disabled={!writable} onCheckedChange={(checked) => set("discoverOptIn", checked === true)} /></Label></div>}
           </>}
           {drawer === "before" && <>
@@ -415,7 +415,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               <Switch id="community-hold-first" checked={fields.holdFirstPosts} disabled={!writable} onCheckedChange={(on) => set("holdFirstPosts", on)} /></Label>
             <BannedWordsEditor words={fields.bannedWords} onChange={(next_) => set("bannedWords", next_)} disabled={!writable} />
           </>}
-          <Button type="button" className={builderMainButton} onClick={() => void close()} data-drawer-done="">{t("one.done")}</Button>
+          <Button type="button" variant="default" className={builderMainButton} onClick={() => void close()} data-drawer-done="">{t("one.done")}</Button>
         </div></DrawerFlush>
       </PhoneSheetContent>}
     </PhoneSheet>
@@ -426,7 +426,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
             url={picture.url} onUrlFailed={picture.failed} onChange={pictureChanged} onBusyChange={setPictureBusy} disabled={!writable || busy} />
           <EventCoverPicker namespace="CommunityEditor.cover" endpoint={`${endpoint}/cover-image`} saved coverFileId={data.coverFileId ?? null} version={data.version}
             url={cover.url} onUrlFailed={cover.failed} onChange={coverChanged} onBusyChange={setCoverBusy} disabled={!writable || busy} />
-          <Button type="button" className={builderMainButton} onClick={() => setOpen(null)} data-drawer-done="">{t("one.done")}</Button>
+          <Button type="button" variant="default" className={builderMainButton} onClick={() => setOpen(null)} data-drawer-done="">{t("one.done")}</Button>
         </div>
       </PhoneSheetContent>
     </PhoneSheet>

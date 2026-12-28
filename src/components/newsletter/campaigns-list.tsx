@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { ArrowUpDown, ChartLine, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
+import { ArrowUpDown, ChartLine, Check, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -48,7 +50,7 @@ const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft"
  * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
  */
 export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, brand }: { tenantId: string; /** The ministry\'s: times read the same here as in the editor. */ timeZone: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
-  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), hydrated = useHydrated(), unified = useUnifiedPhone(), fromTablet = useMediaQuery("(min-width: 768px)");
+  const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), crm = useTranslations("Crm"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), hydrated = useHydrated(), unified = useUnifiedPhone(), fromTablet = useMediaQuery("(min-width: 768px)");
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<Sort>("sort", "name", ["name", "status"]), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
   useCreateIntent("newsletter", () => setPicker(true));
@@ -131,21 +133,36 @@ export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, bra
       : phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
+        <Badge variant="secondary" className="rounded-md tabular-nums max-lg:hidden">{rows.length}</Badge>
+      </div>
       {/* On a tablet the bar above carries back, the title and this menu; from 1024px the title stands here with the one main button. */}
       {fromTablet && phone && <ShellHeaderPortal><div className="ms-auto flex shrink-0"><DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-sort=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>}
       <div className="flex items-center gap-2 max-lg:hidden">
-        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="secondary" size="icon" data-round="" data-campaigns-sort="" className="size-11 rounded-full" aria-label={tp("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+        {campaigns.length > 0 && <div className="relative w-64"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input className="h-9 rounded-md border-border bg-card ps-9 dark:bg-card" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
+        {campaigns.length > 0 && <Popover>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="outline" size="icon" aria-label={crm("filters")} title={crm("filters")} className="size-9 shrink-0"><SlidersHorizontal className="size-4" aria-hidden="true" /></Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-48 p-1.5">
+            <div className="flex flex-col gap-0.5">
+              {stateChips.map((chip) => <Button key={chip.id} type="button" variant="ghost" size="sm" className="justify-between font-normal" onClick={chip.onSelect}>{chip.label}{chip.active && <Check className="size-4" aria-hidden="true" />}</Button>)}
+            </div>
+          </PopoverContent>
+        </Popover>}
+        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" data-campaigns-sort="" className="size-9 shrink-0" aria-label={tp("more")}><Ellipsis aria-hidden="true" className="size-4" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu>
-        <Button type="button" data-round="" className="min-h-11 rounded-full px-5" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
+        <Button type="button" className="min-h-9 px-4" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
       </div>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {campaigns.length === 0 && templates}
     <section className="space-y-4">
       {campaigns.length > 0 && <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-xs max-lg:min-w-52 max-lg:max-w-none max-lg:flex-1"><Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="relative w-full min-w-52 flex-1 lg:hidden"><Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 rounded-full ps-10 shadow-soft" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
         <ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={stateChips} />
       </div>}

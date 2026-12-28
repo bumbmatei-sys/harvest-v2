@@ -45,7 +45,7 @@ describe("ministry Home body reads", () => {
     await createTaskProject(f.db, owner, tenant, { name: "Sunday service list" });
     const project = await createCampaign(f.db, owner, tenant, { name: "Easter outreach", type: "conference" }, randomUUID());
     const body = await ministryHomeBody(f.db, owner, tenant);
-    expect(body.projects).toEqual([{ id: project.id, name: "Easter outreach", tasks: 0, done: expect.any(Number), total: expect.any(Number) }]);
+    expect(body.projects).toEqual([{ id: project.id, name: "Easter outreach", tasks: 0, done: 0, total: 0 }]);
     expect(body.followUps).toBe(0);
   });
   it("answers null for a member who may not read the module", async () => {
