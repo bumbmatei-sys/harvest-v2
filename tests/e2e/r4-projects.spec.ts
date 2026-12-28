@@ -44,8 +44,8 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(cards).toHaveCount(2);
   for (const name of ["Autumn Welcome", "City outreach"]) {
     await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · 0 tasks/);
-    await expect(main.locator(`[data-campaign-card="${name}"]`)).toContainText(/\d+% complete/);
-    await expect(main.locator(`[data-campaign-card="${name}"] [data-slot="progress"]`)).toBeVisible();
+    await expect(main.locator(`[data-campaign-card="${name}"]`)).not.toContainText(/% complete/);
+    await expect(main.locator(`[data-campaign-card="${name}"] [data-slot="progress"]`)).toHaveCount(0);
   }
   const chips = main.getByRole("navigation", { name: "Show projects" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Active"]);

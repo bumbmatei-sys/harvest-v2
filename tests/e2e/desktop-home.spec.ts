@@ -127,7 +127,9 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   expect(Math.abs(learning.y - mine.y)).toBeLessThanOrEqual(24);
   const verse = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator('[data-home-side="stacked"]').boundingBox())!;
   expect(side.x).toBeGreaterThan(verse.x + verse.width);
-  expect(Math.abs(verse.height - side.height)).toBeLessThanOrEqual(2);
+  // Desktop grid items align to start (56.6) so the verse card stays compact instead of stretching to match the side stack.
+  expect(Math.abs(verse.y - side.y)).toBeLessThanOrEqual(2);
+  expect(verse.height).toBeLessThanOrEqual(side.height + 2);
   // On the phone the counts stay as they were: two saved rows, two events, one course.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(home.locator('[data-home-group="recentlySaved"] li:visible')).toHaveCount(2);

@@ -62,7 +62,7 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   // Active projects: the same projects as the Projects screen, each opening its own page; task lists are not projects.
   await expect(body.locator("[data-home-project]")).toHaveCount(1);
   await expect(body.locator("[data-home-project]")).toContainText("Spring mission");
-  await expect(body.locator("[data-home-project]")).toContainText("%");
+  await expect(body.locator("[data-home-project]")).not.toContainText("%");
   await expect(body.locator("[data-home-project]")).toContainText("No tasks yet");
   await expect(body.locator("[data-home-project] a")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
   await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveCount(0);
