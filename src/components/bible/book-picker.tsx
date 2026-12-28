@@ -18,7 +18,8 @@ import { Button } from "@/components/ui/button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useBibleClient } from "@/lib/bible/client";
 import { BibleListLoading, BibleLoadError } from "./load-error";
-import { formatReference, parseChapterKey, parseReference, readerHref } from "@/lib/bible/reference";
+import { DEFAULT_CHAPTER, formatReference, parseChapterKey, parseReference, readerHref } from "@/lib/bible/reference";
+import { goUp } from "@/lib/go-up";
 import { clearTraversal } from "@/lib/traversal";
 import type { BibleBook } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ export function BookPicker({ onPick }: { /** Picking for a form (inside the form
   }, [client, version, attempt]);
   const chosen = books?.find((item) => item.code === book) ?? null;
   const typed = useMemo(() => /\d/.test(query) ? parseReference(query) : null, [query]);
-  const back = () => chosen ? setBook(null) : router.back();
+  const back = () => chosen ? setBook(null) : goUp(router, readerHref(version, current ?? DEFAULT_CHAPTER));
   const groups = [{ id: "old", label: t("oldTestament") }, { id: "new", label: t("newTestament") }] as const;
 
   return <div className="mx-auto w-full max-w-2xl" data-book-picker="">
