@@ -29,7 +29,7 @@ export function CommunityPhoneDock({ tabs }: { tabs: CommunityDockTab[] }) {
       <div ref={panel} data-app-dock-panel="" className={cn(dockPanelClass, "rounded-[31px] bg-[var(--hv-dock)]")}>
         <GlassRim />
         <nav ref={row} aria-label={t("barLabel")} data-phone-tabs="" className={dockRowClass}>
-          <GlassSelection items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
+          <GlassSelection scrub items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {tabs.map((tab) => { const Icon = icons[tab.id]; return <Link key={tab.id} href={tab.href} prefetch={false} aria-label={t(`bar.${tab.id}`)} aria-current={tab.active ? "page" : undefined}
             data-community-tab={tab.id} data-dock-chosen={tab.active ? "" : undefined} className={dockTabClass(tab.active)}>
             <Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{tab.unread && !tab.active && <><span aria-hidden="true" data-unread-dot="" className={dockDotClass} /><span className="sr-only">{t("unread")}</span></>}</Link>; })}

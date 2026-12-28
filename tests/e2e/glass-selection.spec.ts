@@ -206,3 +206,42 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
     await expect.poll(ring).toMatch(/0px 0px 0px 3px/);
   }
 });
+
+test.describe("gliding along the bottom bar", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("horizontal slide moves the pill and navigates on release; vertical slide cancels cleanly", async ({ page }) => {
+    test.skip(!unifiedNavOn, "the bottom bar ships with the unified menu");
+    test.setTimeout(300_000);
+    const tenant = await workspace(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    const bar = page.locator("[data-phone-tabs]");
+    await expect.poll(() => offset(page, "[data-phone-tabs]", "[data-dock-chosen]"), { timeout: 60_000 }).toBeLessThan(1.5);
+    const tabs = bar.locator("a");
+    const first = await tabs.nth(0).boundingBox();
+    const third = await tabs.nth(2).boundingBox();
+    expect(first && third).toBeTruthy();
+    const startX = first!.x + first!.width / 2, startY = first!.y + first!.height / 2;
+    const endX = third!.x + third!.width / 2;
+
+    // Vertical drag outside the bar cancels cleanly without navigating.
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(endX, startY, { steps: 6 });
+    await expect(bar).toHaveAttribute("data-glass-moving", "");
+    await page.mouse.move(endX, startY - 90, { steps: 4 });
+    await expect(bar).not.toHaveAttribute("data-glass-moving", "");
+    await page.mouse.up();
+    await expect(page).toHaveURL(/home/);
+    await expect.poll(() => offset(page, "[data-phone-tabs]", "[data-dock-chosen]")).toBeLessThan(1.5);
+
+    // Horizontal glide to the third tab navigates on release.
+    await page.mouse.move(startX, startY);
+    await page.mouse.down();
+    await page.mouse.move(endX, startY, { steps: 8 });
+    await expect(bar).toHaveAttribute("data-glass-moving", "");
+    await page.mouse.up();
+    await expect(page).toHaveURL(/crm/);
+    await expect.poll(() => offset(page, "[data-phone-tabs]", "[data-dock-chosen]")).toBeLessThan(1.5);
+  });
+});
+
