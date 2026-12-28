@@ -38,7 +38,7 @@ test("phone: Tab and Shift+Tab through the editor never leave the focused field 
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await expect(page.locator("[data-editor-hosted]")).toBeVisible();
-  await expect(page.locator("[data-editor-phone-steps] [data-layout=rail]")).toBeVisible();
+  await expect(page.locator("[data-editor-phone-steps]")).toHaveCount(0);
   // The form is taller than the viewport, so focus moves have to scroll it.
   expect(await page.locator("#main-content").evaluate((main) => main.scrollHeight - main.clientHeight)).toBeGreaterThan(100);
 
