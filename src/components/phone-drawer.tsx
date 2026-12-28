@@ -17,7 +17,13 @@ export function PhoneDrawer({ open, onOpenChange, title, description, children, 
   size?: "auto" | "full"; expandable?: boolean; /** A short menu: it may also shrink while open. */ fit?: boolean; busy?: boolean; dirty?: boolean; trailing?: React.ReactNode; onBack?: () => void; className?: string; bodyClassName?: string; onCloseAutoFocus?: (event: Event) => void;
 } & { [key: `data-${string}`]: string | boolean | undefined }) {
   const t = useTranslations("ComponentsPhoneDrawer");
-  const [grown, setGrown] = useState(false), full = size === "full" || grown;
+  const [grown, setGrown] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) setGrown(false);
+  }
+  const full = size === "full" || grown;
   return <Sheet open={open} onOpenChange={(next) => { if (!next) setGrown(false); onOpenChange(next); }}>
     <SheetContent side="bottom" showCloseButton={false} showHandle={!full} fit={fit || full || expandable} busy={busy} dirty={dirty} {...(description ? {} : { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus} {...rest}
       className={cn("gap-0 overflow-hidden rounded-t-[25px] p-0", full ? "h-[100dvh] max-h-[100dvh] rounded-t-none pt-[env(safe-area-inset-top)] max-lg:h-[100dvh] max-lg:max-h-[100dvh]" : "max-h-[85dvh]", className)}>
@@ -29,7 +35,7 @@ export function PhoneDrawer({ open, onOpenChange, title, description, children, 
         {trailing ?? (size === "full" ? <span aria-hidden="true" /> : <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("close")} data-sheet-dismiss="" onClick={() => onOpenChange(false)}><X aria-hidden="true" /></Button>)}
         {description ? <SheetDescription className="sr-only">{description}</SheetDescription> : null}
       </SheetHeader>
-      <div className={cn("min-h-0 flex-1 overflow-y-auto", bodyClassName)}>{children}</div>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", bodyClassName)}>{children}</div>
       {footer && <SheetFooter className="shrink-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</SheetFooter>}
     </SheetContent>
   </Sheet>;

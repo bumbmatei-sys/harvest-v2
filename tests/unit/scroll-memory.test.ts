@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { KEEP, load, reachable, recall, remember, STORAGE_KEY } from "../../src/lib/scroll-memory";
+import { isClampedRestoreScroll, KEEP, load, reachable, recall, remember, shouldHandlePop, STORAGE_KEY } from "../../src/lib/scroll-memory";
 
 describe("scroll memory (U01-09)", () => {
   it("keeps one position per address, newest last, and no more than KEEP", () => {
@@ -23,6 +23,17 @@ describe("scroll memory (U01-09)", () => {
     expect(load(storage("not json"))).toEqual([]);
     expect(load(storage(null))).toEqual([]);
     expect(load(undefined)).toEqual([]);
+  });
+  it("ignores popstate at the same address and handles real navigations", () => {
+    expect(shouldHandlePop("/list?tab=1", "/list?tab=1")).toBe(false);
+    expect(shouldHandlePop("/list?tab=1", "/list?tab=2")).toBe(true);
+    expect(shouldHandlePop("/detail", "/list")).toBe(true);
+  });
+  it("ignores smaller scroll events caused by a clamped restore", () => {
+    expect(isClampedRestoreScroll({ key: "/list", target: 900 }, "/list", 420)).toBe(true);
+    expect(isClampedRestoreScroll({ key: "/list", target: 900 }, "/list", 900)).toBe(false);
+    expect(isClampedRestoreScroll({ key: "/list", target: 900 }, "/other", 420)).toBe(false);
+    expect(isClampedRestoreScroll(null, "/list", 420)).toBe(false);
   });
 });
 

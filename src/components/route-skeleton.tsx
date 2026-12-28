@@ -29,9 +29,9 @@ export function RouteSkeleton() {
         inOwnPlaceholder: anchor.closest("[data-phone-sections], [data-phone-tabs]") !== null, currentHref: window.location.href,
       });
     };
-    const onConfirm = () => {
+    const onConfirm = (event: MouseEvent) => {
       const target = candidate; candidate = null;
-      if (!target) return;
+      if (!target || event.defaultPrevented) return;
       clear();
       delay = setTimeout(() => { setVisible(true); content?.setAttribute("data-pending", ""); }, SKELETON_DELAY_MS);
       giveUp = setTimeout(clear, SKELETON_GIVE_UP_MS);

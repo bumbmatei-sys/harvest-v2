@@ -57,20 +57,42 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     before.forEach((type) => node.addEventListener(type, note, true));
     node.addEventListener("reset", reset, true);
 
+    if (!enabled) {
+      swipe.current = null;
+      cleanup.current = () => {
+        before.forEach((type) => node.removeEventListener(type, note, true));
+        node.removeEventListener("reset", reset, true);
+      };
+      return;
+    }
+
+    const mobile = window.matchMedia("(max-width: 1023.98px)");
     let start: { x: number; y: number; from: Element } | null = null, dragging = false, offset = 0, last = { y: 0, at: 0 }, speed = 0;
+    let active: ReturnType<typeof animate> | null = null, runId = 0;
+    const stopAnimation = () => { runId += 1; active?.cancel(); active = null; };
     const settle = (to: number, done?: () => void) => {
+      stopAnimation();
+      const id = runId;
       const run = animate(node, { transform: [`translateY(${offset}px)`, `translateY(${to}px)`] }, { duration: prefersReducedMotion() ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] });
-      void run.finished.then(() => { node.style.transform = to ? `translateY(${to}px)` : ""; done?.(); });
+      active = run;
       offset = to;
+      void run.finished.then(() => {
+        if (id !== runId) return;
+        active = null;
+        node.style.transition = "";
+        node.style.transform = to ? `translateY(${to}px)` : "";
+        done?.();
+      }, () => { /* cancelled by a newer drag or animation */ });
     };
     const touchStart = (event: TouchEvent) => {
       // A second finger during a pull: let go of it and put the sheet back.
       if (dragging) settle(0);
       start = null; dragging = false;
       const from = event.target;
-      if (!enabled || event.touches.length !== 1 || !(from instanceof Element) || zoomed()) return;
+      if (!mobile.matches || event.touches.length !== 1 || !(from instanceof Element) || zoomed()) return;
       const onGrip = Boolean(from.closest(grip));
       if (!onGrip && (from.closest(ownsDrag) || scrolled(from, node) || from === document.activeElement)) return;
+      stopAnimation();
       const touch = event.touches[0];
       start = { x: touch.clientX, y: touch.clientY, from };
       last = { y: touch.clientY, at: event.timeStamp }; speed = 0;
@@ -83,6 +105,7 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
         // Up, sideways, or a text selection being made: not ours.
         if (dy <= 0 || Math.abs(dx) > dy || !window.getSelection()?.isCollapsed || !event.cancelable) { start = null; return; }
         dragging = true;
+        node.style.transition = "none";
       }
       if (event.cancelable) event.preventDefault();
       if (event.timeStamp > last.at) speed = (touch.clientY - last.y) / (event.timeStamp - last.at);
@@ -93,6 +116,7 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     const touchEnd = (event: TouchEvent) => {
       if (!start || !dragging) { start = null; return; }
       start = null; dragging = false;
+      node.style.transition = "";
       const height = node.offsetHeight, flicked = speed > 0.5 && offset > 30 && event.timeStamp - last.at < 100;
       if (event.type === "touchend" && (offset > height * 0.3 || flicked)) away.current();
       else settle(0);
@@ -111,8 +135,14 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
 
     // iOS lays the keyboard over the page: lift the sheet and cap it to what is still visible, so its main button can be reached.
     const viewport = window.visualViewport;
+    const clearViewport = () => {
+      node.style.bottom = "";
+      node.style.maxHeight = "";
+      node.style.removeProperty("--sheet-room");
+    };
     const keyboard = () => {
-      if (!viewport || !enabled || zoomed()) return;
+      if (!viewport || zoomed()) return;
+      if (!mobile.matches) { clearViewport(); return; }
       const covered = Math.round(window.innerHeight - viewport.height - viewport.offsetTop);
       node.style.bottom = covered > 80 ? `${covered}px` : "";
       node.style.maxHeight = covered > 80 ? `${Math.round(viewport.height - 8)}px` : "";
@@ -121,13 +151,18 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     };
     viewport?.addEventListener("resize", keyboard);
     viewport?.addEventListener("scroll", keyboard);
+    mobile.addEventListener("change", keyboard);
 
     cleanup.current = () => {
+      stopAnimation();
+      node.style.transition = "";
+      clearViewport();
       before.forEach((type) => node.removeEventListener(type, note, true));
       node.removeEventListener("reset", reset, true);
       node.removeEventListener("touchstart", touchStart); node.removeEventListener("touchmove", touchMove);
       node.removeEventListener("touchend", touchEnd); node.removeEventListener("touchcancel", touchEnd);
       viewport?.removeEventListener("resize", keyboard); viewport?.removeEventListener("scroll", keyboard);
+      mobile.removeEventListener("change", keyboard);
     };
   }, [enabled]);
   const swipe = useRef<{ slideOut: (close: () => void) => void; back: () => void } | null>(null);

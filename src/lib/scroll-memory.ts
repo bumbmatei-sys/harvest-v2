@@ -13,6 +13,11 @@ export function remember(positions: Positions, key: string, top: number): Positi
 export const recall = (positions: Positions, key: string) => positions.find(([existing]) => existing === key)?.[1] ?? null;
 /** Whether the page has grown tall enough to scroll to `top` (its content may still be streaming in). */
 export const reachable = (top: number, scrollHeight: number, clientHeight: number) => scrollHeight - clientHeight >= top;
+/** Ignore popstate events at the same address (for example closing a sheet or dialog via Back). */
+export const shouldHandlePop = (lastKey: string, currentKey: string) => currentKey !== lastKey;
+/** Ignore scroll events fired by our own clamped restore so the true saved position is not shrunk. */
+export const isClampedRestoreScroll = (clamped: { key: string; target: number } | null, key: string, top: number) =>
+  clamped !== null && clamped.key === key && top < clamped.target;
 
 export function load(storage: Pick<Storage, "getItem"> | undefined): Positions {
   try {

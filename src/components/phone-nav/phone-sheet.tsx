@@ -19,13 +19,15 @@ export const PhoneSheetClose = SheetClose;
 /** `onOpenAutoFocus` for a drawer that opens with nothing to type in: the drawer takes the focus, not its X. */
 export function focusSheet(event: Event) { event.preventDefault(); (event.target as HTMLElement).focus(); }
 
-export function PhoneSheetContent({ title, closeLabel, back, className, children, staysOpen = false, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string;
+export function PhoneSheetContent({ title, closeLabel, back, className, children, staysOpen = false, onEscapeKeyDown, onInteractOutside, ...props }: Omit<React.ComponentProps<typeof SheetContent>, "title" | "side"> & { title: string; closeLabel: string;
   /** A view inside the sheet: the round back arrow at the left of the title. */ back?: { label: string; onBack: () => void };
   /** A question that must be answered: no close button, and Escape or a tap outside does nothing. */ staysOpen?: boolean }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
     overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
-    {...(staysOpen ? { onEscapeKeyDown: (event: Event) => event.preventDefault(), onInteractOutside: (event: Event) => event.preventDefault() } : {})}
-    className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className, desktopDialog)} {...props}>
+    className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className, desktopDialog)}
+    {...props}
+    onEscapeKeyDown={(event) => { if (staysOpen) event.preventDefault(); else onEscapeKeyDown?.(event); }}
+    onInteractOutside={(event) => { if (staysOpen) event.preventDefault(); else onInteractOutside?.(event); }}>
     {/* The grip and title stay while long content scrolls under them, so the sheet can always be pulled down or closed. */}
     <div data-sheet-grip="" className="sticky top-0 z-10 shrink-0 bg-[var(--hv-sheet)] pt-2.5">
       <div aria-hidden="true" className="mx-auto mb-[13px] h-1 w-[34px] rounded-[5px] bg-[var(--hv-handle)] lg:invisible" />
