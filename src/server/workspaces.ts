@@ -52,7 +52,7 @@ async function refreshWorkspaceDiscover(tx: Transaction, tenantId: string) {
     if (seen.has(key)) continue;
     seen.add(key);
     if (row.resourceType === "community") await syncListing(tx, tenantId, row.resourceId);
-    else await refreshDiscoverListing(tx, tenantId, row.resourceType, row.resourceId);
+    else if (row.resourceType === "course" || row.resourceType === "product") await refreshDiscoverListing(tx, tenantId, row.resourceType, row.resourceId);
   }
 }
 
