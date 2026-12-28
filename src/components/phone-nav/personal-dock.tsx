@@ -5,16 +5,13 @@ import { usePathname } from "next/navigation";
 import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
 import type { PhoneCreateGroup, PhoneNavigation, PhoneTab } from "@/lib/navigation";
-import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
+import { personalSuggestedHere, resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { defaultPersonalFavorites, personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
 import { userKey } from "@/lib/scroll-memory";
 import { GlassRim } from "@/components/ui/glass-rim";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
-
-/** The row each personal screen suggests first in the + sheet (navigation reference, `create()`): the open tool or dock destination. */
-const suggestedHere: Record<string, readonly string[]> = { connect: ["newMessage"], calendar: ["personalReminder"], notes: ["personalNote"] };
 
 /**
  * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`)
@@ -39,7 +36,7 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
   const { fixed, apps } = useMemo(() => personalApps(model, pathname, gates), [model, pathname, gates]);
   const tool = apps.find((app) => app.active);
   const here = tool?.id ?? fixed.find((app) => app.active)?.id;
-  const suggested = useMemo(() => new Set(here ? suggestedHere[here] ?? [] : []), [here]);
+  const suggested = useMemo(() => new Set(here ? personalSuggestedHere[here] ?? [] : []), [here]);
   useEffect(() => { if (tool && !tool.offGrid) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
     setSaved(ids);

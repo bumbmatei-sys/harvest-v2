@@ -40,13 +40,13 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await audit(page, "calendar-empty");
 
   // A reminder for today at 09:30, through the sheet.
-  await page.getByRole("button", { name: "New event" }).click();
+  await page.getByRole("button", { name: "New reminder" }).click();
   const form = page.locator("[data-calendar-form]");
-  await form.getByLabel("Event name").fill("Call Paul Grant");
+  await form.getByLabel("Reminder", { exact: true }).fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
   await form.getByLabel(/^Location/).fill("  Main hall  ");
   await audit(page, "calendar-form", "[data-calendar-form]");
-  await form.getByRole("button", { name: "Add to calendar" }).click();
+  await form.getByRole("button", { name: "Add reminder" }).click();
   await expect(form).toBeHidden();
   const rows = page.getByTestId("calendar-row");
   await expect(rows).toHaveCount(1);
@@ -67,10 +67,10 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
 
   // A second one without a time, for another day of the same week (tomorrow; on a Saturday, yesterday): Week shows both; Day shows the open day only.
   const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + (d.getDay() === 6 ? -1 : 1)); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
-  await page.getByRole("button", { name: "New event" }).click();
-  await form.getByLabel("Event name").fill("Prepare Sunday notes");
+  await page.getByRole("button", { name: "New reminder" }).click();
+  await form.getByLabel("Reminder", { exact: true }).fill("Prepare Sunday notes");
   await pickDay(form.getByLabel("Date"), tomorrow);
-  await form.getByRole("button", { name: "Add to calendar" }).click();
+  await form.getByRole("button", { name: "Add reminder" }).click();
   await expect(form).toBeHidden();
   await expect(page.locator(`[data-day="${tomorrow}"]`)).toHaveAttribute("aria-pressed", "true");
   await expect(rows).toHaveCount(1);
@@ -86,7 +86,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(rows.first()).toContainText("Call Paul Grant");
   await page.getByRole("searchbox", { name: "Search calendar" }).fill("");
   await page.locator("[data-phone-more]").click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "New event" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "New reminder" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Mark done, kept after a reload; then delete.
@@ -128,9 +128,9 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
 
   // Desktop: a reminder and its edit form open as windows in the middle of the screen, not as the phone's drawer at its foot; the edit form's field is "Reminder".
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole("button", { name: "New event" }).filter({ visible: true }).first().click();
-  await form.getByLabel("Event name").fill("Desktop reminder");
-  await form.getByRole("button", { name: "Add to calendar" }).click();
+  await page.getByRole("button", { name: "New reminder" }).filter({ visible: true }).first().click();
+  await form.getByLabel("Reminder", { exact: true }).fill("Desktop reminder");
+  await form.getByRole("button", { name: "Add reminder" }).click();
   await expect(form).toBeHidden();
   await rows.filter({ hasText: "Desktop reminder" }).click();
   const dialog = page.locator("[data-calendar-detail]");

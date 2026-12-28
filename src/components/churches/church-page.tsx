@@ -164,9 +164,9 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
   // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
   const two = (facts.length > 0 || hasServices || !!about || !!pastor || hasServing || communities.length > 0 || courses.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
-  const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col", two ? "lg:gap-6" : "lg:gap-5");
+  const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5");
 
-  return <div className="space-y-5" data-church-page="">
+  return <div className="space-y-4 lg:space-y-5" data-church-page="">
     <div>
       <div className="-mx-4 overflow-hidden lg:mx-0 lg:rounded-2xl" data-church-cover={church.cover ? "image" : "none"}>
         {church.cover ? <BioCover cover={church.cover} className="h-48 @md:h-48 lg:h-60" /> : <div className="relative h-48 lg:h-60"><CalmCover seed={church.ministryId} className="absolute inset-0" /></div>}
@@ -216,9 +216,9 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       </PhoneSheetContent>
     </PhoneSheet>}
 
-    <div className={cn("flex flex-col gap-5", two ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:pt-2" : "mx-auto w-full max-w-xl")}>
+    <div className={cn("flex flex-col gap-4 lg:gap-5", two ? "lg:grid lg:grid-cols-2 lg:items-start" : "mx-auto w-full max-w-xl")}>
       <div className={column}>
-        {hasServing && <div className="order-1 space-y-5">
+        {hasServing && <div className="order-1 space-y-4 lg:space-y-5">
           <ListSection title={t("serving")} rows={serving.canAssign ? [{ key: "assign", icon: <UsersRound aria-hidden="true" />, title: t("assign"), href: `/workspaces/${church.ministryId}/volunteers` }] : []} />
           <ListSection title={t("yourShifts")} rows={serving.shifts.map((shift) => ({ key: shift.id, icon: <CalendarDays aria-hidden="true" />, title: shift.title,
             detail: <>{shift.roleName}<br />{when(shift.startsAt, church.timeZone)}</> }))} />

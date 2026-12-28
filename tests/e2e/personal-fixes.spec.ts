@@ -93,12 +93,12 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   try {
     const early = await bare.newPage();
     await early.goto("/account/calendar");
-    await expect(early.getByRole("button", { name: "New event" })).toHaveCount(0);
+    await expect(early.getByRole("button", { name: "New reminder" })).toHaveCount(0);
   } finally { await bare.close(); }
 
-  // The calendar's own event form, for the eye.
+  // The calendar's own reminder form, for the eye.
   await page.goto("/account/calendar");
-  await page.getByRole("button", { name: "New event" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "New reminder" }).filter({ visible: true }).click();
   await expect(page.locator("[data-calendar-form]")).toBeVisible();
   await page.screenshot({ path: `${shots}/event-form-390.png` });
 });

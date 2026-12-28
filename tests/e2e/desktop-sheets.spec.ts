@@ -17,7 +17,7 @@ test("desktop: reminder form opens as a centred dialog", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
-  for (const [path, button] of [["/account/calendar", "New event"]] as const) {
+  for (const [path, button] of [["/account/calendar", "New reminder"]] as const) {
     await page.goto(path);
     const open = page.getByRole("button", { name: button }).first(), dialog = page.getByRole("dialog");
     await expect(open).toBeVisible();

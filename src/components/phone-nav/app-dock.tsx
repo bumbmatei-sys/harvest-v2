@@ -112,7 +112,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
           </ul>
         </>}
         <nav ref={row} aria-label={t("phoneMenu")} data-phone-tabs="" className={dockRowClass}>
-          <GlassSelection items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
+          <GlassSelection scrub items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {fixed.map((app) => {
             const Icon = app.icon, cls = dockTabClass(app.active && !expanded);
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className={dockDotClass} />}</>;

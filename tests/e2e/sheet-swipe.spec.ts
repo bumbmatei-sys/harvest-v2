@@ -15,8 +15,8 @@ async function swipe(cdp: CDPSession, from: { x: number; y: number }, to: { x: n
   for (let i = 1; i <= steps; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(i)] }); await new Promise((done) => setTimeout(done, ms / steps)); }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
-// Personal calendar's "New event" sheet is used as the generic bottom-sheet form fixture.
-const addEvent = "New event";
+// Personal calendar's "New reminder" sheet is used as the generic bottom-sheet form fixture.
+const addEvent = "New reminder";
 /** The sheet once it has stopped moving. */
 async function still(sheet: Locator) {
   await expect(sheet).toBeVisible();
@@ -49,7 +49,7 @@ test("a short form sheet ends under its button, springs back from a short drag, 
 
   // Half-filled: the swipe, Escape, the X and the backdrop each ask; keeping leaves the text in place.
   box = await open();
-  const title = sheet.getByRole("textbox", { name: "Event name" });
+  const title = sheet.getByRole("textbox", { name: "Reminder" });
   await title.fill("Synthetic coffee");
   for (const [way, dismiss] of [["swipe", () => swipe(cdp, ...down(box, 420))], ["escape", () => page.keyboard.press("Escape")],
     ["close", () => sheet.locator("[data-sheet-dismiss]").tap()], ["backdrop", () => page.touchscreen.tap(195, 40)]] as const) {
@@ -111,7 +111,7 @@ test("nothing is asked about a field the app cleared or took away, and 'Keep edi
   const sheet = page.locator("[data-calendar-form]"), question = page.getByRole("alertdialog");
   const open = async () => { await page.getByRole("button", { name: addEvent, exact: true }).filter({ visible: true }).first().tap(); await still(sheet); };
   await open();
-  const title = sheet.getByRole("textbox", { name: "Event name" });
+  const title = sheet.getByRole("textbox", { name: "Reminder" });
   await title.fill("Synthetic coffee");
   await page.keyboard.press("Escape");
   await question.getByRole("button", { name: "Keep editing" }).tap();
