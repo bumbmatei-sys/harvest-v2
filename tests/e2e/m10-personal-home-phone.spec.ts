@@ -194,7 +194,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(failing.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
   await member.keyboard.press("Escape");
   // Another personal page shows its title on the left and keeps the picture on the right: the same sheet, with Customize Home and Notifications.
-  await member.goto("/account/prayer");
+  await member.goto("/account/notes");
   const elsewhere = await openAccountMenu(member);
   await expect(elsewhere.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
   for (const name of ["Settings", "Customize Home", "Notifications"]) await expect(elsewhere.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();

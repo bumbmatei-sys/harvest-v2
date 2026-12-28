@@ -151,12 +151,12 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await page.goto("/account/welcome");
   const row = page.locator("[data-phone-header-row]");
   await expect(row.locator("[data-phone-destination]")).toHaveText("Personal");
-  // Home draws one picture, on the left: the gradient avatar with the online dot, which with the title opens "Your account". Beside it the bell with its
+  // Home shows a plain "Personal" title on the left and the gradient avatar with the online dot on the right, which opens "Your account". Beside it the bell with its
   // count and dot, and in the dock the Discover magnifier and the Connect chat bubble.
-  await expect(row.locator("[data-phone-identity] [data-online]")).toBeVisible();
-  await expect(row.locator("[data-phone-account]")).toHaveCount(0);
+  await expect(row.locator("button[data-phone-identity]")).toHaveCount(0);
+  await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
   await expect(row.getByRole("button", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
-  expect(await row.locator("[data-phone-identity] span[aria-hidden='true']").first().evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
+  expect(await row.locator("[data-phone-account] span[aria-hidden='true']").first().evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
   // The customize button beside the search pill opens the personal Home's own Customize sheet.
   await page.locator("[data-phone-customize]").click();
   await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
@@ -170,7 +170,7 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
   expect(await small(page, "[data-free-phone-header]")).toEqual([]);
   await checks(page, "personal-header-home");
-  await row.locator("[data-phone-identity]").click();
+  await row.locator("[data-phone-account]").click();
   const switcher = page.locator("[data-phone-account-sheet]");
   await expect(switcher.locator("[data-account-identity]")).toHaveAttribute("aria-current", "true");
   await expect(switcher.locator("[data-account-identity]")).toContainText("Paul Grant");
@@ -186,14 +186,9 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await page.keyboard.press("Escape");
   await page.goto("/discover");
   await expect(row.locator("[data-phone-destination]")).toHaveText("Discover");
-  // The personal app's title opens the same page sheet as the ministry's ("Discover ▾"), the open page checked.
-  await row.locator("[data-phone-identity]").click();
-  const pagesSheet = page.locator("[data-phone-page-sheet]");
-  await expect(pagesSheet.getByRole("link").first()).toBeVisible();
-  await expect(pagesSheet.locator("[aria-current=page]")).toHaveCount(1);
-  await checks(page, "personal-pages-sheet");
-  await page.keyboard.press("Escape");
-  await expect(pagesSheet).toHaveCount(0);
+  // Discover shows a plain title with no page picker.
+  await expect(row.locator("button[data-phone-identity]")).toHaveCount(0);
+  await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
 });
 
 test("phone header measurements, unread dots and the page pickers on Money and Store", async ({ page }) => {

@@ -90,7 +90,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   await expect(home.locator("[data-home-empty=events]")).toContainText("Nothing coming up");
   await expect(home.locator("[data-home-empty=events]").getByRole("link", { name: "Discover events" })).toBeVisible();
   // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
-  await member.locator("[data-phone-identity]").click();
+  await member.locator("[data-phone-account]").click();
   await expect(member.locator("[data-phone-account-sheet]")).toBeVisible();
   await expect(member.locator("[data-phone-page-sheet]")).toHaveCount(0);
   await member.keyboard.press("Escape");
