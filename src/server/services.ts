@@ -196,6 +196,8 @@ export type ShareResult = { notified: number; others: string[] };
 export function shareService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
   const serviceId = uuid.parse(id);
   return planning(db, user, tenant, async (tx, tenantId) => {
+    // Match saveService, deleteService and changeVolunteerRoster so sharing cannot race or deadlock with roster changes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
     const { version } = z.strictObject({ version: z.number().int().min(1) }).parse(raw);
     const { rows: [row] } = await tx.execute<{ result: ShareResult & { outcome: string } }>(sql`select public.service_share(${tenantId}::uuid, ${serviceId}::uuid, ${version}::integer) as result`);
     if (row!.result.outcome === "conflict") throw conflict();
