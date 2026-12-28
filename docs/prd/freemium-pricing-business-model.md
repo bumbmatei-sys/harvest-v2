@@ -39,28 +39,28 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 
 | Entitlement | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
-| Admin seats | 1 | 3 | 15 | 50 |
+| Admin seats | 1 | 2 | 5 | 15 |
 | CRM contacts | 100 | Unlimited | Unlimited | Unlimited |
 | Active projects / ministry campaigns | 1 | Unlimited | Unlimited | Unlimited |
 | Tasks / Kanban | 50 | Unlimited | Unlimited | Unlimited |
 | Project templates | Basic | All | All | All |
-| Communities | 1 | 5 | Unlimited | Unlimited |
+| Communities | 1 | 3 | 12 | Unlimited |
 | Active community members (unique per workspace) | 50 | 500 | 5,000 | 20,000 |
-| Courses | 1 | 10 | Unlimited | Unlimited |
-| Digital products | 1 | 10 | Unlimited | Unlimited |
+| Courses | 1 | 6 | Unlimited | Unlimited |
+| Digital products | 1 | 6 | Unlimited | Unlimited |
 | Active events | 1 | 10 | Unlimited | Unlimited |
 | Active forms | 1 | 10 | Unlimited | Unlimited |
 | QR codes | 1 | 10 | Unlimited | Unlimited |
 | Active fundraisers | 1 | 5 | Unlimited | Unlimited |
-| File storage | 500 MB | 10 GB | 25 GB | 50 GB |
+| File storage | 250 MB | 10 GB | 25 GB | 50 GB |
 | External connections, one shared pool | 0 | 2 | 4 | 8 |
 | Office requests (mail, calendar, files) | Not included | Fair use | Fair use | Fair use |
-| Newsletter emails/month | 0 | 5,000 | 10,000 | 11,000 |
+| Newsletter emails/month | 0 | 5,000 | 15,000 | 30,000 |
 | Nonessential notification emails/month | 0 | 1,000 | 2,000 | 3,000 |
 | Social messages and sent Office mail/month | 0 | 1,000 | 2,500 | 5,000 |
-| Auto-DM runs/month | 0 | 100 | 250 | 500 |
-| Managed ads | 0 | 10 | 25 | 50 |
-| Automations switched on | 0 | 5 | 25 | 100 |
+| Auto-DM runs/month | 0 | 100 | 250 | 1,000 |
+| Managed ads | 0 | 10 | 25 | 100 |
+| Automations switched on | 0 | 5 | 50 | 200 |
 | AI assistant (internal cost ceiling a month, never shown) | None | $0.55 | $1.25 | $1.50 |
 | Analytics | Basic | Standard | Advanced | Advanced |
 | Public ministry page | Basic | Full | Full | Full |
@@ -97,7 +97,7 @@ Paid plans only. Monthly for what stays, packs for what is used up. Costs, margi
 
 | Add-on | Price | Kind | Direct provider cost | Direct margin |
 |---|---:|---|---:|---:|
-| One administrator | $3/month | Monthly | Varies | To measure |
+| One administrator | $5/month | Monthly | Varies | To measure |
 | 25 GB storage | $2/month | Monthly | $0.46 | 77% |
 | 50 GB storage | $4/month | Monthly | $0.93 | 77% |
 | 100 GB storage | $8/month | Monthly | $1.85 | 77% |
@@ -171,8 +171,8 @@ Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, wit
 
 These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
 
-- The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
-- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. That is at $0.10 per 1,000 newsletter emails. Our own account pays $0.16, which makes it 63.3 to 66%, just under the 65% floor for Starter and Max. The founder accepted this on 24 December 2026; prices and email amounts stay.
+- The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 73.0% and 80.0% (including outside the US with 20% tax and the newer newsletter rate).
+- With every allowance used up and a yearly plan paid from Europe, the newer Point 57L allowances push **Max down to 64.6% month / 61.9% year** at $0.16 per 1,000 newsletter emails (and 63.9% year at $0.10); Starter is 64.5% / 63.3% and Pro is 67.2% / 65.2%. Re-evaluate Max allowances/costs with pilot data before opening paid billing. The founder originally accepted up to 1.7 points under the 65% floor on 24 December 2026.
 - While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
 - The real cost of a free ministry decides the result. Measure it in the pilot.
 - X, and one Google account billed three times by today's code are not in the estimate.
@@ -203,7 +203,7 @@ The order of the work, with its dependencies, is in the [plans and add-ons roadm
 4. Paid activation after LLC, explicit founder and provider/legal approval, independent review, green exact-head CI and operational readiness. Creator commerce/donation handling remains separate gated projects. No launch or charge authorized by this PRD.
 
 Acceptance:
-- Matrix, annual totals and revised commercial rates are consistent across pricing UI, settings, server, marketing and checkout; Personal remains free; Free ministry has one admin, 100 contacts, 1 active project, 1 community, 1 course, 500 MB, no bundled social/newsletter/automation. Test every cap, exact boundary and race, distinct member/CRM deduplication and plan change.
+- Matrix, annual totals and revised commercial rates are consistent across pricing UI, settings, server, marketing and checkout; Personal remains free; Free ministry has one admin, 100 contacts, 1 active project, 1 community, 1 course, 250 MB, no bundled social/newsletter/automation. Test every cap, exact boundary and race, distinct member/CRM deduplication and plan change.
 - Existing records readable/exportable after downgrade/limit; no silent lost intake, bounded grace, transparent error/retry; privacy/security/export/safety not paywalled. Test purchased access, archive/unarchive, merges, invited seats, quota reset/timezones, provider retries, upload reservations and no surprise overage.
 - Correct price/interval/add-on/tax display and confirmation, signature/idempotency and cross-tenant RLS; webhook replay/ordering, dunning, cancellation, refund, upgrade/restore and rollback tested with synthetic sandbox only where approved.
 - Donations 0% platform fee and separate flow; commercial calculation uses approved base, transparent fee and processing. No live payment or external send in tests. Sponsorship doesn't grant sponsor access.
@@ -223,9 +223,9 @@ The founder approved the order of work and these six points:
 |---|---|---|
 | 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
 | 2 | The 70% goal | 70% at normal use, never under 65%, with one accepted exception: our account pays $0.16 per 1,000 newsletter emails, so the rarest worst case (everything used, paid yearly, from Europe) may be up to 1.7 points under it. Prices and email amounts stay |
-| 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
+| 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 1,000 (revised from 500 on Max in Point 57L); managed ads 10 / 25 / 100 (revised from 50 on Max in Point 57L) |
 | 4 | Packs | Valid for 12 months |
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |
 | 6 | Add-ons on a yearly plan | Charged for the rest of that year, on one invoice |
 
-Unchanged from the founder's document, and worth another look after the pilot: Max includes only 1,000 more newsletter emails than Pro, and Free has no AI.
+Revised in Point 57L (28 December 2026): Pro and Max newsletter allowances raised to 15,000 and 30,000 (from 10,000 and 11,000); Free still has no AI.
