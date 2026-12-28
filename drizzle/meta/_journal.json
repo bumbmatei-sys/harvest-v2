@@ -2801,6 +2801,13 @@
       "when": 1798490830000,
       "tag": "0431_shared_connection_and_usage_meters",
       "breakpoints": true
+    },
+    {
+      "idx": 432,
+      "version": "7",
+      "when": 1798490830001,
+      "tag": "0432_campaign_budget_totals_currency",
+      "breakpoints": true
     }
   ]
 }
