@@ -1,9 +1,9 @@
 "use client";
 /** Writing block editor: directly reuses the stabilized Newsletter EmailCanvas, BlockSettings, ImagePicker, and AddParts
  *  without duplicating any block schema, picker, settings form, or editing engine (Point 40). */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
+import { Heading2, Heading3, List, ListOrdered, Pilcrow, Plus, Quote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -11,13 +11,28 @@ import { COVER, EmailCanvas } from "@/components/newsletter/editor/canvas";
 import { BlockSettings } from "@/components/newsletter/block-settings";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawer";
+import { adjacentTextBlockId, stripBareSlashAt } from "@/lib/article-blocks";
 import { moveBlock, newId, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import type { RichDoc } from "@/lib/rich-text";
 
 const copyKeys = [
   "linkOne", "linkTwo", "before", "after", "courseBadge", "courseButton", "ebookBadge", "ebookButton",
   "communityBadge", "communityButton", "readingsHeading", "readingsButton", "comingButton", "saveDateButton",
   "placeButton", "declineButton", "liveBadge", "liveButton", "serveHeading", "serveButton", "questionButton",
 ] as const;
+
+const docPresets: readonly { id: string; labelKey: "h2" | "h3" | "bullet" | "ordered" | "quote" | "text"; Icon: typeof Pilcrow; doc: RichDoc }[] = [
+  { id: "paragraph", labelKey: "text", Icon: Pilcrow, doc: { type: "doc", content: [{ type: "paragraph" }] } },
+  { id: "h2", labelKey: "h2", Icon: Heading2, doc: { type: "doc", content: [{ type: "heading", attrs: { level: 2 } }] } },
+  { id: "h3", labelKey: "h3", Icon: Heading3, doc: { type: "doc", content: [{ type: "heading", attrs: { level: 3 } }] } },
+  { id: "bullet", labelKey: "bullet", Icon: List, doc: { type: "doc", content: [{ type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] }] } },
+  { id: "ordered", labelKey: "ordered", Icon: ListOrdered, doc: { type: "doc", content: [{ type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] }] } },
+  { id: "quote", labelKey: "quote", Icon: Quote, doc: { type: "doc", content: [{ type: "blockquote", content: [{ type: "paragraph" }] }] } },
+];
+
+export type ArticleBlocksEditorHandle = {
+  focusStart: () => void;
+};
 
 export function ArticleBlocksEditor({
   origin,
@@ -28,6 +43,7 @@ export function ArticleBlocksEditor({
   disabled = false,
   suggestions = false,
   showCover = true,
+  handleRef,
 }: {
   origin: string;
   tenantId: string;
@@ -37,12 +53,14 @@ export function ArticleBlocksEditor({
   disabled?: boolean;
   suggestions?: boolean;
   showCover?: boolean;
+  handleRef?: RefObject<ArticleBlocksEditorHandle | null>;
 }) {
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const d = useTranslations("NewsletterCampaigns.defaults");
   const e = useTranslations("NewsletterCampaigns.editor");
   const r = useTranslations("NewsletterCampaigns.one");
   const types = useTranslations("NewsletterCampaigns.blocks");
+  const rt = useTranslations("RichText");
   const app = useTranslations("ComponentsAppShell");
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -50,9 +68,22 @@ export function ArticleBlocksEditor({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addView, setAddView] = useState<AddView>("tiles");
   const [rowBack, setRowBack] = useState<{ back: () => void } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ blockId: string; where: "start" | "end"; seq: number } | null>(null);
+  const focusSeqRef = useRef(0);
+  const slashTargetRef = useRef<{ blockId: string; paragraphIndex: number } | null>(null);
 
   const docRef = useRef(doc);
   useEffect(() => { docRef.current = doc; }, [doc]);
+
+  const requestFocus = useCallback((blockId: string, where: "start" | "end") => {
+    focusSeqRef.current += 1;
+    setSelected(blockId);
+    setFocusRequest({ blockId, where, seq: focusSeqRef.current });
+  }, []);
+
+  const handleFocusRequestHandled = useCallback((seq: number) => {
+    setFocusRequest((current) => (current?.seq === seq ? null : current));
+  }, []);
 
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
   const editingBlock = useMemo(
@@ -69,6 +100,20 @@ export function ArticleBlocksEditor({
     },
     [onChange],
   );
+
+  useImperativeHandle(handleRef, () => ({
+    focusStart() {
+      if (disabled) return;
+      const firstText = docRef.current.blocks.find((block) => block.type === "text");
+      if (firstText) {
+        requestFocus(firstText.id, "start");
+        return;
+      }
+      const created: EmailBlock = { id: newId(), type: "text", doc: { type: "doc", content: [{ type: "paragraph" }] } };
+      updateBlocks((list) => [created, ...list]);
+      requestFocus(created.id, "start");
+    },
+  }), [disabled, requestFocus, updateBlocks]);
 
   const changeCover = useCallback(
     (patch: Record<string, unknown>) => {
@@ -90,9 +135,15 @@ export function ArticleBlocksEditor({
 
   const addPart = useCallback(
     (block: EmailBlock) => {
+      const slashTarget = slashTargetRef.current;
+      slashTargetRef.current = null;
+      const anchorId = slashTarget?.blockId ?? selected;
       updateBlocks((list) => {
-        const at = list.findIndex((b) => b.id === selected);
-        return at >= 0 ? [...list.slice(0, at + 1), block, ...list.slice(at + 1)] : [...list, block];
+        const cleaned = slashTarget
+          ? list.map((b) => (b.id === slashTarget.blockId && b.type === "text" ? { ...b, doc: stripBareSlashAt(b.doc, slashTarget.paragraphIndex) } : b))
+          : list;
+        const at = cleaned.findIndex((b) => b.id === anchorId);
+        return at >= 0 ? [...cleaned.slice(0, at + 1), block, ...cleaned.slice(at + 1)] : [...cleaned, block];
       });
       setSelected(block.id);
       setAdding(false);
@@ -110,6 +161,37 @@ export function ArticleBlocksEditor({
     },
     [selected, editingId, updateBlocks],
   );
+
+  const handleRemoveEmpty = useCallback(
+    (id: string): boolean => {
+      const list = docRef.current.blocks;
+      if (list.length <= 1) return false;
+      const previousTextId = adjacentTextBlockId(list, id, -1);
+      updateBlocks((blocks) => blocks.filter((b) => b.id !== id));
+      if (editingId === id) setEditingId(null);
+      if (previousTextId) requestFocus(previousTextId, "end");
+      else if (selected === id) setSelected(null);
+      return true;
+    },
+    [editingId, requestFocus, selected, updateBlocks],
+  );
+
+  const handleArrowEdge = useCallback(
+    (id: string, direction: -1 | 1): boolean => {
+      const nextTextId = adjacentTextBlockId(docRef.current.blocks, id, direction);
+      if (!nextTextId) return false;
+      requestFocus(nextTextId, direction === -1 ? "end" : "start");
+      return true;
+    },
+    [requestFocus],
+  );
+
+  const handleSlashInsert = useCallback((blockId: string, paragraphIndex: number) => {
+    if (disabled) return;
+    slashTargetRef.current = { blockId, paragraphIndex };
+    setSelected(blockId);
+    setAdding(true);
+  }, [disabled]);
 
   const movePart = useCallback(
     (id: string, by: number) => {
@@ -151,7 +233,7 @@ export function ArticleBlocksEditor({
         onRemove={removePart}
         onMove={movePart}
         onCopy={copyPart}
-        onAdd={() => setAdding(true)}
+        onAdd={() => { slashTargetRef.current = null; setAdding(true); }}
         onOpenPart={(id) => setEditingId(id)}
         onPicture={(id) => {
           if (id === COVER) {
@@ -161,13 +243,18 @@ export function ArticleBlocksEditor({
           setEditingId(id);
         }}
         onReorder={reorder}
+        onRemoveEmpty={handleRemoveEmpty}
+        onArrowEdge={handleArrowEdge}
+        onSlashInsert={handleSlashInsert}
+        focusRequest={focusRequest}
+        onFocusRequestHandled={handleFocusRequestHandled}
         disabled={disabled}
         grip={!phone}
         showCover={showCover}
         toolsHidden={adding || coverOpen || editingBlock !== null}
       />
       {!disabled && (
-        <Button type="button" variant="outline" className="min-h-11 w-full rounded-full" onClick={() => setAdding(true)} data-article-add-block="">
+        <Button type="button" variant="outline" className="min-h-11 w-full rounded-full" onClick={() => { slashTargetRef.current = null; setAdding(true); }} data-article-add-block="">
           <Plus aria-hidden="true" />
           {r("add")}
         </Button>
@@ -179,9 +266,39 @@ export function ArticleBlocksEditor({
           </PhoneSheetContent>
         </PhoneSheet>
       )}
-      <PhoneSheet open={adding} onOpenChange={(open) => { if (!open) { setAdding(false); setAddView("tiles"); } }}>
+      <PhoneSheet open={adding} onOpenChange={(open) => { if (!open) { slashTargetRef.current = null; setAdding(false); setAddView("tiles"); } }}>
         <PhoneSheetContent fit title={r("addBlock")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-add-drawer="">
-          <AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} />
+          <div className="flex flex-col gap-4">
+            {addView === "tiles" && (
+              <section aria-label={types("text")} data-article-doc-presets="">
+                <h3 className="mb-2 px-1 text-[15px] font-semibold">{types("text")}</h3>
+                <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {docPresets.map(({ id, labelKey, Icon, doc: starter }) => {
+                    const label = labelKey === "text" ? types("text") : rt(labelKey);
+                    return (
+                      <li key={id}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="min-h-11 w-full justify-start gap-2 rounded-xl"
+                          data-add-doc={id}
+                          onClick={() => {
+                            const blockId = newId();
+                            addPart({ id: blockId, type: "text", doc: structuredClone(starter) });
+                            requestFocus(blockId, "start");
+                          }}
+                        >
+                          <Icon aria-hidden="true" className="size-4 shrink-0" />
+                          <span className="truncate">{label}</span>
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            <AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} ministryName={ministryName} onAdd={addPart} />
+          </div>
         </PhoneSheetContent>
       </PhoneSheet>
       <PhoneSheet open={editingBlock !== null} onOpenChange={(open) => { if (!open) { setEditingId(null); setRowBack(null); } }}>

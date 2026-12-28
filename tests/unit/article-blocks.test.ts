@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss } from "@/lib/article-blocks";
+import { adjacentTextBlockId, articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss, stripBareSlashAt } from "@/lib/article-blocks";
 import { aroundAlbum, BlogBodyError, blogImageIds, derivedExcerpt, publishProblems, readingMinutes, sanitizeBlogBody } from "@/lib/blog";
 import { docLimits } from "@/lib/docs";
 import { defaultBrand, emailDocumentSchema, type EmailDocument } from "@/lib/email/blocks";
@@ -150,5 +150,35 @@ describe("article-blocks shared Newsletter engine adapter (point 40)", () => {
     expect(scoped).toContain(".dark [data-blog-blocks] .em-bg");
     expect(scoped).toContain("@media (prefers-color-scheme:dark){:root:not(.light) [data-blog-blocks] .em-bg");
     expect(scoped).not.toContain("</style>");
+  });
+
+  it("finds adjacent text blocks across non-text blocks and strips only a bare slash paragraph trigger", () => {
+    const blocks: EmailDocument["blocks"] = [
+      { id: "t1", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "One" }] }] } },
+      { id: "d1", type: "divider" },
+      { id: "t2", type: "text", doc: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Two" }] }] } },
+    ];
+    expect(adjacentTextBlockId(blocks, "t1", -1)).toBeNull();
+    expect(adjacentTextBlockId(blocks, "t1", 1)).toBe("t2");
+    expect(adjacentTextBlockId(blocks, "t2", -1)).toBe("t1");
+    expect(adjacentTextBlockId(blocks, "t2", 1)).toBeNull();
+    expect(adjacentTextBlockId(blocks, "missing", 1)).toBeNull();
+
+    const slashDoc = {
+      type: "doc" as const,
+      content: [
+        { type: "paragraph" as const, content: [{ type: "text" as const, text: "Keep this / slash" }] },
+        { type: "paragraph" as const, content: [{ type: "text" as const, text: "/" }] },
+      ],
+    };
+    expect(stripBareSlashAt(slashDoc, 1)).toEqual({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Keep this / slash" }] },
+        { type: "paragraph" },
+      ],
+    });
+    expect(stripBareSlashAt(slashDoc, 0)).toBe(slashDoc);
+    expect(stripBareSlashAt(slashDoc, 5)).toBe(slashDoc);
   });
 });

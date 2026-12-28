@@ -28,7 +28,7 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
-import { ArticleBlocksEditor } from "@/components/blog/article-blocks-editor";
+import { ArticleBlocksEditor, type ArticleBlocksEditorHandle } from "@/components/blog/article-blocks-editor";
 import { BlogArticleCard } from "@/components/blog/blog-card";
 import { PublishDrawer } from "@/components/blog/publish-drawer";
 import { blogImageNode } from "@/components/blog/blog-image-node";
@@ -74,6 +74,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const [publishing, setPublishing] = useState(() => query.get("step") === "publish");
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
+  const articleBlocks = useRef<ArticleBlocksEditorHandle | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
   const bodyEdits = useRef(0), saving = useRef(false);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
@@ -182,10 +183,11 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <span>{again("reloadWarning")}</span>}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}</SignInAgainLine>
     {step === "write" && <AlbumContext.Provider value={{ tenantId, state: album, open: openAlbum }}><div className="flex min-w-0 flex-col gap-4 lg:flex-row">
       {isArticleBlocksEnvelope(body) ? (
-      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border bg-card p-4 sm:p-6" data-blog-write data-blog-body>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border/60 bg-card p-4 sm:p-6" data-blog-write data-blog-body>
         <div className="mx-auto w-full max-w-3xl space-y-3" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
           <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); articleBlocks.current?.focusStart(); } }}
             className="field-sizing-content block min-h-11 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-0 sm:text-4xl" />
           {fields.coverFileId && cover.url && <div className="relative overflow-hidden rounded-lg border" data-blog-cover-preview>
             <img src={cover.url} alt="" className="aspect-[16/9] max-h-64 w-full object-cover" /></div>}
@@ -199,6 +201,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         </div>
         <div className="mx-auto w-full max-w-3xl">
           <ArticleBlocksEditor
+            handleRef={articleBlocks}
             origin={origin}
             tenantId={tenantId}
             ministryName={settings.title}

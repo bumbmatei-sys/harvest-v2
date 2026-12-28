@@ -1,7 +1,7 @@
 /** Pure helpers for reusing the stabilized Newsletter EmailDocument block schema inside Writing (Point 40).
  *  Zero second block schema: all block definitions, validation, and rendering come from src/lib/email/. */
 import type { DocContent } from "@/lib/docs";
-import { defaultBrand, documentFileIds, newId, type BrandKit, type EmailDocument } from "@/lib/email/blocks";
+import { defaultBrand, documentFileIds, newId, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { renderEmail } from "@/lib/email/render";
 import type { RichBlock, RichDoc } from "@/lib/rich-text";
 
@@ -82,4 +82,26 @@ export function scopeArticleBlocksCss(css: string, night: string, scope = "[data
 /** Collects every fileId referenced by blocks or cover in a block-based article. */
 export function articleBlocksImageIds(doc: EmailDocument): string[] {
   return documentFileIds(doc);
+}
+
+/** Finds the nearest text block ID before (-1) or after (+1) the given block ID for cross-block keyboard navigation. */
+export function adjacentTextBlockId(blocks: readonly EmailBlock[], fromId: string, direction: -1 | 1): string | null {
+  const start = blocks.findIndex((block) => block.id === fromId);
+  if (start < 0) return null;
+  for (let i = start + direction; i >= 0 && i < blocks.length; i += direction) {
+    if (blocks[i]!.type === "text") return blocks[i]!.id;
+  }
+  return null;
+}
+
+/** Removes a bare "/" trigger from the specified paragraph only when its sole content is "/". */
+export function stripBareSlashAt(doc: RichDoc, paragraphIndex: number): RichDoc {
+  const target = doc.content[paragraphIndex];
+  if (!target || target.type !== "paragraph") return doc;
+  const text = (target.content ?? []).map((node) => (node.type === "text" ? node.text : null));
+  if (text.some((part) => part === null) || text.join("") !== "/") return doc;
+  return {
+    ...doc,
+    content: doc.content.map((node, index) => (index === paragraphIndex ? { type: "paragraph" } : node)),
+  };
 }
