@@ -73,7 +73,7 @@ export function ReviewForm({ slug, initial, signInHref, row, sheet }: { slug: st
       <PhoneSheetContent title={t(initial ? "edit" : "write")} closeLabel={common("phoneBack")} className="overflow-y-auto">{form}</PhoneSheetContent>
     </PhoneSheet> : <Dialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="w-full sm:max-w-md max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:border-0">
+      <DialogContent className="w-full sm:max-w-md max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:border-0">
         <DialogHeader>
           <DialogTitle>{t(initial ? "edit" : "write")}</DialogTitle>
         </DialogHeader>
