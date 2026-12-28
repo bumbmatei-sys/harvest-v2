@@ -276,6 +276,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneSuggestedHere": "Suggested here",
     "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",

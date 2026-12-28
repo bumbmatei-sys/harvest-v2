@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { PhoneCreateButton } from "./create-button";
 import { AppTile } from "./app-dock";
 import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
-import { Badge } from "@/components/ui/badge";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
 import { QuickCreateHost } from "@/components/quick-create/quick-create-host";
 import type { QuickCreate } from "@/lib/quick-create";
@@ -60,16 +59,17 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [phoneSheet, setPhoneSheet] = useState(false), [keyboard, setKeyboard] = useState(false);
   const id = useId(), router = useRouter();
   const shown = useMemo(() => filterPhoneCreate(groups, query, (key) => t(key)), [groups, query, t]);
-  // The phone sheet is one flat list in the reference's order (`phoneCreateOrder`), matched by group and the row's own name.
+  const wanted = query.trim().toLocaleLowerCase();
   const rows = useMemo(() => {
-    const wanted = query.trim().toLocaleLowerCase();
     const order = (id: string) => { const at = (phoneCreateOrder as readonly string[]).indexOf(id); return at < 0 ? phoneCreateOrder.length : at; };
     // The personal sheet says what a community row does ("Post in Discipleship"), not just the community's name.
     return groups.flatMap((group) => group.items.map((item) => ({ group, item, name: item.text ? (personal && group.id === "communityPost" ? t("createPostIn", { community: item.text }) : item.text) : t((phoneCreateRows[item.id]?.label ?? item.label) as never) })))
       .filter(({ group, name }) => !wanted || `${t(group.label)} ${name}`.toLocaleLowerCase().includes(wanted))
-      .map((row, index) => ({ row, index })).sort((a, b) => (personal ? Number(suggested?.has(b.row.item.id) ?? false) - Number(suggested?.has(a.row.item.id) ?? false) : 0)
+      .map((row, index) => ({ row, index })).sort((a, b) => Number(suggested?.has(b.row.item.id) ?? false) - Number(suggested?.has(a.row.item.id) ?? false)
         || order(a.row.item.id) - order(b.row.item.id) || a.index - b.index).map(({ row }) => row);
-  }, [groups, query, t, suggested, personal]);
+  }, [groups, wanted, t, suggested, personal]);
+  const suggestedRows = useMemo(() => (!wanted && suggested?.size ? rows.filter(({ item }) => suggested.has(item.id)) : []), [rows, suggested, wanted]);
+  const regularRows = useMemo(() => (suggestedRows.length ? rows.filter(({ item }) => !suggested?.has(item.id)) : rows), [rows, suggested, suggestedRows.length]);
   if (!groups.length) return null;
   const close = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setKeyboard(false); } };
   // The unified phone opens the same shared bottom sheet as every other menu (founder, 19 Dec 2026): decided when the menu opens, so nothing differs between server and client.
@@ -78,6 +78,24 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
     (opener.props as { onClick?: (event: React.MouseEvent) => void }).onClick?.(event);
     setPhoneSheet(document.querySelector("[data-unified-phone]") !== null && window.matchMedia("(max-width: 1023.98px)").matches);
   } }) : opener;
+  const renderRow = ({ group, item, name }: (typeof rows)[number], highlighted: boolean) => {
+    const kind = item.id, own = phoneCreateRows[kind];
+    return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
+      onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else if (!navigationBlocked(item.href)) router.push(item.href); }}
+      className={cn(
+        "gap-3 rounded-[12px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]",
+        highlighted ? "min-h-14 px-2 py-2.5" : cn("min-h-14 py-[11px]", personal ? "px-0" : "px-1"),
+      )}>
+      <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} data-suggested={highlighted ? "" : undefined} aria-label={name}>
+        <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className={personal && !highlighted ? "size-8 rounded-[9px]" : highlighted ? "size-10 rounded-[12px]" : "size-[37px] rounded-[11px]"} />
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate [overflow-wrap:anywhere]", highlighted ? "text-[15px] font-semibold text-foreground" : cn("font-medium", personal ? "text-sm" : "text-[15px]"))}>{name}</span>
+          {(!personal || highlighted) && <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span>}
+        </span>
+        {personal && <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />}
+      </Link>
+    </CommandItem>;
+  };
   const list = <>
       {/* tables12's search InputGroup (as in the fundraising list), 44px on phones. */}
       <div className="px-4">
@@ -112,16 +130,16 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
           : <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery} className="h-11"
             wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />}
         <CommandList className="max-h-none flex-1 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
-          {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
-            onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else if (!navigationBlocked(item.href)) router.push(item.href); }} className={cn("min-h-14 gap-3 rounded-[12px] py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]", personal ? "px-0" : "px-1")}>
-            <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} aria-label={name}>
-              <AppTile app={{ icon: own?.icon ?? item.icon, tone: phoneAppPresentation(createKindApp[kind] ?? "communities").tone }} className={personal ? "size-8 rounded-[9px]" : "size-[37px] rounded-[11px]"} />
-              <span className="min-w-0 flex-1"><span className={cn("block truncate font-medium [overflow-wrap:anywhere]", personal ? "text-sm" : "text-[15px]")}>{name}</span>
-                {!personal && <span className="block truncate text-xs text-[var(--hv-count)]">{t.has(`createDescriptions.${kind}` as never) ? t(`createDescriptions.${kind}` as never) : t(group.label)}</span>}</span>
-              {personal && <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />}
-              {!personal && suggested?.has(kind) && <Badge data-suggested="" variant="secondary" className="shrink-0 rounded-[7px] bg-[color-mix(in_srgb,var(--hv-accent-text)_13%,transparent)] px-2 py-1 text-xs font-medium text-[var(--hv-accent-text)]">{t("phoneSuggested")}</Badge>}
-            </Link>
-          </CommandItem>; })}
+          {suggestedRows.length > 0 && (
+            <div data-suggested-section="" className="mb-2 rounded-[16px] border border-primary/20 bg-primary/[0.08] p-2">
+              <p className="px-2 pt-1 pb-1 text-xs font-semibold text-primary">{t("phoneSuggestedHere")}</p>
+              <div className="flex flex-col gap-0.5">
+                {suggestedRows.map((row) => renderRow(row, true))}
+              </div>
+            </div>
+          )}
+          {suggestedRows.length > 0 && regularRows.length > 0 && <div className="my-2 border-t border-border" aria-hidden="true" />}
+          {regularRows.map((row) => renderRow(row, false))}
         </CommandList>
       </Command>
       {rows.length === 0 && <div role="status"><EmptyState icon={Search} size="compact" title={t("createNoMatch")} /></div>}
