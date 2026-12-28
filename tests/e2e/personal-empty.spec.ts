@@ -13,7 +13,6 @@ const screens: readonly [path: string, step: string | null][] = [
   ["/account/events", "Discover events"],
   ["/account/activity", "Discover"],
   ["/account/communities", "Discover communities"],
-  ["/account/prayer", "Add a prayer"],
   ["/account/serving", null],
   ["/account/churches", null],
   ["/account/notes", null],

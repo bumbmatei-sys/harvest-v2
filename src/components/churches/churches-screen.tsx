@@ -4,7 +4,7 @@ import { MapBoundary } from "./map-boundary";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, Church, List, LocateFixed, Search, UserRound } from "lucide-react";
+import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
 import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -115,7 +115,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
-  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
+  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
   // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
   const [text, setText] = useState("");
@@ -312,7 +312,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={switcher ? [{ id: "ministers", label: directories("ministers"), icon: UserRound, href: "/account/ministers" }] : []} moreTitle={t("title")}>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         {switcher && <div className="max-lg:hidden">{switcher}</div>}
@@ -387,9 +387,9 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <ResponsivePanel open={!!ministry} onOpenChange={(next) => { if (!next) { setOpenMinistry(null); setError(""); } }} title={t("ministryTitle")} name="data-ministry-detail">
       {/* The panel's own bottom padding is enough in the dialog. */}
       {ministry && <div className="flex flex-col gap-3 lg:-mb-2">
-        <SheetPanel>
-          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 rounded-[12px]" /> : <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />}
-          <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+        <SheetPanel className="flex items-center gap-3 space-y-0">
+          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 shrink-0 rounded-[12px]" /> : <AppTile app={tile} className="size-10 shrink-0 rounded-[12px] [&_svg]:size-6" />}
+          <h2 className="min-w-0 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
         </SheetPanel>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}

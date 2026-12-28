@@ -23,10 +23,10 @@ import { initials } from "@/lib/initials";
  * The free app's profile button. Signed in, the unified menu opens the "Your account" bottom sheet (phone-header): the person and their ministries,
  * Settings, Customize Home, Notifications, Help and support, and Sign out; everything else is reached from Settings and the app grid. The earlier menu (`initial` false) keeps its full-screen list. Signed out, it is a link to sign-in that comes back here.
  */
-export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false, home = false, button = true, open: held, onOpenChange }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; /** The personal Home: the header's picture and title open the sheet, which leaves out the rows Home has buttons for. */ home?: boolean; button?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
+export function FreeAccountMenu({ signedIn, name, returnTo, initial = true, notes = false, home = false, button = true, open: held, onOpenChange }: { /** The Notes screen is open here; otherwise it has no row. */ notes?: boolean; /** The personal Home: the account sheet leaves out the rows Home has buttons for. */ home?: boolean; button?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; signedIn: boolean; name?: string; returnTo: string; /** The unified menu draws the person's initial; the earlier menu draws the person icon. */ initial?: boolean }) {
   const photo = useMyPhoto();
   const t = useTranslations("FreeApp"), [busy, setBusy] = useState(false), [own, setOwn] = useState(false), [switching, setSwitching] = useState(false), [error, setError] = useState(false), [email, setEmail] = useState("");
-  // The header may hold the sheet open itself (its picture or title opens it); else the button here does.
+  // The header may hold the sheet open itself (via the account button); else the button here does.
   const open = held ?? own, setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   // Which ministries to list and whether to offer starting one: asked once, when the sheet first opens. Owners are not offered a second ministry (17 Dec 2026).
   const { ministries: places, closing, failed, retry } = useMyMinistries((open || switching) && signedIn);

@@ -36,7 +36,7 @@ export async function listPersonalCalendarFeed(db: Database, userId: string, inp
       id, kind: "reminder" as const, date: dueOn, time: dueTime, title, href: "/account/calendar",
     })),
     ...prayers.map(({ id, title, day }) => ({
-      id, kind: "prayer" as const, date: day, time: null, title, href: "/account/prayer",
+      id, kind: "prayer" as const, date: day, time: null, title, href: "/account/communities",
     })),
   ];
 

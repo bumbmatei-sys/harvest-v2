@@ -50,7 +50,7 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   // The sidebar reaches what the phone's app grid reaches, by name (its tooltip); no Serving for a person with no shift.
   const rail = page.locator('[data-slot="sidebar"]:visible');
   for (const [name, href] of [["Home", "/account/welcome"], ["Discover", "/discover"], ["Bible", "/bible"], ["Library", "/account/library"], ["Notes", "/account/notes"], ["Calendar", "/account/calendar"],
-    ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Profile", "/account/profile"]] as const)
+    ["Directory", "/account/churches"], ["Profile", "/account/profile"]] as const)
     await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(rail.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(rail.getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);
@@ -111,8 +111,8 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
     expect((await page.request.post(`/api/catalog/${slug}/enrolment`, { headers })).ok()).toBe(true);
   }
   for (const title of ["Peace for family", "Wisdom for work", "Healing for a friend"]) {
-    const prayer = (await (await page.request.post("/api/account/prayers", { headers, data: { action: "create", title, body: "" } })).json()) as { id: string };
-    expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
+    const note = (await (await page.request.post("/api/account/notes", { headers, data: { action: "note", title, body: "" } })).json()) as { id: string };
+    expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "note", itemId: note.id } })).ok()).toBe(true);
   }
   await page.goto("/account/welcome");
   await expect(home.locator("[data-home-serving] a")).toContainText("Welcome team");

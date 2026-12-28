@@ -138,7 +138,6 @@ test("with the keyboard open a short drawer stays on screen, its button stays re
   const drawers: [string, () => Promise<void>][] = [
     ["note folder", async () => { await page.goto("/account/notes"); await ready(page); await page.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "New folder" }).click(); }],
     ["reminder", async () => { await page.goto("/account/calendar"); await ready(page); await page.locator("[data-phone-create]").click(); await page.locator('[data-create-kind="personalReminder"]').click(); }],
-    ["prayer", async () => { await page.goto("/account/prayer"); await ready(page); await page.locator("[data-phone-create]").click(); await page.locator('[data-create-kind="prayer"]').click(); }],
   ];
   const box = async () => sheet(page).evaluate(async (node) => {
     await Promise.all(node.getAnimations().map((animation) => animation.finished));

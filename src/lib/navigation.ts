@@ -1,4 +1,4 @@
-import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, ListMusic, Hourglass } from "lucide-react";
+import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, ListMusic, Hourglass } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -590,8 +590,8 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
  * deployment switch that must be open (`personalAppGates`); `serving` shows only for a person with a shift. A `null` href has no page yet and is shown
  * disabled (coming soon), never invented.
  */
-export type FreeRailId = FreeTabId | "communities" | "activity" | "profile" | "connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings";
-export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Other addresses that mark this entry. */ also?: readonly string[]; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
+export type FreeRailId = FreeTabId | "communities" | "activity" | "profile" | "connect" | "learning" | "notes" | "saved" | "churches" | "calendar" | "serving" | "settings";
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Other addresses that mark this entry. */ also?: readonly string[]; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   // Phones reach Activity through Home's page pills; desktop has no pills, so it has its own entry.
@@ -605,7 +605,6 @@ export const freeRail: readonly FreeRailItem[] = [
   { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
   // The calendar and the events are one entry with the chips All and Events.
   { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
-  { id: "prayer", label: "phoneApps.prayer", icon: HeartHandshake, href: "/account/prayer", gate: "tools" },
   { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
   { id: "serving", label: "phoneApps.serving", icon: HandHeart, href: "/account/serving", gate: "serving" },
   // Saved and Settings are rows on the profile page.
@@ -676,7 +675,6 @@ export function personalCreateGroup(message: FreeCreateOptions["message"] = []):
   const items: PhoneCreateItem[] = [
     { id: "personalNote", label: "createNote", icon: NotebookPen, href: "/account/notes", active: false, tone: 3, quick: { kind: "myNote", tenantId: "" } },
     ...(message.length ? [{ id: "newMessage", label: "createNewMessage" as const, icon: MessageSquareText, href: "/account/connect", active: false, tone: 0 as const, quick: { kind: "message" as const, tenantId: "", communities: message } }] : []),
-    { id: "prayer", label: "createPrayer", icon: HeartHandshake, href: "/account/prayer", active: false, tone: 2, quick: { kind: "prayer", tenantId: "" } },
     { id: "personalReminder", label: "createReminder", icon: AlarmClock, href: "/account/calendar", active: false, tone: 1, quick: { kind: "myReminder", tenantId: "" } },
     // The calendar's own "New event" form.
     { id: "personalEvent", label: "createPersonalEvent", icon: CalendarDays, href: "/account/calendar?new=1", active: false, tone: 0 },

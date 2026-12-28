@@ -172,8 +172,8 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   // Pins open Notes, Prayer and Calendar, so none are listed where those are closed.
   const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
-  const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
-  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
+  const pinHref={note:"/account/notes",prayer:"/account/communities",reminder:"/account/calendar"} as const;
+  const saved=[...pins.filter((pin)=>pin.itemType!=="prayer").map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
     ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,3);
   const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).filter(({event})=>event.status==="published").slice(0,3),format=await getFormatter();
   // Desktop cards hold up to three rows and then lead to the whole list; the phone Home keeps its own counts.

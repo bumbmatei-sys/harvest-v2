@@ -201,7 +201,7 @@
         radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
     /* Headers that stay while their page scrolls. Nothing here applies with the earlier menus: the root carries `data-phone-curve` only with the unified menu. */
     :root[data-phone-curve] .phone-header-pin { position: sticky; top: 0; z-index: 20; }
-    :root[data-phone-curve] [data-book-picker] > .phone-header-curve { margin-bottom: 12px; }
+    :root[data-phone-curve] :is([data-book-picker], [data-version-picker], [data-language-picker]) > .phone-header-curve { margin-bottom: 12px; }
     :root[data-phone-curve] [data-reader-spacer] { height: 84px; }
     /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
        fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
