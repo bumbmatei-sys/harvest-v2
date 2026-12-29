@@ -4,6 +4,7 @@ import { useFailure } from "@/hooks/use-failure";
 import { MemberInitials } from "@/components/communities/member-initials";
 import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
+import { useOnce } from "@/hooks/use-once";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -169,15 +170,21 @@ export function CommentActions({ slug, commentId, isAuthor, canModerate, name }:
 
 /** The kit's "Add a comment" footer: the viewer's avatar, a borderless reply box and the send button. Enter sends; Shift+Enter starts a new line. */
 export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; me: string }) {
-  const t = useTranslations("CommunityForum"), { busy, error, run, router } = useAction(), [body, setBody] = useState("");
+  const t = useTranslations("CommunityForum"), { busy, error, run, router } = useAction(), [body, setBody] = useState(""), once = useOnce(), errors = useTranslations("SaveAnswer"), [lost, setLost] = useState(false);
   const handleAddComment = () => {
     const commentText = body.trim();
     if (!commentText || busy) return;
-    void run((r) => r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", body: { body: commentText } }), () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
+    setLost(false);
+    void run(async (r) => {
+      const result = await r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { body: commentText } });
+      // Without an answer the replies are read again at once: this one may be among them.
+      if (once.answered(result)) { setLost(true); router.refresh(); }
+      return result;
+    }, () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
   };
   return <form className="flex w-full flex-col gap-2" onSubmit={(e) => { e.preventDefault(); handleAddComment(); }}>
     <LeaveGuard dirty={Boolean(body.trim())} />
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {error && <Alert variant="destructive" role="alert"><AlertDescription>{lost ? errors("maybeSavedSafe") : error}</AlertDescription></Alert>}
     <div className="flex items-center gap-2">
       <Avatar className="size-7">
         <AvatarFallback aria-hidden="true"><MemberInitials name={me} /></AvatarFallback>
