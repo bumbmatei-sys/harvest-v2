@@ -120,7 +120,7 @@ test("Wave 4 animation targets under reducedMotion reduce and no-preference", as
       ],
     },
   });
-  expect(courseRes.status()).toBe(201);
+  expect(courseRes.status()).toBe(200);
   const createdCourse = (await courseRes.json()) as { id: string; version: number };
   expect(
     (

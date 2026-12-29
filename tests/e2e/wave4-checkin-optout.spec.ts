@@ -105,32 +105,26 @@ test("event QR check-in: unstubbed pass issuance, check-in, replay, duplicate co
     expect(token.length).toBeGreaterThan(20);
 
     // 2. QR check-in by owner using the real pass token.
-    const scanActionId = randomUUID();
+    const scanPayload = {
+      clientActionId: randomUUID(),
+      action: "check_in",
+      passToken: token,
+      baseVersion: 0,
+      occurredAt: new Date().toISOString(),
+    };
     const checkinRes = await owner.request.post(`${eventsApi}/check-ins`, {
       headers: { origin },
-      data: {
-        clientActionId: scanActionId,
-        action: "check_in",
-        passToken: token,
-        baseVersion: 0,
-        occurredAt: new Date().toISOString(),
-      },
+      data: scanPayload,
     });
     expect(checkinRes.status(), await checkinRes.text()).toBe(200);
     const checkinBody = (await checkinRes.json()) as { status: string; record: { userId: string; checkedIn: boolean; method: string; version: number } };
     expect(checkinBody.status).toBe("applied");
     expect(checkinBody.record).toMatchObject({ checkedIn: true, method: "qr", version: 1 });
 
-    // 3. Idempotent replay with the exact same clientActionId.
+    // 3. Idempotent replay with the exact same clientActionId and payload (including occurredAt).
     const replayRes = await owner.request.post(`${eventsApi}/check-ins`, {
       headers: { origin },
-      data: {
-        clientActionId: scanActionId,
-        action: "check_in",
-        passToken: token,
-        baseVersion: 0,
-        occurredAt: new Date().toISOString(),
-      },
+      data: scanPayload,
     });
     expect(replayRes.status()).toBe(200);
     expect(((await replayRes.json()) as { status: string }).status).toBe("replayed");

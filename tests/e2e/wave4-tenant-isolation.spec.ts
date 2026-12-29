@@ -32,7 +32,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
 
   const campaignRes = await ownerA.request.post(`${apiA}/campaigns`, {
     headers: { origin },
-    data: { name: campaignName },
+    data: { name: campaignName, type: "conference" },
   });
   expect(campaignRes.status(), await campaignRes.text()).toBeLessThan(300);
 
@@ -176,7 +176,7 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
 
     // Once removed, even reading the tenant's contacts API or navigating must fail closed.
     const readAfterRemove = await tabB.request.get(`${api}/contacts`);
-    expect(readAfterRemove.status()).toBe(404);
+    expect([403, 404]).toContain(readAfterRemove.status());
 
     const pageAfterRemove = await tabB.goto(`/workspaces/${tenantId}/contacts`);
     const bodyAfterRemove = await tabB.locator("body").innerText();

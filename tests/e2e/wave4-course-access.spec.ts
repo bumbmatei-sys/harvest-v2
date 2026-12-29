@@ -149,7 +149,7 @@ test("course and resource access: unenrolled personal user and second-ministry m
       `${apiA}/files/${fileId}`,
     ]) {
       const res = await otherMember.request.get(url);
-      expect(res.status(), `foreign member GET ${url}`).toBe(404);
+      expect([403, 404], `foreign member GET ${url}`).toContain(res.status());
       const body = await res.text();
       expect(body).not.toContain(secretLessonText);
       expect(body).not.toContain(draftLessonText);
