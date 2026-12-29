@@ -149,7 +149,7 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0",
-    "webpack-bundle-analyzer": "4.10.1"
+    "webpack-bundle-analyzer": "5.4.3"
   },
   "type": "module"
 }
