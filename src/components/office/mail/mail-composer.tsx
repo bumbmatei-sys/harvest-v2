@@ -156,12 +156,13 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key());
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
+      once.answered({ ok: true });
       // The saved draft has become the message; taking the message back makes a draft again.
       if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
       setDirty(false); onSent(result.data);
     } catch (failure) {
-      setStatus("sendFailed");
-      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) setError(errors("maybeSavedSafe"));
+      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) { setStatus("idle"); setError(errors("maybeSavedSafe")); }
+      else setStatus("sendFailed");
     }
   }
 

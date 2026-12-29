@@ -43,7 +43,7 @@ export function LivePrayerSheet({ slug, eventId, className }: { slug: string; ev
       <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
       <Switch id={`prayer-${id}`} checked={on} onCheckedChange={change} />
     </Label>;
-  return <PhoneSheet open={open} onOpenChange={(next) => { setOpen(next); if (next) { setBody(""); setWall(false); setNamed(false); setAgreed(false); setError(""); setSent(false); } }}>
+  return <PhoneSheet open={open} onOpenChange={(next) => { setOpen(next); if (next) { setBody(""); setWall(false); setNamed(false); setAgreed(false); setError(""); setSent(false); } else once.closed(() => {}); }}>
     <PhoneSheetTrigger asChild><Button variant="ghost" data-round="" className={cn("min-h-11 rounded-full shadow-soft", className)}><Heart aria-hidden="true" className="text-[var(--hv-tile-violet,currentColor)]" />{t("open")}</Button></PhoneSheetTrigger>
     <PhoneSheetContent fit title={t("title")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-live-prayer-sheet="">
       {sent ? <div className="flex flex-col gap-4"><p role="status" className="text-sm">{t("sent")}</p><Button data-round="" className={builderMainButton} onClick={() => setOpen(false)}>{t("close")}</Button></div>

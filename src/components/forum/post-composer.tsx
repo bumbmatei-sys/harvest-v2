@@ -107,7 +107,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const close = (isOpen: boolean) => {
     setOpen(isOpen); setError("");
     if (isOpen) { setForm(fresh()); setPanel(null); setPersonQuery(""); }
-    else onClose?.();
+    else { if (!initial) once.closed(() => router.refresh()); onClose?.(); }
   };
   /** The feed card's shortcuts open the same window: Photo opens the photo chooser, Attach the attach list, Event the event picker. */
   const openAt = (start: Start) => {
