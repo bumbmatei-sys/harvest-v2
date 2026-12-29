@@ -62,6 +62,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await q("truncate ads_form_publications, ads_audience_uploads, ads_conversion_sends, ads_results, ads_operations, ads_launch_requests, ads_leads, ads_lead_forms, ads_alerts, ads_rule_runs, ads_rules, ads_webhook_events, ads_audiences, ads_conversion_destinations, ads_ads, ads_ad_sets, ads_campaigns");
+  await q("update ads_accounts set status = 'active', sync_state = 'pending' where id = $1", [acct]);
   ads.remotes.get("acc-fb-2\u0000act_1")!.campaigns.length = 0;
   ads.remotes.get("acc-fb-2\u0000act_1")!.results.length = 0;
   ads.remotes.get("acc-fb-2\u0000act_1")!.leads.length = 0;
