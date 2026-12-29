@@ -102,12 +102,14 @@ test("course and resource access: unenrolled personal user and second-ministry m
     data: { version: download.version, state: "published" },
   })).status()).toBe(200);
 
-  const personalCtx = await browser.newContext({ baseURL: origin });
-  const personal = await personalCtx.newPage();
-  const otherCtx = await browser.newContext({ baseURL: origin });
-  const otherMember = await otherCtx.newPage();
+  let personalCtx: Awaited<ReturnType<typeof browser.newContext>> | undefined;
+  let otherCtx: Awaited<ReturnType<typeof browser.newContext>> | undefined;
 
   try {
+    personalCtx = await browser.newContext({ baseURL: origin });
+    const personal = await personalCtx.newPage();
+    otherCtx = await browser.newContext({ baseURL: origin });
+    const otherMember = await otherCtx.newPage();
     // 1. Unenrolled personal user: denied direct API access to lesson bodies and private resources.
     await signIn(personal, `w4-personal-${randomUUID()}@example.invalid`);
     const contentDenied = await personal.request.get(`/api/catalog/${courseSlug}/content`);
@@ -177,7 +179,7 @@ test("course and resource access: unenrolled personal user and second-ministry m
     expect(replayDenied.status()).toBe(404);
     expect(await replayDenied.text()).not.toContain(secretFileText.trim());
   } finally {
-    await personalCtx.close();
-    await otherCtx.close();
+    await personalCtx?.close();
+    await otherCtx?.close();
   }
 });

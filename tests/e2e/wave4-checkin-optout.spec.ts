@@ -206,9 +206,10 @@ test("newsletter opt-out: unstubbed unsubscribe updates DB state and excludes su
   const link = `${nonce}.${createHmac("sha256", key).update("newsletter-preference-list").update(":").update(nonce).digest("base64url")}`;
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
-  const recipientCtx = await browser.newContext({ baseURL: origin });
-  const recipient = await recipientCtx.newPage();
+  let recipientCtx: Awaited<ReturnType<typeof browser.newContext>> | undefined;
   try {
+    recipientCtx = await browser.newContext({ baseURL: origin });
+    const recipient = await recipientCtx.newPage();
     await admin.query("select set_config('app.newsletter_hint', $1, false), set_config('app.tenant_id', $2, false)", [`m•••-${stamp}@example.test`, tenant]);
     await admin.query(
       `insert into newsletter_preference_tokens (token_hash, tenant_id, subscriber_id, list_id, scope, email_proof, expires_at, suppression_hash, suppression_key_version)
@@ -231,11 +232,12 @@ test("newsletter opt-out: unstubbed unsubscribe updates DB state and excludes su
     expect(rows).toEqual([{ state: "unsubscribed" }]);
 
     // Verify the owner's newsletter list API also reports the subscriber as unsubscribed (excluded from repeat sends).
-    const listSubs = await okJson<{ items?: { subscriberId?: string; id?: string; state: string }[] }>(
+    const listSubs = await okJson<{ subscribers: { id: string; contactId: string; state: string }[]; nextCursor: string | null }>(
       await page.request.get(`${api}/newsletter/lists/${list}/subscribers`),
     );
-    const entry = listSubs.items?.find((item) => item.subscriberId === subscriber || item.id === subscriber);
-    if (entry) expect(entry.state).toBe("unsubscribed");
+    const entry = listSubs.subscribers.find((item) => item.id === subscriber);
+    expect(entry).toBeDefined();
+    expect(entry!.state).toBe("unsubscribed");
 
     // Reusing the spent unsubscribe token cannot re-subscribe or mutate state back.
     await recipient.goto(`/api/newsletter/unsubscribe?token=${link}`);
@@ -246,7 +248,7 @@ test("newsletter opt-out: unstubbed unsubscribe updates DB state and excludes su
     );
     expect(afterRows).toEqual([{ state: "unsubscribed" }]);
   } finally {
-    await recipientCtx.close();
+    await recipientCtx?.close();
     await admin.end();
   }
 });

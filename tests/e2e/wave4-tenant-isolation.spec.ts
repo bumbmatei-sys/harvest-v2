@@ -105,12 +105,14 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
   const adminEmail = `w4-admin-${randomUUID()}@example.invalid`;
 
   // Sign in the target admin first so the user account exists before adding to the ministry.
-  const contextB = await browser.newContext({ baseURL: origin });
-  const tabB = await contextB.newPage();
-  const contextA = await browser.newContext({ baseURL: origin });
-  const tabA = await contextA.newPage();
+  let contextB: Awaited<ReturnType<typeof browser.newContext>> | undefined;
+  let contextA: Awaited<ReturnType<typeof browser.newContext>> | undefined;
 
   try {
+    contextB = await browser.newContext({ baseURL: origin });
+    const tabB = await contextB.newPage();
+    contextA = await browser.newContext({ baseURL: origin });
+    const tabA = await contextA.newPage();
     await signIn(tabB, adminEmail);
     const meRes = await tabB.request.get("/api/account/profile");
     expect(meRes.status()).toBe(200);
@@ -167,29 +169,28 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
     });
     expect([403, 404]).toContain(blockedNewsletter.status());
 
-    // Tab A removes the member completely (if userId was returned by PUT /members, or look up via members list).
-    if (adminUserId) {
-      const removed = await tabA.request.delete(`${api}/members/${adminUserId}`, { headers: { origin } });
-      expect(removed.status(), await removed.text()).toBe(200);
+    // Tab A removes the member completely.
+    expect(adminUserId).toBeTruthy();
+    const removed = await tabA.request.delete(`${api}/members/${adminUserId}`, { headers: { origin } });
+    expect(removed.status(), await removed.text()).toBe(200);
 
-      // Once removed, even reading the tenant's contacts API or navigating must fail closed.
-      const readAfterRemove = await tabB.request.get(`${api}/contacts`);
-      expect(readAfterRemove.status()).toBe(404);
+    // Once removed, even reading the tenant's contacts API or navigating must fail closed.
+    const readAfterRemove = await tabB.request.get(`${api}/contacts`);
+    expect(readAfterRemove.status()).toBe(404);
 
-      const pageAfterRemove = await tabB.goto(`/workspaces/${tenantId}/contacts`);
-      const bodyAfterRemove = await tabB.locator("body").innerText();
-      const refused = pageAfterRemove?.status() === 404
-        || !tabB.url().includes(`/workspaces/${tenantId}/`)
-        || /not found|couldn.t find|no access/i.test(bodyAfterRemove);
-      expect(refused).toBe(true);
-      expect(bodyAfterRemove).not.toContain(`Allowed Before Revoke ${stamp}`);
-    }
+    const pageAfterRemove = await tabB.goto(`/workspaces/${tenantId}/contacts`);
+    const bodyAfterRemove = await tabB.locator("body").innerText();
+    const refused = pageAfterRemove?.status() === 404
+      || !tabB.url().includes(`/workspaces/${tenantId}/`)
+      || /not found|couldn.t find|no access/i.test(bodyAfterRemove);
+    expect(refused).toBe(true);
+    expect(bodyAfterRemove).not.toContain(`Allowed Before Revoke ${stamp}`);
 
     // Confirm ministryOwnedBy helper also yields an isolated tenant for this user.
     const secondTenant = await ministryOwnedBy(browser, adminEmail, `Second Ministry ${stamp}`);
     expect(secondTenant).not.toBe(tenantId);
   } finally {
-    await contextA.close();
-    await contextB.close();
+    await contextA?.close();
+    await contextB?.close();
   }
 });
