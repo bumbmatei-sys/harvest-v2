@@ -33,10 +33,14 @@ export default async function CampaignEditorPage({ params }: { params: Promise<{
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "newsletter:campaigns")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
   const missing = (error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; };
-  const campaign = await getCampaign(db, user, tenantId, campaignId).catch(missing);
+  const [campaign, kit, lists, segments, identities] = await Promise.all([
+    getCampaign(db, user, tenantId, campaignId).catch(missing),
+    getBrandKit(db, user, tenantId),
+    pageNewsletterConfiguration(db, user, tenantId, "lists", { limit: 100 }),
+    pageNewsletterConfiguration(db, user, tenantId, "segments", { limit: 100 }),
+    listIdentities(db, user, tenantId, { limit: 100 }).catch(() => ({ items: [] })),
+  ]);
   if (!campaign) notFound();
-  const [kit, lists, segments, identities] = await Promise.all([getBrandKit(db, user, tenantId), pageNewsletterConfiguration(db, user, tenantId, "lists", { limit: 100 }),
-    pageNewsletterConfiguration(db, user, tenantId, "segments", { limit: 100 }), listIdentities(db, user, tenantId, { limit: 100 }).catch(() => ({ items: [] }))]);
   const option = (row: { id: string; name: string; audienceId?: string }) => ({ id: row.id, name: row.name, audienceId: row.audienceId ?? "" });
   const senders = identities.items.filter((row) => row.identity.ownershipVerified).map((row) => ({ id: row.identity.id, address: row.identity.address, displayName: row.identity.displayName }));
   return <><DraftOrigin tenantId={tenantId} target="newsletter" targetId={campaignId} className="mb-3 grid gap-2" />

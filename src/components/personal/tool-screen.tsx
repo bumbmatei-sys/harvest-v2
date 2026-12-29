@@ -83,5 +83,5 @@ export function SheetPanel({ children, className }: { children: ReactNode; class
 }
 
 /** The sheet's two button looks. */
-export const sheetPrimary = "h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40";
+export const sheetPrimary = "h-12 w-full rounded-[13px] text-sm font-semibold disabled:opacity-40";
 export const sheetSecondary = "h-12 w-full rounded-[13px] text-sm font-semibold";

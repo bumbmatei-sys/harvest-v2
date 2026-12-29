@@ -36,7 +36,7 @@ const kindTone = { access: "bg-[var(--hv-tile-blue)]", erasure: "bg-[var(--hv-ti
 const tile = "flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--hv-tile-fg)]";
 const line = "relative not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-['']";
 const row = "flex min-h-16 w-full min-w-0 items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
-const dark = "bg-foreground text-background hover:bg-foreground/90";
+const dark = "";
 
 export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantId: string; requests: PrivacyRequest[]; page: number; hasMore: boolean }) {
   const t = useTranslations("Privacy"), common = useTranslations("ComponentsAppShell");

@@ -105,7 +105,7 @@ function One({ tenantId, pledge, canRecord, money }: { tenantId: string; pledge:
     </dl>
     <Button asChild variant="secondary" data-round="" className="min-h-12 rounded-full font-semibold"><Link href={`/workspaces/${tenantId}/giving/fundraising/${pledge.fundraisingId}`} prefetch={false}>{t("openFundraising")}</Link></Button>
     {pledge.contactId && <Button asChild variant="secondary" data-round="" className="min-h-12 rounded-full font-semibold"><Link href={`/workspaces/${tenantId}/crm/people/${pledge.contactId}`} prefetch={false}>{t("openPerson")}</Link></Button>}
-    {canRecord && pledge.status === "pending" && <Button type="button" className={cn(builderMainButton, "bg-foreground text-background hover:bg-foreground/90")} disabled={busy} onClick={() => void act("accept")}>{t("accept")}</Button>}
+    {canRecord && pledge.status === "pending" && <Button type="button" className={builderMainButton} disabled={busy} onClick={() => void act("accept")}>{t("accept")}</Button>}
     {canRecord && pledge.status !== "cancelled" && <Button type="button" variant="secondary" data-round="" className="min-h-12 rounded-full font-semibold text-destructive" disabled={busy} onClick={() => void act("cancel")}>{t("cancel")}</Button>}
   </div>;
 }
@@ -140,6 +140,6 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
       {person ? <Button type="button" variant="ghost" className="min-h-11 self-start" onClick={() => setPerson(null)}><X aria-hidden="true" />{t("clearPerson")}</Button> : <Input aria-label={t("orName")} placeholder={t("orName")} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />}</div>
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-amount">{t("amount")}</Label><Input id="pledge-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-date">{t("by")}</Label><DatePicker id="pledge-date" value={date} onChange={setDate} className="h-12 rounded-[14px] border-0 bg-[var(--hv-field)]! shadow-none" /></div>
-    <Button type="submit" className={cn(builderMainButton, "bg-foreground text-background hover:bg-foreground/90")} disabled={busy || !amount}>{t("add")}</Button>
+    <Button type="submit" className={builderMainButton} disabled={busy || !amount}>{t("add")}</Button>
   </form>;
 }

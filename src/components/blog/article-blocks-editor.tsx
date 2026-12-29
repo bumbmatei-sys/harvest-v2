@@ -14,6 +14,7 @@ import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawe
 import { adjacentTextBlockId, stripBareSlashAt } from "@/lib/article-blocks";
 import { moveBlock, newId, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import type { RichDoc } from "@/lib/rich-text";
+import { notify } from "@/lib/toast";
 
 const copyKeys = [
   "linkOne", "linkTwo", "before", "after", "courseBadge", "courseButton", "ebookBadge", "ebookButton",
@@ -71,8 +72,10 @@ export function ArticleBlocksEditor({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [addView, setAddView] = useState<AddView>("tiles");
   const [rowBack, setRowBack] = useState<{ back: () => void } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [focusRequest, setFocusRequest] = useState<{ blockId: string; where: "start" | "end"; seq: number } | null>(null);
   const focusSeqRef = useRef(0);
+  const focusInsertedRef = useRef(false);
   const slashTargetRef = useRef<{ blockId: string; paragraphIndex: number } | null>(null);
 
   const docRef = useRef(doc);
@@ -138,6 +141,7 @@ export function ArticleBlocksEditor({
 
   const addPart = useCallback(
     (block: EmailBlock) => {
+      if (adding) focusInsertedRef.current = true;
       const slashTarget = slashTargetRef.current;
       slashTargetRef.current = null;
       const anchorId = slashTarget?.blockId ?? selected;
@@ -152,7 +156,7 @@ export function ArticleBlocksEditor({
       setAdding(false);
       setAddView("tiles");
     },
-    [selected, updateBlocks],
+    [adding, selected, updateBlocks],
   );
 
   const removePart = useCallback(
@@ -169,14 +173,32 @@ export function ArticleBlocksEditor({
     (id: string): boolean => {
       const list = docRef.current.blocks;
       if (list.length <= 1) return false;
+      const removedIndex = list.findIndex((b) => b.id === id);
+      if (removedIndex < 0) return false;
+      const removedBlock = list[removedIndex]!;
       const previousTextId = adjacentTextBlockId(list, id, -1);
       updateBlocks((blocks) => blocks.filter((b) => b.id !== id));
       if (editingId === id) setEditingId(null);
       if (previousTextId) requestFocus(previousTextId, "end");
       else if (selected === id) setSelected(null);
+      const message = e("removed", { label: blog("paragraph") });
+      setAnnouncement((current) => current === message ? `${message}\u00A0` : message);
+      notify.success(message, {
+        action: {
+          label: e("undo"),
+          onClick: () => {
+            updateBlocks((blocks) => {
+              if (blocks.some((b) => b.id === removedBlock.id)) return blocks;
+              const at = Math.min(removedIndex, blocks.length);
+              return [...blocks.slice(0, at), removedBlock, ...blocks.slice(at)];
+            });
+            requestFocus(removedBlock.id, "start");
+          },
+        },
+      });
       return true;
     },
-    [editingId, requestFocus, selected, updateBlocks],
+    [blog, e, editingId, requestFocus, selected, updateBlocks],
   );
 
   const handleArrowEdge = useCallback(
@@ -270,7 +292,19 @@ export function ArticleBlocksEditor({
         </PhoneSheet>
       )}
       <PhoneSheet open={adding} onOpenChange={(open) => { if (!open) { slashTargetRef.current = null; setAdding(false); setAddView("tiles"); } }}>
-        <PhoneSheetContent fit title={r("addBlock")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-article-add-drawer="">
+        <PhoneSheetContent
+          fit
+          title={r("addBlock")}
+          closeLabel={app("phoneBack")}
+          className="overflow-y-auto"
+          data-article-add-drawer=""
+          onCloseAutoFocus={(event) => {
+            if (focusInsertedRef.current) {
+              focusInsertedRef.current = false;
+              event.preventDefault();
+            }
+          }}
+        >
           <div className="flex flex-col gap-4">
             {addView === "tiles" && (
               <section aria-label={blog("docBlocks")} data-article-doc-presets="">
@@ -286,6 +320,7 @@ export function ArticleBlocksEditor({
                           className="min-h-11 w-full justify-start gap-2 rounded-xl"
                           data-add-doc={id}
                           onClick={() => {
+                            focusInsertedRef.current = true;
                             const blockId = newId();
                             addPart({ id: blockId, type: "text", doc: structuredClone(starter) });
                             requestFocus(blockId, "start");
@@ -350,6 +385,7 @@ export function ArticleBlocksEditor({
           </PhoneSheetContent>
         )}
       </PhoneSheet>
+      <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
     </div>
   );
 }

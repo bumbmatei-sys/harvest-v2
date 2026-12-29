@@ -12,6 +12,7 @@ import { useAutosave } from "@/components/builder/use-autosave";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NextStep, NextStepForm, NextStepItems } from "@/components/next-step/next-step";
+import { mergedHistoryState } from "@/lib/back-layers";
 import type { NextStepAction } from "@/lib/next-step";
 import { useCrmRequest } from "@/components/crm/request";
 import { EventCommunities, type EventCommunity } from "./event-communities";
@@ -128,7 +129,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     setSaved(sent); setError("");
     if (together) setRevision((value) => value + 1);
     // The new event now has its own address; the screen stays as it is, with whatever is being typed.
-    if (!version) window.history.replaceState(null, "", editHref);
+    if (!version) window.history.replaceState(mergedHistoryState(window.history.state), "", editHref);
     return result.data.event;
   }
   async function makeSeries(event: EventItem): Promise<EventItem | null> {

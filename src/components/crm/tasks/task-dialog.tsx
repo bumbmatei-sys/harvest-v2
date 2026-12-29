@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Kanban, Pencil, Plus, UserRound, X } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { mergedHistoryState } from "@/lib/back-layers";
 import { instantToZoned, zonedToInstant, taskPriorities, taskRepeats, type TaskPriority, type TaskRepeat } from "@/lib/crm-tasks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     if (value && !task) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setOpen(value);
     // Closed, the address no longer asks for the task, so a reload does not open it again.
-    if (!value && deepLink) { const url = new URL(window.location.href); url.searchParams.delete("task"); window.history.replaceState(window.history.state, "", url); }
+    if (!value && deepLink) { const url = new URL(window.location.href); url.searchParams.delete("task"); window.history.replaceState(mergedHistoryState(window.history.state), "", url); }
     if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); setList(null); }
   }
   async function submit(form: FormData) {
@@ -153,7 +154,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </Link></div>; })}</div>}
         <div className="mt-5 flex flex-col gap-3">
-          {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={`${sheetButton} bg-foreground text-background hover:bg-foreground/90`}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
+          {!readOnly && <PhoneSheetClose asChild><Button type="button" size="lg" disabled={sheet.busy} onClick={sheet.onToggle} className={sheetButton}>{sheet.done ? t("markIncomplete") : t("completeAction")}</Button></PhoneSheetClose>}
           {!readOnly && <Button type="button" size="lg" variant="secondary" className={`${sheetButton} border`} onClick={() => { setPeek(false); change(true); }}>{t("editTask")}</Button>}
           {!readOnly && <Button type="button" size="lg" variant="ghost" disabled={busy} onClick={() => void destroy()} className={`${sheetButton} text-destructive hover:text-destructive`}>{t("deleteTask")}</Button>}
         </div>

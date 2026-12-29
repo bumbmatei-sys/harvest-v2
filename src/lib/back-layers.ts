@@ -10,22 +10,106 @@ export type HistoryLike = { readonly state: unknown; pushState(data: unknown, un
 const KEY = "harvestLayer";
 const idOf = (state: unknown) => (state && typeof state === "object" ? (state as Record<string, unknown>)[KEY] as string | undefined : undefined);
 
-type Replaceable = { readonly state: unknown; replaceState(data: unknown, unused: string, url?: string | URL | null): void };
-const marked = new WeakSet<object>();
+type Replaceable = {
+  readonly state: unknown;
+  pushState?: (data: unknown, unused: string, url?: string | URL | null) => void;
+  replaceState(data: unknown, unused: string, url?: string | URL | null): void;
+};
+type HistoryPatch = { listeners: Set<() => void>; pushPatched: boolean };
+const patches = new WeakMap<object, HistoryPatch>();
+
+const NEXT_INTERNAL_KEYS = new Set(["__NA", "_N", "__PRIVATE_NEXTJS_INTERNALS_TREE"]);
+
+function withoutNextInternalKeys(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return null;
+  const kept = Object.entries(state as Record<string, unknown>).filter(([key]) => !NEXT_INTERNAL_KEYS.has(key));
+  return kept.length ? Object.fromEntries(kept) : null;
+}
+
+/** Merge a patch into an existing history state object without discarding unrelated custom/`harvest*` keys. Next.js internal keys are stripped so `history.pushState`/`replaceState` still syncs `usePathname`/`useSearchParams` (Next.js re-attaches them). */
+export function mergedHistoryState(state: unknown, patch?: Record<string, unknown>): Record<string, unknown> | null {
+  const base = withoutNextInternalKeys(state);
+  if (!base && !patch) return null;
+  return { ...(base ?? {}), ...(patch ?? {}) };
+}
+
+/** Remove one key from an existing history state object while keeping every other custom/`harvest*` key intact. Next.js internal keys are stripped so `replaceState` still syncs the router. A `harvest*` key is tombstoned with `undefined` so `keepMarks` does not re-add it on same-URL `replaceState`. */
+export function withoutHistoryKey(state: unknown, key: string): Record<string, unknown> | null {
+  const base = withoutNextInternalKeys(state);
+  if (!base) return null;
+  const next = { ...base };
+  if (key.startsWith("harvest")) {
+    if (!(key in next)) return Object.keys(next).length ? next : null;
+    next[key] = undefined;
+    return next;
+  }
+  delete next[key];
+  return Object.keys(next).length ? next : null;
+}
+
+/** Strip active `harvest*` overlay ownership marks and Next.js internal keys while preserving unrelated custom keys when pushing a new page/filter entry. */
+export function withoutHarvestMarks(state: unknown): Record<string, unknown> | null {
+  const base = withoutNextInternalKeys(state);
+  if (!base) return null;
+  const kept = Object.entries(base).filter(([key]) => !key.startsWith("harvest"));
+  return kept.length ? Object.fromEntries(kept) : null;
+}
+
+/** True only when the current history entry carries the exact mark token we pushed, so back() cannot unwind the wrong entry. */
+export function historyOwnsMark(state: unknown, key: string, token: string): boolean {
+  return Boolean(state && typeof state === "object" && (state as Record<string, unknown>)[key] === token);
+}
+
+function stripUndefined(state: unknown): unknown {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return state;
+  const entries = Object.entries(state as Record<string, unknown>);
+  if (!entries.some(([key, value]) => key.startsWith("harvest") && value === undefined)) return state;
+  const clean = entries.filter(([key, value]) => !(key.startsWith("harvest") && value === undefined));
+  return clean.length ? Object.fromEntries(clean) : null;
+}
+
+function ensureHistoryPatch(history: Replaceable, url: () => string): HistoryPatch {
+  const existing = patches.get(history);
+  if (existing) return existing;
+  const entry: HistoryPatch = { listeners: new Set(), pushPatched: false };
+  patches.set(history, entry);
+  const replace = history.replaceState.bind(history);
+  history.replaceState = (data, unused, to) => {
+    const before = history.state as Record<string, unknown> | null;
+    const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
+    const dataObj = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : null;
+    const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(dataObj && key in dataObj)) : [];
+    const next = kept.length && (!data || dataObj) ? { ...(dataObj ?? {}), ...Object.fromEntries(kept) } : data;
+    replace(stripUndefined(next), unused, to);
+    for (const listener of entry.listeners) listener();
+  };
+  return entry;
+}
+
 /**
  * The router rewrites the current entry's state (after a refresh, so after most saves) and would drop our marks, leaving an entry nothing knows about and
  * one more dead Back press per save. A rewrite at the same address keeps every `harvest…` mark it does not set itself.
  */
 export function keepMarks(history: Replaceable, url: () => string) {
-  if (marked.has(history)) return;
-  marked.add(history);
-  const replace = history.replaceState.bind(history);
-  history.replaceState = (data, unused, to) => {
-    const before = history.state as Record<string, unknown> | null;
-    const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
-    const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(data && typeof data === "object" && key in data)) : [];
-    replace(kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data, unused, to);
-  };
+  ensureHistoryPatch(history, url);
+}
+
+/**
+ * Observe `pushState` and `replaceState` calls through the shared idempotent patch so multiple consumers (e.g. `keepMarks` and `ScrollMemory`)
+ * never overwrite or leak each other's wrappers regardless of mount or unmount order.
+ */
+export function subscribeHistoryChange(history: Replaceable, url: () => string, listener: () => void): () => void {
+  const entry = ensureHistoryPatch(history, url);
+  if (!entry.pushPatched && typeof history.pushState === "function") {
+    const push = history.pushState.bind(history);
+    history.pushState = (data, unused, to) => {
+      push(data, unused, to);
+      for (const notify of entry.listeners) notify();
+    };
+    entry.pushPatched = true;
+  }
+  entry.listeners.add(listener);
+  return () => { entry.listeners.delete(listener); };
 }
 
 export function createBackLayers(history: HistoryLike, url: () => string) {

@@ -214,7 +214,7 @@ function FilterSession({ inSheet = false, session, fields, tenantId, sourceAcces
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t p-3">
       <Button variant="outline" size="responsive" className="flex-1 rounded-full" onClick={() => { setDraft([]); setDraftSources([]); setField(null); setIndex(null); setSourceAt(null); setError(""); }}>{t("clear")}</Button>
-      <Button size="responsive" className="flex-1 rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={apply}>{t("showResults")}</Button>
+      <Button size="responsive" className="flex-1 rounded-full" onClick={apply}>{t("showResults")}</Button>
     </div>
   </>;
 }

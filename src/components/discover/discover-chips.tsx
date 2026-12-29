@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { GlassSelection } from "@/components/ui/glass-selection";
+import { withoutHarvestMarks } from "@/lib/back-layers";
 import { cn } from "@/lib/utils";
 
 export type Chip = { id: string; label: string; active: boolean; /** A thin line before this chip: a second kind of choice in the same row. */ divider?: boolean; count?: number; href?: string; /** A link chip whose screen already holds every view: once the page is ready it only changes the address (at once, also offline). */ local?: boolean; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** Classes for this one chip (one that is shown from a certain width only). */ className?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
@@ -77,7 +78,7 @@ export function FilterChip({ chip, current, scroll, className, ...props }: { chi
       <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined} onClick={chip.local ? (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        if (!chip.active) window.history.pushState(null, "", chip.href);
+        if (!chip.active) window.history.pushState(withoutHarvestMarks(window.history.state), "", chip.href);
       } : undefined}>{inner}</Link>
     </Button>
     : <Button type="button" variant={chip.active ? "secondary" : "outline"} size="responsive" aria-pressed={current || chip.opener ? undefined : chip.active} aria-haspopup={chip.opener ? "dialog" : undefined} aria-current={current && chip.active ? current : undefined}

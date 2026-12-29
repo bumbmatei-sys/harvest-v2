@@ -164,7 +164,7 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
         {/* No key: an older server answer landing late must not rebuild the drawer and undo what was just picked. */}
         <div className={cn("flex flex-col gap-4", builderFields)}>
           <FollowUpPlan tenantId={tenantId} caseId={caseId} version={version} {...props.planned} />
-          <Button type="button" className={cn(builderMainButton, "bg-foreground text-background hover:bg-foreground/90")} onClick={() => setPanel(null)}>{t("done")}</Button>
+          <Button type="button" className={builderMainButton} onClick={() => setPanel(null)}>{t("done")}</Button>
         </div>
       </PhoneSheetContent>}
       {panel === "offer" && offers && <PhoneSheetContent fit title={t("offer.title")} closeLabel={common("phoneBack")} data-case-sheet="offer">
