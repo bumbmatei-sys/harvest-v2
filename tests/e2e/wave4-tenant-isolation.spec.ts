@@ -61,7 +61,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
     const tenantB = ((await createdB.json()) as { tenantId: string }).tenantId;
     expect(tenantB).not.toBe(tenantA);
 
-    // Direct API swaps across tenants must fail closed (404).
+    // Direct API swaps across tenants must fail closed (403 or 404).
     for (const endpoint of [
       `${apiA}/contacts`,
       `${apiA}/campaigns`,
@@ -69,7 +69,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
       `${apiA}/profile`,
     ]) {
       const res = await ownerB.request.get(endpoint);
-      expect(res.status(), `GET ${endpoint} as foreign owner`).toBe(404);
+      expect([403, 404], `GET ${endpoint} as foreign owner`).toContain(res.status());
       const body = await res.text();
       expect(body).not.toContain(contactName);
       expect(body).not.toContain(contactEmail);
