@@ -5,7 +5,7 @@ import "@/components/docs/docs-prose.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useFormatter, useTranslations } from "next-intl";
 import { ExternalLink, ImageIcon, ImagePlus, MoreHorizontal, Send, Settings2 } from "lucide-react";
@@ -34,8 +34,10 @@ import { PublishDrawer } from "@/components/blog/publish-drawer";
 import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { Images } from "lucide-react";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { NamesQuestion } from "@/components/names-question";
@@ -48,6 +50,7 @@ import { contentStats, type DocContent } from "@/lib/docs";
 import type { EmailDocument } from "@/lib/email/blocks";
 import type { StatusTone } from "@/lib/status-tone";
 import { notify } from "@/lib/toast";
+import { useUnsavedWords } from "@/lib/unsaved-words";
 import type { BlogOwnerPost, BlogOwnerSettings } from "@/server/blog";
 
 type Step = "write" | "settings";
@@ -62,7 +65,7 @@ const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "inf
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
 /** One article: Write (title and the Docs editor with pictures) and Settings and SEO (address, excerpt, pictures, search preview); publishing is the drawer. */
 export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
-  const again = useTranslations("SignInAgain"), names = useTranslations("NamesQuestion"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
+  const again = useTranslations("SignInAgain"), names = useTranslations("NamesQuestion"), stickyText = useTranslations("ComponentsStickySaveBar"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
   const titleField = useAutoGrow(fields.title);
@@ -77,6 +80,15 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const articleBlocks = useRef<ArticleBlocksEditorHandle | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
   const bodyEdits = useRef(0), saving = useRef(false);
+  const queuedSave = useRef<{ goesOut: boolean; patch?: Partial<Fields> } | null>(null);
+  const postRef = useRef(post), savedRef = useRef(saved), fieldsRef = useRef(fields), bodyRef = useRef(body), bodyDirtyRef = useRef(bodyDirty);
+  useEffect(() => {
+    postRef.current = post;
+    savedRef.current = saved;
+    fieldsRef.current = fields;
+    bodyRef.current = body;
+    bodyDirtyRef.current = bodyDirty;
+  }, [post, saved, fields, body, bodyDirty]);
   const extensions = useMemo(() => [blogImageNode(tenantId), blogAlbumNode], [tenantId]);
   const album = useAlbum(tenantId, initial.post.id), albumText = useTranslations("Blog.album");
   const [albumOpen, setAlbumOpen] = useState(false), albumInput = useRef<HTMLInputElement>(null);
@@ -86,17 +98,23 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   function openAlbum() { if (window.matchMedia("(max-width: 1023.98px)").matches) setAlbumOpen(true); else if (!photoCount) albumInput.current?.click(); }
   function addAlbum() { if (!placed && !isBlocks) surface.current?.insertContent({ type: "blogAlbum" }); setPlaced(true); openAlbum(); }
   const dirty = bodyDirty || !same(fields, saved);
-  const set = (patch: Partial<Fields>) => setFields((current) => ({ ...current, ...patch }));
+  useUnsavedWords(dirty || busy);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
+  const set = (patch: Partial<Fields>) => setFields((current) => { const next = { ...current, ...patch }; fieldsRef.current = next; return next; });
   const autoSlug = !post.slugLocked && /^draft-[a-f0-9]{8}$/.test(fields.slug);
   const slugProblem = slugIssue ?? (autoSlug ? null : blogSlugProblem(fields.slug));
-  const currentBody = (): BlogBody => isBlocks ? body : (readBody.current?.() ?? body);
+  const currentBody = (): BlogBody => {
+    const current = bodyRef.current;
+    return isArticleBlocksEnvelope(current) ? current : (readBody.current?.() ?? current);
+  };
   /** Leaving the write step takes the text off the screen: what was typed is held first, and comes back with it. */
   function goTo(next: Step) {
-    if (next !== "write" && !isBlocks && readBody.current) { setBody(readBody.current()); readBody.current = null; }
+    if (next !== "write" && !isBlocks && readBody.current) { const held = readBody.current(); bodyRef.current = held; setBody(held); readBody.current = null; }
     setStep(next);
   }
   const blockWords = (doc: EmailDocument) => articleBlocksText(doc, settings.title).split(/\s+/).filter(Boolean).length + articleBlocksImageIds(doc).length;
-  const [words, setWords] = useState(() => isArticleBlocksEnvelope(initial.post.body) ? blockWords(initial.post.body.doc) : contentStats(initial.post.body).words + blogImageIds(initial.post.body).length);
+  const countBodyWords = (nextBody: BlogBody) => isArticleBlocksEnvelope(nextBody) ? blockWords(nextBody.doc) : contentStats(nextBody).words + blogImageIds(nextBody).length;
+  const [words, setWords] = useState(() => countBodyWords(initial.post.body));
   const missing = publishProblems({ title: fields.title, slug: autoSlug ? "ok" : fields.slug, body: words > 0 ? { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] } : null }, album.album?.photos.length ?? 0);
 
   function fail(result: { error: string; details?: Record<string, string | number> }) {
@@ -107,29 +125,62 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
    * its address, so an address still to be made from the title must be made first. */
   async function save(goesOut = false, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
+    if (saving.current) {
+      const prior = queuedSave.current;
+      queuedSave.current = {
+        goesOut: Boolean(prior?.goesOut || goesOut),
+        patch: prior?.patch || patch ? { ...prior?.patch, ...patch } : undefined,
+      };
+      return null;
+    }
     saving.current = true;
-    try { return await send(goesOut, patch); } finally { saving.current = false; }
+    try {
+      let last = await send(goesOut, patch);
+      while (last && queuedSave.current) {
+        const next = queuedSave.current;
+        queuedSave.current = null;
+        last = await send(next.goesOut, next.patch);
+      }
+      return last;
+    } finally {
+      saving.current = false;
+    }
   }
   async function send(goesOut: boolean, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
-    const wanted = { ...fields, ...patch };
-    const unnamed = autoSlug && Boolean(fields.title.trim());
-    if (!dirty && same(wanted, saved) && !(unnamed && goesOut)) return post;
+    const activePost = postRef.current, activeSaved = savedRef.current, sent = fieldsRef.current;
+    const wanted = { ...sent, ...patch };
+    const activeAutoSlug = !activePost.slugLocked && /^draft-[a-f0-9]{8}$/.test(sent.slug);
+    const unnamed = activeAutoSlug && Boolean(sent.title.trim());
+    if (!bodyDirtyRef.current && same(wanted, activeSaved) && !(unnamed && goesOut)) return activePost;
     setError(""); setStale(false); setSlugIssue(null);
-    let slug = fields.slug;
+    let slug = sent.slug;
     if (unnamed) {
-      const suggestion = await request<{ slug: string }>(`${api}/slug?title=${encodeURIComponent(fields.title)}`, { method: "GET" });
+      const suggestion = await request<{ slug: string }>(`${api}/slug?title=${encodeURIComponent(sent.title)}`, { method: "GET" });
       if (suggestion.ok) slug = suggestion.data.slug;
       else if (goesOut) { setError(t("addressUnavailable")); return null; }
     }
-    const content = bodyDirty ? currentBody() : undefined, sentEdits = bodyEdits.current, sent = fields;
-    const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
-      seoDescription: fields.seoDescription || null, coverFileId: fields.coverFileId, shareFileId: fields.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
-    if (!result.ok) { fail(result); return null; }
+    const content = bodyDirtyRef.current ? currentBody() : undefined, sentEdits = bodyEdits.current;
+    const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: activePost.version, title: sent.title, slug, excerpt: sent.excerpt || null, seoTitle: sent.seoTitle || null,
+      seoDescription: sent.seoDescription || null, coverFileId: sent.coverFileId, shareFileId: sent.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
+    if (!result.ok) { queuedSave.current = null; fail(result); return null; }
     const next = fieldsOf(result.data);
+    postRef.current = result.data; savedRef.current = next;
     setPost(result.data); setSaved(next);
     // The answer never replaces what was typed after the request left: it stays on screen and still waits to be saved.
-    setFields((current) => keepTyped(sent, current, next));
-    if (bodyEdits.current === sentEdits) { setBodyDirty(false); setBody(result.data.body); }
+    setFields((current) => {
+      const merged = keepTyped(sent, current, next);
+      fieldsRef.current = merged;
+      return merged;
+    });
+    if (bodyEdits.current === sentEdits) {
+      bodyDirtyRef.current = false;
+      bodyRef.current = result.data.body;
+      setBodyDirty(false);
+      setBody(result.data.body);
+    } else {
+      bodyDirtyRef.current = true;
+      setBodyDirty(true);
+    }
     return result.data;
   }
   async function saveOnly() {
@@ -139,7 +190,21 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   }
   // A save that was refused while signed out ("Not now", then "Sign in") is sent now. A save still waiting for the window sends itself.
   useSignedInAgain(() => { if (saving.current) return; setError(""); if (dirty) void saveOnly(); });
-  function discard() { setFields(saved); setBody(post.body); setBodyDirty(false); readBody.current = null; setSurfaceKey((k) => k + 1); setError(""); setSlugIssue(null); }
+  function discard() {
+    queuedSave.current = null;
+    fieldsRef.current = savedRef.current;
+    bodyRef.current = postRef.current.body;
+    bodyDirtyRef.current = false;
+    setFields(savedRef.current);
+    setBody(postRef.current.body);
+    setBodyDirty(false);
+    setWords(countBodyWords(postRef.current.body));
+    readBody.current = null;
+    setSurfaceKey((k) => k + 1);
+    setError("");
+    setStale(false);
+    setSlugIssue(null);
+  }
 
   const status = <StatusBadge tone={tone[post.status]} label={t(`status.${post.status}`)} dot />;
   const title = fields.title.trim() || t("untitled");
@@ -209,8 +274,11 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             showCover={false}
             onAddAlbum={addAlbum}
             onChange={(nextDoc) => {
+              const nextBody: BlogBody = { kind: "harvest-blocks-v1", doc: nextDoc };
               bodyEdits.current++;
-              setBody({ kind: "harvest-blocks-v1", doc: nextDoc });
+              bodyRef.current = nextBody;
+              bodyDirtyRef.current = true;
+              setBody(nextBody);
               setBodyDirty(true);
               setWords(blockWords(nextDoc));
             }}
@@ -229,7 +297,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
           <label htmlFor="blog-title" className="sr-only">{t("titleField")}</label>
           <textarea ref={titleField} id="blog-title" rows={1} value={fields.title} maxLength={blogLimits.title} placeholder={t("titlePlaceholder")} onChange={(e) => set({ title: e.target.value.replace(/\n/g, " ") })}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); surface.current?.focusStart(); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); surface.current?.focusStart(); } }}
             className="field-sizing-content block min-h-11 w-full resize-none overflow-hidden bg-transparent text-3xl font-semibold leading-tight tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-0 sm:text-4xl" />
           {fields.coverFileId && cover.url && <div className="relative overflow-hidden rounded-lg border" data-blog-cover-preview>
             <img src={cover.url} alt="" className="aspect-[16/9] max-h-64 w-full object-cover" /></div>}
@@ -241,7 +309,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
             <span className="min-w-0"><span className="block font-medium">{albumText("showProject")}</span><span className="block truncate text-xs font-normal text-muted-foreground">{album.album.project.name}</span></span>
             <Switch checked={fields.showProject} onCheckedChange={(on) => set({ showProject: on })} /></Label>}
         </div>}
-        onChange={(read) => { readBody.current = read; bodyEdits.current++; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
+        onChange={(read) => { readBody.current = read; bodyEdits.current++; bodyDirtyRef.current = true; setBodyDirty(true); setPlaced((read().content ?? []).some((node) => node.type === "blogAlbum")); }} onNewPage={() => {}} onInsert={(kind) => { if (kind !== "template" && kind !== "relationship") setInsertMode(kind); }}
         mentionSource={async () => []} onOutline={() => {}} onStats={(stats) => setWords(stats.words + (readBody.current ? blogImageIds(readBody.current()).length : 0))} />
       </div>
       )}
@@ -285,7 +353,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     </WizardLayout>}
     {/* On a phone publishing starts here, under the text (the drawing's "Next"); the computer has it in the header. */}
     <Button type="button" data-round="" className="h-12 w-full rounded-full text-base lg:hidden" disabled={busy} onClick={() => { setError(""); setPublishing(true); }} data-blog-next="">{t("next")}</Button>
-    <StickySaveBar dirty={dirty} busy={busy && dirty} onSave={() => void saveOnly()} onDiscard={discard} saveLabel={t("save")} savingLabel={t("saving")} />
+    <StickySaveBar dirty={dirty} busy={busy} guard={false} onSave={() => void saveOnly()} onDiscard={discard} saveLabel={t("save")} savingLabel={t("saving")} />
     <FilePicker open={dialog === "picture"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("choosePicture")} imagesOnly
       onPick={(file) => { surface.current?.insertContent({ type: "blogImage", attrs: { fileId: file.id, alt: "" } }); }} />
     <FilePicker open={dialog === "cover" || dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t(dialog === "share" ? "sharePicture" : "cover")} imagesOnly
@@ -298,7 +366,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }} />
     <PublishDrawer photos={photoCount} open={publishing} onOpenChange={setPublishing} tenantId={tenantId} post={post} timeZone={settings.timeZone} handle={settings.handle} dirty={dirty}
       missing={[...missing.map((m) => t(`missing.${m}`)), ...(slugProblem ? [t(`slugProblems.${slugProblem}`)] : [])]} blocked={missing.length > 0 || Boolean(slugProblem)}
-      save={save} onPost={(next) => { setPost(next); setSaved(fieldsOf(next)); setFields(fieldsOf(next)); }} error={error} onFail={fail} />
+      save={save} onPost={(next) => { const nextFields = fieldsOf(next); postRef.current = next; savedRef.current = nextFields; fieldsRef.current = nextFields; bodyRef.current = next.body; bodyDirtyRef.current = false; setPost(next); setSaved(nextFields); setFields(nextFields); setBody(next.body); setBodyDirty(false); setWords(countBodyWords(next.body)); }} error={error} onFail={fail} />
+    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
+      title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={stickyText("stay")} confirmLabel={stickyText("leave")} onConfirm={leave} />
   </EditorShell>;
 }
 

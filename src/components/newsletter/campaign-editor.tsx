@@ -55,7 +55,7 @@ const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "cours
 export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
   /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
-  const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
+  const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), addText = useTranslations("NewsletterCampaigns.add"), request = useCrmRequest();
   const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
   const phone = useMediaQuery("(max-width: 1023.98px)"), router = useRouter(), locale = useLocale();
   const initial = useMemo<Draft>(() => {
@@ -78,6 +78,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const missed = newsletterMissed(dispatch.state, dispatch.scheduledAt, openedAt);
   const [when, setWhen] = useState<When>(() => campaign.scheduledAt ? { mode: "later", at: scheduleInputValue(campaign.scheduledAt, campaign.timezone ?? timeZone) } : { mode: "now", at: "" });
   const [testResult, setTestResult] = useState<TestResult>(null);
+  const [testSending, setTestSending] = useState(false);
+  const testSendingRef = useRef(false);
   const draft = history.present;
   const fromSend = useRef(false), [addView, setAddView] = useState<AddView>("tiles");
   const [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [device, setDevice] = useState<"computer" | "phone">("computer");
@@ -149,25 +151,47 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys);
   }, []);
 
+  async function retrySave() {
+    if (lockedRef.current || saveRef.current === "conflict" || !validRef.current) return;
+    await persist(draftRef.current, true);
+  }
   async function storeAll() {
     if (!validRef.current) return false;
+    if (saveRef.current === "conflict") return false;
+    if (saveRef.current === "error") return (await persist(draftRef.current, true)) === true;
     if (!await flush()) return false;
-    return filledIn.current ? await persist(draftRef.current, true) === true : true;
+    if (JSON.stringify(draftRef.current) !== saved.current || filledIn.current) return (await persist(draftRef.current, true)) === true;
+    return true;
   }
   async function sendTest() {
-    if (!lockedRef.current) {
-      if (!validRef.current) {
-        notify.error(e("fixFields"));
-        return;
+    if (testSendingRef.current) return;
+    testSendingRef.current = true;
+    setTestSending(true);
+    try {
+      if (!lockedRef.current) {
+        if (!validRef.current) {
+          notify.error(e("fixFields"));
+          return;
+        }
+        if (saveRef.current === "conflict") {
+          notify.error(e("conflict"));
+          return;
+        }
+        const readSave = (): Save => saveRef.current;
+        const savedOk = await storeAll();
+        const saveStateAfter = readSave();
+        if (!savedOk || saveStateAfter === "error" || saveStateAfter === "conflict") {
+          notify.error(saveStateAfter === "conflict" ? e("conflict") : e("saveFailed"));
+          return;
+        }
       }
-      if (!(await storeAll())) {
-        notify.error(saveRef.current === "conflict" ? e("conflict") : e("saveFailed"));
-        return;
-      }
+      const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
+      setTestResult({ ok: result.ok, at: Date.now() });
+      if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
+    } finally {
+      testSendingRef.current = false;
+      setTestSending(false);
     }
-    const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
-    setTestResult({ ok: result.ok, at: Date.now() });
-    if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
   }
   async function saveKit() {
     setKitSaving(true);
@@ -303,7 +327,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
-    busy: shown === "saving" || shown === "invalid", readerName: t("preview.firstName"), audienceName,
+    busy: shown === "saving" || shown === "invalid" || testSending, readerName: t("preview.firstName"), audienceName,
     onReader: () => { fromSend.current = true; setPanel("reader"); }, onPlace: (place: Place) => {
       fromSend.current = place !== "content";
       if (place !== "links") return setPanel(place === "content" ? null : place);
@@ -314,6 +338,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const notices = <>
     {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
+    {save === "error" && <Alert variant="destructive" role="alert" data-save-error=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("saveFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={() => void retrySave()} data-save-retry="">{addText("retry")}</Button></AlertDescription></Alert>}
     {locked && <>{!missed && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}<SendPanel mode="status" {...panelProps} /></>}
   </>;
   const card = "rounded-[20px] bg-card px-4 shadow-soft";
@@ -368,7 +393,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
           {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant="ghost" className={cn("size-10 rounded-full", device === id ? "bg-card shadow-soft hover:bg-card dark:bg-foreground/20 dark:hover:bg-foreground/20" : "text-muted-foreground")} aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
             {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
         {menu}
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={testSending} onClick={() => void sendTest()} data-send-test=""><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
       </header>}
     {notices}
