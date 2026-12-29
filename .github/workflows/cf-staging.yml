@@ -33,7 +33,7 @@ jobs:
       CF07_DEPLOY_JOB: '1'
       CF07_PREPARE_STAGING: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Load the staging settings (IDs and names only; cloudflare/staging.json)
