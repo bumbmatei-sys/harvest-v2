@@ -173,6 +173,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Check E2E shard parity (16 shards)
+        run: npx tsx scripts/check-e2e-parity.ts --shards 16
       - name: Cache Next.js E2E build cache
         uses: actions/cache@v4
         with:
@@ -264,8 +266,8 @@ jobs:
 
   browser:
     # Each shard downloads the shared .next/e2e build (except workflow_dispatch baseline dev mode) and gets its own disposable Postgres and fake storage.
-    # `audit` runs the Phase 0 page audit (tag @phase0-audit, 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the eight shards it would crowd the other specs together.
-    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/8', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
+    # `audit` runs the Phase 0 page audit (tag @phase0-audit, 244 short cases) on its own; numeric shards 1..16 use deterministic LPT bin-packing (scripts/e2e-shard-plan.ts).
+    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/16', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
     needs: e2e_build
     if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
@@ -273,7 +275,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, audit]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, audit]
         repetition: ${{ fromJSON(inputs.browser_repetitions == '3' && '[1,2,3]' || '[1]') }}
     env:
       E2E_SERVER: ${{ inputs.browser_mode == 'baseline' && 'development' || 'production' }}
@@ -314,9 +316,23 @@ jobs:
       - name: Install Playwright system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium || (sleep 30 && npx playwright install-deps chromium)
-      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/8', matrix.shard) }}
+      - name: Run Playwright browser tests
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = "audit" ]; then
+            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json --grep @phase0-audit
+          else
+            SPECS=$(npx tsx scripts/e2e-shard-plan.ts --shard="${SHARD}/16")
+            if [ -z "$SPECS" ]; then
+              echo "::error::Empty shard plan returned for shard ${SHARD}/16"
+              exit 1
+            fi
+            echo "Running shard ${SHARD}/16 specs: $SPECS"
+            # shellcheck disable=SC2086
+            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json $SPECS
+          fi
       - name: Publish browser counts and failing specs
         if: always()
         run: |
