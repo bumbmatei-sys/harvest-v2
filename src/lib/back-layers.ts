@@ -25,17 +25,37 @@ export function mergedHistoryState(state: unknown, patch?: Record<string, unknow
   return { ...(base ?? {}), ...(patch ?? {}) };
 }
 
-/** Remove one key from an existing history state object while keeping every other key intact. */
+/** Remove one key from an existing history state object while keeping every other key intact. A `harvest*` key is tombstoned with `undefined` so `keepMarks` does not re-add it on same-URL `replaceState`. */
 export function withoutHistoryKey(state: unknown, key: string): Record<string, unknown> | null {
   if (!state || typeof state !== "object") return null;
   const next = { ...(state as Record<string, unknown>) };
+  if (key.startsWith("harvest")) {
+    if (!(key in next)) return Object.keys(next).length ? next : null;
+    next[key] = undefined;
+    return next;
+  }
   delete next[key];
   return Object.keys(next).length ? next : null;
+}
+
+/** Preserve non-`harvest*` router keys (e.g. `__NA`) while stripping active overlay ownership marks when pushing a new page/filter entry. */
+export function withoutHarvestMarks(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== "object") return null;
+  const kept = Object.entries(state as Record<string, unknown>).filter(([key]) => !key.startsWith("harvest"));
+  return kept.length ? Object.fromEntries(kept) : null;
 }
 
 /** True only when the current history entry carries the exact mark token we pushed, so back() cannot unwind the wrong entry. */
 export function historyOwnsMark(state: unknown, key: string, token: string): boolean {
   return Boolean(state && typeof state === "object" && (state as Record<string, unknown>)[key] === token);
+}
+
+function stripUndefined(state: unknown): unknown {
+  if (!state || typeof state !== "object") return state;
+  const entries = Object.entries(state as Record<string, unknown>);
+  if (!entries.some(([, value]) => value === undefined)) return state;
+  const clean = entries.filter(([, value]) => value !== undefined);
+  return clean.length ? Object.fromEntries(clean) : null;
 }
 
 function ensureHistoryPatch(history: Replaceable, url: () => string): HistoryPatch {
@@ -48,7 +68,8 @@ function ensureHistoryPatch(history: Replaceable, url: () => string): HistoryPat
     const before = history.state as Record<string, unknown> | null;
     const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
     const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(data && typeof data === "object" && key in data)) : [];
-    replace(kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data, unused, to);
+    const next = kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data;
+    replace(stripUndefined(next), unused, to);
     for (const listener of entry.listeners) listener();
   };
   return entry;

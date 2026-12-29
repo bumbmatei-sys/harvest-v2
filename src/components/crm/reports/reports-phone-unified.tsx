@@ -58,6 +58,7 @@ const statVisuals: Record<string, StatVisual> = {
 };
 
 type BreakdownId = "deals" | "tasks" | "sources" | "stages";
+let reportSerial = 0;
 
 /** Where the other reports live, when this person may open them. */
 export type ReportLinks = { giving: string | null; projects: string | null };
@@ -113,7 +114,7 @@ export function ReportsPhoneUnified({
     const url = new URL(window.location.href);
     if (next) {
       url.searchParams.set("report", "overview");
-      const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const token = `${Date.now().toString(36)}-${++reportSerial}`;
       window.history.pushState(mergedHistoryState(window.history.state, { harvestReport: token }), "", url);
       pushed.current = token;
       return;

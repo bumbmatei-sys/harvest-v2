@@ -152,6 +152,7 @@ describe("newsletter analytics batching", () => {
 
     const summary = await newsletterDashboardSummary({} as Database, "user-1", tenant, now);
 
+    expect(mocks.installKeys).toHaveBeenCalledTimes(1);
     expect(mocks.analyticsIn).not.toHaveBeenCalled();
     expect(counts.batchedGroups).toBe(1);
     expect(counts.clickReport).toBe(1);

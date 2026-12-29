@@ -170,6 +170,7 @@ export async function newsletterDashboardSummary(db: Database, actor: string, wo
   const range = periodRange(90, now);
   const recentCampaigns = await withNewsletter(db, actor, workspace, "newsletter:analytics", async (tx, tenant, _role, access) => {
     if (access !== "owner" && access !== "admin") throw unavailable();
+    await installNewsletterSuppressionKeys(tx);
     const candidates = await tx.select({ id: newsletterCampaigns.id, name: newsletterCampaigns.name, state: newsletterCampaigns.state })
       .from(newsletterCampaigns)
       .where(and(eq(newsletterCampaigns.tenantId, tenant), inArray(newsletterCampaigns.state, sentStates),

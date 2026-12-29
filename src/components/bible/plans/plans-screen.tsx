@@ -14,6 +14,7 @@ import { chipLook } from "@/components/ui/chip-look";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { withoutHarvestMarks } from "@/lib/back-layers";
 import { bookByCode } from "@/lib/bible/books";
 import { PLAN_TOPICS } from "@/lib/reading-plan";
 import { cn } from "@/lib/utils";
@@ -36,7 +37,7 @@ const address = (query: Record<string, string>) => { const search = new URLSearc
 function show(event: React.MouseEvent | null, query: Record<string, string>) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) return;
   event?.preventDefault();
-  window.history.pushState(window.history.state, "", address(query));
+  window.history.pushState(withoutHarvestMarks(window.history.state), "", address(query));
   window.scrollTo(0, 0);
 }
 function CollectionLink({ query, className, children, label }: { query: Record<string, string>; className?: string; children: React.ReactNode; label?: string }) {
