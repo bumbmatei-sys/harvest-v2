@@ -87,23 +87,39 @@ describe("the router rewriting an entry", () => {
     expect(state).toEqual({ router: true });
   });
 
-  it("merges and removes history keys without wiping unrelated router state", () => {
-    const initial = { __NA: true, harvestLayer: "layer-1", harvestSidePane: "pane-1" };
-    expect(mergedHistoryState(initial, { harvestReport: "r-1" })).toEqual({ __NA: true, harvestLayer: "layer-1", harvestSidePane: "pane-1", harvestReport: "r-1" });
-    expect(withoutHarvestMarks(initial)).toEqual({ __NA: true });
-    expect(withoutHarvestMarks({ harvestLayer: "layer-1" })).toBeNull();
+  it("merges and removes history keys while stripping Next.js internal keys so pushState/replaceState syncs the router", () => {
+    const initial = { __NA: true, _N: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: [] }, custom: "keep", harvestLayer: "layer-1", harvestSidePane: "pane-1" };
+    expect(mergedHistoryState(initial, { harvestReport: "r-1" })).toEqual({ custom: "keep", harvestLayer: "layer-1", harvestSidePane: "pane-1", harvestReport: "r-1" });
+    expect(withoutHarvestMarks(initial)).toEqual({ custom: "keep" });
+    expect(withoutHarvestMarks({ __NA: true, _N: true, __PRIVATE_NEXTJS_INTERNALS_TREE: {}, harvestLayer: "layer-1" })).toBeNull();
     expect(mergedHistoryState(null)).toBeNull();
 
     let state: unknown = initial;
     const history = { get state() { return state; }, replaceState: ((data: unknown) => { state = data; }) as (data: unknown, unused: string, url?: string) => void };
     keepMarks(history, () => "https://harvest.test/w/home");
     history.replaceState(withoutHistoryKey(history.state, "harvestSidePane"), "", "/w/home");
-    expect(state).toEqual({ __NA: true, harvestLayer: "layer-1" });
+    expect(state).toEqual({ custom: "keep", harvestLayer: "layer-1" });
     expect("harvestSidePane" in (state as Record<string, unknown>)).toBe(false);
+    expect("__NA" in (state as Record<string, unknown>)).toBe(false);
+    expect("_N" in (state as Record<string, unknown>)).toBe(false);
+    expect("__PRIVATE_NEXTJS_INTERNALS_TREE" in (state as Record<string, unknown>)).toBe(false);
     history.replaceState(withoutHistoryKey(history.state, "harvestLayer"), "", "/w/home");
-    expect(state).toEqual({ __NA: true });
-    history.replaceState(withoutHistoryKey(history.state, "__NA"), "", "/w/home");
+    expect(state).toEqual({ custom: "keep" });
+    history.replaceState(withoutHistoryKey(history.state, "custom"), "", "/w/home");
     expect(state).toBeNull();
+  });
+
+  it("stripUndefined does not mutate arrays or drop non-harvest undefined keys", () => {
+    let state: unknown = { harvestLayer: "a" };
+    const history = { get state() { return state; }, replaceState: ((data: unknown) => { state = data; }) as (data: unknown, unused: string, url?: string) => void };
+    keepMarks(history, () => "https://harvest.test/w/home");
+    history.replaceState({ other: undefined, harvestLayer: undefined }, "", "/w/home");
+    expect(state).toEqual({ other: undefined });
+    expect("other" in (state as Record<string, unknown>)).toBe(true);
+    expect("harvestLayer" in (state as Record<string, unknown>)).toBe(false);
+    const list = [1, undefined, 3];
+    history.replaceState(list, "", "/w/other");
+    expect(state).toBe(list);
   });
 
   it("checks exact top-entry mark ownership before unwinding back()", () => {

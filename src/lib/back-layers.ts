@@ -18,17 +18,26 @@ type Replaceable = {
 type HistoryPatch = { listeners: Set<() => void>; pushPatched: boolean };
 const patches = new WeakMap<object, HistoryPatch>();
 
-/** Merge a patch into an existing history state object without discarding unrelated keys (such as router state or other harvest marks). */
+const NEXT_INTERNAL_KEYS = new Set(["__NA", "_N", "__PRIVATE_NEXTJS_INTERNALS_TREE"]);
+
+function withoutNextInternalKeys(state: unknown): Record<string, unknown> | null {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return null;
+  const kept = Object.entries(state as Record<string, unknown>).filter(([key]) => !NEXT_INTERNAL_KEYS.has(key));
+  return kept.length ? Object.fromEntries(kept) : null;
+}
+
+/** Merge a patch into an existing history state object without discarding unrelated custom/`harvest*` keys. Next.js internal keys are stripped so `history.pushState`/`replaceState` still syncs `usePathname`/`useSearchParams` (Next.js re-attaches them). */
 export function mergedHistoryState(state: unknown, patch?: Record<string, unknown>): Record<string, unknown> | null {
-  const base = state && typeof state === "object" ? state as Record<string, unknown> : null;
+  const base = withoutNextInternalKeys(state);
   if (!base && !patch) return null;
   return { ...(base ?? {}), ...(patch ?? {}) };
 }
 
-/** Remove one key from an existing history state object while keeping every other key intact. A `harvest*` key is tombstoned with `undefined` so `keepMarks` does not re-add it on same-URL `replaceState`. */
+/** Remove one key from an existing history state object while keeping every other custom/`harvest*` key intact. Next.js internal keys are stripped so `replaceState` still syncs the router. A `harvest*` key is tombstoned with `undefined` so `keepMarks` does not re-add it on same-URL `replaceState`. */
 export function withoutHistoryKey(state: unknown, key: string): Record<string, unknown> | null {
-  if (!state || typeof state !== "object") return null;
-  const next = { ...(state as Record<string, unknown>) };
+  const base = withoutNextInternalKeys(state);
+  if (!base) return null;
+  const next = { ...base };
   if (key.startsWith("harvest")) {
     if (!(key in next)) return Object.keys(next).length ? next : null;
     next[key] = undefined;
@@ -38,10 +47,11 @@ export function withoutHistoryKey(state: unknown, key: string): Record<string, u
   return Object.keys(next).length ? next : null;
 }
 
-/** Preserve non-`harvest*` router keys (e.g. `__NA`) while stripping active overlay ownership marks when pushing a new page/filter entry. */
+/** Strip active `harvest*` overlay ownership marks and Next.js internal keys while preserving unrelated custom keys when pushing a new page/filter entry. */
 export function withoutHarvestMarks(state: unknown): Record<string, unknown> | null {
-  if (!state || typeof state !== "object") return null;
-  const kept = Object.entries(state as Record<string, unknown>).filter(([key]) => !key.startsWith("harvest"));
+  const base = withoutNextInternalKeys(state);
+  if (!base) return null;
+  const kept = Object.entries(base).filter(([key]) => !key.startsWith("harvest"));
   return kept.length ? Object.fromEntries(kept) : null;
 }
 
@@ -51,10 +61,10 @@ export function historyOwnsMark(state: unknown, key: string, token: string): boo
 }
 
 function stripUndefined(state: unknown): unknown {
-  if (!state || typeof state !== "object") return state;
+  if (!state || typeof state !== "object" || Array.isArray(state)) return state;
   const entries = Object.entries(state as Record<string, unknown>);
-  if (!entries.some(([, value]) => value === undefined)) return state;
-  const clean = entries.filter(([, value]) => value !== undefined);
+  if (!entries.some(([key, value]) => key.startsWith("harvest") && value === undefined)) return state;
+  const clean = entries.filter(([key, value]) => !(key.startsWith("harvest") && value === undefined));
   return clean.length ? Object.fromEntries(clean) : null;
 }
 

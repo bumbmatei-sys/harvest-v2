@@ -306,7 +306,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && initial.length > 0 && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-sm:gap-x-0.5! max-sm:[&_[data-chip]]:px-2! max-lg:[&_[data-chip]]:min-w-11 lg:flex-nowrap lg:gap-1" />;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-sm:gap-x-0.5! max-sm:[&_[data-chip]]:px-2! max-lg:[&_[data-chip]]:min-w-11 lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
@@ -322,7 +322,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
-          {view === "all" && !position && initial.length > 0 && <span className="max-lg:hidden">{locateButton}</span>}
+          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
           {choices}
           {problemNote}
           {rows}
@@ -376,7 +376,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
           {search("")}
           {chipRow}
-          {view === "all" && !position && initial.length > 0 && <span className="max-lg:hidden">{locateButton}</span>}
+          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
           {choices}
           {problemNote}
           {rows}

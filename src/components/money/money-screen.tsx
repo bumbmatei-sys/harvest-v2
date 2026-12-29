@@ -8,6 +8,7 @@ import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { useOnce } from "@/hooks/use-once";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { mergedHistoryState } from "@/lib/back-layers";
 import { cn } from "@/lib/utils";
 import type { BudgetCategory, CampaignBudgetView } from "@/lib/campaign-budget";
 import { dayDate } from "@/lib/ministry-ledger";
@@ -284,6 +285,6 @@ function syncUrl(tab: string, project: string) {
     const url = new URL(window.location.href), base = url.pathname.replace(/\/budget\/?$/, "").replace(/\/$/, "");
     url.pathname = tab === "budget" ? `${base}/budget` : base;
     url.search = ""; url.searchParams.set("project", project);
-    window.history.replaceState(window.history.state, "", url);
+    window.history.replaceState(mergedHistoryState(window.history.state), "", url);
   } catch { /* the URL is a convenience only */ }
 }

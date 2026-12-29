@@ -28,6 +28,6 @@ export function useThreadAddress(key: string) {
       opened.current = null;
       if (token !== null && historyOwnsMark(window.history.state, threadMark, token)) window.history.back();
       else window.history.replaceState(withoutHistoryKey(window.history.state, threadMark), "", href);
-    } else window.history.replaceState(window.history.state, "", href);
+    } else window.history.replaceState(mergedHistoryState(window.history.state), "", href);
   }, [key, params, pathname]);
 }

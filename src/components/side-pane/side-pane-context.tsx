@@ -44,7 +44,7 @@ export function SidePaneProvider({ tenantId, switches, children }: { tenantId?: 
     if (sameSidePane(known, next)) return;
     const href = withSidePane(current(), next);
     // Next.js syncs native history calls into useSearchParams without a server round trip.
-    if (known) window.history.replaceState(window.history.state, "", href);
+    if (known) window.history.replaceState(mergedHistoryState(window.history.state), "", href);
     else {
       const token = `${Date.now().toString(36)}-${++sidePaneSerial}`;
       window.history.pushState(mergedHistoryState(window.history.state, { [sidePaneMark]: token }), "", href);
