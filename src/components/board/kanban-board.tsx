@@ -1,17 +1,40 @@
 /** Derived from Shadcn UI Kit item kanban-board3 (premium), registry retrieved 2026-11-26, approved 2026-11-26 (campaign boards). Local changes: docs/ui-sources.md. */
 "use client";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { closestCenter, DndContext, DragOverlay, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { closestCenter, DndContext, DragOverlay, PointerSensor, TouchSensor, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent, type DropAnimation } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { CalendarIcon, MoreHorizontalIcon } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion } from "@/lib/motion";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { initials as nameInitials } from "@/lib/initials";
+
+const KANBAN_DROP_ANIMATION: DropAnimation = {
+  duration: 180,
+  easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+};
+
+export function resolveKanbanDropAnimation(reducedMotion = prefersReducedMotion()): DropAnimation | null {
+  return reducedMotion ? null : KANBAN_DROP_ANIMATION;
+}
+
+export function kanbanCardStyle(
+  reorder: boolean,
+  transform: { x: number; y: number; scaleX: number; scaleY: number } | null,
+  transition: string | undefined,
+  reducedMotion = prefersReducedMotion(),
+) {
+  if (!reorder) return undefined;
+  return {
+    transition: reducedMotion ? undefined : transition,
+    transform: CSS.Translate.toString(transform),
+  };
+}
 
 export type KanbanAction = { label: string; icon?: LucideIcon; onSelect: () => void; destructive?: boolean; separatorBefore?: boolean };
 export type KanbanColumn = {
@@ -127,7 +150,7 @@ export function KanbanBoard<T extends KanbanItem>({ columns, items, writable, co
           </Column>;
         })}
       </div>
-      <DragOverlay dropAnimation={null}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium shadow-lg ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
+      <DragOverlay dropAnimation={resolveKanbanDropAnimation()}>{dragged ? <Card className="w-72 gap-3 rounded-xl p-3 text-sm font-medium shadow-lg ring-2 ring-primary">{overlay(dragged)}</Card> : null}</DragOverlay>
     </DndContext>
   </>;
 }
@@ -167,8 +190,8 @@ function SortableCard({ item, attribute, writable, reorder, hintId, menu, onKeyD
 }) {
   const { listeners, setNodeRef, transition, transform, isDragging } = useSortable({ id: item.id, disabled: !writable });
   // Without reorder a card does not shift its neighbours while dragging; it only lands in the column it is dropped on.
-  const style = reorder ? { transition, transform: CSS.Transform.toString(transform) } : undefined;
-  return <li ref={setNodeRef} style={style}>
+  const style = kanbanCardStyle(reorder, transform, transition);
+  return <li ref={setNodeRef} style={style} className={reorder ? "motion-reduce:transition-none" : undefined}>
     <Card {...listeners} {...{ [attribute]: item.id }} tabIndex={0} role="group" aria-label={item.label} aria-describedby={hintId} onKeyDown={onKeyDown}
       className={cn("gap-3 rounded-xl p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring", writable && "cursor-grab touch-manipulation active:cursor-grabbing", isDragging && "opacity-30")}>
       <div className="flex items-start justify-between gap-2"><div className="min-w-0 flex-1 space-y-1">{children}</div>{menu && <ActionsMenu label={menu.label} actions={menu.actions} />}</div>
