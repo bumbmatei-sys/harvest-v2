@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBackLayers, keepMarks, type HistoryLike } from "../../src/lib/back-layers";
+import { createBackLayers, historyOwnsMark, keepMarks, mergedHistoryState, subscribeHistoryChange, withoutHistoryKey, type HistoryLike } from "../../src/lib/back-layers";
 
 // A small model of the browser's history: entries with a state and an address; back() reports the entry it lands on.
 function browser() {
@@ -85,5 +85,47 @@ describe("the router rewriting an entry", () => {
     expect(state).toEqual({ harvestLayer: "b", harvestSettings: ["home"] });
     history.replaceState({ router: true }, "", "/w/tasks");
     expect(state).toEqual({ router: true });
+  });
+
+  it("merges and removes history keys without wiping unrelated router state", () => {
+    const initial = { __NA: true, harvestLayer: "layer-1", harvestSidePane: "pane-1" };
+    expect(mergedHistoryState(initial, { harvestReport: "r-1" })).toEqual({ __NA: true, harvestLayer: "layer-1", harvestSidePane: "pane-1", harvestReport: "r-1" });
+    expect(withoutHistoryKey(initial, "harvestSidePane")).toEqual({ __NA: true, harvestLayer: "layer-1" });
+    expect(withoutHistoryKey({ harvestSidePane: "pane-1" }, "harvestSidePane")).toBeNull();
+    expect(mergedHistoryState(null)).toBeNull();
+  });
+
+  it("checks exact top-entry mark ownership before unwinding back()", () => {
+    expect(historyOwnsMark({ harvestSidePane: "abc" }, "harvestSidePane", "abc")).toBe(true);
+    expect(historyOwnsMark({ harvestSidePane: "xyz" }, "harvestSidePane", "abc")).toBe(false);
+    expect(historyOwnsMark({ harvestLayer: "layer-1" }, "harvestSidePane", "abc")).toBe(false);
+    expect(historyOwnsMark(null, "harvestSidePane", "abc")).toBe(false);
+  });
+
+  it("coordinates keepMarks and subscribeHistoryChange regardless of mount/unmount order", () => {
+    let state: unknown = { harvestLayer: "a", __NA: true };
+    const history = {
+      get state() { return state; },
+      pushState: ((data: unknown) => { state = data; }) as (data: unknown, unused: string, url?: string | URL | null) => void,
+      replaceState: ((data: unknown) => { state = data; }) as (data: unknown, unused: string, url?: string | URL | null) => void,
+    };
+    const seen = vi.fn();
+    // Subscribe BEFORE keepMarks (the order that previously leaked ScrollMemory on unmount).
+    const unsubscribe = subscribeHistoryChange(history, () => "https://harvest.test/w/home", seen);
+    const wrappedReplace = history.replaceState;
+    keepMarks(history, () => "https://harvest.test/w/home");
+    expect(history.replaceState).toBe(wrappedReplace);
+
+    history.replaceState({ __NA: true, router: 1 }, "", "/w/home");
+    expect(state).toEqual({ __NA: true, router: 1, harvestLayer: "a" });
+    expect(seen).toHaveBeenCalledTimes(1);
+
+    history.pushState({ __NA: true, page: 2, harvestLayer: "b" }, "", "/w/home");
+    expect(seen).toHaveBeenCalledTimes(2);
+
+    unsubscribe();
+    history.replaceState({ __NA: true, router: 2 }, "", "/w/home");
+    expect(state).toEqual({ __NA: true, router: 2, harvestLayer: "b" });
+    expect(seen).toHaveBeenCalledTimes(2);
   });
 });

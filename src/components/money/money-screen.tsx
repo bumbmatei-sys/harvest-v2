@@ -284,6 +284,6 @@ function syncUrl(tab: string, project: string) {
     const url = new URL(window.location.href), base = url.pathname.replace(/\/budget\/?$/, "").replace(/\/$/, "");
     url.pathname = tab === "budget" ? `${base}/budget` : base;
     url.search = ""; url.searchParams.set("project", project);
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
   } catch { /* the URL is a convenience only */ }
 }

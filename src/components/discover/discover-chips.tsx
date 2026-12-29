@@ -77,7 +77,7 @@ export function FilterChip({ chip, current, scroll, className, ...props }: { chi
       <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined} onClick={chip.local ? (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        if (!chip.active) window.history.pushState(null, "", chip.href);
+        if (!chip.active) window.history.pushState(window.history.state, "", chip.href);
       } : undefined}>{inner}</Link>
     </Button>
     : <Button type="button" variant={chip.active ? "secondary" : "outline"} size="responsive" aria-pressed={current || chip.opener ? undefined : chip.active} aria-haspopup={chip.opener ? "dialog" : undefined} aria-current={current && chip.active ? current : undefined}

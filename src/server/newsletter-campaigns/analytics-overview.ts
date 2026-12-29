@@ -6,9 +6,16 @@ import { audienceGrowth, eachDay, hideSmall, periodRange, type SnapshotRow, type
 import { audienceOverview } from "../newsletter-audience";
 import { id as idOf, unavailable, withNewsletter } from "./access";
 import { analyticsIn } from "./analytics";
+import { installNewsletterSuppressionKeys } from "./suppression-keys";
 
 const maxCampaigns = 50;
+const minimumCohort = 5;
 type ClickReport = { total: number | null; days: { day: string; clicks: number | null }[]; campaigns: { id: string; clicks: number | null }[]; links: { url: string; clicks: number }[] };
+type AudienceReader = () => ReturnType<typeof audienceOverview>;
+type AnalyticsOptions = { audience?: AudienceReader };
+type GroupTotals = { selected: number; skipped: number; queued: number; attempted: number; accepted: number;
+  failed: number; unknown: number; operatorReview: number; delivered: number; bounced: number; complained: number; unsubscribed: number };
+type CampaignGroupRow = { campaignId: string; day: string; counts: GroupTotals | null; reasons: Record<string, number> | null };
 
 /** Aggregate link clicks from the definer, which withholds every group under 5; nothing about who clicked exists in its result. */
 async function clicksIn(tx: Transaction, tenant: string, range: { from: string; until: string }, campaign: string | null) {
@@ -37,23 +44,68 @@ function counts(shaped: Report["totals"]): Counts | null {
 }
 
 /**
+ * Fetch delivery group rows for many tenant-scoped campaigns in a single set-based SQL query.
+ * Callers must already have verified `newsletter:analytics` access and scoped `campaignIds` to `tenant`.
+ */
+async function campaignGroupsIn(tx: Transaction, tenant: string, range: { from: string; until: string }, campaignIds: string[]) {
+  const byCampaign = new Map<string, CampaignGroupRow[]>();
+  if (campaignIds.length === 0) return byCampaign;
+  const idList = sql.join(campaignIds.map((campaignId) => sql`${campaignId}::uuid`), sql`, `);
+  const { rows } = await tx.execute<CampaignGroupRow>(sql`
+    select c.id as "campaignId", g.day, g.counts, g.reasons
+    from unnest(array[${idList}]) as c(id)
+    cross join lateral public.newsletter_analytics_groups(${tenant}::uuid, c.id, ${range.from}::date, ${range.until}::date) as g`);
+  for (const row of rows) {
+    const existing = byCampaign.get(row.campaignId);
+    if (existing) existing.push(row);
+    else byCampaign.set(row.campaignId, [row]);
+  }
+  return byCampaign;
+}
+
+/** Reduce a campaign's group rows to the same suppressed/visible Counts that `analyticsIn` + `counts` produce. */
+function campaignCounts(rows: CampaignGroupRow[]): Counts | null {
+  let selected = 0, accepted = 0, delivered = 0, bounced = 0, complained = 0, unsubscribed = 0;
+  for (const row of rows) {
+    if (!row.counts) return null;
+    if (row.counts.selected > 0 && row.counts.selected < minimumCohort) return null;
+    selected += row.counts.selected;
+    accepted += row.counts.accepted;
+    delivered += row.counts.delivered;
+    bounced += row.counts.bounced;
+    complained += row.counts.complained;
+    unsubscribed += row.counts.unsubscribed;
+  }
+  if (selected > 0 && selected < minimumCohort) return null;
+  return { sent: accepted, delivered, bounced, complained, unsubscribed };
+}
+
+/**
  * Aggregate newsletter statistics for the last 7, 30 or 90 UTC days: totals, a daily series and a per-campaign table. Owners and admins only
  * (`newsletter:analytics`). No recipient is ever listed; small cohorts come back as null. The audience block reuses the Audience status counts.
  */
-export async function newsletterAnalyticsOverview(db: Database, actor: string, workspace: string, period: AnalyticsPeriod, now = new Date()): Promise<AnalyticsOverview> {
+export async function newsletterAnalyticsOverview(db: Database, actor: string, workspace: string, period: AnalyticsPeriod, now = new Date(), options?: AnalyticsOptions): Promise<AnalyticsOverview> {
   const range = periodRange(period, now);
   const report = await withNewsletter(db, actor, workspace, "newsletter:analytics", async (tx, tenant, _role, access) => {
     if (access !== "owner" && access !== "admin") throw unavailable();
+    await installNewsletterSuppressionKeys(tx);
     const overall = await analyticsIn(tx, tenant, range, null);
     const clicks = await clicksIn(tx, tenant, range, null);
     const candidates = await tx.select({ id: newsletterCampaigns.id, name: newsletterCampaigns.name, state: newsletterCampaigns.state })
       .from(newsletterCampaigns).where(and(eq(newsletterCampaigns.tenantId, tenant), inArray(newsletterCampaigns.state, ["sending", "sent", "partial", "failed", "cancelled"])))
       .orderBy(sql`${newsletterCampaigns.frozenAt} desc nulls last`, desc(newsletterCampaigns.id)).limit(maxCampaigns + 1);
+    const shown = candidates.slice(0, maxCampaigns);
+    const groupsByCampaign = await campaignGroupsIn(tx, tenant, range, shown.map((campaign) => campaign.id));
     const rows: CampaignFigures[] = [];
-    for (const campaign of candidates.slice(0, maxCampaigns)) {
-      const own = await analyticsIn(tx, tenant, range, campaign.id);
-      if (own.days.length || clicks.campaigns.has(campaign.id)) rows.push({ id: campaign.id, name: campaign.name, state: campaign.state, counts: own.days.length ? counts(own.totals) : { sent: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0 },
-        clicks: clicks.campaigns.has(campaign.id) ? clicks.campaigns.get(campaign.id)! : 0 });
+    for (const campaign of shown) {
+      const own = groupsByCampaign.get(campaign.id) ?? [];
+      if (own.length || clicks.campaigns.has(campaign.id)) rows.push({
+        id: campaign.id,
+        name: campaign.name,
+        state: campaign.state,
+        counts: own.length ? campaignCounts(own) : { sent: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0 },
+        clicks: clicks.campaigns.has(campaign.id) ? clicks.campaigns.get(campaign.id)! : 0,
+      });
     }
     const snapshots = await tx.execute<SnapshotRow>(sql`
       select * from public.newsletter_audience_growth(${tenant}::uuid,${range.from}::date,${range.until}::date)`);
@@ -64,7 +116,7 @@ export async function newsletterAnalyticsOverview(db: Database, actor: string, w
     const found = byDay.get(day);
     return { day, counts: found ? counts(found as Report["totals"]) : { sent: 0, delivered: 0, bounced: 0, complained: 0, unsubscribed: 0 } };
   });
-  const status = (await audienceOverview(db, actor, workspace)).counts;
+  const status = (await (options?.audience ? options.audience() : audienceOverview(db, actor, workspace))).counts;
   return { period, range, generatedAt: now.toISOString(), totals: counts(report.overall.totals), days, campaigns: report.rows, campaignsTruncated: report.truncated, sentAny: report.sentAny,
     audience: { subscribed: hideSmall(status.subscribed), unsubscribed: hideSmall(status.unsubscribed), suppressed: hideSmall(status.suppressed) },
     clicks: clickFigures(report.clicks, eachDay(range)),
@@ -114,7 +166,7 @@ export async function newsletterCampaignAnalytics(db: Database, actor: string, w
 }
 
 /** Five most recent sends in the delivery reporting window, with the same cohort and click suppression as Analytics. */
-export async function newsletterDashboardSummary(db: Database, actor: string, workspace: string, now = new Date()) {
+export async function newsletterDashboardSummary(db: Database, actor: string, workspace: string, now = new Date(), options?: AnalyticsOptions) {
   const range = periodRange(90, now);
   const recentCampaigns = await withNewsletter(db, actor, workspace, "newsletter:analytics", async (tx, tenant, _role, access) => {
     if (access !== "owner" && access !== "admin") throw unavailable();
@@ -124,16 +176,18 @@ export async function newsletterDashboardSummary(db: Database, actor: string, wo
         sql`${newsletterCampaigns.frozenAt} >= (${range.from}::date::timestamp at time zone 'UTC')`,
         sql`${newsletterCampaigns.frozenAt} < (${range.until}::date::timestamp at time zone 'UTC')`))
       .orderBy(desc(newsletterCampaigns.frozenAt), desc(newsletterCampaigns.id)).limit(5);
-    const campaigns = [];
-    for (const campaign of candidates) {
-      const delivery = await analyticsIn(tx, tenant, range, campaign.id);
-      const clicks = await clicksIn(tx, tenant, range, campaign.id);
-      const sent = delivery.totals.visibility === "visible" ? hideSmall(delivery.totals.providerAccepted.count ?? 0) : null;
-      campaigns.push({ ...campaign, sent, clicks: clicks.total });
-    }
-    return campaigns;
+    if (candidates.length === 0) return [];
+    const groupsByCampaign = await campaignGroupsIn(tx, tenant, range, candidates.map((campaign) => campaign.id));
+    const clicks = await clicksIn(tx, tenant, range, null);
+    return candidates.map((campaign) => {
+      const own = groupsByCampaign.get(campaign.id) ?? [];
+      const delivery = campaignCounts(own);
+      const sent = delivery ? hideSmall(delivery.sent) : null;
+      const campaignClicks = clicks.campaigns.has(campaign.id) ? clicks.campaigns.get(campaign.id)! : 0;
+      return { ...campaign, sent, clicks: campaignClicks };
+    });
   });
-  const { counts: status } = await audienceOverview(db, actor, workspace);
+  const { counts: status } = await (options?.audience ? options.audience() : audienceOverview(db, actor, workspace));
   return { range, subscribers: hideSmall(status.subscribed), recentCampaigns };
 }
 

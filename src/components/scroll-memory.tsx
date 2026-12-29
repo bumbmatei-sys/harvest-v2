@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import { subscribeHistoryChange } from "@/lib/back-layers";
 import { markTraversal } from "@/lib/traversal";
 import { adoptUser, isClampedRestoreScroll, load, reachable, recall, remember, shouldHandlePop, STORAGE_KEY, userKey, type Positions } from "@/lib/scroll-memory";
 
@@ -72,12 +73,7 @@ export function ScrollMemory({ user }: { user?: string }) {
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
-    const origPush = window.history.pushState.bind(window.history);
-    const origReplace = window.history.replaceState.bind(window.history);
-    const wrappedPush: typeof window.history.pushState = (data, unused, url) => { origPush(data, unused, url); lastKeyRef.current = addressKey(); };
-    const wrappedReplace: typeof window.history.replaceState = (data, unused, url) => { origReplace(data, unused, url); lastKeyRef.current = addressKey(); };
-    window.history.pushState = wrappedPush;
-    window.history.replaceState = wrappedReplace;
+    const unsubscribeHistory = subscribeHistoryChange(window.history, () => window.location.href, () => { lastKeyRef.current = addressKey(); });
     const onPop = () => {
       const nextKey = addressKey();
       if (!shouldHandlePop(lastKeyRef.current, nextKey)) return;
@@ -93,8 +89,7 @@ export function ScrollMemory({ user }: { user?: string }) {
         for (const type of ["touchstart", "wheel", "keydown"] as const) main.removeEventListener(type, stop);
       }
       window.removeEventListener("popstate", onPop);
-      if (window.history.pushState === wrappedPush) window.history.pushState = origPush;
-      if (window.history.replaceState === wrappedReplace) window.history.replaceState = origReplace;
+      unsubscribeHistory();
       cancelAnimationFrame(frame); stop();
     };
   }, []);

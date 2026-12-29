@@ -7,7 +7,7 @@ import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
 import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
 import { settingsStackKey, settingsStep } from "@/lib/settings-history";
-import { backLayers } from "@/lib/back-layers";
+import { backLayers, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
@@ -55,8 +55,13 @@ function writeSection(next: string | null, over = false, alone = false): boolean
   if (step.kind === "replace") {
     pushed.stack = step.key === null ? [] : stack.length ? [...stack.slice(0, -1), step.key] : [];
     // An entry a closed layer left behind keeps its mark, so closing still counts it.
-    const mark = window.history.state?.harvestLayer;
-    window.history.replaceState(pushed.stack.length ? { [settingsStackKey]: pushed.stack, ...(mark ? { harvestLayer: mark } : {}) } : null, "", sectionUrl(step.key));
+    window.history.replaceState(
+      pushed.stack.length
+        ? mergedHistoryState(window.history.state, { [settingsStackKey]: pushed.stack })
+        : withoutHistoryKey(window.history.state, settingsStackKey),
+      "",
+      sectionUrl(step.key),
+    );
     backLayers().sync();
     return false;
   }
@@ -65,7 +70,7 @@ function writeSection(next: string | null, over = false, alone = false): boolean
   let take = !over && Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
   for (const key of step.keys) {
     keys = [...keys, key];
-    window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
+    window.history[take ? "replaceState" : "pushState"](mergedHistoryState(window.history.state, { [settingsStackKey]: keys }), "", sectionUrl(key));
     take = false;
   }
   pushed.stack = keys;
@@ -75,7 +80,7 @@ function writeSection(next: string | null, over = false, alone = false): boolean
 /** An address that arrived with the pop-up already named (a saved link, a redirect, a plain link): puts the closed page under it, so Back closes it first. */
 function adopt(key: string) {
   if (stackNow() || pushed.stack.at(-1) === key) return;
-  window.history.replaceState(null, "", sectionUrl(null));
+  window.history.replaceState(withoutHistoryKey(window.history.state, settingsStackKey), "", sectionUrl(null));
   pushed.stack = [];
   writeSection(key);
 }

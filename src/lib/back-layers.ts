@@ -10,22 +10,74 @@ export type HistoryLike = { readonly state: unknown; pushState(data: unknown, un
 const KEY = "harvestLayer";
 const idOf = (state: unknown) => (state && typeof state === "object" ? (state as Record<string, unknown>)[KEY] as string | undefined : undefined);
 
-type Replaceable = { readonly state: unknown; replaceState(data: unknown, unused: string, url?: string | URL | null): void };
-const marked = new WeakSet<object>();
-/**
- * The router rewrites the current entry's state (after a refresh, so after most saves) and would drop our marks, leaving an entry nothing knows about and
- * one more dead Back press per save. A rewrite at the same address keeps every `harvest…` mark it does not set itself.
- */
-export function keepMarks(history: Replaceable, url: () => string) {
-  if (marked.has(history)) return;
-  marked.add(history);
+type Replaceable = {
+  readonly state: unknown;
+  pushState?: (data: unknown, unused: string, url?: string | URL | null) => void;
+  replaceState(data: unknown, unused: string, url?: string | URL | null): void;
+};
+type HistoryPatch = { listeners: Set<() => void>; pushPatched: boolean };
+const patches = new WeakMap<object, HistoryPatch>();
+
+/** Merge a patch into an existing history state object without discarding unrelated keys (such as router state or other harvest marks). */
+export function mergedHistoryState(state: unknown, patch?: Record<string, unknown>): Record<string, unknown> | null {
+  const base = state && typeof state === "object" ? state as Record<string, unknown> : null;
+  if (!base && !patch) return null;
+  return { ...(base ?? {}), ...(patch ?? {}) };
+}
+
+/** Remove one key from an existing history state object while keeping every other key intact. */
+export function withoutHistoryKey(state: unknown, key: string): Record<string, unknown> | null {
+  if (!state || typeof state !== "object") return null;
+  const next = { ...(state as Record<string, unknown>) };
+  delete next[key];
+  return Object.keys(next).length ? next : null;
+}
+
+/** True only when the current history entry carries the exact mark token we pushed, so back() cannot unwind the wrong entry. */
+export function historyOwnsMark(state: unknown, key: string, token: string): boolean {
+  return Boolean(state && typeof state === "object" && (state as Record<string, unknown>)[key] === token);
+}
+
+function ensureHistoryPatch(history: Replaceable, url: () => string): HistoryPatch {
+  const existing = patches.get(history);
+  if (existing) return existing;
+  const entry: HistoryPatch = { listeners: new Set(), pushPatched: false };
+  patches.set(history, entry);
   const replace = history.replaceState.bind(history);
   history.replaceState = (data, unused, to) => {
     const before = history.state as Record<string, unknown> | null;
     const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
     const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(data && typeof data === "object" && key in data)) : [];
     replace(kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data, unused, to);
+    for (const listener of entry.listeners) listener();
   };
+  return entry;
+}
+
+/**
+ * The router rewrites the current entry's state (after a refresh, so after most saves) and would drop our marks, leaving an entry nothing knows about and
+ * one more dead Back press per save. A rewrite at the same address keeps every `harvest…` mark it does not set itself.
+ */
+export function keepMarks(history: Replaceable, url: () => string) {
+  ensureHistoryPatch(history, url);
+}
+
+/**
+ * Observe `pushState` and `replaceState` calls through the shared idempotent patch so multiple consumers (e.g. `keepMarks` and `ScrollMemory`)
+ * never overwrite or leak each other's wrappers regardless of mount or unmount order.
+ */
+export function subscribeHistoryChange(history: Replaceable, url: () => string, listener: () => void): () => void {
+  const entry = ensureHistoryPatch(history, url);
+  if (!entry.pushPatched && typeof history.pushState === "function") {
+    const push = history.pushState.bind(history);
+    history.pushState = (data, unused, to) => {
+      push(data, unused, to);
+      for (const notify of entry.listeners) notify();
+    };
+    entry.pushPatched = true;
+  }
+  entry.listeners.add(listener);
+  return () => { entry.listeners.delete(listener); };
 }
 
 export function createBackLayers(history: HistoryLike, url: () => string) {

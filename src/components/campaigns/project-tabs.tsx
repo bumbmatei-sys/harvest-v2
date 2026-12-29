@@ -10,7 +10,7 @@ export type ProjectTab = { id: string; label: string };
 export function openProjectTab(id: string, first = "overview") {
   const url = new URL(window.location.href);
   if (id === first) url.searchParams.delete("tab"); else url.searchParams.set("tab", id);
-  window.history.replaceState(null, "", url);
+  window.history.replaceState(window.history.state, "", url);
 }
 
 /**

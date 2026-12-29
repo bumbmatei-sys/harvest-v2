@@ -23,23 +23,39 @@ function joinedCommunities(db: Database, userId: string, workspace: string | nul
     .orderBy(communities.name).limit(communityUnreadLimit));
 }
 
+const inboxConcurrency = 4;
+
+async function mapBounded<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 export async function harvestConversations(db: Database, userId: string, workspace: string | null, options: { channels?: "unread" | "all" } = {}): Promise<HarvestRow[] | null> {
   if (!communityChatEnabled()) return null;
   const joined = await joinedCommunities(db, userId, workspace);
-  const rows: HarvestRow[] = [];
-  for (const { slug, name } of joined) {
+  const perCommunity = await mapBounded(joined, inboxConcurrency, async ({ slug, name }) => {
     const [state, dms] = await Promise.all([chatState(db, userId, slug).catch(() => null), dmList(db, userId, slug).catch(() => null)]);
+    const communityRows: HarvestRow[] = [];
     if (state && !("notModified" in state)) {
       for (const channel of state.channels ?? []) {
-        if ((options.channels === "all" || channel.unread > 0) && !channel.archived) rows.push({ key: `channel:${channel.id}`, kind: "channel", slug, communityName: name, id: channel.id, latestRev: channel.latestRev, title: `#${channel.name}`, preview: null, at: null, unread: channel.unread });
+        if ((options.channels === "all" || channel.unread > 0) && !channel.archived) communityRows.push({ key: `channel:${channel.id}`, kind: "channel", slug, communityName: name, id: channel.id, latestRev: channel.latestRev, title: `#${channel.name}`, preview: null, at: null, unread: channel.unread });
       }
     }
     const list = dms as (Partial<DmList> & { outcome?: string }) | null;
     for (const item of list?.items ?? []) {
-      rows.push({ key: `dm:${item.id}`, kind: "dm", slug, communityName: name, id: item.id, latestRev: item.latestRev, title: item.otherName ?? "", preview: item.preview ?? null, at: item.lastMessageAt, unread: item.unread });
+      communityRows.push({ key: `dm:${item.id}`, kind: "dm", slug, communityName: name, id: item.id, latestRev: item.latestRev, title: item.otherName ?? "", preview: item.preview ?? null, at: item.lastMessageAt, unread: item.unread });
     }
-  }
-  return rows.sort((a, b) => (Date.parse(b.at ?? "") || 0) - (Date.parse(a.at ?? "") || 0) || a.key.localeCompare(b.key));
+    return communityRows;
+  });
+  return perCommunity.flat().sort((a, b) => (Date.parse(b.at ?? "") || 0) - (Date.parse(a.at ?? "") || 0) || a.key.localeCompare(b.key));
 }
 
 /**
@@ -50,11 +66,11 @@ export async function harvestConversations(db: Database, userId: string, workspa
  */
 export async function harvestUnreadCount(db: Database, userId: string, workspace: string | null): Promise<number | null> {
   if (!communityChatEnabled()) return null;
-  let total = 0;
-  for (const { slug } of await joinedCommunities(db, userId, workspace)) {
+  const joined = await joinedCommunities(db, userId, workspace);
+  const counts = await mapBounded(joined, inboxConcurrency, async ({ slug }) => {
     const state = await chatState(db, userId, slug).catch(() => null);
-    if (!state || "notModified" in state) continue;
-    total += chatUnreadTotal((state.channels ?? []).filter((channel) => !channel.archived)) + (state.dm?.unreadConversations ?? 0);
-  }
-  return total;
+    if (!state || "notModified" in state) return 0;
+    return chatUnreadTotal((state.channels ?? []).filter((channel) => !channel.archived)) + (state.dm?.unreadConversations ?? 0);
+  });
+  return counts.reduce((sum, count) => sum + count, 0);
 }

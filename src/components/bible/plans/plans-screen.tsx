@@ -36,7 +36,7 @@ const address = (query: Record<string, string>) => { const search = new URLSearc
 function show(event: React.MouseEvent | null, query: Record<string, string>) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)) return;
   event?.preventDefault();
-  window.history.pushState(null, "", address(query));
+  window.history.pushState(window.history.state, "", address(query));
   window.scrollTo(0, 0);
 }
 function CollectionLink({ query, className, children, label }: { query: Record<string, string>; className?: string; children: React.ReactNode; label?: string }) {

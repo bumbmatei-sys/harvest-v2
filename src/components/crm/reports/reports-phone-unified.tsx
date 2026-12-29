@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -40,6 +40,7 @@ import { usePipelinesOn } from "@/components/crm/people-features";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import type { ReportExport } from "@/components/crm/reports/report-phone-bar";
 import type { ReportStat } from "@/components/crm/reports/report-stat-cards";
+import { historyOwnsMark, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
 import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
 import { phoneAppPresentation, type PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -106,12 +107,22 @@ export function ReportsPhoneUnified({
   const format = useFormatter();
   const [query, setQuery] = useState("");
   // The open report is in the address (?report=overview), so Back closes it and a reload keeps it.
-  const open = useSearchParams().get("report") === "overview", pushed = useRef(false);
+  const open = useSearchParams().get("report") === "overview", pushed = useRef<string | null>(null);
+  useEffect(() => { if (!open) pushed.current = null; }, [open]);
   const setOpen = (next: boolean) => {
     const url = new URL(window.location.href);
-    if (next) { url.searchParams.set("report", "overview"); window.history.pushState(null, "", url); pushed.current = true; }
-    else if (pushed.current) { pushed.current = false; window.history.back(); }
-    else { url.searchParams.delete("report"); window.history.replaceState(null, "", url); }
+    if (next) {
+      url.searchParams.set("report", "overview");
+      const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      window.history.pushState(mergedHistoryState(window.history.state, { harvestReport: token }), "", url);
+      pushed.current = token;
+      return;
+    }
+    const token = pushed.current;
+    pushed.current = null;
+    if (token !== null && historyOwnsMark(window.history.state, "harvestReport", token)) { window.history.back(); return; }
+    url.searchParams.delete("report");
+    window.history.replaceState(withoutHistoryKey(window.history.state, "harvestReport"), "", url);
   };
   const [expanded, setExpanded] = useState<Partial<Record<BreakdownId, boolean>>>({});
   const pipelines = usePipelinesOn();
