@@ -237,10 +237,10 @@ describe("external blog connections are not social networks", () => {
     });
     await changeMinistryPlan(fixture.db, "owner-d", tenantD, { plan: "starter" });
     await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).resolves.toBeUndefined();
-    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
-    await connect("instagram", "synthetic-account");
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
-    // Off, fill Starter's two places, on again must not pass Starter's limit; a blog switched on again takes none.
+    await connect("instagram", "synthetic-account");
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(2);
+    // Off, fill Starter's two places, on again must not pass Starter's limit for social or external blog connections.
     const deps = depsFor(newFake());
     const rows = await fixture.admin.query("select id, platform from social_connections where tenant_id = $1", [tenantD]);
     const of = (platform: string) => rows.rows.find((row) => row.platform === platform)!.id as string;
@@ -249,7 +249,7 @@ describe("external blog connections are not social networks", () => {
     await connect("facebook", "synthetic-second");
     await connect("linkedin", "synthetic-third");
     await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
-    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).resolves.toMatchObject({ connection: { status: "active" } });
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(2);
   });
 });

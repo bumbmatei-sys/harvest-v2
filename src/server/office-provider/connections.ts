@@ -1,5 +1,5 @@
 import "server-only";
-import { requireFeature } from "../plans";
+import { checkCapacity, requireFeature } from "../plans";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -213,6 +213,11 @@ export function officeLifecycle(db: Database, actor: string, workspace: string, 
         if (previous.ref !== result.accountRef || previous.profileRef !== attempt.profileRef || previous.platform !== attempt.platform) return fail();
         [row] = await tx.update(officeConnections).set(update).where(and(owner, eq(officeConnections.id, existing.id))).returning();
       } else {
+        // One Google/Microsoft account used across Mail/Calendar/Files counts as 1 slot in the shared external connection pool.
+        const [sameAccount] = await tx.select({ id: officeConnections.id }).from(officeConnections)
+          .where(and(eq(officeConnections.tenantId, tenant), eq(officeConnections.provider, provider.id),
+            eq(officeConnections.externalAccountRef, result.accountRef), isNotNull(officeConnections.platform))).limit(1);
+        if (!sameAccount) await checkCapacity(tx, tenant, "socialAccounts", 1);
         // A legacy row owns no valid grant; its replacement receives a fresh connection id.
         // Refused by the database when the account is someone else's, or this use already exists.
         try {

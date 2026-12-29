@@ -73,6 +73,8 @@ function matchKey(row: Pick<MatchingGift, "contactId" | "supporterName" | "curre
   return JSON.stringify([...donor, row.currency, row.amountCents.toString()]);
 }
 
+export const MAX_SCHEDULE_STEPS = 1200;
+
 export async function givingSchedule(tx: Transaction, tenant: string, through: string) {
   const schedules = await tx.select().from(givingRecurrences)
     .where(and(eq(givingRecurrences.tenantId, tenant), sql`(${givingRecurrences.contactId} is null or exists (
@@ -81,7 +83,7 @@ export async function givingSchedule(tx: Transaction, tenant: string, through: s
   const first = schedules[0]?.startsOn;
   const pending: Array<{ key: string; recurrenceId: string; dueOn: string; graceThrough: string }> = [];
   for (const schedule of schedules) {
-    for (let i = 0; ; i++) {
+    for (let i = 0; i < MAX_SCHEDULE_STEPS; i++) {
       const dueOn = dueDate(schedule, i);
       if (dueOn > through || (schedule.endsOn && dueOn > schedule.endsOn)) break;
       pending.push({ key: matchKey(schedule), recurrenceId: schedule.id, dueOn, graceThrough: addDays(dueOn, GRACE_DAYS) });

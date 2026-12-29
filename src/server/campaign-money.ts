@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignBudgetLines, campaignDrafts, campaigns } from "../db/schema";
 import { message, type MessageKey } from "../i18n/messages";
-import { budgetCategories, budgetCurrencyOf } from "../lib/campaign-budget";
+import { budgetCategories, budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { can } from "../lib/permissions";
 import { planInput, type MoneyTransaction } from "../lib/money-screen";
@@ -10,6 +10,7 @@ import { plannedCentsInput } from "../lib/campaign-budget";
 import { giftAttribution, giftContact, supporterName } from "./giving-history";
 import { filteredLedger } from "./ministry-ledger";
 import { AccessError } from "./permissions";
+import { currencyOrder } from "./giving-people";
 import { withTenant } from "./tenancy";
 
 /**
@@ -25,11 +26,19 @@ const sqlState = (error: unknown): string | undefined => {
   return "cause" in error ? sqlState(error.cause) : undefined;
 };
 
+async function fallbackCurrency(tx: Transaction, tenantId: string) {
+  return firstBudgetCurrency(await currencyOrder(tx, tenantId));
+}
+
 async function budgetCurrency(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
   const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
   if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
   const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
-  return budgetCurrencyOf(draft ? draft.budget.currency : null);
+  if (draft) return budgetCurrencyOf(draft.budget.currency);
+  const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
+    .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
+  if (line) return budgetCurrencyOf(line.currency);
+  return budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
 }
 
 type Row = Omit<MoneyTransaction, "name" | "detail"> & { donor: string | null; method: string | null; note: string | null; category: string };
@@ -39,7 +48,7 @@ export async function getMoneyTransactions(db: Database, userId: string, workspa
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => {
     if (!managers.includes(access)) throw fail(403, "CampaignBudget.managersOnly");
     const currency = await budgetCurrency(tx, tenantId, campaignId, false);
-    if (!currency) return { currency: "USD", transactions: [] as MoneyTransaction[] };
+    if (!currency) return { currency: await fallbackCurrency(tx, tenantId), transactions: [] as MoneyTransaction[] };
     const donor = can(access, "giving:read_donors") ? (can(access, "contacts:read") ? sql`coalesce(c.name, ${supporterName})` : supporterName) : sql`null::text`;
     const contacts = can(access, "giving:read_donors") && can(access, "contacts:read")
       ? sql`left join public.contacts c on (c.tenant_id, c.id) = (g.tenant_id, ${giftContact}) and c.erased_at is null` : sql.empty();

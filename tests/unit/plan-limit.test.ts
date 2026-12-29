@@ -98,6 +98,6 @@ describe("usage arithmetic for the screens", () => {
     expect(isNotIncluded({ meter: "contacts", used: 0, limit: 100, state: "ok" })).toBe(false);
   });
   it("lists every catalogue meter once", () => {
-    expect(new Set(usageMeters).size).toBe(16);
+    expect(new Set(usageMeters).size).toBe(18);
   });
 });

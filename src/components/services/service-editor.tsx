@@ -62,7 +62,7 @@ function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () 
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
 export function ServiceEditor({ tenantId, service, roles, team, files = [], event: initialLink }: { /** The linked event, read with the page so its line does not arrive later. */ event: ServiceEventLink; tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam; /** Names of the files on parts. */ files?: { id: string; name: string; deleted?: boolean }[] }) {
-  const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
+  const t = useTranslations("Services"), builder = useTranslations("Builder"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
   const [draft, setDraft] = useState<Draft>(initial), [savedText, setSavedText] = useState(() => JSON.stringify(stored(initial())));
@@ -217,7 +217,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="editor" data-service-editor="">
     <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
-      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-1.5 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
+      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex items-center gap-1.5 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span>{autosave.failed && !conflict && <Button type="button" variant="link" size="sm" className="h-auto p-0 font-semibold text-foreground underline underline-offset-2" data-builder-retry="" onClick={autosave.retry}>{builder("retry")}</Button>}</p></div>
       <div className="flex shrink-0 items-center gap-2">{more}{shareButton("h-11 rounded-full px-6 text-[15px] font-semibold")}</div>
     </div>
     {told && <p role="status" className="rounded-2xl border px-4 py-3 text-sm" data-service-told="">{told}</p>}

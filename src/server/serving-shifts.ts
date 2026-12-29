@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getDb } from "../db/client";
 import { volunteerAssignments as assignments, volunteerSlots as slots, workspaceMembers } from "../db/schema";
@@ -19,7 +19,7 @@ export async function hasServing(userId: string): Promise<boolean> {
   for (const { tenantId } of memberships) {
     const found = await withTenant(db, userId, tenantId, "volunteers:read", async (tx, scope) => (await tx.select({ one: sql<number>`1` }).from(assignments)
       .innerJoin(slots, and(eq(slots.tenantId, assignments.tenantId), eq(slots.id, assignments.slotId)))
-      .where(and(eq(assignments.tenantId, scope), eq(assignments.userId, userId), gt(slots.endsAt, new Date()))).limit(1)).length > 0).catch(() => false);
+      .where(and(eq(assignments.tenantId, scope), eq(assignments.userId, userId), gt(slots.endsAt, new Date()), isNull(slots.cancelledAt))).limit(1)).length > 0).catch(() => false);
     if (found) return true;
   }
   return false;

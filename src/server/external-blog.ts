@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { requireFeature } from "./plans";
+import { checkCapacity, requireFeature } from "./plans";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -105,8 +105,12 @@ export async function connectExternalBlog(db: Database, user: string, workspace:
     if (account.platform !== attempt.platform) throw unavailable();
     const envelope = sealCredential(connection.credential, credentialBinding(tenant, attempt.id));
     return await withBlogAccess(db, user, tenant, "social:connect", async (tx) => {
-      // External blog connections are not social networks, so they do not use the socialAccounts cap; a plan that excludes them refuses the connection.
+      // External blog connections share the external connection pool (socialAccounts). Reconnecting an already-active account does not charge a second slot.
       await requireFeature(tx, tenant, "externalBlogs");
+      const [alreadyActive] = await tx.select({ id: socialConnections.id }).from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenant), eq(socialConnections.provider, connection.providerId),
+          eq(socialConnections.externalAccountRef, account.accountRef), eq(socialConnections.status, "active"))).limit(1);
+      if (!alreadyActive) await checkCapacity(tx, tenant, "socialAccounts", 1);
       const [stored] = await tx.insert(socialConnections).values({
         tenantId: tenant, id: attempt.id, createdBy: user, provider: connection.providerId, platform: attempt.platform,
         credentialEnvelope: { ...envelope }, externalAccountRef: account.accountRef, displayName: account.displayName,

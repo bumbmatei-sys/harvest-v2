@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
-import { budgetCurrencyOf } from "../lib/campaign-budget";
+import { budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { can } from "../lib/permissions";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
@@ -16,6 +16,7 @@ import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { giftDonorNames, giftDonorSearch } from "./giving-history";
+import { currencyOrder } from "./giving-people";
 import { mayRead } from "./may-read";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { zonedIsoDate } from "../lib/time-zone";
@@ -117,10 +118,10 @@ export function createMinistryExpense(db: Database, userId: string, workspace: s
       return inserted;
     }
 
-    const [existing] = await tx.select({ id: ministryExpenses.id, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
+    const [existing] = await tx.select({ id: ministryExpenses.id, version: ministryExpenses.version, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
       .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
     if (existing?.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
-    return { id: existing.id, version: 1 };
+    return { id: existing.id, version: existing.version };
   });
 }
 
@@ -254,6 +255,7 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     // Gifts are searched by who gave only by someone who may see that.
     const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
+    const primaryCurrency = firstBudgetCurrency(await currencyOrder(tx, tenantId));
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
@@ -282,7 +284,11 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
       ),
       campaign_currency as (
-        select c.id, coalesce(d.budget->>'currency', ${budgetCurrencyOf(null)}) as currency
+        select c.id, coalesce(
+          d.budget->>'currency',
+          (select l.currency from public.campaign_budget_lines l where l.tenant_id = c.tenant_id and l.campaign_id = c.id limit 1),
+          ${budgetCurrencyOf(null, primaryCurrency)}
+        ) as currency
         from public.campaigns c
         left join public.campaign_drafts d on d.tenant_id = c.tenant_id and d.campaign_id = c.id
         where c.tenant_id = ${tenantId} ${campaignFilter}

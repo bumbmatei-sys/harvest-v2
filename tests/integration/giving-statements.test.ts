@@ -258,3 +258,20 @@ it("bounds uploads and charges inspect, invalid CSV and import requests against 
   expect(Number(denied.headers.get("retry-after"))).toBeGreaterThan(0);
   expect((await submit(data, { user: people.outsider, tenantId: people.other })).status).toBe(200);
 });
+
+it("preserves two identical-looking rows in one CSV and deduplicates them 1:1 on re-import", async () => {
+  const row = "2026-12-11,15.00,EUR,Synthetic duplicate ref,Same Donor,unused";
+  const data = csv(row, row);
+  expect(await (await submit(data)).json()).toEqual({ staged: 2, dropped: 0, duplicates: 0 });
+  const visible = ((await (await list()).json()) as { rows: ReviewRow[] }).rows
+    .filter((item) => item.reference === "Synthetic duplicate ref");
+  expect(visible).toHaveLength(2);
+  expect(visible[0].id).not.toBe(visible[1].id);
+  expect(await (await submit(data)).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
+  const confirmed = await review({ action: "confirm", rows: visible.map((item) => confirm(item.id)) });
+  expect(confirmed.status).toBe(200);
+  const confirmedIds = ((await confirmed.json()) as { confirmed: Array<{ id: string; giftId: string }> }).confirmed;
+  expect(new Set(confirmedIds.map((item) => item.giftId)).size).toBe(2);
+  expect(await (await submit(data)).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
+});
+

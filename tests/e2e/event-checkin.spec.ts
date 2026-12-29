@@ -346,7 +346,10 @@ test("event check-in: roster tap, scan code, offline queue sent once on reconnec
     await signOutFromMenu();
     await ask.getByRole("button", { name: "Sign out" }).click();
     await expect(owner).toHaveURL(/\/sign-in/);
-    await expect.poll(() => owner.evaluate(async () => (await indexedDB.databases()).some((item) => item.name === "harvest-checkin"))).toBe(false);
+    await expect.poll(async () => {
+      try { return (await owner.evaluate(async () => (await indexedDB.databases()).some((item) => item.name === "harvest-checkin"))); }
+      catch (error) { if (error instanceof Error && error.message.includes("Execution context was destroyed")) return null; throw error; }
+    }).toBe(false);
   });
 
   expect(errors).toEqual([]);

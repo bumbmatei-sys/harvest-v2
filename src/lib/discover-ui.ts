@@ -105,3 +105,15 @@ export function discoverListingStatus(input: {
 export function withoutAmounts<T extends { free: boolean; priceCents?: number | null; currency?: string | null }>(items: T[]): T[] {
   return items.map((item) => item.free ? item : { ...item, priceCents: null, currency: null });
 }
+
+/**
+ * Merges a refreshed first page from the server into the items currently shown, keeping appended pages intact
+ * while applying updates, additions, and removals from the new first page.
+ */
+export function syncDiscoverItems<T extends { type: DiscoverType; id: string }>(previousInitial: readonly T[], nextInitial: readonly T[], current: readonly T[]): T[] {
+  const previousKeys = new Set(previousInitial.map(saveKey));
+  const nextKeys = new Set(nextInitial.map(saveKey));
+  const appended = current.filter((item) => !previousKeys.has(saveKey(item)) && !nextKeys.has(saveKey(item)));
+  return [...nextInitial, ...appended];
+}
+
