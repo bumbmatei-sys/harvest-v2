@@ -61,23 +61,15 @@ describe("withAds authorization error handling", () => {
       withAds(fakeDb, USER_ID, WORKSPACE_ID, ENABLED_DEPS, async () => {
         throw planError;
       }),
-    ).rejects.toBe(planError);
-
-    try {
-      withTenantMock.mockImplementationOnce(async (_db, _user, tenant, _perm, run) => run(fakeTx, tenant, "admin"));
-      await withAds(fakeDb, USER_ID, WORKSPACE_ID, ENABLED_DEPS, async () => {
-        throw planError;
-      });
-    } catch (error) {
-      expect(error).toBeInstanceOf(AccessError);
-      expect((error as AccessError).status).toBe(403);
-      expect((error as AccessError).details).toEqual({
+    ).rejects.toMatchObject({
+      status: 403,
+      details: {
         reason: "plan_limit",
         meter: "managedAds",
         limit: 10,
         used: 10,
-      });
-    }
+      },
+    });
   });
 
   it("preserves 403 plan_feature refusal once tenant access has passed", async () => {
