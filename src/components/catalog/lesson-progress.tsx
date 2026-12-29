@@ -43,7 +43,7 @@ export function LessonComplete({ slug, lesson, completed, onChange, compact = fa
   const transitionClass = "transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none";
   if (compact) return <div className="min-w-0 flex-1">
     {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
-    <Button type="button" variant={completed ? "outline" : "default"} className={cn("h-11 w-full rounded-full", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
+    <Button type="button" variant={completed ? "outline" : "default"} className={cn("h-11 w-full rounded-full", !completed && "border border-transparent", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
       {icon}{completed ? completeLabel : markLabel}
     </Button>
     <span role="status" className="sr-only">{completed ? t("completedNotice") : ""}</span>
@@ -51,7 +51,7 @@ export function LessonComplete({ slug, lesson, completed, onChange, compact = fa
   return <div className="space-y-3">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" variant={completed ? "outline" : "default"} className={cn("min-h-11", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
+      <Button type="button" variant={completed ? "outline" : "default"} className={cn("min-h-11", !completed && "border border-transparent", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
         {icon}
         <span className="inline-grid justify-items-center">
           <span className={cn("col-start-1 row-start-1", completed ? undefined : "invisible")} aria-hidden={!completed}>{completeLabel}</span>

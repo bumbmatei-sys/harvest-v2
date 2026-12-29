@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
+import * as schema from "../../src/db/schema";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
 import { linkConnection } from "../../src/server/social/service";
 import { webhookSecrets } from "../../src/server/social/webhook-secrets";
@@ -59,6 +62,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await q("truncate ads_form_publications, ads_audience_uploads, ads_conversion_sends, ads_results, ads_operations, ads_launch_requests, ads_leads, ads_lead_forms, ads_alerts, ads_rule_runs, ads_rules, ads_webhook_events, ads_audiences, ads_conversion_destinations, ads_ads, ads_ad_sets, ads_campaigns");
+  await q("update ads_accounts set status = 'active', sync_state = 'pending' where id = $1", [acct]);
   ads.remotes.get("acc-fb-2\u0000act_1")!.campaigns.length = 0;
   ads.remotes.get("acc-fb-2\u0000act_1")!.results.length = 0;
   ads.remotes.get("acc-fb-2\u0000act_1")!.leads.length = 0;
@@ -415,4 +419,141 @@ it("takes a lead's network from the ad account, not from the event", async () =>
   await webhook({ id: "net-1", type: "lead.received", subjectRef: "lead-net", data: { fields: { email: "n@example.test" } } });
   expect((await q("select network from ads_leads where lead_ref='lead-net'")).rows[0].network).toBe("google");
   await q("update ads_accounts set network='meta' where id=$1", [acct]);
+});
+
+it("scopes ministry_plan_count_read strictly to app.tenant_id on ads_launch_requests (0434)", async () => {
+  const otherAccount = (await q("select id from ads_accounts where tenant_id=$1", [p.other])).rows[0].id;
+  const hash = "a".repeat(64);
+  const mineId = (await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'campaign', 'launching', $3, $4, $5) returning id",
+    [p.tenant, acct, campaignBody(), hash, p.owner],
+  )).rows[0].id as string;
+  await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'campaign', 'launching', $3, $4, $5)",
+    [p.other, otherAccount, campaignBody({ adAccountId: otherAccount }), hash, p.outsider],
+  );
+
+  // Under the migration owner role (the definer owner), app.ministry_plan_count='on' only exposes the scoped tenant.
+  const ownerRole = f.migrationOwner!;
+  await q(`SET ROLE ${ownerRole}`);
+  try {
+    await q("begin");
+    await q("select set_config('app.ministry_plan_count', 'on', true), set_config('app.tenant_id', $1, true)", [p.tenant]);
+    const scoped = await q("select id, tenant_id from public.ads_launch_requests");
+    expect(scoped.rows).toEqual([{ id: mineId, tenant_id: p.tenant }]);
+    await q("rollback");
+
+    await q("begin");
+    await q("select set_config('app.ministry_plan_count', 'on', true), set_config('app.tenant_id', '', true)");
+    expect((await q("select id from public.ads_launch_requests")).rows).toEqual([]);
+    await q("rollback");
+  } finally {
+    await q("rollback").catch(() => {});
+    await q("RESET ROLE");
+  }
+});
+
+it("counts unlinked launching and ambiguous requests toward managedAds without double-counting linked active campaigns (0434)", async () => {
+  const hash = "b".repeat(64);
+  const count = async () => withTenant(f.db, p.owner, p.tenant, "ads:manage", async (tx) => {
+    const { rows: [row] } = await tx.execute<{ n: string | number }>(sql`select public.ministry_plan_count(${p.tenant}::uuid, 'managedAds') as n`);
+    return Number(row.n);
+  });
+
+  expect(await count()).toBe(0);
+
+  // launching campaign request (unlinked) -> +1
+  const launchingId = (await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'campaign', 'launching', $3, $4, $5) returning id",
+    [p.tenant, acct, campaignBody(), hash, p.owner],
+  )).rows[0].id as string;
+  expect(await count()).toBe(1);
+
+  // ambiguous boost request without existingAdSetId (unlinked) -> +1
+  await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'boost', 'ambiguous', $3, $4, $5)",
+    [p.tenant, acct, { adAccountId: acct, name: "Boost", postRef: "post-1", goal: "engagement", budgetAmount: 5 }, hash, p.owner],
+  );
+  expect(await count()).toBe(2);
+
+  // boost WITH existingAdSetId, add_ad, and draft/failed/cancelled campaigns must NOT count.
+  await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'boost', 'launching', $3, $4, $5)",
+    [p.tenant, acct, { adAccountId: acct, name: "Boost existing", postRef: "post-2", goal: "engagement", budgetAmount: 5, existingAdSetId: randomUUID() }, hash, p.owner],
+  );
+  await q(
+    "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, review_hash, created_by) values ($1, $2, 'add_ad', 'launching', $3, $4, $5)",
+    [p.tenant, acct, { adAccountId: acct, adSetId: randomUUID(), name: "Extra ad", creative: { format: "text" } }, hash, p.owner],
+  );
+  for (const status of ["draft", "failed", "cancelled"]) {
+    await q(
+      "insert into ads_launch_requests(tenant_id, ad_account_id, kind, status, payload, created_by) values ($1, $2, 'campaign', $3, $4, $5)",
+      [p.tenant, acct, status, campaignBody(), p.owner],
+    );
+  }
+  expect(await count()).toBe(2);
+
+  // Adding an active campaign increments to 3; linking the launching request to it must NOT double-count (stays 3).
+  const campId = (await q(
+    "insert into ads_campaigns(tenant_id, ad_account_id, external_ref, name, goal, status) values ($1, $2, 'ext-linked', 'Linked', 'traffic', 'active') returning id",
+    [p.tenant, acct],
+  )).rows[0].id as string;
+  expect(await count()).toBe(3);
+
+  // Linking the launching request to the active campaign stops double-counting: 1 active campaign + 1 unlinked ambiguous boost = 2.
+  await q("update ads_launch_requests set result_campaign_id = $1 where id = $2", [campId, launchingId]);
+  expect(await count()).toBe(2);
+
+  // If that campaign is archived, it drops out of ads_campaigns count while the still-launching request counts once (2 total).
+  await q("update ads_campaigns set status = 'archived' where id = $1", [campId]);
+  expect(await count()).toBe(2);
+});
+
+it("allows only one of two concurrent launch claims at managedAds limit - 1 (0434)", async () => {
+  const prevEnforcement = process.env.HARVEST_PLAN_ENFORCEMENT;
+  const poolA = new Pool({ connectionString: f.appURL, max: 1 });
+  const poolB = new Pool({ connectionString: f.appURL, max: 1 });
+  const dbA = drizzle(poolA, { schema });
+  const dbB = drizzle(poolB, { schema });
+
+  try {
+    // Starter plan has managedAds limit = 10; seed 9 active campaigns (limit - 1).
+    await q("insert into ministry_plans(tenant_id, plan) values ($1, 'starter') on conflict (tenant_id) do update set plan = 'starter'", [p.tenant]);
+    for (let i = 0; i < 9; i++) {
+      await q(
+        "insert into ads_campaigns(tenant_id, ad_account_id, external_ref, name, goal, status) values ($1, $2, $3, $4, 'traffic', 'active')",
+        [p.tenant, acct, `ext-seed-${i}`, `Seed ${i}`],
+      );
+    }
+
+    process.env.HARVEST_PLAN_ENFORCEMENT = "enforced";
+    const prepare = async (name: string) => {
+      const { request } = await createLaunchRequest(f.db, p.owner, p.tenant, { kind: "campaign", payload: campaignBody({ name }) }, deps);
+      const v = await validateLaunchRequest(f.db, p.owner, p.tenant, request.id, deps);
+      await reviewLaunchRequest(f.db, p.owner, p.tenant, request.id, { version: v.request.version }, deps);
+      return request.id;
+    };
+    const [idA, idB] = [await prepare("Race A"), await prepare("Race B")];
+
+    const results = await Promise.allSettled([
+      launchRequest(dbA, p.owner, p.tenant, idA, { idempotencyKey: key() }, deps),
+      launchRequest(dbB, p.owner, p.tenant, idB, { idempotencyKey: key() }, deps),
+    ]);
+
+    const fulfilled = results.filter((r): r is PromiseFulfilledResult<Awaited<ReturnType<typeof launchRequest>>> => r.status === "fulfilled");
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+
+    expect(fulfilled).toHaveLength(1);
+    expect(fulfilled[0].value.request.status).toBe("launched");
+    expect(rejected).toHaveLength(1);
+    // Note: withAds (src/server/ads/access.ts:32) currently maps all 403 AccessErrors — including checkCapacity's
+    // plan_limit 403 — to a neutral 404 "Ministry unavailable." Logged in docs/checklists/wave4-security-resilience-report.md.
+    expect(rejected[0].reason).toMatchObject({ status: 404 });
+    expect(ads.calls.filter((c) => c.method === "launch")).toHaveLength(1);
+  } finally {
+    if (prevEnforcement === undefined) delete process.env.HARVEST_PLAN_ENFORCEMENT;
+    else process.env.HARVEST_PLAN_ENFORCEMENT = prevEnforcement;
+    await q("delete from ministry_plans where tenant_id = $1", [p.tenant]).catch(() => {});
+    await Promise.all([poolA.end(), poolB.end()]);
+  }
 });
