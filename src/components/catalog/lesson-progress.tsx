@@ -12,33 +12,53 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { noteLimit, validNote } from "@/lib/course-progress";
+import { prefersReducedMotion } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+
+export function didConfirmLessonCompletion(previousCompleted: boolean, nextCompleted: boolean, requestOk: boolean): boolean {
+  return requestOk && !previousCompleted && nextCompleted;
+}
 
 /** Marks the open lesson complete or not complete for the signed-in learner. The server stores it per learner and lesson. */
 export function LessonComplete({ slug, lesson, completed, onChange, compact = false }: { slug: string; lesson: string; completed: boolean; onChange: (completed: boolean) => void;
   /** The phone lesson footer: one full-width pill, the saved notice for screen readers only. */ compact?: boolean }) {
   const t = useTranslations("CatalogPublic"), request = useRequest();
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [justCompleted, setJustCompleted] = useState(false);
   async function toggle() {
     setBusy(true); setError("");
     const result = await request<{ completed: boolean }>(`/api/catalog/${slug}/lessons/${lesson}/progress`, { method: "PUT", body: { completed: !completed } });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
+    setJustCompleted(didConfirmLessonCompletion(completed, result.data.completed, result.ok) && !prefersReducedMotion());
     onChange(result.data.completed);
   }
+  const completeLabel = t("completed");
+  const markLabel = t("markComplete");
+  const icon = busy
+    ? <Spinner decorative size="sm" />
+    : completed
+      ? <Check aria-hidden="true" className={justCompleted ? "animate-in zoom-in-75 fade-in duration-200 ease-out motion-reduce:animate-none" : undefined} />
+      : compact ? <CircleCheck aria-hidden="true" /> : <Circle aria-hidden="true" />;
+  const transitionClass = "transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none";
   if (compact) return <div className="min-w-0 flex-1">
     {error && <Alert variant="destructive" role="alert" className="mb-2"><AlertDescription>{error}</AlertDescription></Alert>}
-    <Button type="button" variant={completed ? "outline" : "default"} className="h-11 w-full rounded-full" disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
-      {busy ? <Spinner decorative size="sm" /> : completed ? <Check aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}{t(completed ? "completed" : "markComplete")}
+    <Button type="button" variant={completed ? "outline" : "default"} className={cn("h-11 w-full rounded-full", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
+      {icon}{completed ? completeLabel : markLabel}
     </Button>
     <span role="status" className="sr-only">{completed ? t("completedNotice") : ""}</span>
   </div>;
   return <div className="space-y-3">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" variant={completed ? "outline" : "default"} className="min-h-11" disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
-        {busy ? <Spinner decorative size="sm" /> : completed ? <Check aria-hidden="true" /> : <Circle aria-hidden="true" />}{t(completed ? "completed" : "markComplete")}
+      <Button type="button" variant={completed ? "outline" : "default"} className={cn("min-h-11", transitionClass)} disabled={busy} aria-pressed={completed} onClick={() => void toggle()} data-lesson-complete>
+        {icon}
+        <span className="inline-grid justify-items-center">
+          <span className={cn("col-start-1 row-start-1", completed ? undefined : "invisible")} aria-hidden={!completed}>{completeLabel}</span>
+          <span className={cn("col-start-1 row-start-1", completed ? "invisible" : undefined)} aria-hidden={completed}>{markLabel}</span>
+        </span>
       </Button>
-      <span role="status" className="text-sm text-muted-foreground">{completed ? t("completedNotice") : ""}</span>
+      <span role="status" className={cn("text-sm text-muted-foreground transition-opacity duration-200 ease-out motion-reduce:transition-none", completed ? "opacity-100" : "opacity-0")}>{completed ? t("completedNotice") : ""}</span>
     </div>
   </div>;
 }
