@@ -177,7 +177,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
               {chosen ? <Check aria-hidden="true" className="text-muted-foreground ms-auto size-[19px]" /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
           })}</ul>
           <Button type="button" variant="ghost" className="mt-2 h-11 w-full" data-home-reset="" onClick={reset}>{edit("reset")}</Button>
-          <PhoneSheetClose asChild><button type="button" className="bg-foreground text-background mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
+          <PhoneSheetClose asChild><Button type="button" className="mt-3 min-h-12 w-full rounded-xl text-[15px] font-[600]">{t("done")}</Button></PhoneSheetClose>
         </PhoneSheetContent>
       </PhoneSheet>
     </div>

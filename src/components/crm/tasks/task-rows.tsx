@@ -75,7 +75,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
     return `${day === today ? t("phoneToday") : day === tomorrow ? t("phoneTomorrow") : shortDay(at)} · ${clock(at)}`;
   };
   return <div className="space-y-2">
-    {error && <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">{error}{stale && <Button size="sm" variant="outline" className="h-7" onClick={() => { setError(""); setStale(false); setPending({}); router.refresh(); }}>{t("reload")}</Button>}</p>}
+    {error && <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-destructive">{error}{stale && <Button size="sm" variant="outline" className="min-h-11 lg:min-h-7" onClick={() => { setError(""); setStale(false); setPending({}); router.refresh(); }}>{t("reload")}</Button>}</p>}
     <ul className="divide-y" aria-label={label}>{tasks.map((task) => {
       const ticked = pending[task.id]?.version === task.version ? pending[task.id] : undefined;
       const status = ticked?.status ?? task.status, overdue = isOverdue(status, task.dueAt, new Date(now));

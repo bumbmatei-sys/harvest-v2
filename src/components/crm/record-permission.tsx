@@ -79,6 +79,6 @@ function PermissionForm({ tenantId, contactId, personName, purpose, channel, ref
     <div className="flex flex-col gap-2"><Label htmlFor="permission-note">{t("said")} <span className="font-normal text-muted-foreground">{t("optional")}</span></Label>
       <Textarea id="permission-note" rows={2} maxLength={2000} placeholder={t("addNote")} value={note} onChange={(event) => setNote(event.target.value)} className="resize-none" /></div>
     {no && <Alert role="alert"><AlertDescription>{t("saidNo", { date: format.dateTime(new Date(no.at), { month: "long", day: "numeric", year: "numeric" }) })}</AlertDescription></Alert>}
-    <Button type="submit" className={cn(builderMainButton, "bg-[var(--hv-blue)] text-[var(--hv-tile-fg)] hover:bg-[var(--hv-blue)] hover:opacity-90")} disabled={busy || !date || Boolean(no)}>{t("save")}</Button>
+    <Button type="submit" className={builderMainButton} disabled={busy || !date || Boolean(no)}>{t("save")}</Button>
   </form>;
 }

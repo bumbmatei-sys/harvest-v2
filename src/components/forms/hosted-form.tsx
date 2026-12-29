@@ -83,7 +83,7 @@ function Closed({ busy, paused }: { busy: boolean; /** Closed for now (Free plan
   return <VisitorFrame screen="closed" variant="dusk" over={<FormArt kind="closed" />}>
     <div role="status" data-form-unavailable="" className="text-center">
       {paused ? <Heading>{t("pausedTitle")}</Heading> : <><Heading>{t("closedTitle")}</Heading><Line>{t(busy ? "busy" : "closedLine")}</Line>
-      <Button type="button" className={cn(mainButton, "mt-7.5 bg-foreground text-background hover:bg-foreground/90")} onClick={() => window.location.reload()}>{t("retry")}</Button></>}
+      <Button type="button" className={cn(mainButton, "mt-7.5")} onClick={() => window.location.reload()}>{t("retry")}</Button></>}
     </div>
   </VisitorFrame>;
 }
@@ -102,10 +102,10 @@ function Thanks({ manifest, definition, answers, onAgain }: { manifest: Manifest
         <Logo {...logoOf(manifest)} className="size-12 shrink-0 text-base" />
         <span className="min-w-0"><span className="block break-words text-base font-semibold">{manifest.ministryName}</span>{sub && <span className="block text-sm text-muted-foreground">{sub}</span>}</span>
       </div>}
-      {page && <Button asChild className={cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90")}><a href={`/@${encodeURIComponent(page.handle)}`}>{t("visit")}</a></Button>}
+      {page && <Button asChild className={cn(mainButton, "mt-4")}><a href={`/@${encodeURIComponent(page.handle)}`}>{t("visit")}</a></Button>}
       {/* The ministry's own "submit another response" switch. */}
-      {manifest.settings.showResubmit && <Button type="button" variant="ghost" onClick={onAgain}
-        className={cn(page ? "mt-2.5 h-13 w-full rounded-full border border-foreground/20 bg-foreground/8 text-base font-semibold sm:h-11 sm:border-transparent sm:bg-transparent" : cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90 hover:text-background"))}>{t("again")}</Button>}
+      {manifest.settings.showResubmit && <Button type="button" variant={page ? "ghost" : "default"} onClick={onAgain}
+        className={cn(page ? "mt-2.5 h-13 w-full rounded-full border border-foreground/20 bg-foreground/8 text-base font-semibold sm:h-11 sm:border-transparent sm:bg-transparent" : cn(mainButton, "mt-4"))}>{t("again")}</Button>}
     </div>
   </VisitorFrame>;
 }

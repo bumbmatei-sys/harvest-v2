@@ -74,7 +74,7 @@ function Fields({ tenantId, campaignId, details, ministryZone, onDone, note }: {
       <Label className={cn(field, "[&>div]:w-full")}>{t("editZone")}<NativeSelect value={draft.timeZone} onChange={(event) => set({ timeZone: event.target.value })}>
         {all.map((zone) => <NativeSelectOption key={zone} value={zone}>{city(zone)}</NativeSelectOption>)}
       </NativeSelect></Label>
-      <Button type="submit" className={cn(builderMainButton, "mt-1 bg-foreground text-background hover:bg-foreground/90")} disabled={busy || !draft.name.trim()}>{t("editSave")}</Button>
+      <Button type="submit" className={cn(builderMainButton, "mt-1")} disabled={busy || !draft.name.trim()}>{t("editSave")}</Button>
     </form>
   </PhoneSheetContent>;
 }

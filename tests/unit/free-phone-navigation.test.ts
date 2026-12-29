@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterPhoneCreate, freeCreateGroups, freeTabRow, freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
+import { ForumIcon } from "@/lib/phone-icons";
 import messages from "../../messages/en.json";
 
 // Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype freeNavs).
@@ -89,6 +90,7 @@ describe("free app phone menu (FA-1, FA-3)", () => {
       ["Grace Youth", "/communities/grace-youth/forum?new=11111111-1111-4111-8111-111111111111"],
       ["Prayer Room", "/communities/prayer-room/forum?new=22222222-2222-4222-8222-222222222222"],
     ]);
+    expect(group.items.every((item) => item.icon === ForumIcon)).toBe(true);
     expect(filterPhoneCreate([group], "prayer", label)[0].items.map((item) => item.text)).toEqual(["Prayer Room"]);
     expect(filterPhoneCreate([group], "community post", label)[0].items).toHaveLength(2);
     expect(freeCreateGroups({ communities: [] })).toEqual([]);
