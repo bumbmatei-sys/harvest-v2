@@ -1,11 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { socialUploadLimits } from "../../src/lib/social/upload-limits";
-import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
+import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, planCommercialFeeBps, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
 import { planEnforcementEnabled } from "../../src/server/plans";
 
 // The limits are docs/prd/freemium-pricing-business-model.md section 3 (PR #589), copied as written so a change to the catalog shows here.
 describe("plan catalog (PR #589 section 3)", () => {
+  it("matches the agreed commercial transaction fee basis points (PRD section 5)", () => {
+    expect(planIds.map((id) => planCommercialFeeBps(id))).toEqual([800, 400, 200, 0]);
+  });
+
   it("matches the agreed limits for every meter", () => {
     expect(planCatalog.free.label).toBe("Free");
     expect(planCatalog.pro.label).toBe("Pro");

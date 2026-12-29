@@ -1,10 +1,10 @@
 import { meterIds, type MeterId } from "./plan-catalog";
 
 /**
- * A capacity refusal: the server answers a create (or any write that would pass a plan limit) with status 403 and
- * `details: { reason: "plan_limit", meter, limit, used? }` (src/server/plans.ts). Feature refusals (`plan_feature`) are not limit refusals and are not handled here.
+ * A capacity or paid-only meter refusal: the server answers a create (or any write that would pass a plan limit) with status 403 and
+ * `details: { reason: "plan_limit", meter, limit, used? }` or `details: { reason: "plan_feature", meter }` (src/server/plans.ts).
  */
-export type PlanLimitRefusal = { meter: MeterId; limit: number; used?: number };
+export type PlanLimitRefusal = { meter: MeterId; limit: number; used?: number; reason?: "plan_limit" | "plan_feature" };
 /** The window event a limit refusal is announced on; one listener (components/plan/plan-limit-listener.tsx) shows the dialog for every screen. */
 export const planLimitEvent = "harvest:plan-limit";
 
@@ -14,8 +14,11 @@ export function planLimitFromBody(body: unknown): PlanLimitRefusal | null {
   const details = (body as { details: unknown }).details;
   if (!details || typeof details !== "object") return null;
   const { reason, meter, limit, used } = details as Record<string, unknown>;
-  if (reason !== "plan_limit" || typeof meter !== "string" || typeof limit !== "number" || !Number.isSafeInteger(limit)) return null;
-  if (!(meterIds as readonly string[]).includes(meter)) return null;
+  if (typeof meter !== "string" || !(meterIds as readonly string[]).includes(meter)) return null;
+  if (reason === "plan_feature") {
+    return { meter: meter as MeterId, limit: 0, reason: "plan_feature" };
+  }
+  if (reason !== "plan_limit" || typeof limit !== "number" || !Number.isSafeInteger(limit)) return null;
   return { meter: meter as MeterId, limit, ...(typeof used === "number" && Number.isSafeInteger(used) && used >= 0 ? { used } : {}) };
 }
 

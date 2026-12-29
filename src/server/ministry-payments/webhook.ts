@@ -13,7 +13,9 @@ const envelope = z.object({ id: reference, account: reference, type: z.string().
 const object = z.object({
   id: reference,
   amount: amount.optional(),
+  amount_due: amount.optional(),
   amount_received: amount.optional(),
+  amount_refunded: amount.optional(),
   currency: currency.optional(),
   payment_intent: reference.nullish(),
   charge: reference.nullish(),
@@ -24,8 +26,8 @@ const object = z.object({
   payouts_enabled: z.boolean().optional(),
   requirements: z.object({ currently_due: z.array(z.string().regex(/^[a-zA-Z0-9_.]{1,120}$/)).max(80) }).optional(),
 });
-type Kind = "ignored" | "account_status" | "account_disconnected" | "subscription_ended" |
-  "charge" | "application_fee" | "refund" | "dispute_opened" | "dispute_won" | "dispute_lost" | "payout";
+export type NormalizedConnectEventKind = "ignored" | "account_status" | "account_disconnected" | "subscription_ended" |
+  "charge" | "charge_failed" | "payment_failed" | "application_fee" | "refund" | "dispute_opened" | "dispute_won" | "dispute_lost" | "payout";
 
 export function validConnectSignature(body: Uint8Array, header: string | null, secret: string, now = Math.floor(Date.now() / 1000)) {
   if (!secret || !header || header.length > 2000 || body.length > maxBytes) return false;
@@ -59,13 +61,13 @@ async function boundedBody(request: Request) {
   }
 }
 
-function normalized(raw: unknown) {
+export function normalizeConnectEvent(raw: unknown) {
   const event = envelope.safeParse(raw);
   if (!event.success) return null;
   const { id, account, type, created, data } = event.data;
   const parsed = object.safeParse(data.object);
   const value = parsed.data;
-  let kind: Kind = "ignored";
+  let kind: NormalizedConnectEventKind = "ignored";
   let payment: string | null = null;
   let objectId = value?.id ?? null;
   let money = value?.amount ?? null;
@@ -86,6 +88,23 @@ function normalized(raw: unknown) {
       case "charge.succeeded":
         // The intent event supplies the checkout reference for intent-backed charges.
         if (!value.payment_intent) { kind = "charge"; payment = value.id; }
+        break;
+      case "charge.failed":
+        kind = "charge_failed";
+        payment = value.payment_intent ?? value.id;
+        money = value.amount ?? null;
+        break;
+      case "charge.refunded":
+        if (value.amount_refunded !== undefined && value.amount_refunded > 0) {
+          kind = "refund";
+          payment = value.payment_intent ?? value.id;
+          money = value.amount_refunded;
+        }
+        break;
+      case "invoice.payment_failed":
+        kind = "payment_failed";
+        payment = value.payment_intent ?? value.charge ?? null;
+        money = value.amount_due ?? value.amount ?? null;
         break;
       case "application_fee.created":
         kind = "application_fee";
@@ -130,7 +149,7 @@ export async function handleMinistryPaymentWebhook(request: Request, worker: Pic
   let raw: unknown;
   try { raw = JSON.parse(body.toString("utf8")); }
   catch { return Response.json({ outcome: "invalid_event" }, { status: 400 }); }
-  const event = normalized(raw);
+  const event = normalizeConnectEvent(raw);
   if (!event) return Response.json({ outcome: "invalid_event" }, { status: 400 });
   const { rows: [row] } = await worker.query<{ outcome: "recorded" | "ignored" | "duplicate" }>(
     "select public.ministry_payment_record_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) as outcome",

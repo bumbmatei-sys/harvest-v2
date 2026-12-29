@@ -10,8 +10,13 @@ describe("reading a plan-limit refusal", () => {
   it("reads the meter and its limit from the refusal the server sends", () => {
     expect(planLimitFromBody(refusal)).toEqual({ meter: "contacts", limit: 100 });
   });
-  it("ignores a feature refusal, a body without details and an unknown meter or limit", () => {
-    expect(planLimitFromBody({ error: "x", details: { reason: "plan_feature", meter: "socialAccounts" } })).toBeNull();
+  it("reads a paid-only plan_feature meter refusal as limit 0", () => {
+    expect(planLimitFromBody({ error: "x", details: { reason: "plan_feature", meter: "socialAccounts" } }))
+      .toEqual({ meter: "socialAccounts", limit: 0, reason: "plan_feature" });
+  });
+  it("ignores a non-meter feature refusal, a body without details and an unknown meter or limit", () => {
+    expect(planLimitFromBody({ error: "x", details: { reason: "plan_feature", feature: "customRoles" } })).toBeNull();
+    expect(planLimitFromBody({ error: "x", details: { reason: "plan_feature", meter: "notAMeter" } })).toBeNull();
     expect(planLimitFromBody({ error: "x" })).toBeNull();
     expect(planLimitFromBody(null)).toBeNull();
     expect(planLimitFromBody("plan_limit")).toBeNull();
