@@ -10,7 +10,7 @@ import { jobLease } from "../../src/worker/jobs/lease";
 vi.mock("server-only", () => ({}));
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
-const dispatch = { job: "connect_retention", scheduledTime: Date.UTC(2026, 10, 21) } as const;
+const dispatch = { job: "cleanup", scheduledTime: Date.UTC(2026, 10, 21) } as const;
 const bindings = () => ({ WORKER_HYPERDRIVE: { connectionString: fixture.workerURL } });
 
 beforeAll(async () => { fixture = await testDatabase({ migrationOwner: true }); });
