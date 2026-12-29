@@ -70,15 +70,30 @@ export async function runRetentionWorker(
     const runs = mode === "run" ? await runRetentionRules(pool) : [];
     // The restore record (0306): removed after 30 days whether or not it was ever exported. Its failure is reported like a rule's and stops nothing else.
     let restoreRecordsRemoved = 0;
+    let restoreExpiryFailed = false;
+    let restoreExpiryAlertFailed = false;
     if (mode === "run") {
       const started = performance.now();
       try {
         restoreRecordsRemoved = (await pool.query<{ n: number }>("select public.restore_journal_expire() as n")).rows[0].n;
       } catch {
+        restoreExpiryFailed = true;
         runs.push({ rule: "restore_journal_expiry", durationMs: Math.round(performance.now() - started), deleted: 0, anonymised: 0, flagged: 0, errorCode: "database_error" });
+        if (sendAlert) {
+          try {
+            await sendAlert({ rule: "restore_journal_expiry", reason: "failed", errorCode: "database_error" });
+          } catch {
+            restoreExpiryAlertFailed = true;
+          }
+        }
       }
     }
     const health = await checkRetentionRules(pool, sendAlert);
+    if (restoreExpiryFailed) {
+      health.healthy = false;
+      health.alertFailed = health.alertFailed || restoreExpiryAlertFailed;
+      health.rules.push({ rule: "restore_journal_expiry", lastRunAt: null, errorCode: "database_error", stale: false, healthy: false });
+    }
     const referrals = syntheticReferralsEnabled({ ...env, DATABASE_URL: databaseUrl }) ? await churchReferralRetention(pool, mode === "run") : null;
     output.log(JSON.stringify({ runs, ...health, restoreRecordsRemoved, ...(referrals && { referrals }) }));
     const referralBacklog = referrals && (referrals.late || referrals.stale || (mode === "run" && referrals.backlog));

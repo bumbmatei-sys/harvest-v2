@@ -30,6 +30,7 @@ const send = async (eventId: string, type: string, object: object, opts: { signe
 const outcome = async (...args: Parameters<typeof send>) => (await send(...args)).json();
 
 beforeAll(async () => {
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
   f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values([owner, admin, donor, outsider].map(id => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Missionary team", "evangelist_missionary")).tenantId;
@@ -38,7 +39,7 @@ beforeAll(async () => {
   item = id();
   await f.admin.query("insert into catalog_items(tenant_id,id,kind,slug,title,state,visibility) values($1,$2,'course','synthetic-course','Course','published','listed')", [tenant, item]);
 }, 120_000);
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
 it("keeps finance roles and connections scoped to the ministry", async () => {
   expect(await paymentAccount(f.db, admin, tenant)).toMatchObject({ account: { status: "not_connected" }, canManageAccount: false });

@@ -184,7 +184,7 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
     const bodyAfterRemove = await tabB.locator("body").innerText();
     const refused = pageAfterRemove?.status() === 404
       || !tabB.url().includes(`/workspaces/${tenantId}/`)
-      || /not found|couldn.t find|no access|no longer in|no longer a member/i.test(bodyAfterRemove);
+      || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(bodyAfterRemove);
     expect(refused).toBe(true);
     expect(bodyAfterRemove).not.toContain(`Allowed Before Revoke ${stamp}`);
 
