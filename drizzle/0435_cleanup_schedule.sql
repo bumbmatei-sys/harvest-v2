@@ -24,7 +24,9 @@ DO $$ BEGIN
   EXECUTE format($p$CREATE POLICY cleanup_owner ON public.cleanup_task_status TO %I USING (current_setting('app.cleanup', true) = 'on') WITH CHECK (current_setting('app.cleanup', true) = 'on')$p$, current_user);
   -- Written by blog_team_detach, which runs as the owner under other flags.
   EXECUTE format('CREATE POLICY cleanup_owner ON public.cleanup_file_queue TO %I USING (true) WITH CHECK (true)', current_user);
-  EXECUTE format($p$CREATE POLICY cleanup_old ON public.files TO %I USING (current_setting('app.cleanup', true) = 'on' AND status IN ('pending','quarantined','deleted'))$p$, current_user);
+  EXECUTE format($p$CREATE POLICY cleanup_old ON public.files TO %I USING (current_setting('app.cleanup', true) = 'on' AND ((status = 'pending' AND NOT social_upload AND created_at < now() - interval '1 day') OR status = 'quarantined'%s))$p$, current_user,
+    CASE WHEN EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public.files'::regclass AND attname = 'deleted_at' AND NOT attisdropped)
+      THEN ' OR (status = ''deleted'' AND deleted_at < now() - interval ''30 days'')' ELSE '' END);
   EXECUTE format($p$CREATE POLICY cleanup_old ON public.bio_messages TO %I USING (current_setting('app.cleanup', true) = 'on' AND expires_at <= now())$p$, current_user);
   EXECUTE format($p$CREATE POLICY cleanup_old ON public.newsletter_signup_challenges TO %I USING (current_setting('app.cleanup', true) = 'on' AND expires_at <= now())$p$, current_user);
   EXECUTE format($p$CREATE POLICY cleanup_old ON public.newsletter_form_signups TO %I USING (current_setting('app.cleanup', true) = 'on' AND state = 'pending' AND created_at < now() - interval '30 days')$p$, current_user);
@@ -127,33 +129,57 @@ END $$;--> statement-breakpoint
 CREATE FUNCTION public.cleanup_file_take(p_skip uuid[]) RETURNS TABLE (file_id uuid, tenant_id uuid, object_key text, multipart_id text, reason text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 #variable_conflict use_column
+DECLARE
+  v_file_id uuid;
+  v_tenant_id uuid;
+  v_object_key text;
+  v_multipart_id text;
+  v_reason text;
 BEGIN
   PERFORM public.cleanup_enter(1);
-  RETURN QUERY SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'unfinished'::text FROM public.files f
+  SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'unfinished'::text
+    INTO v_file_id, v_tenant_id, v_object_key, v_multipart_id, v_reason
+    FROM public.files f
     WHERE f.status = 'pending' AND NOT f.social_upload AND f.created_at < now() - interval '1 day' AND NOT (f.id = ANY (coalesce(p_skip, '{}')))
     ORDER BY f.created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
-  IF FOUND THEN RETURN; END IF;
-  RETURN QUERY SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'team_photo'::text FROM public.cleanup_file_queue q JOIN public.files f ON f.tenant_id = q.tenant_id AND f.id = q.file_id
-    WHERE f.status = 'quarantined' AND NOT (f.id = ANY (coalesce(p_skip, '{}'))) ORDER BY q.queued_at LIMIT 1 FOR UPDATE OF f SKIP LOCKED;
-  IF FOUND THEN RETURN; END IF;
-  IF EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public.files'::regclass AND attname = 'deleted_at' AND NOT attisdropped) THEN
-    RETURN QUERY EXECUTE $q$SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'deleted'::text FROM public.files f
+  IF v_file_id IS NULL THEN
+    SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'team_photo'::text
+      INTO v_file_id, v_tenant_id, v_object_key, v_multipart_id, v_reason
+      FROM public.cleanup_file_queue q JOIN public.files f ON f.tenant_id = q.tenant_id AND f.id = q.file_id
+      WHERE f.status = 'quarantined' AND NOT (f.id = ANY (coalesce(p_skip, '{}'))) ORDER BY q.queued_at LIMIT 1 FOR UPDATE OF f SKIP LOCKED;
+  END IF;
+  IF v_file_id IS NULL AND EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public.files'::regclass AND attname = 'deleted_at' AND NOT attisdropped) THEN
+    EXECUTE $q$SELECT f.id, f.tenant_id, f.key, f.multipart_id, 'deleted'::text FROM public.files f
       WHERE f.status = 'deleted' AND f.deleted_at < now() - interval '30 days' AND f.erased_at IS NULL AND NOT (f.id = ANY (coalesce($1, '{}')))
-      ORDER BY f.deleted_at LIMIT 1 FOR UPDATE SKIP LOCKED$q$ USING p_skip;
+      ORDER BY f.deleted_at LIMIT 1 FOR UPDATE SKIP LOCKED$q$
+      INTO v_file_id, v_tenant_id, v_object_key, v_multipart_id, v_reason
+      USING p_skip;
+  END IF;
+  PERFORM set_config('app.cleanup', '', true);
+  IF v_file_id IS NOT NULL THEN
+    RETURN QUERY SELECT v_file_id, v_tenant_id, v_object_key, v_multipart_id, v_reason;
   END IF;
 END $$;--> statement-breakpoint
 CREATE FUNCTION public.cleanup_file_done(p_file uuid, p_reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   PERFORM public.cleanup_enter(1);
   IF p_reason = 'deleted' THEN
-    EXECUTE 'UPDATE public.files SET erased_at = now() WHERE id = $1 AND status = ''deleted''' USING p_file;
-  ELSIF p_reason IN ('unfinished', 'team_photo') THEN
+    EXECUTE 'UPDATE public.files SET erased_at = now() WHERE id = $1 AND status = ''deleted'' AND deleted_at < now() - interval ''30 days''' USING p_file;
+  ELSIF p_reason = 'unfinished' THEN
     BEGIN
-      DELETE FROM public.files WHERE id = p_file AND status = CASE p_reason WHEN 'unfinished' THEN 'pending' ELSE 'quarantined' END;
+      DELETE FROM public.files WHERE id = p_file AND status = 'pending' AND NOT social_upload AND created_at < now() - interval '1 day';
     -- Something still points at the row: it stays (served nowhere), its object is gone.
     EXCEPTION WHEN foreign_key_violation THEN NULL; END;
     DELETE FROM public.cleanup_file_queue WHERE file_id = p_file;
-  ELSE RAISE invalid_parameter_value;
+  ELSIF p_reason = 'team_photo' THEN
+    BEGIN
+      DELETE FROM public.files WHERE id = p_file AND status = 'quarantined';
+    -- Something still points at the row: it stays (served nowhere), its object is gone.
+    EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+    DELETE FROM public.cleanup_file_queue WHERE file_id = p_file;
+  ELSE
+    PERFORM set_config('app.cleanup', '', true);
+    RAISE invalid_parameter_value;
   END IF;
   PERFORM set_config('app.cleanup', '', true);
 END $$;--> statement-breakpoint
