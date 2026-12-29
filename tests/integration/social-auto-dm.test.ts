@@ -351,6 +351,7 @@ it("enforces forced RLS, least-privilege grants, and cross-tenant isolation on s
     await expect(client.query("delete from public.social_auto_dm_opt_outs where recipient_hash = $1", [hash])).rejects.toMatchObject({ code: "42501" });
     await client.query("rollback");
   } finally {
+    await client.query("rollback").catch(() => {});
     client.release();
   }
 });
@@ -387,8 +388,9 @@ it("serializes concurrent social_auto_dm_opt_out and social_auto_dm_begin via ad
   const eventKey = "d".repeat(64);
   const optOutClient = new Client({ connectionString: f.workerURL });
   const beginClient = new Client({ connectionString: f.workerURL });
-  await Promise.all([optOutClient.connect(), beginClient.connect()]);
+  let beginPromise: Promise<unknown> | undefined;
   try {
+    await Promise.all([optOutClient.connect(), beginClient.connect()]);
     const beginPid = (await beginClient.query("select pg_backend_pid() as pid")).rows[0].pid as number;
 
     // Connection A acquires advisory lock 713 and inserts the opt-out without committing yet.
@@ -397,10 +399,11 @@ it("serializes concurrent social_auto_dm_opt_out and social_auto_dm_begin via ad
 
     // Connection B calls social_auto_dm_begin and must block on the same advisory lock.
     await beginClient.query("begin");
-    const beginPromise = beginClient.query(
+    const pendingBegin = beginClient.query(
       "select public.social_auto_dm_begin($1, $2, $3, $4, $5, $6, 0, 'rule', $7) as state",
       [job.tenant_id, job.id, job.lease, recipientHash, ref, new Date(Date.now() + 60_000), eventKey],
     );
+    beginPromise = pendingBegin;
 
     // Wait deterministically until Connection B is visibly blocked on the advisory lock.
     let waiting = false;
@@ -420,13 +423,14 @@ it("serializes concurrent social_auto_dm_opt_out and social_auto_dm_begin via ad
 
     // Once Connection A commits, Connection B unblocks and observes the committed opt-out.
     await optOutClient.query("commit");
-    const beginResult = await beginPromise;
+    const beginResult = await pendingBegin;
     expect(beginResult.rows[0].state).toBe("suppressed");
     await beginClient.query("commit");
   } finally {
     await optOutClient.query("rollback").catch(() => {});
+    if (beginPromise) await beginPromise.catch(() => {});
     await beginClient.query("rollback").catch(() => {});
-    await Promise.all([optOutClient.end(), beginClient.end()]);
+    await Promise.all([optOutClient.end().catch(() => {}), beginClient.end().catch(() => {})]);
     await f.workerPool.query("select public.social_auto_dm_finish($1, $2, $3, 'cancelled', 'suppressed', null, 0, null, null)", [job.tenant_id, job.id, job.lease]).catch(() => {});
   }
 });
