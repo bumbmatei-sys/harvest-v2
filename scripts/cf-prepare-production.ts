@@ -93,7 +93,7 @@ export function productionConfig(production: Settings, staging: Settings) {
     // Cloudflare Email Service, restricted to the one sender address from EMAIL_FROM. Declared only once the provider is
     // switched, so a deploy on Resend never depends on an onboarded sending domain.
     ...(provider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(from).email] }] } : {}),
-    observability: { enabled: true },
+    observability: { enabled: true, logs: { enabled: true, invocation_logs: false } },
     upload_source_maps: false,
     minify: true,
     // Next to the Neon database (aws-eu-central-1); see the staging load profile in docs/setup/cloudflare-staging.md.
