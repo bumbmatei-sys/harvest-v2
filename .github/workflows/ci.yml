@@ -236,7 +236,7 @@ jobs:
       - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Download E2E production build artifact
         if: ${{ inputs.browser_mode != 'baseline' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: next-e2e-build-${{ github.sha }}
           path: .next/e2e
@@ -292,7 +292,7 @@ jobs:
       - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Download E2E production build artifact
         if: ${{ inputs.browser_mode != 'baseline' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: next-e2e-build-${{ github.sha }}
           path: .next/e2e
@@ -400,7 +400,7 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Download production build artifact (.next)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: next-build-${{ github.sha }}
           path: .next
