@@ -5,6 +5,6 @@
   "devDependencies": {
     "@opennextjs/aws": "4.2.0",
     "@opennextjs/cloudflare": "1.20.18",
-    "wrangler": "4.166.0"
+    "wrangler": "4.177.0"
   }
 }
