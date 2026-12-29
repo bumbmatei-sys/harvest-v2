@@ -4,10 +4,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "UTC"
-    open-pull-requests-limit: 5
+      day: "tuesday"
+      time: "03:00"
+      timezone: "Europe/Bucharest"
+    open-pull-requests-limit: 1
     groups:
       npm-minor-and-patch:
         update-types:
@@ -21,10 +21,15 @@ updates:
     directory: "/cloudflare/tooling"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "UTC"
-    open-pull-requests-limit: 3
+      day: "thursday"
+      time: "03:00"
+      timezone: "Europe/Bucharest"
+    open-pull-requests-limit: 1
+    groups:
+      cloudflare-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "cloudflare"
@@ -33,10 +38,15 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "UTC"
-    open-pull-requests-limit: 3
+      day: "saturday"
+      time: "03:00"
+      timezone: "Europe/Bucharest"
+    open-pull-requests-limit: 1
+    groups:
+      github-actions-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "ci"

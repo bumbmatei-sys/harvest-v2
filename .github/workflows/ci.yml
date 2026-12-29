@@ -5,7 +5,7 @@ name: CI
 # It is the only CI: CircleCI was removed on 25 Nov 2026.
 # A draft pull request into any branch other than main runs only the quick checks (lint, typecheck, unit tests, build). Marking it ready for review
 # starts the full suite on that head. Pull requests into main always run everything, because GitHub counts a skipped required check as passed.
-# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 17 jobs of the newest run succeeded, none skipped.
+# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 28 PR jobs of the newest run succeeded, none skipped (plus Neon migrations on main).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -58,11 +58,44 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Cache Next.js build cache
+        if: ${{ matrix.check == 'build' }}
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-cache-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            next-cache-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}-
+            next-cache-${{ runner.os }}-node24-
       - run: npm run ${{ matrix.check }}
         env:
           # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
           NODE_OPTIONS: --max-old-space-size=6144
+      - name: Verify production build artifact
+        if: ${{ matrix.check == 'build' && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+        run: |
+          test -s .next/BUILD_ID
+          node -e '
+            const fs = require("node:fs");
+            const id = fs.readFileSync(".next/BUILD_ID", "utf8").trim();
+            if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error("Invalid .next/BUILD_ID: " + JSON.stringify(id));
+            JSON.parse(fs.readFileSync(".next/build-manifest.json", "utf8"));
+            console.log("Verified .next/BUILD_ID:", id);
+          '
+          sha256sum .next/BUILD_ID .next/build-manifest.json > .next/SHA256SUMS
+      # Run-scoped only (same workflow run, never cross-PR) so `build and PWA` reuses `.next` instead of rebuilding.
+      - name: Upload production build artifact (.next)
+        if: ${{ matrix.check == 'build' && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-build-${{ github.sha }}
+          path: |
+            .next/
+            !.next/cache/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       # A calendar day must read the same east and west of Greenwich; the runners are on UTC, which hides a shift.
       - run: npm run test:zones
         if: ${{ matrix.check == 'test' }}
@@ -96,7 +129,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: New migrations rise above the base branch
         if: github.event_name == 'pull_request' && matrix.shard == 1
         env:
@@ -126,15 +159,71 @@ jobs:
           RESULT: ${{ needs.database.result }}
         run: test "$RESULT" = success
 
+  e2e_build:
+    # Build .next/e2e once per commit with the exact E2E production environment (mock mailer, test mode, local dummy DB URL).
+    # Artifacts are run-scoped only (never cross-PR or untrusted-to-privileged). Skipped for workflow_dispatch baseline (dev server).
+    name: E2E production build
+    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') && inputs.browser_mode != 'baseline' }}
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Check E2E shard parity (16 shards)
+        run: npx tsx scripts/check-e2e-parity.ts --shards 16
+      - name: Cache Next.js E2E build cache
+        uses: actions/cache@v4
+        with:
+          path: .next/e2e/cache
+          key: next-e2e-cache-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}-${{ hashFiles('next.config.ts') }}
+          restore-keys: |
+            next-e2e-cache-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}-
+            next-e2e-cache-${{ runner.os }}-node24-
+      - name: Build E2E production bundle (.next/e2e)
+        env:
+          E2E_SERVER: production
+          NODE_ENV: test
+          HARVEST_ENV: test
+          HARVEST_E2E_MOCK_EMAIL: '1'
+          NEXT_PUBLIC_MAP_TILES: /map-dev/city.pmtiles
+          DATABASE_URL: postgresql://unused:unused@127.0.0.1:5432/harvest_test
+        run: |
+          npm run build
+          test -s .next/e2e/BUILD_ID
+          node -e '
+            const fs = require("node:fs");
+            const id = fs.readFileSync(".next/e2e/BUILD_ID", "utf8").trim();
+            if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error("Invalid .next/e2e/BUILD_ID: " + JSON.stringify(id));
+            JSON.parse(fs.readFileSync(".next/e2e/build-manifest.json", "utf8"));
+            console.log("Verified .next/e2e/BUILD_ID:", id);
+          '
+          sha256sum .next/e2e/BUILD_ID .next/e2e/build-manifest.json > .next/e2e/SHA256SUMS
+      - name: Upload E2E production build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-e2e-build-${{ github.sha }}
+          path: |
+            .next/e2e/
+            !.next/e2e/cache/**
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   browser_earlier_menu:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:
     # the three-mode switcher, the earlier desktop sidebar and the flag-off desktop parity tests. The earlier phone menu is retired on ui-rework (R1): phones always get the new dock.
     name: browser earlier menus (HARVEST_UNIFIED_NAV=disabled)
-    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    needs: e2e_build
+    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     env:
       E2E_SERVER: production
+      E2E_SKIP_BUILD: ${{ inputs.browser_mode == 'baseline' && '' || '1' }}
       HARVEST_UNIFIED_NAV: disabled
       # The earlier Ministry page editor stays where "Your page" is off; its spec runs here.
       HARVEST_LINK_IN_BIO: disabled
@@ -144,26 +233,53 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Download E2E production build artifact
+        if: ${{ inputs.browser_mode != 'baseline' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: next-e2e-build-${{ github.sha }}
+          path: .next/e2e
+      - name: Verify E2E production build artifact
+        if: ${{ inputs.browser_mode != 'baseline' }}
+        run: |
+          test -s .next/e2e/BUILD_ID
+          sha256sum -c .next/e2e/SHA256SUMS
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium || (sleep 30 && npx playwright install-deps chromium)
       - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/ministry-page.spec.ts
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
 
   browser:
-    # Each shard gets its own optimized build, disposable Postgres and fake storage. `audit` runs the Phase 0 page audit (tag @phase0-audit,
-    # 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the eight shards it would crowd the other specs together.
-    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/8', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
-    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    # Each shard downloads the shared .next/e2e build (except workflow_dispatch baseline dev mode) and gets its own disposable Postgres and fake storage.
+    # `audit` runs the Phase 0 page audit (tag @phase0-audit, 244 short cases) on its own; numeric shards 1..16 use deterministic LPT bin-packing (scripts/e2e-shard-plan.ts).
+    name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/16', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
+    needs: e2e_build
+    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, audit]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, audit]
         repetition: ${{ fromJSON(inputs.browser_repetitions == '3' && '[1,2,3]' || '[1]') }}
     env:
       E2E_SERVER: ${{ inputs.browser_mode == 'baseline' && 'development' || 'production' }}
+      E2E_SKIP_BUILD: ${{ inputs.browser_mode == 'baseline' && '' || '1' }}
       PLAYWRIGHT_JSON_OUTPUT_FILE: browser-results.json
     steps:
       - uses: actions/checkout@v4
@@ -173,12 +289,50 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Download E2E production build artifact
+        if: ${{ inputs.browser_mode != 'baseline' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: next-e2e-build-${{ github.sha }}
+          path: .next/e2e
+      - name: Verify E2E production build artifact
+        if: ${{ inputs.browser_mode != 'baseline' }}
+        run: |
+          test -s .next/e2e/BUILD_ID
+          sha256sum -c .next/e2e/SHA256SUMS
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
-      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json ${{ matrix.shard == 'audit' && '--grep @phase0-audit' || format('--grep-invert @phase0-audit --shard={0}/8', matrix.shard) }}
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium || (sleep 30 && npx playwright install-deps chromium)
+      - name: Run Playwright browser tests
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = "audit" ]; then
+            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json --grep @phase0-audit
+          else
+            SPECS=$(npx tsx scripts/e2e-shard-plan.ts --shard="${SHARD}/16")
+            if [ -z "$SPECS" ]; then
+              echo "::error::Empty shard plan returned for shard ${SHARD}/16"
+              exit 1
+            fi
+            echo "Running shard ${SHARD}/16 specs: $SPECS"
+            # shellcheck disable=SC2086
+            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json --grep-invert @phase0-audit $SPECS
+          fi
       - name: Publish browser counts and failing specs
         if: always()
         run: |
@@ -234,7 +388,8 @@ jobs:
 
   pwa:
     name: build and PWA
-    if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
+    needs: quality
+    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -243,15 +398,39 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Download production build artifact (.next)
+        uses: actions/download-artifact@v4
+        with:
+          name: next-build-${{ github.sha }}
+          path: .next
+      - name: Verify production build artifact (.next)
+        run: |
+          test -s .next/BUILD_ID
+          sha256sum -c .next/SHA256SUMS
+      - name: Generate offline assets (not committed)
+        run: npm run generate:offline
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       # The apt step behind --with-deps sometimes fails on a busy mirror (exit 100); try once more before failing the job.
-      - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npm run build
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium || (sleep 30 && npx playwright install-deps chromium)
       - run: npm run test:pwa
 
   worker-startup:
     # Cloudflare refuses a Worker version whose startup exceeds its CPU limit (error 10021), which only shows at deploy.
     # Builds the Worker as the deploy workflows do (no Cloudflare credentials) and profiles its startup locally.
+    # Kept separate from `.next` / `.next/e2e` because scripts/cf-build.sh uses distinct OpenNext server chunking.
     name: Worker startup
     if: ${{ inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 30
@@ -264,7 +443,10 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+          cache-dependency-path: |
+            package-lock.json
+            cloudflare/tooling/package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
       - name: Build for Workers (pinned tooling and patches)
         run: scripts/cf-build.sh
       - name: Check the Worker startup budget
@@ -325,7 +507,7 @@ jobs:
           node-version: '24'
           cache: npm
       - if: steps.gate.outputs.run == 'true'
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
       - if: steps.gate.outputs.run == 'true'
         name: Create this run's CI branch
         env:
