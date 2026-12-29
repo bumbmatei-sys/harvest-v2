@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -6,7 +6,8 @@ import { createServer } from "node:net";
 import EmbeddedPostgres from "embedded-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cleanupTestDatabaseTemplates, migrationCount, testDatabase } from "../database";
+import { migrationCount, testDatabase } from "../database";
+import { createTemplateDatabase, dropTemplateDatabase, type TemplateDatabaseMeta } from "../integration-template-setup";
 
 type DbSnapshot = {
   migrationCount: number;
@@ -92,18 +93,23 @@ async function snapshotDatabase(admin: Pool, migrationOwner: string): Promise<Db
   };
 }
 
-describe("template database equivalence and cleanup", () => {
+describe("template database equivalence and globalSetup lifecycle", () => {
   let embedded: EmbeddedPostgres;
   let root: Pool;
   let serverDir: string;
   let serverURL: string;
+  let metaFile: string;
+  let sharedMeta: TemplateDatabaseMeta | undefined;
   let originalTestDbUrl: string | undefined;
   let originalNoTemplate: string | undefined;
+  let originalTemplateFile: string | undefined;
 
   beforeAll(async () => {
     originalTestDbUrl = process.env.TEST_DATABASE_URL;
     originalNoTemplate = process.env.HARVEST_TEST_NO_TEMPLATE;
+    originalTemplateFile = process.env.HARVEST_TEST_TEMPLATE_FILE;
     serverDir = await mkdtemp(join(tmpdir(), "harvest-tmpl-eq-"));
+    metaFile = join(serverDir, "template.json");
     const port = await freePort();
     const password = randomBytes(16).toString("hex");
     embedded = new EmbeddedPostgres({
@@ -124,22 +130,24 @@ describe("template database equivalence and cleanup", () => {
     serverURL = `postgresql://postgres:${password}@127.0.0.1:${port}/harvest_test_template_eq`;
     process.env.TEST_DATABASE_URL = serverURL;
     delete process.env.HARVEST_TEST_NO_TEMPLATE;
+    delete process.env.HARVEST_TEST_TEMPLATE_FILE;
   }, 60_000);
 
   afterAll(async () => {
-    await cleanupTestDatabaseTemplates(serverURL);
+    if (sharedMeta) await dropTemplateDatabase(sharedMeta);
     if (originalTestDbUrl === undefined) delete process.env.TEST_DATABASE_URL;
     else process.env.TEST_DATABASE_URL = originalTestDbUrl;
     if (originalNoTemplate === undefined) delete process.env.HARVEST_TEST_NO_TEMPLATE;
     else process.env.HARVEST_TEST_NO_TEMPLATE = originalNoTemplate;
+    if (originalTemplateFile === undefined) delete process.env.HARVEST_TEST_TEMPLATE_FILE;
+    else process.env.HARVEST_TEST_TEMPLATE_FILE = originalTemplateFile;
     await root?.end();
     await embedded?.stop();
     if (serverDir) await rm(serverDir, { recursive: true, force: true });
   }, 60_000);
 
   it("produces an equivalent schema, RLS, policies, restricted owner, and grants vs full replay", async () => {
-    // 1. Fresh full replay (opt-out)
-    process.env.HARVEST_TEST_NO_TEMPLATE = "1";
+    // 1. Fresh full replay when HARVEST_TEST_TEMPLATE_FILE is unset (standalone fallback)
     const fresh = await testDatabase();
     let freshSnap: DbSnapshot;
     const freshOwner = fresh.migrationOwner!;
@@ -150,21 +158,28 @@ describe("template database equivalence and cleanup", () => {
       await fresh.close();
     }
 
-    // 2. Template-cloned DB (1st call builds template + clones; 2nd call reuses template)
-    delete process.env.HARVEST_TEST_NO_TEMPLATE;
+    // No template DB should have been created by the standalone fallback
+    const templatesBefore = await root.query<{ datname: string }>(
+      "SELECT datname FROM pg_database WHERE datname LIKE 'harvest_template_%'",
+    );
+    expect(templatesBefore.rows).toHaveLength(0);
+
+    // 2. Create one shared template via the exact globalSetup helper and expose HARVEST_TEST_TEMPLATE_FILE
+    sharedMeta = await createTemplateDatabase(serverURL);
+    await writeFile(metaFile, JSON.stringify(sharedMeta), "utf8");
+    process.env.HARVEST_TEST_TEMPLATE_FILE = metaFile;
+
     const cloneA = await testDatabase();
     let cloneASnap: DbSnapshot;
-    const cloneAOwner = cloneA.migrationOwner!;
     try {
-      expect(cloneAOwner).toBeTruthy();
-      expect(cloneAOwner).not.toBe(freshOwner);
-      cloneASnap = await snapshotDatabase(cloneA.admin, cloneAOwner);
+      expect(cloneA.migrationOwner).toBe(sharedMeta.ownerRole);
+      expect(cloneA.migrationOwner).not.toBe(freshOwner);
+      cloneASnap = await snapshotDatabase(cloneA.admin, sharedMeta.ownerRole);
       const templates = await root.query<{ datname: string; datistemplate: boolean }>(
-        "SELECT datname, datistemplate FROM pg_database WHERE datname LIKE $1",
-        [`harvest_template_${process.pid}_%`],
+        "SELECT datname, datistemplate FROM pg_database WHERE datname = $1",
+        [sharedMeta.templateName],
       );
-      expect(templates.rows).toHaveLength(1);
-      expect(templates.rows[0].datistemplate).toBe(true);
+      expect(templates.rows).toEqual([{ datname: sharedMeta.templateName, datistemplate: true }]);
     } finally {
       await cloneA.close();
     }
@@ -181,20 +196,30 @@ describe("template database equivalence and cleanup", () => {
       rolinherit: false,
     });
 
-    // 3. Second clone reuses the same template DB & restricted owner role
+    // 3. Second clone reuses the exact same globalSetup template DB & restricted owner role
     const cloneB = await testDatabase();
     try {
-      expect(cloneB.migrationOwner).toBe(cloneAOwner);
+      expect(cloneB.migrationOwner).toBe(sharedMeta.ownerRole);
       const templates = await root.query<{ datname: string }>(
-        "SELECT datname FROM pg_database WHERE datname LIKE $1",
-        [`harvest_template_${process.pid}_%`],
+        "SELECT datname FROM pg_database WHERE datname LIKE 'harvest_template_%'",
       );
       expect(templates.rows).toHaveLength(1);
     } finally {
       await cloneB.close();
     }
 
-    // 4. Fallback: superuser mode skips template and returns null
+    // 4. Fallback: HARVEST_TEST_NO_TEMPLATE=1 skips the shared template and creates its own owner role
+    process.env.HARVEST_TEST_NO_TEMPLATE = "1";
+    const optOut = await testDatabase();
+    try {
+      expect(optOut.migrationOwner).toBeTruthy();
+      expect(optOut.migrationOwner).not.toBe(sharedMeta.ownerRole);
+    } finally {
+      await optOut.close();
+      delete process.env.HARVEST_TEST_NO_TEMPLATE;
+    }
+
+    // 5. Fallback: superuser mode skips the shared template and returns null
     const useRestrictedOwner = false;
     const superFixture = await testDatabase({ migrationOwner: useRestrictedOwner });
     try {
@@ -203,7 +228,7 @@ describe("template database equivalence and cleanup", () => {
       await superFixture.close();
     }
 
-    // 5. Fallback: before*Migration hook skips template and creates its own owner role
+    // 6. Fallback: before*Migration hook skips the shared template and creates its own owner role
     let hookRan = false;
     const hookFixture = await testDatabase({
       beforeDueDateMigration: async () => { hookRan = true; },
@@ -211,22 +236,23 @@ describe("template database equivalence and cleanup", () => {
     try {
       expect(hookRan).toBe(true);
       expect(hookFixture.migrationOwner).toBeTruthy();
-      expect(hookFixture.migrationOwner).not.toBe(cloneAOwner);
+      expect(hookFixture.migrationOwner).not.toBe(sharedMeta.ownerRole);
     } finally {
       await hookFixture.close();
     }
 
-    // 6. Cleanup removes the template DB and its restricted owner role
-    await cleanupTestDatabaseTemplates(serverURL);
+    // 7. Deterministic teardown removes the shared template DB and its restricted owner role
+    await dropTemplateDatabase(sharedMeta);
     const remainingTemplates = await root.query<{ datname: string }>(
-      "SELECT datname FROM pg_database WHERE datname LIKE $1",
-      [`harvest_template_${process.pid}_%`],
+      "SELECT datname FROM pg_database WHERE datname = $1",
+      [sharedMeta.templateName],
     );
     expect(remainingTemplates.rows).toHaveLength(0);
     const remainingRole = await root.query<{ rolname: string }>(
       "SELECT rolname FROM pg_roles WHERE rolname = $1",
-      [cloneAOwner],
+      [sharedMeta.ownerRole],
     );
     expect(remainingRole.rows).toHaveLength(0);
+    sharedMeta = undefined;
   }, 180_000);
 });

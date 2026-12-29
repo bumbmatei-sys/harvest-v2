@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +10,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import * as schema from "../src/db/schema";
 import migrationJournal from "../drizzle/meta/_journal.json";
+import { ensureClusterRoles, type TemplateDatabaseMeta } from "./integration-template-setup";
 
 export const migrationCount = migrationJournal.entries.length;
 // The journal index just before the migration whose tag ends with `suffix`, so a seed hook survives a renumber.
@@ -18,102 +20,15 @@ function entryBefore(suffix: string) {
   return migrationJournal.entries[at - 1].idx;
 }
 
-type TemplateEntry = {
-  adminURL: string;
-  templateName: string;
-  ownerRole: string;
-};
-
-const templateCache = new Map<string, Promise<TemplateEntry>>();
-let beforeExitRegistered = false;
-
-function registerTemplateCleanup() {
-  if (beforeExitRegistered) return;
-  beforeExitRegistered = true;
-  process.once("beforeExit", () => {
-    void cleanupTestDatabaseTemplates();
-  });
-}
-
-async function ensureClusterRoles(root: Pool) {
-  // Roles are cluster-wide and provisioned outside the migrations; the worker role must exist before 0044 so its grants apply.
-  await root.query("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='harvest_worker') THEN CREATE ROLE harvest_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; EXCEPTION WHEN duplicate_object THEN NULL; END $$");
-  await root.query("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='harvest_app') THEN CREATE ROLE harvest_app NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS; END IF; EXCEPTION WHEN duplicate_object THEN NULL; END $$");
-}
-
-function ensureTemplateDatabase(adminURL: string): Promise<TemplateEntry> {
-  const existing = templateCache.get(adminURL);
-  if (existing) return existing;
-  registerTemplateCleanup();
-  const promise = (async (): Promise<TemplateEntry> => {
-    const root = new Pool({ connectionString: adminURL, max: 1 });
-    const templateName = `harvest_template_${process.pid}_${randomBytes(4).toString("hex")}`;
-    const ownerRole = `hc06b_owner_${randomBytes(8).toString("hex")}`;
-    let createdRole = false;
-    let createdDb = false;
-    try {
-      await ensureClusterRoles(root);
-      await root.query(`CREATE ROLE ${ownerRole} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`);
-      createdRole = true;
-      await root.query(`CREATE DATABASE ${templateName} OWNER ${ownerRole}`);
-      createdDb = true;
-      const url = new URL(adminURL);
-      url.pathname = `/${templateName}`;
-      const admin = new Pool({ connectionString: url.toString(), max: 1, idleTimeoutMillis: 0 });
-      try {
-        await admin.query(`SET ROLE ${ownerRole}`);
-        await migrate(drizzle(admin), { migrationsFolder: "drizzle" });
-        // Applying the same migrations twice must be a no-op.
-        await migrate(drizzle(admin), { migrationsFolder: "drizzle" });
-        await admin.query("RESET ROLE");
-      } finally {
-        await admin.end();
-      }
-      await root.query(`ALTER DATABASE ${templateName} IS_TEMPLATE true`);
-      return { adminURL, templateName, ownerRole };
-    } catch (error) {
-      templateCache.delete(adminURL);
-      if (createdDb) {
-        await root.query(`ALTER DATABASE ${templateName} IS_TEMPLATE false`).catch(() => {});
-        await root.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`).catch(() => {});
-      }
-      if (createdRole) {
-        await root.query(`DROP ROLE IF EXISTS ${ownerRole}`).catch(() => {});
-      }
-      throw error;
-    } finally {
-      await root.end().catch(() => {});
-    }
-  })();
-  templateCache.set(adminURL, promise);
-  return promise;
-}
-
-export async function cleanupTestDatabaseTemplates(targetAdminURL?: string): Promise<void> {
-  const entries = targetAdminURL
-    ? (templateCache.has(targetAdminURL) ? [[targetAdminURL, templateCache.get(targetAdminURL)!] as const] : [])
-    : Array.from(templateCache.entries());
-  for (const [key, promise] of entries) {
-    templateCache.delete(key);
-    let entry: TemplateEntry | undefined;
-    try {
-      entry = await promise;
-    } catch {
-      continue;
-    }
-    const root = new Pool({ connectionString: entry.adminURL, max: 1 });
-    try {
-      await root.query(`ALTER DATABASE ${entry.templateName} IS_TEMPLATE false`).catch(() => {});
-      await root.query(`DROP DATABASE IF EXISTS ${entry.templateName} WITH (FORCE)`);
-      await root.query(`DROP ROLE IF EXISTS ${entry.ownerRole}`);
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code !== "ECONNREFUSED" && code !== "3D000") {
-        console.warn(`test database template cleanup: failed to drop ${entry.templateName} (${code ?? "unknown"})`);
-      }
-    } finally {
-      await root.end().catch(() => {});
-    }
+function readSharedTemplate(adminURL: string): TemplateDatabaseMeta | null {
+  const metaFile = process.env.HARVEST_TEST_TEMPLATE_FILE;
+  if (!metaFile) return null;
+  try {
+    const meta = JSON.parse(readFileSync(metaFile, "utf8")) as Partial<TemplateDatabaseMeta>;
+    if (!meta || meta.adminURL !== adminURL || !meta.templateName || !meta.ownerRole) return null;
+    return { adminURL: meta.adminURL, templateName: meta.templateName, ownerRole: meta.ownerRole };
+  } catch {
+    return null;
   }
 }
 
@@ -155,10 +70,13 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeDu
     adminURL = `postgresql://postgres:${password}@127.0.0.1:${port}/postgres`;
   }
   const hasBeforeHook = Object.entries(options).some(([key, value]) => key.startsWith("before") && value !== undefined);
-  const useTemplate = Boolean(process.env.TEST_DATABASE_URL)
+  const sharedTemplate = Boolean(process.env.TEST_DATABASE_URL)
     && process.env.HARVEST_TEST_NO_TEMPLATE !== "1"
     && !hasBeforeHook
-    && (options.migrationOwner ?? true);
+    && (options.migrationOwner ?? true)
+    ? readSharedTemplate(adminURL)
+    : null;
+  const useTemplate = sharedTemplate !== null;
 
   const root = observePool(new Pool({ connectionString: adminURL, max: 1 }));
   const name = `harvest_test_${randomBytes(8).toString("hex")}`;
@@ -166,10 +84,9 @@ export async function testDatabase(options: { migrationOwner?: boolean; beforeDu
   let admin: Pool;
   const url = new URL(adminURL); url.pathname = `/${name}`;
 
-  if (useTemplate) {
-    const template = await ensureTemplateDatabase(adminURL);
-    migrationOwner = template.ownerRole;
-    await root.query(`CREATE DATABASE ${name} TEMPLATE ${template.templateName} OWNER ${migrationOwner}`);
+  if (sharedTemplate) {
+    migrationOwner = sharedTemplate.ownerRole;
+    await root.query(`CREATE DATABASE ${name} TEMPLATE ${sharedTemplate.templateName} OWNER ${migrationOwner}`);
     admin = observePool(new Pool({ connectionString: url.toString(), max: 1, idleTimeoutMillis: 10_000 }));
   } else {
     await ensureClusterRoles(root);

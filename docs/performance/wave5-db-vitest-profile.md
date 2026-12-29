@@ -34,18 +34,26 @@ All timings below were measured directly on this VM against real `embedded-postg
    - Files with `migrationOwner: false` (stay on full replay): **17**
    - Files eligible for template cloning when `TEST_DATABASE_URL` is set: **349**
 
-### Implementation in `tests/database.ts`
+### Implementation (`tests/integration-template-setup.ts` + `vitest.config.ts` + `tests/database.ts`)
 
-- **Activation guard:** Used only when:
+> **Why not a per-module `templateCache`?** Under Vitest's default `forks` pool with `isolate: true`, each test file runs in its own OS process / module graph. A module-level cache would create ~349 separate template DBs (one per file — a net slowdown for single-fixture files), and `process.once("beforeExit")` does not reliably fire on Vitest worker termination, risking leaked template DBs and roles on a reused Postgres server.
+
+Instead, the template lifecycle runs at the **Vitest run level**:
+
+- **Shared `globalSetup` / teardown (`tests/integration-template-setup.ts`, registered on the `integration` project in `vitest.config.ts`):**
+  - Runs **once** before all integration test files when `process.env.TEST_DATABASE_URL` is set and `process.env.HARVEST_TEST_NO_TEMPLATE !== "1"`.
+  - Creates a single template DB (`harvest_template_<pid>_<rand>`) owned by a restricted role (`hc06b_owner_<rand>`, `NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`), runs `migrate()` twice, resets role, closes the template connection, and marks `IS_TEMPLATE true`.
+  - Writes `{ adminURL, templateName, ownerRole }` to a temporary JSON file and exports its path via `process.env.HARVEST_TEST_TEMPLATE_FILE` for all worker processes.
+  - Deterministically unmarks `IS_TEMPLATE false`, runs `DROP DATABASE IF EXISTS ... WITH (FORCE)`, drops the owner role, and removes the temp metadata directory in `globalSetup`'s returned teardown function after all test files complete.
+- **Activation guard in `tests/database.ts`:** Clones from the shared template only when:
   - `process.env.TEST_DATABASE_URL` is set, **and**
   - `process.env.HARVEST_TEST_NO_TEMPLATE !== "1"`, **and**
   - no `before*Migration` hook is passed, **and**
-  - `(options.migrationOwner ?? true)` is `true` (default restricted owner mode).
-- **Per-process template:** Keyed by `adminURL` (`templateCache`). Creates `harvest_template_<pid>_<rand>` owned by a restricted role (`hc06b_owner_<rand>`, `NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS`), runs `migrate()` twice, closes the template connection, and marks `IS_TEMPLATE true`.
-- **Per-fixture clone:** `CREATE DATABASE harvest_test_<rand> TEMPLATE <templateName> OWNER <ownerRole>`, returning `migrationOwner` equal to that restricted owner role name.
-- **Cleanup:** `close()` drops only the cloned database when `useTemplate` is active (leaving the shared template owner role intact). `cleanupTestDatabaseTemplates()` (also hooked via `process.once("beforeExit")`) unmarks `IS_TEMPLATE false`, runs `DROP DATABASE IF EXISTS ... WITH (FORCE)`, and drops the template owner role.
-- **Rollback / A/B switch:** Set `HARVEST_TEST_NO_TEMPLATE=1` to force the exact full replay path.
-- **Note on worker isolation:** Under Vitest's default `forks` pool (`isolate: true`), each test file runs in its own OS process (`process.pid`), so tests that mutate `f.migrationOwner` grants (e.g., `tests/integration/qa-seed.test.ts`) do not affect other files.
+  - `(options.migrationOwner ?? true)` is `true` (default restricted owner mode), **and**
+  - `process.env.HARVEST_TEST_TEMPLATE_FILE` exists and its `adminURL` matches `adminURL` (standalone runs outside Vitest `globalSetup` safely fall back to full replay without leaking a template DB).
+- **Per-fixture clone:** `CREATE DATABASE harvest_test_<rand> TEMPLATE <templateName> OWNER <ownerRole>`, returning `migrationOwner` equal to that shared restricted owner role name. `close()` drops only the cloned database (never the shared template owner role).
+- **Cross-file role grant hygiene:** `tests/integration/qa-seed.test.ts` is the only integration test that executes `GRANT harvest_app TO ${fixture.migrationOwner}`; it now revokes that grant in `afterAll` so no grant can bleed into subsequent files sharing the template owner role.
+- **Rollback / A/B switch:** Set `HARVEST_TEST_NO_TEMPLATE=1` to skip `globalSetup` template creation and force the exact full replay path.
 
 ---
 
