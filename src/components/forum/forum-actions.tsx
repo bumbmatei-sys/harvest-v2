@@ -170,7 +170,7 @@ export function CommentActions({ slug, commentId, isAuthor, canModerate, name }:
 
 /** The kit's "Add a comment" footer: the viewer's avatar, a borderless reply box and the send button. Enter sends; Shift+Enter starts a new line. */
 export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; me: string }) {
-  const t = useTranslations("CommunityForum"), { busy, error, run, router } = useAction(), [body, setBody] = useState(""), once = useOnce(), errors = useTranslations("Errors"), [lost, setLost] = useState(false);
+  const t = useTranslations("CommunityForum"), { busy, error, run, router } = useAction(), [body, setBody] = useState(""), once = useOnce(), errors = useTranslations("SaveAnswer"), [lost, setLost] = useState(false);
   const handleAddComment = () => {
     const commentText = body.trim();
     if (!commentText || busy) return;

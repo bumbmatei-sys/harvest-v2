@@ -140,7 +140,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); return false; }
   }
 
-  const once = useOnce(), errors = useTranslations("Errors");
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function send() {
     const lists = takeRecipients();
     if (!lists) return;

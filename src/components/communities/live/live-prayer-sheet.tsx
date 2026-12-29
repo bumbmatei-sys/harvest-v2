@@ -28,7 +28,7 @@ export function LivePrayerSheet({ slug, eventId, className }: { slug: string; ev
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
   const length = [...body.trim()].length, ready = length >= 1 && length <= 1000 && agreed;
-  const once = useOnce(), errors = useTranslations("Errors");
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit() {
     setBusy(true); setError("");
     const result = await request(`/api/communities/${slug}/live/${eventId}/prayer`, { method: "POST", headers: { "Idempotency-Key": once.key() },

@@ -76,7 +76,7 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
   });
 
   // One id for one written comment, until the server says yes: the server keeps one comment per id (done-twice).
-  const once = useOnce(), errors = useTranslations("Errors");
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function send() {
     setBusy(true); setError("");
     const result = await request<{ comment: LiveCommentItem }>(endpoint, { method: "POST", body: { clientId: once.key(), body: draft.text.trim() } });

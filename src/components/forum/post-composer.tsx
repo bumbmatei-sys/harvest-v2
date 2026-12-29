@@ -131,7 +131,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     for (const file of list) await upload(file, kind);
     setUploading(false);
   }
-  const once = useOnce(), errors = useTranslations("Errors");
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit(namesChecked = false) {
     // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
     if (seed && !initial && !namesChecked) { setAsking(true); return; }
