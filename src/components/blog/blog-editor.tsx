@@ -80,7 +80,10 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const articleBlocks = useRef<ArticleBlocksEditorHandle | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
   const bodyEdits = useRef(0), saving = useRef(false);
-  const queuedSave = useRef<{ goesOut: boolean; patch?: Partial<Fields> } | null>(null);
+  const queuedSave = useRef<{ goesOut: boolean; patch?: Partial<Fields>; waiters: Array<(post: BlogOwnerPost | null) => void> } | null>(null);
+  const settleWaiters = (waiters: Array<(post: BlogOwnerPost | null) => void>, result: BlogOwnerPost | null) => {
+    for (const resolve of waiters) resolve(result);
+  };
   const postRef = useRef(post), savedRef = useRef(saved), fieldsRef = useRef(fields), bodyRef = useRef(body), bodyDirtyRef = useRef(bodyDirty);
   useEffect(() => {
     postRef.current = post;
@@ -126,23 +129,35 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
    * its address, so an address still to be made from the title must be made first. */
   async function save(goesOut = false, patch?: Partial<Fields>): Promise<BlogOwnerPost | null> {
     if (saving.current) {
-      const prior = queuedSave.current;
-      queuedSave.current = {
-        goesOut: Boolean(prior?.goesOut || goesOut),
-        patch: prior?.patch || patch ? { ...prior?.patch, ...patch } : undefined,
-      };
-      return null;
+      return new Promise<BlogOwnerPost | null>((resolve) => {
+        const prior = queuedSave.current;
+        queuedSave.current = {
+          goesOut: Boolean(prior?.goesOut || goesOut),
+          patch: prior?.patch || patch ? { ...prior?.patch, ...patch } : undefined,
+          waiters: [...(prior?.waiters ?? []), resolve],
+        };
+      });
     }
     saving.current = true;
     try {
       let last = await send(goesOut, patch);
-      while (last && queuedSave.current) {
+      while (queuedSave.current) {
         const next = queuedSave.current;
         queuedSave.current = null;
+        if (!last) {
+          settleWaiters(next.waiters, null);
+          break;
+        }
         last = await send(next.goesOut, next.patch);
+        settleWaiters(next.waiters, last);
       }
       return last;
     } finally {
+      if (queuedSave.current) {
+        const pending = queuedSave.current;
+        queuedSave.current = null;
+        settleWaiters(pending.waiters, null);
+      }
       saving.current = false;
     }
   }
@@ -162,7 +177,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     const content = bodyDirtyRef.current ? currentBody() : undefined, sentEdits = bodyEdits.current;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: activePost.version, title: sent.title, slug, excerpt: sent.excerpt || null, seoTitle: sent.seoTitle || null,
       seoDescription: sent.seoDescription || null, coverFileId: sent.coverFileId, shareFileId: sent.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
-    if (!result.ok) { queuedSave.current = null; fail(result); return null; }
+    if (!result.ok) { fail(result); return null; }
     const next = fieldsOf(result.data);
     postRef.current = result.data; savedRef.current = next;
     setPost(result.data); setSaved(next);
@@ -191,7 +206,12 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   // A save that was refused while signed out ("Not now", then "Sign in") is sent now. A save still waiting for the window sends itself.
   useSignedInAgain(() => { if (saving.current) return; setError(""); if (dirty) void saveOnly(); });
   function discard() {
-    queuedSave.current = null;
+    if (saving.current) return;
+    if (queuedSave.current) {
+      const pending = queuedSave.current;
+      queuedSave.current = null;
+      settleWaiters(pending.waiters, null);
+    }
     fieldsRef.current = savedRef.current;
     bodyRef.current = postRef.current.body;
     bodyDirtyRef.current = false;

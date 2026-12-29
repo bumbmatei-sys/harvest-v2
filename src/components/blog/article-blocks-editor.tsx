@@ -182,7 +182,7 @@ export function ArticleBlocksEditor({
       if (previousTextId) requestFocus(previousTextId, "end");
       else if (selected === id) setSelected(null);
       const message = e("removed", { label: blog("paragraph") });
-      setAnnouncement(message);
+      setAnnouncement((current) => current === message ? `${message}\u00A0` : message);
       notify.success(message, {
         action: {
           label: e("undo"),

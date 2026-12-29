@@ -31,6 +31,26 @@ function Line({ id, label, gripLabel, front, title, detail, onOpen }: { id: stri
   </li>;
 }
 
+export function reconcileRowKeys(keys: readonly Keyed[], length: number): Keyed[] {
+  if (keys.length === length) return [...keys];
+  const used = new Set<string>();
+  const next: Keyed[] = [];
+  let fallback = 0;
+  for (let index = 0; index < length; index++) {
+    const existing = keys[index];
+    if (existing && !used.has(existing.key)) {
+      used.add(existing.key);
+      next.push(existing);
+      continue;
+    }
+    while (used.has(`row-fallback-${fallback}`)) fallback++;
+    const key = `row-fallback-${fallback++}`;
+    used.add(key);
+    next.push({ key });
+  }
+  return next;
+}
+
 export function RowList<Row>({ tenantId, items, max, empty, events, onItems, front, words, editor, onOpenRow }: {
   tenantId: string; items: readonly Row[]; max: number; empty: Row;
   /** A dated list can be filled from the ministry's events. */
@@ -43,9 +63,7 @@ export function RowList<Row>({ tenantId, items, max, empty, events, onItems, fro
   const [open, setOpen] = useState<number | null>(null), [picking, setPicking] = useState(false);
   // Keys follow the rows through a drag; a row added or removed elsewhere extends or trims the key list cleanly without render-time or effect setState.
   const [keys, setKeys] = useState<Keyed[]>(() => items.map(() => ({ key: crypto.randomUUID() })));
-  const activeKeys = keys.length === items.length
-    ? keys
-    : items.map((_, index) => keys[index] ?? { key: `row-${index}` });
+  const activeKeys = reconcileRowKeys(keys, items.length);
   const told = useRef(onOpenRow);
   useEffect(() => { told.current = onOpenRow; });
   const rowOpen = open !== null;

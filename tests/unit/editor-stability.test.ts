@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { findScrollableAncestor, resolveReorderIndices } from "@/components/newsletter/editor/canvas";
-import { validMoveIndices } from "@/components/newsletter/editor/row-list";
+import { reconcileRowKeys, validMoveIndices } from "@/components/newsletter/editor/row-list";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -44,7 +44,7 @@ describe("EmailCanvas drag & scroll helpers", () => {
   });
 });
 
-describe("RowList move index guard", () => {
+describe("RowList move index & key reconciliation helpers", () => {
   it("rejects malformed, negative, out-of-bounds, and no-op indices", () => {
     expect(validMoveIndices(3, 0, 2)).toBe(true);
     expect(validMoveIndices(3, 2, 0)).toBe(true);
@@ -57,37 +57,53 @@ describe("RowList move index guard", () => {
     expect(validMoveIndices(3, Number.NaN, 1)).toBe(false);
     expect(validMoveIndices(0, 0, 0)).toBe(false);
   });
+
+  it("reconciles row keys without duplicates on external resize or colliding fallback names", () => {
+    const existing = [{ key: "row-fallback-0" }, { key: "k1" }, { key: "row-fallback-0" }];
+    const reconciled = reconcileRowKeys(existing, 5);
+    expect(reconciled).toHaveLength(5);
+    expect(new Set(reconciled.map((entry) => entry.key)).size).toBe(5);
+    expect(reconciled[0]?.key).toBe("row-fallback-0");
+    expect(reconciled[1]?.key).toBe("k1");
+
+    expect(reconcileRowKeys([{ key: "a" }, { key: "b" }], 2)).toEqual([{ key: "a" }, { key: "b" }]);
+    expect(reconcileRowKeys([{ key: "a" }, { key: "b" }, { key: "c" }], 1)).toEqual([{ key: "a" }]);
+  });
 });
 
 describe("Editor stability & A11y source guards", () => {
-  it("BlogEditor guards concurrent saves, queues follow-ups, wires unsaved guards, resets stale/words on discard, and guards IME Enter", () => {
+  it("BlogEditor guards concurrent saves with waiter promises, wires unsaved guards, resets stale/words on discard, and guards IME Enter", () => {
     const src = read("src/components/blog/blog-editor.tsx");
-    expect(src).toMatch(/if \(saving\.current\) \{[\s\S]*?queuedSave\.current =/);
-    expect(src).toMatch(/while \(last && queuedSave\.current\)/);
+    expect(src).toMatch(/if \(saving\.current\) \{[\s\S]*?return new Promise<BlogOwnerPost \| null>/);
+    expect(src).toContain("settleWaiters(next.waiters, last)");
     expect(src).toContain("useUnsavedWords(dirty || busy)");
     expect(src).toContain("useUnsavedChangesGuard(dirty || busy)");
     expect(src).toMatch(/<StickySaveBar[^>]*guard=\{false\}/);
+    expect(src).toMatch(/function discard\(\) \{\s*if \(saving\.current\) return;/);
     expect(src).toMatch(/function discard\(\) \{[\s\S]*?setWords\(countBodyWords\(/);
     expect(src).toMatch(/function discard\(\) \{[\s\S]*?setStale\(false\)/);
     expect(src).toContain('e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing');
     const enterMatches = src.match(/e\.nativeEvent\.isComposing/g) ?? [];
     expect(enterMatches.length).toBeGreaterThanOrEqual(2);
-    expect(vi.fn).toBeDefined();
   });
 
-  it("ArticleBlocksEditor preserves focus after Add sheet insert and announces empty-block Backspace removal with Undo", () => {
+  it("ArticleBlocksEditor preserves focus after Add sheet insert and re-announces consecutive empty-block Backspace removals with Undo", () => {
     const src = read("src/components/blog/article-blocks-editor.tsx");
     expect(src).toContain("onCloseAutoFocus=");
     expect(src).toContain("focusInsertedRef.current = true");
     expect(src).toContain('aria-live="polite"');
+    expect(src).toContain("current === message ? `${message}\\u00A0` : message");
     expect(src).toContain('notify.success(message, {');
     expect(src).toContain('label: e("undo")');
   });
 
-  it("CampaignEditor shows Retry on non-409 save failures and guards sendTest against double-taps and failed saves", () => {
+  it("CampaignEditor shows Retry on non-409 save failures, serializes retry/storeAll through useAutosave, and guards sendTest", () => {
     const src = read("src/components/newsletter/campaign-editor.tsx");
     expect(src).toContain('data-save-error=""');
     expect(src).toContain('data-save-retry=""');
+    expect(src).toMatch(/async function retrySave\(\) \{[^}]*await flush\(\);/);
+    expect(src).not.toMatch(/async function retrySave\(\) \{[^}]*persist\(/);
+    expect(src).toMatch(/async function storeAll\(\) \{[^}]*serialize\(\(\) => persist\(/);
     expect(src).toContain("if (testSendingRef.current) return;");
     expect(src).toContain("disabled={testSending}");
     expect(src).toContain('saveStateAfter === "error" || saveStateAfter === "conflict"');
@@ -101,9 +117,10 @@ describe("Editor stability & A11y source guards", () => {
     expect(src).toContain("resolveReorderIndices(");
   });
 
-  it("RowList eliminates render-time setState, guards drag indices, and meets 44px phone grip target", () => {
+  it("RowList eliminates render-time setState, reconciles unique keys, guards drag indices, and meets 44px phone grip target", () => {
     const src = read("src/components/newsletter/editor/row-list.tsx");
     expect(src).not.toMatch(/if \(keys\.length !== items\.length\) setKeys\(/);
+    expect(src).toContain("reconcileRowKeys(");
     expect(src).toContain("validMoveIndices(");
     expect(src).toMatch(/className="grid size-11 shrink-0 touch-none/);
   });

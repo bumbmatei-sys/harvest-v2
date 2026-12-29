@@ -133,7 +133,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     return result.status === 0 ? "retry" : false;
   };
   const canAutosave = valid && !locked && save !== "conflict";
-  const { schedule, flush, cancel } = useAutosave(() => persist(draftRef.current), AUTOSAVE_MS, canAutosave);
+  const { schedule, flush, cancel, serialize } = useAutosave(() => persist(draftRef.current), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
     if (!canAutosave) return;
@@ -153,14 +153,14 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   async function retrySave() {
     if (lockedRef.current || saveRef.current === "conflict" || !validRef.current) return;
-    await persist(draftRef.current, true);
+    await flush();
   }
   async function storeAll() {
-    if (!validRef.current) return false;
-    if (saveRef.current === "conflict") return false;
-    if (saveRef.current === "error") return (await persist(draftRef.current, true)) === true;
+    if (!validRef.current || saveRef.current === "conflict") return false;
     if (!await flush()) return false;
-    if (JSON.stringify(draftRef.current) !== saved.current || filledIn.current) return (await persist(draftRef.current, true)) === true;
+    if (JSON.stringify(draftRef.current) !== saved.current || filledIn.current) {
+      return await serialize(() => persist(draftRef.current, true)) === true;
+    }
     return true;
   }
   async function sendTest() {
