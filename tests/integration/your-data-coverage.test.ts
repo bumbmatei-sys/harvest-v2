@@ -459,6 +459,8 @@ const tablesWithoutClassifiedUserColumns = [
   "outbox_events",
   "retention_contact_reviews",
   "social_auto_dm_jobs",
+  // HMAC-SHA256 recipient hashes per (tenant_id, connection_id) for STOP opt-out suppression (0433); no user_id or raw PII/handles.
+  "social_auto_dm_opt_outs",
   "social_inbox_hours",
   "social_inbox_saved_replies",
   // A removed ministry account still to be taken off the network: no person in it.
