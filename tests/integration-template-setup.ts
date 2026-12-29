@@ -88,14 +88,24 @@ export async function setup(): Promise<() => Promise<void>> {
     return async () => {};
   }
   const meta = await createTemplateDatabase(adminURL);
-  const metaDir = mkdtempSync(join(tmpdir(), "harvest-template-meta-"));
-  const metaFile = join(metaDir, "template.json");
-  writeFileSync(metaFile, JSON.stringify(meta), "utf8");
-  process.env.HARVEST_TEST_TEMPLATE_FILE = metaFile;
+  let metaDir: string | undefined;
+  try {
+    metaDir = mkdtempSync(join(tmpdir(), "harvest-template-meta-"));
+    const metaFile = join(metaDir, "template.json");
+    writeFileSync(metaFile, JSON.stringify(meta), "utf8");
+    process.env.HARVEST_TEST_TEMPLATE_FILE = metaFile;
+  } catch (error) {
+    if (metaDir) {
+      rmSync(metaDir, { recursive: true, force: true });
+    }
+    await dropTemplateDatabase(meta);
+    throw error;
+  }
+  const createdMetaDir = metaDir;
 
   return async () => {
     delete process.env.HARVEST_TEST_TEMPLATE_FILE;
-    rmSync(metaDir, { recursive: true, force: true });
+    rmSync(createdMetaDir, { recursive: true, force: true });
     await dropTemplateDatabase(meta);
   };
 }

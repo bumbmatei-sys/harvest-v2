@@ -131,6 +131,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `QA_PREVIEW_TOKEN` (test sign-in shortcut) | local test server, or a preview or staging Worker | the production Worker refuses to start |
 | `HARVEST_QA_SIGN_IN`, `QA_SIGN_IN_SECRET`, `QA_SIGN_IN_HELPER_SECRET` | a Vercel preview or a local test database | any Worker refuses to start; a production build answers 503 to sign-in |
 | `HARVEST_E2E_MOCK_EMAIL`, `HARVEST_E2E_MAILBOX` | browser tests | diagnostics and direct-add are closed |
+| `E2E_SKIP_BUILD=1` | opt-in skip of `npm run build` in `scripts/e2e-server.ts` when `E2E_SERVER=production` and a verified pre-built `.next/e2e` artifact is already present; fails closed if `BUILD_ID` or `build-manifest.json` is missing/invalid | never used (local test runner only) |
 | `HARVEST_PEOPLE_FEATURES=all` (new ministries start with every People feature) | staging and tests | the production config refuses it |
 | `HARVEST_DEMO_SEED` (`npm run demo:seed`; `HARVEST_DEMO_DEBUG` prints error detail) | a loopback `harvest_test*` database | refused |
 | `npm run qa:preview-seed` (`QA_PREVIEW_MEDIA=1` also uploads pictures to a loopback store) | test, or the listed preview and staging database hosts | refused |

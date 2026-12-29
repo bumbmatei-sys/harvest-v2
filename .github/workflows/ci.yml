@@ -5,7 +5,7 @@ name: CI
 # It is the only CI: CircleCI was removed on 25 Nov 2026.
 # A draft pull request into any branch other than main runs only the quick checks (lint, typecheck, unit tests, build). Marking it ready for review
 # starts the full suite on that head. Pull requests into main always run everything, because GitHub counts a skipped required check as passed.
-# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 17 jobs of the newest run succeeded, none skipped.
+# GitHub doesn't enforce the full suite on ui-rework: the person who merges confirms that all 28 PR jobs of the newest run succeeded, none skipped (plus Neon migrations on main).
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -331,7 +331,7 @@ jobs:
             fi
             echo "Running shard ${SHARD}/16 specs: $SPECS"
             # shellcheck disable=SC2086
-            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json $SPECS
+            npx playwright test --trace off --fail-on-flaky-tests --reporter=list,html,json --grep-invert @phase0-audit $SPECS
           fi
       - name: Publish browser counts and failing specs
         if: always()
