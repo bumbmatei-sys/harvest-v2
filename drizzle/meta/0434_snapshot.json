@@ -1,6 +1,6 @@
 {
   "id": "c19df8e3-b4b4-471a-a9e8-d230b8a789e4",
-  "prevId": "fef2d04d-5f93-4271-9461-3e88f4265548",
+  "prevId": "73cfa782-f85c-41a8-b096-56c117abb18a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -57720,6 +57720,74 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "public.social_auto_dm_opt_outs": {
+      "name": "social_auto_dm_opt_outs",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "connection_id": {
+          "name": "connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient_hash": {
+          "name": "recipient_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "social_auto_dm_opt_outs_connection_fk": {
+          "name": "social_auto_dm_opt_outs_connection_fk",
+          "tableFrom": "social_auto_dm_opt_outs",
+          "tableTo": "social_connections",
+          "columnsFrom": [
+            "tenant_id",
+            "connection_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "social_auto_dm_opt_outs_pk": {
+          "name": "social_auto_dm_opt_outs_pk",
+          "columns": [
+            "tenant_id",
+            "connection_id",
+            "recipient_hash"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "social_auto_dm_opt_out_hash_shape": {
+          "name": "social_auto_dm_opt_out_hash_shape",
+          "value": "\"social_auto_dm_opt_outs\".\"recipient_hash\" ~ '^[0-9a-f]{64}$'"
+        }
+      },
+      "isRLSEnabled": true
     },
     "public.social_auto_dm_rules": {
       "name": "social_auto_dm_rules",
