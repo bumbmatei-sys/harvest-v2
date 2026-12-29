@@ -193,6 +193,25 @@ const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch,
   return <div ref={node} data-drawn="" />;
 });
 
+export function findScrollableAncestor(element: HTMLElement | null): HTMLElement | null {
+  let current = element?.parentElement ?? null;
+  while (current) {
+    const style = getComputedStyle(current);
+    const canScrollY = /(auto|scroll|overlay)/.test(style.overflowY);
+    if (canScrollY && current.scrollHeight > current.clientHeight) return current;
+    current = current.parentElement;
+  }
+  return null;
+}
+
+export function resolveReorderIndices(ids: readonly string[], activeId: string, overId: string): { from: number; to: number } | null {
+  if (activeId === overId) return null;
+  const from = ids.indexOf(activeId);
+  const to = ids.indexOf(overId);
+  if (from < 0 || to < 0 || from >= ids.length || to >= ids.length || from === to) return null;
+  return { from, to };
+}
+
 export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onMove, onCopy, onAdd, onOpenPart, onPicture, onReorder, onEditorReady, onRemoveEmpty, onArrowEdge, onSlashInsert, focusRequest, onFocusRequestHandled, disabled, grip, toolsHidden, mode = "email", showCover = true }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
   onRemove: (id: string) => void; onMove: (id: string, by: number) => void; onCopy: (id: string) => void; /** A new block under this one. */ onAdd: () => void;
@@ -242,14 +261,23 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
       const bar = document.querySelector("[data-canvas-toolbar]")?.getBoundingClientRect();
       if (!bar || editor.isDestroyed || !editor.isFocused) return;
       const caret = editor.view.coordsAtPos(editor.state.selection.head);
-      if (caret.bottom > bar.top - 8 && caret.top < bar.bottom) window.scrollBy({ top: caret.bottom - bar.top + 16 });
+      if (caret.bottom > bar.top - 8 && caret.top < bar.bottom) {
+        const delta = caret.bottom - bar.top + 16;
+        const scroller = findScrollableAncestor(editor.view.dom as HTMLElement);
+        if (scroller) scroller.scrollBy({ top: delta });
+        else window.scrollBy({ top: delta });
+      }
     });
     editor.on("selectionUpdate", clear); editor.on("focus", clear);
     return () => { editor.off("selectionUpdate", clear); editor.off("focus", clear); };
   }, [editor, docked]);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const ids = useMemo(() => doc.blocks.map((block) => block.id), [doc.blocks]);
-  const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
+  const dragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return;
+    const move = resolveReorderIndices(ids, String(active.id), String(over.id));
+    if (move) onReorder(move.from, move.to);
+  };
   const hint = (words: string, mark: string) => <span className="em-muted block px-4 py-2 text-[15px]" style={{ color: emailColors.muted }} {...{ [mark]: "" }}>{words}</span>;
 
   return <div data-email-canvas="" className={cn("em-bg relative", isArticle ? "rounded-none px-0 py-2 shadow-none" : "rounded-[20px] px-2 py-2 shadow-soft sm:px-4")} style={{ fontFamily: read.font, background: read.canvas, color: emailColors.ink }} inert={disabled || undefined}>
@@ -354,9 +382,9 @@ function TextTools({ editor, labels, onLinking, rich = false }: {
     <Tool label={labels.italic} pressed={Boolean(state?.italic)} onClick={() => editor && chain().toggleItalic().run()}><Italic aria-hidden="true" /></Tool>
     {state?.link ? <Tool label={labels.unlink} pressed onClick={() => chain().unsetLink().run()}><LinkIcon aria-hidden="true" /></Tool>
       : <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={labels.link} className="size-11 rounded-full"><LinkIcon aria-hidden="true" /></Button></PopoverTrigger>
+        <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label={labels.link} onMouseDown={(event) => event.preventDefault()} className="size-11 rounded-full"><LinkIcon aria-hidden="true" /></Button></PopoverTrigger>
         <PopoverContent className="w-72 space-y-2">
-          <Input className="min-h-11" value={href} aria-label={labels.address} placeholder={labels.address} onChange={(event) => setHref(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); apply(); } }} />
+          <Input className="min-h-11" value={href} aria-label={labels.address} placeholder={labels.address} onChange={(event) => setHref(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); apply(); } }} />
           <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={apply}>{labels.add}</Button>
         </PopoverContent></Popover>}
   </>;
