@@ -546,9 +546,10 @@ it("allows only one of two concurrent launch claims at managedAds limit - 1 (043
     expect(fulfilled).toHaveLength(1);
     expect(fulfilled[0].value.request.status).toBe("launched");
     expect(rejected).toHaveLength(1);
-    // Note: withAds (src/server/ads/access.ts:32) currently maps all 403 AccessErrors — including checkCapacity's
-    // plan_limit 403 — to a neutral 404 "Ministry unavailable." Logged in docs/checklists/wave4-security-resilience-report.md.
-    expect(rejected[0].reason).toMatchObject({ status: 404 });
+    expect(rejected[0].reason).toMatchObject({
+      status: 403,
+      details: { reason: "plan_limit", meter: "managedAds", limit: 10, used: 10 },
+    });
     expect(ads.calls.filter((c) => c.method === "launch")).toHaveLength(1);
   } finally {
     if (prevEnforcement === undefined) delete process.env.HARVEST_PLAN_ENFORCEMENT;
