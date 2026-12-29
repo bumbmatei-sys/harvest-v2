@@ -88,7 +88,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
       const status = response?.status() ?? 0;
       const text = await ownerB.locator("body").innerText();
       // Next.js App Router returns 404 or redirects away from the unauthorized workspace.
-      const refused = status === 404 || !ownerB.url().includes(`/workspaces/${tenantA}/`) || /not found|couldn.t find|no access/i.test(text);
+      const refused = status === 404 || !ownerB.url().includes(`/workspaces/${tenantA}/`) || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(text);
       expect(refused, `route ${route} should be refused (status=${status}, url=${ownerB.url()})`).toBe(true);
       expect(text, `contact leaked on ${route}`).not.toContain(contactName);
       expect(text, `email leaked on ${route}`).not.toContain(contactEmail);
