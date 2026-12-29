@@ -1,6 +1,6 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { testDatabase } from "../tests/database";
 import { storageMock } from "../tests/storage-mock";
 import { readFile, writeFile } from "node:fs/promises";
@@ -8,8 +8,28 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../src/db/schema";
 import { importBible, readBibleSource } from "./import-bible";
 const productionBuild = process.env.E2E_SERVER === "production";
+const skipBuild = productionBuild && process.env.E2E_SKIP_BUILD === "1";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
+}
+if (skipBuild) {
+  const buildIdPath = ".next/e2e/BUILD_ID";
+  const manifestPath = ".next/e2e/build-manifest.json";
+  if (!existsSync(buildIdPath)) {
+    throw new Error(`E2E_SKIP_BUILD=1 requires a prebuilt artifact at ${buildIdPath}, but the file is missing.`);
+  }
+  const buildId = readFileSync(buildIdPath, "utf8").trim();
+  if (!buildId || !/^[A-Za-z0-9._-]+$/.test(buildId)) {
+    throw new Error(`E2E_SKIP_BUILD=1 found a corrupt or empty ${buildIdPath}: ${JSON.stringify(buildId)}.`);
+  }
+  if (!existsSync(manifestPath)) {
+    throw new Error(`E2E_SKIP_BUILD=1 requires ${manifestPath}, but the file is missing.`);
+  }
+  try {
+    JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (error) {
+    throw new Error(`E2E_SKIP_BUILD=1 found a corrupt ${manifestPath}: ${error instanceof Error ? error.message : String(error)}.`);
+  }
 }
 // The offline screen's script and PDF worker are built, never committed; the service worker cannot install without them.
 await import("./generate-offline");
@@ -87,7 +107,7 @@ const env: NodeJS.ProcessEnv = { ...process.env,
 };
 // A spec that needs a second server of the same build (the website address: website-address.spec.ts) reads what this run set. Only the values set here, never inherited ones.
 if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.server-env`, JSON.stringify(Object.fromEntries(Object.entries(env).filter(([key, value]) => process.env[key] !== value || key === "HARVEST_ENV" || key === "NODE_ENV" || key === "E2E_SERVER"))), { mode: 0o600 });
-if (productionBuild) {
+if (productionBuild && !skipBuild) {
   const build = spawn("npm", ["run", "build"], { env, stdio: "inherit" });
   await new Promise<void>((resolve, reject) => {
     build.once("error", reject);
