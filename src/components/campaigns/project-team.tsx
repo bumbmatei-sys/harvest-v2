@@ -44,7 +44,7 @@ const addIcon = "flex size-10 shrink-0 items-center justify-center";
 
 /** Rows inside a grey box: the usual faint row line cannot be seen on it. */
 const boxed = "[--hv-row-line:color-mix(in_srgb,var(--foreground)_12%,transparent)]";
-const dark = "bg-foreground text-background hover:bg-foreground/90";
+const dark = "";
 
 export function ProjectTeam(props: ProjectTeamProps) {
   const { groups, invitations, invitesFailed, manage, projectName, volunteersHref, ministersHref } = props;

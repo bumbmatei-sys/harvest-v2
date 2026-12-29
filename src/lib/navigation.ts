@@ -1,5 +1,5 @@
 import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarHeart, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, ListMusic, Hourglass } from "lucide-react";
-import { HomeIcon } from "./phone-icons";
+import { ForumIcon, HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
 import { hasFeatureGrant, parseRoleToken, type AccessArea } from "./access-areas";
@@ -686,7 +686,7 @@ export function personalCreateGroup(message: FreeCreateOptions["message"] = []):
 export function freeCreateGroups({ communities }: FreeCreateOptions): PhoneCreateGroup[] {
   if (!communities.length) return [];
   return [{ id: "communityPost", label: "createCommunityPost", items: communities.map((community, index) => ({ id: `post-${community.slug}`, label: "createCommunityPost", text: community.name,
-    icon: MessagesSquare, href: `/communities/${encodeURIComponent(community.slug)}/forum?new=${encodeURIComponent(community.categoryId)}`, active: false, tone: (index % 4) as PhoneCreateTone })) }];
+    icon: ForumIcon as unknown as LucideIcon, href: `/communities/${encodeURIComponent(community.slug)}/forum?new=${encodeURIComponent(community.categoryId)}`, active: false, tone: (index % 4) as PhoneCreateTone })) }];
 }
 
 /** The section accent cycle (Harvest Mobile): sage, blue, violet, sand, repeating. Rose is for covers only and is not in the cycle. */

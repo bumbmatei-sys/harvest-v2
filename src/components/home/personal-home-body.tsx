@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookMarked, MessageCircleQuestion, Plus, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { nameInitials } from "@/lib/personal-home";
 import { formatReference } from "@/lib/bible/reference";
@@ -149,7 +150,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
                 <HomeTile app={app.id} /><span className="flex-1 text-start">{app.label}</span>
                 {chosen ? <PhoneSheetCheck show /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
             })}</ul>
-            <PhoneSheetClose asChild><button type="button" className="bg-[var(--hv-blue)] text-primary-foreground mt-3 flex min-h-12 w-full items-center justify-center rounded-xl text-[15px] font-[600]">{t("done")}</button></PhoneSheetClose>
+            <PhoneSheetClose asChild><Button type="button" className="mt-3 min-h-12 w-full rounded-xl text-[15px] font-[600]">{t("done")}</Button></PhoneSheetClose>
           </PhoneSheetContent>
         </PhoneSheet>
       </div>

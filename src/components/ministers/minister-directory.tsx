@@ -154,7 +154,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
-        : page.items.length === 0 ? <EmptyState {...(filters.shortlisted ? { icon: UserRound, size: "compact" as const } : { illustration: "emptyMinisters" as const })}
+        : page.items.length === 0 ? <EmptyState illustration="emptyMinisters"
           title={t(filters.shortlisted ? "noShortlist" : name || active ? "empty" : "none")} description={filters.shortlisted || name || active ? undefined : t("noneDescription")} className="lg:border-0"
           action={name || active ? <Button type="button" variant="outline" className="min-h-11" onClick={() => { setName(""); setFilters(none); }}>{t("clearFilters")}</Button> : undefined} />
         : <ItemGroup aria-label={t("results")} data-minister-results="" className="-mx-2">
