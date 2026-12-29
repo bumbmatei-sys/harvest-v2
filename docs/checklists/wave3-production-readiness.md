@@ -17,7 +17,7 @@ See also: [cloudflare-production.md](../setup/cloudflare-production.md), [produc
    - Branch `prod` (`br-twilight-dust-bak1tfvb`) to `prod-pre-cutover-<YYYYMMDD>` in Neon before touching the database.
 3. **Apply migrations `0428–0434` as `harvest_owner`:**
    - Run through the approved migration path as `harvest_owner` (never as `harvest_app` and never inside the Worker deploy job).
-   - Note: `drizzle/0428` through `drizzle/0432` are currently present on this branch; verify `0433–0434` are present and included if landed by parallel Wave 3 tracks.
+   - Note: `drizzle/0428` through `drizzle/0434` (including `drizzle/0433_auto_dm_opt_out.sql` and `drizzle/0434_managed_ads_inflight_quota.sql`) are now merged in `main` (`538b282e`).
    - Re-verify the applied migration count and latest timestamp after running (see Section 2).
 4. **Deploy Worker:**
    - Dispatch `.github/workflows/cf-production.yml` with:
