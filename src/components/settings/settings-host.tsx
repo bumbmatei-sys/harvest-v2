@@ -7,7 +7,7 @@ import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
 import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
 import { settingsStackKey, settingsStep } from "@/lib/settings-history";
-import { backLayers, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
+import { backLayers, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
@@ -70,7 +70,7 @@ function writeSection(next: string | null, over = false, alone = false): boolean
   let take = !over && Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
   for (const key of step.keys) {
     keys = [...keys, key];
-    window.history[take ? "replaceState" : "pushState"](mergedHistoryState(window.history.state, { [settingsStackKey]: keys }), "", sectionUrl(key));
+    window.history[take ? "replaceState" : "pushState"](mergedHistoryState(withoutHarvestMarks(window.history.state), { [settingsStackKey]: keys }), "", sectionUrl(key));
     take = false;
   }
   pushed.stack = keys;

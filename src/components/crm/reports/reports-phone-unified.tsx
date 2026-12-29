@@ -40,7 +40,7 @@ import { usePipelinesOn } from "@/components/crm/people-features";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import type { ReportExport } from "@/components/crm/reports/report-phone-bar";
 import type { ReportStat } from "@/components/crm/reports/report-stat-cards";
-import { historyOwnsMark, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
+import { historyOwnsMark, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
 import { phoneAppPresentation, type PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -115,7 +115,7 @@ export function ReportsPhoneUnified({
     if (next) {
       url.searchParams.set("report", "overview");
       const token = `${Date.now().toString(36)}-${++reportSerial}`;
-      window.history.pushState(mergedHistoryState(window.history.state, { harvestReport: token }), "", url);
+      window.history.pushState(mergedHistoryState(withoutHarvestMarks(window.history.state), { harvestReport: token }), "", url);
       pushed.current = token;
       return;
     }

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { historyOwnsMark, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
+import { historyOwnsMark, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { parseSidePane, sameSidePane, sidePaneParam, withSidePane, type SidePaneSwitches, type SidePaneTarget } from "@/lib/side-pane";
 
 type SidePaneApi = {
@@ -47,7 +47,7 @@ export function SidePaneProvider({ tenantId, switches, children }: { tenantId?: 
     if (known) window.history.replaceState(mergedHistoryState(window.history.state), "", href);
     else {
       const token = `${Date.now().toString(36)}-${++sidePaneSerial}`;
-      window.history.pushState(mergedHistoryState(window.history.state, { [sidePaneMark]: token }), "", href);
+      window.history.pushState(mergedHistoryState(withoutHarvestMarks(window.history.state), { [sidePaneMark]: token }), "", href);
       pushed.current = token;
     }
   }, [switches, tenantId]);

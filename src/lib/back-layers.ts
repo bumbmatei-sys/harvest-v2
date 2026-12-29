@@ -77,8 +77,9 @@ function ensureHistoryPatch(history: Replaceable, url: () => string): HistoryPat
   history.replaceState = (data, unused, to) => {
     const before = history.state as Record<string, unknown> | null;
     const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
-    const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(data && typeof data === "object" && key in data)) : [];
-    const next = kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data;
+    const dataObj = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : null;
+    const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(dataObj && key in dataObj)) : [];
+    const next = kept.length && (!data || dataObj) ? { ...(dataObj ?? {}), ...Object.fromEntries(kept) } : data;
     replace(stripUndefined(next), unused, to);
     for (const listener of entry.listeners) listener();
   };

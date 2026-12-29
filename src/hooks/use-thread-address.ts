@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { historyOwnsMark, mergedHistoryState, withoutHistoryKey } from "@/lib/back-layers";
+import { historyOwnsMark, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 
 const threadMark = "harvestThread";
 let threadSerial = 0;
@@ -22,7 +22,7 @@ export function useThreadAddress(key: string) {
     if (!params.get(key) && query.get(key)) {
       const token = `${Date.now().toString(36)}-${++threadSerial}`;
       opened.current = token;
-      window.history.pushState(mergedHistoryState(window.history.state, { [threadMark]: token }), "", href);
+      window.history.pushState(mergedHistoryState(withoutHarvestMarks(window.history.state), { [threadMark]: token }), "", href);
     } else if (params.get(key) && !query.get(key) && Object.keys(next).length === 1) {
       const token = opened.current;
       opened.current = null;

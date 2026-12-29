@@ -120,6 +120,11 @@ describe("the router rewriting an entry", () => {
     const list = [1, undefined, 3];
     history.replaceState(list, "", "/w/other");
     expect(state).toBe(list);
+    state = { harvestLayer: "a", harvestSettings: ["home"], custom: 1 };
+    const sameUrlList = ["x", "y"];
+    history.replaceState(sameUrlList, "", "/w/home");
+    expect(state).toBe(sameUrlList);
+    expect(mergedHistoryState(withoutHarvestMarks({ __NA: true, custom: "keep", harvestLayer: "stale-layer" }), { harvestSettings: ["home"] })).toEqual({ custom: "keep", harvestSettings: ["home"] });
   });
 
   it("checks exact top-entry mark ownership before unwinding back()", () => {
