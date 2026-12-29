@@ -22,8 +22,8 @@ ALTER TABLE public.cleanup_file_queue FORCE ROW LEVEL SECURITY;--> statement-bre
 REVOKE ALL ON public.cleanup_task_status, public.cleanup_file_queue FROM PUBLIC, harvest_app;--> statement-breakpoint
 DO $$ BEGIN
   EXECUTE format($p$CREATE POLICY cleanup_owner ON public.cleanup_task_status TO %I USING (current_setting('app.cleanup', true) = 'on') WITH CHECK (current_setting('app.cleanup', true) = 'on')$p$, current_user);
-  -- Written by blog_team_detach, which runs as the owner under other flags.
-  EXECUTE format('CREATE POLICY cleanup_owner ON public.cleanup_file_queue TO %I USING (true) WITH CHECK (true)', current_user);
+  -- Scoped to app.cleanup = 'on'; blog_team_detach toggles it transaction-locally around its single queue insert.
+  EXECUTE format($p$CREATE POLICY cleanup_owner ON public.cleanup_file_queue TO %I USING (current_setting('app.cleanup', true) = 'on') WITH CHECK (current_setting('app.cleanup', true) = 'on')$p$, current_user);
   EXECUTE format($p$CREATE POLICY cleanup_old ON public.files TO %I USING (current_setting('app.cleanup', true) = 'on' AND ((status = 'pending' AND NOT social_upload AND created_at < now() - interval '1 day') OR status = 'quarantined'%s))$p$, current_user,
     CASE WHEN EXISTS (SELECT FROM pg_attribute WHERE attrelid = 'public.files'::regclass AND attname = 'deleted_at' AND NOT attisdropped)
       THEN ' OR (status = ''deleted'' AND deleted_at < now() - interval ''30 days'')' ELSE '' END);
@@ -187,7 +187,7 @@ END $$;--> statement-breakpoint
 DO $$ DECLARE def text; anchor constant text := 'DELETE FROM public.blog_album_photos WHERE tenant_id = p_tenant AND file_id = p_file;'; BEGIN
   def := pg_get_functiondef('public.blog_team_detach(uuid,uuid)'::regprocedure);
   IF length(def) - length(replace(def, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'clean-up: unexpected body of blog_team_detach'; END IF;
-  EXECUTE replace(def, anchor, anchor || ' INSERT INTO public.cleanup_file_queue (tenant_id, file_id) SELECT p_tenant, p_file WHERE EXISTS (SELECT FROM public.files WHERE tenant_id = p_tenant AND id = p_file) ON CONFLICT DO NOTHING;');
+  EXECUTE replace(def, anchor, anchor || $s$ PERFORM set_config('app.cleanup', 'on', true); INSERT INTO public.cleanup_file_queue (tenant_id, file_id) SELECT p_tenant, p_file WHERE EXISTS (SELECT FROM public.files WHERE tenant_id = p_tenant AND id = p_file) ON CONFLICT DO NOTHING; PERFORM set_config('app.cleanup', '', true);$s$);
 END $$;--> statement-breakpoint
 CREATE FUNCTION public.cleanup_record(p_task text, p_ok boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
