@@ -90,9 +90,9 @@ Wave 2 (#1195, commit `1078f4a9`) batched newsletter analytics and hoisted suppr
 
 | Path | Before | After | Scope |
 | --- | --- | --- | --- |
-| Newsletter analytics overview (50 campaigns) | `207` SQL calls | `1` batched lateral query | Unit-tested in `tests/unit/newsletter-analytics-batch.test.ts` |
-| Newsletter dashboard summary (recent campaigns) | `31` SQL calls | `4` SQL calls | Unit-tested in `tests/unit/newsletter-analytics-batch.test.ts` |
-| Shared `audienceOverview` across overview + summary | `2` reads | `1` shared lazy read | Unit-tested in `tests/unit/newsletter-analytics-batch.test.ts` |
+| Newsletter analytics overview (50 campaigns) | `207` SQL calls | `1` batched lateral query | Historical "before" from Wave 2 PR summary; batched "after" asserted in `tests/unit/newsletter-analytics-batch.test.ts` |
+| Newsletter dashboard summary (recent campaigns) | `31` SQL calls | `4` SQL calls | Historical "before" from Wave 2 PR summary; batched "after" asserted in `tests/unit/newsletter-analytics-batch.test.ts` |
+| Shared `audienceOverview` across overview + summary | `2` reads | `1` shared lazy read | Asserted in `tests/unit/newsletter-analytics-batch.test.ts` |
 
 **Important distinction:** Query-count reductions (`207 → 1`, `31 → 4`, `2 → 1`) prove fewer round-trips in server logic, **not** end-user timing proof. Whether warm navigation meets **< 500 ms** and Inbox/Newsletter meet **≤ 2.5 s** cannot be claimed until re-measured end-to-end against a seeded staging/production-equivalent database and real devices.
 

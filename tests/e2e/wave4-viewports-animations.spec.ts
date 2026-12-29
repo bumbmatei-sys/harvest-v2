@@ -141,21 +141,22 @@ test("Wave 4 animation targets under reducedMotion reduce and no-preference", as
   for (const reducedMotion of reducedMotionModes) {
     await page.emulateMedia({ reducedMotion });
 
-    // 1. KanbanBoard (/crm/deals)
-    const dealsResponse = await page.goto(`${base}/crm/deals`);
-    if (dealsResponse?.status() !== 404) {
-      await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-      const dealColumns = page.locator("[data-board-column]");
-      if ((await dealColumns.count()) > 0) {
-        const beforeBox = await dealColumns.first().boundingBox();
-        await page.waitForTimeout(150);
-        const afterBox = await dealColumns.first().boundingBox();
-        expect(beforeBox?.width, `KanbanBoard (${reducedMotion}) width stability`).toBe(afterBox?.width);
-        expect(beforeBox?.height, `KanbanBoard (${reducedMotion}) height stability`).toBe(afterBox?.height);
-      }
-      const dealOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(dealOverflow, `KanbanBoard (${reducedMotion}) horizontal overflow`).toBeLessThanOrEqual(0);
-    }
+    // 1. KanbanBoard (/campaigns/[campaignId]/boards)
+    const boardsResponse = await page.goto(`${base}/campaigns/${campaignId}/boards`);
+    expect(boardsResponse, `KanbanBoard (${reducedMotion}) missing response`).not.toBeNull();
+    expect(boardsResponse!.status(), `KanbanBoard (${reducedMotion}) HTTP status`).toBeLessThan(400);
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await page.locator("[data-tasks-layout]").getByRole("radio", { name: "Board view" }).click();
+    const boardColumns = page.locator("[data-board-column]");
+    await expect(boardColumns.first()).toBeVisible();
+    expect(await boardColumns.count(), `KanbanBoard (${reducedMotion}) column count`).toBeGreaterThanOrEqual(3);
+    const beforeBox = await boardColumns.first().boundingBox();
+    await page.waitForTimeout(150);
+    const afterBox = await boardColumns.first().boundingBox();
+    expect(beforeBox?.width, `KanbanBoard (${reducedMotion}) width stability`).toBe(afterBox?.width);
+    expect(beforeBox?.height, `KanbanBoard (${reducedMotion}) height stability`).toBe(afterBox?.height);
+    const boardOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(boardOverflow, `KanbanBoard (${reducedMotion}) horizontal overflow`).toBeLessThanOrEqual(0);
 
     // 2. ProjectMetricCard (/campaigns/[id])
     await page.goto(`${base}/campaigns/${campaignId}`);
@@ -169,11 +170,15 @@ test("Wave 4 animation targets under reducedMotion reduce and no-preference", as
     const metricBoxAfter = await metricCard.boundingBox();
     expect(metricBoxBefore?.width, `ProjectMetricCard (${reducedMotion}) width stability`).toBe(metricBoxAfter?.width);
     expect(metricBoxBefore?.height, `ProjectMetricCard (${reducedMotion}) height stability`).toBe(metricBoxAfter?.height);
-    if (reducedMotion === "reduce") {
-      const durations = await metricCard.evaluate((el) =>
-        [...el.querySelectorAll('[role="meter"] span')].map((span) => getComputedStyle(span).transitionDuration),
-      );
-      for (const duration of durations) expect(duration).toBe("0s");
+    const meterCard = page.locator('[data-metric]:has([role="meter"])').first();
+    await expect(meterCard).toBeVisible();
+    const durations = await meterCard.evaluate((el) =>
+      [...el.querySelectorAll('[role="meter"] span')].map((span) => getComputedStyle(span).transitionDuration),
+    );
+    expect(durations.length, `ProjectMetricCard (${reducedMotion}) meter tick count`).toBeGreaterThan(0);
+    for (const duration of durations) {
+      if (reducedMotion === "reduce") expect(duration).toBe("0s");
+      else expect(duration).not.toBe("0s");
     }
 
     // 3. ReportStatCards (/crm/reports)
@@ -196,11 +201,13 @@ test("Wave 4 animation targets under reducedMotion reduce and no-preference", as
     await page.waitForTimeout(250);
     const reportBoxAfter = await reportStats.boundingBox();
     expect(reportBoxBefore?.height, `ReportStatCards (${reducedMotion}) height stability`).toBe(reportBoxAfter?.height);
-    if (reducedMotion === "reduce") {
-      const fillDurations = await reportStats.evaluate((el) =>
-        [...el.querySelectorAll('[role="progressbar"] span span')].map((span) => getComputedStyle(span).transitionDuration),
-      );
-      for (const duration of fillDurations) expect(duration).toBe("0s");
+    const fillDurations = await reportStats.evaluate((el) =>
+      [...el.querySelectorAll('[role="progressbar"] span span')].map((span) => getComputedStyle(span).transitionDuration),
+    );
+    expect(fillDurations.length, `ReportStatCards (${reducedMotion}) progress fill count`).toBeGreaterThan(0);
+    for (const duration of fillDurations) {
+      if (reducedMotion === "reduce") expect(duration).toBe("0s");
+      else expect(duration).not.toBe("0s");
     }
 
     // 4. LessonComplete (/courses/[slug]/learn)
@@ -215,10 +222,9 @@ test("Wave 4 animation targets under reducedMotion reduce and no-preference", as
     const buttonBoxAfter = await completeButton.boundingBox();
     expect(buttonBoxAfter?.width, `LessonComplete (${reducedMotion}) width stability`).toBe(buttonBoxBefore?.width);
     expect(buttonBoxAfter?.height, `LessonComplete (${reducedMotion}) height stability`).toBe(buttonBoxBefore?.height);
-    if (reducedMotion === "reduce") {
-      const btnDuration = await completeButton.evaluate((el) => getComputedStyle(el).transitionDuration);
-      expect(btnDuration).toBe("0s");
-    }
+    const btnDuration = await completeButton.evaluate((el) => getComputedStyle(el).transitionDuration);
+    if (reducedMotion === "reduce") expect(btnDuration).toBe("0s");
+    else expect(btnDuration).not.toBe("0s");
   }
 
   errors.assertNone("Wave 4 animation targets");
