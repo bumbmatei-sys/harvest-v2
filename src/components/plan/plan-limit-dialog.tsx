@@ -15,19 +15,25 @@ export function PlanLimitDialog({ refusal, canSeePlans, remove, onClose, onSeePl
   refusal: PlanLimitRefusal | null; canSeePlans: boolean; remove?: { label: "removeAccount" | "removeMember"; onRemove: () => void }; onClose: () => void; onSeePlans: () => void;
 }) {
   const t = useTranslations("Plans"), amount = useAmount();
+  const isPaidOnly = refusal !== null && (refusal.reason === "plan_feature" || refusal.limit === 0);
   return <PhoneSheet open={refusal !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <PhoneSheetContent title={t("dialog.title")} closeLabel={t("dialog.close")} className="overflow-y-auto" data-plan-limit-dialog=""
+    <PhoneSheetContent title={t(isPaidOnly ? "dialog.featureTitle" : "dialog.title")} closeLabel={t("dialog.close")} className="overflow-y-auto" data-plan-limit-dialog=""
       // Focus rests on the window itself when it opens, so no control shows a focus ring before anyone has used the keyboard.
       onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}>
       {refusal && <div className="flex flex-col gap-3">
         <div className="rounded-2xl bg-muted p-4" data-plan-limit-meter="">
           <p className="text-sm text-muted-foreground first-letter:uppercase">{t(`meters.${refusal.meter}`)}</p>
-          <p className="mt-1 text-3xl font-bold tracking-tight">{t("dialog.used", { used: amount(refusal.meter, refusal.used ?? refusal.limit), limit: amount(refusal.meter, refusal.limit) })}</p>
-          <Progress aria-label={t(`meters.${refusal.meter}`)} className="mt-3" value={refusal.limit > 0 ? Math.min(100, ((refusal.used ?? refusal.limit) / refusal.limit) * 100) : 100} />
+          {isPaidOnly ? <>
+            <p className="mt-1 text-2xl font-bold tracking-tight">{t("notIncluded")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("dialog.featureDescription")}</p>
+          </> : <>
+            <p className="mt-1 text-3xl font-bold tracking-tight">{t("dialog.used", { used: amount(refusal.meter, refusal.used ?? refusal.limit), limit: amount(refusal.meter, refusal.limit) })}</p>
+            <Progress aria-label={t(`meters.${refusal.meter}`)} className="mt-3" value={refusal.limit > 0 ? Math.min(100, ((refusal.used ?? refusal.limit) / refusal.limit) * 100) : 100} />
+          </>}
         </div>
         {canSeePlans ? <Button size="lg" className="min-h-12 w-full rounded-full text-base font-semibold" data-accent-action="" onClick={onSeePlans}>{t("dialog.seePlans")}</Button>
           : <p className="py-2 text-center text-base font-medium">{t("dialog.askOwner")}</p>}
-        {remove && <Button size="lg" variant="secondary" className="min-h-12 w-full rounded-full text-base font-semibold" onClick={remove.onRemove}>{t(`dialog.${remove.label}`)}</Button>}
+        {remove && !isPaidOnly && <Button size="lg" variant="secondary" className="min-h-12 w-full rounded-full text-base font-semibold" onClick={remove.onRemove}>{t(`dialog.${remove.label}`)}</Button>}
       </div>}
     </PhoneSheetContent>
   </PhoneSheet>;

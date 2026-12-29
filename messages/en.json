@@ -1039,6 +1039,8 @@
     },
     "dialog": {
       "title": "You've reached your limit",
+      "featureTitle": "Not included in your plan",
+      "featureDescription": "Upgrade your plan to use this.",
       "seePlans": "See plans",
       "askOwner": "Ask an owner",
       "used": "{used} of {limit}",
@@ -1063,7 +1065,7 @@
       "content": "{events, number} events and forms, {courses, number} courses and products",
       "contentUnlimited": "Unlimited events, courses, forms and products",
       "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
+      "social": "{accounts, plural, one {# external connection} other {# external connections}}, {automations, number} automations",
       "websiteSoon": "Website builder: Coming soon",
       "domainSoon": "Custom domain: Coming soon",
       "adsSoon": "Managed ads: Coming soon"
@@ -1093,7 +1095,7 @@
       "title": "Extras",
       "foot": "Extras come with a paid plan.",
       "admin": "One more admin",
-      "connection": "One more social account",
+      "connection": "One more external connection",
       "storage": "{size} more for files",
       "newsletter": "{count, number} newsletter emails",
       "once": "once, good for {months} months"

@@ -9,7 +9,7 @@ import { message } from "../../i18n/messages";
 import { checkoutInput, ministryApplicationFee, paymentAccountAction, paymentPolicy, type MinistryPaymentKind } from "../../lib/ministry-payments";
 import { AccessError, can } from "../permissions";
 import { withTenant, withUser } from "../tenancy";
-import { fakeConnectedAccountId, fakePaymentProvider, type AccountStatus, type MinistryPaymentProvider } from "./provider";
+import { fakeConnectedAccountId, selectMinistryPaymentProvider, type AccountStatus, type MinistryPaymentProvider } from "./provider";
 
 export const paymentMissing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
@@ -61,7 +61,7 @@ async function saveAccount(tx: Transaction, tenant: string, provider: MinistryPa
   return { outcome: row.outcome, account: saved };
 }
 
-export function changePaymentAccount(db: Database, actor: string, tenant: string, raw: unknown, provider = fakePaymentProvider) {
+export function changePaymentAccount(db: Database, actor: string, tenant: string, raw: unknown, provider = selectMinistryPaymentProvider()) {
   synthetic(provider);
   return finance(db, actor, tenant, async (tx, id, access) => {
     const input = paymentAccountAction.parse(raw);
@@ -121,7 +121,7 @@ export function changePaymentAccount(db: Database, actor: string, tenant: string
 type Checkout = { outcome: "ok"; id: string; accountId: string; amountMinor: string; currency: string;
   kind: MinistryPaymentKind; cadence: "once" | "monthly"; personalSupport: boolean } | { outcome: "missing" | "key_conflict" };
 
-export async function startMinistryCheckout(db: Database, actor: string, tenant: string, raw: unknown, provider = fakePaymentProvider) {
+export async function startMinistryCheckout(db: Database, actor: string, tenant: string, raw: unknown, provider = selectMinistryPaymentProvider()) {
   synthetic(provider);
   const input = checkoutInput.parse(raw);
   const id = z.uuid().parse(tenant);
@@ -174,7 +174,8 @@ export function ownDonationReceipts(db: Database, donorId: string) {
   });
 }
 
-export function donationManagementLink(db: Database, actor: string, receiptId: string, raw: unknown) {
+export function donationManagementLink(db: Database, actor: string, receiptId: string, raw: unknown, provider = selectMinistryPaymentProvider()) {
+  synthetic(provider);
   const { requestKey } = z.strictObject({ requestKey: idempotencyKeyInput }).parse(raw);
   const id = z.uuid().parse(receiptId);
   return withUser(db, actor, async tx => {
@@ -182,6 +183,6 @@ export function donationManagementLink(db: Database, actor: string, receiptId: s
       .from(ministryDonationReceipts).where(and(eq(ministryDonationReceipts.id, id),
         eq(ministryDonationReceipts.donorId, actor), eq(ministryDonationReceipts.cadence, "monthly")));
     if (!receipt) throw paymentMissing();
-    return fakePaymentProvider.subscriptionPortal(fakeConnectedAccountId(receipt.tenantId), receipt.intentId, requestKey);
+    return provider.subscriptionPortal(fakeConnectedAccountId(receipt.tenantId), receipt.intentId, requestKey);
   });
 }
