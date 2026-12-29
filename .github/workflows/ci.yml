@@ -92,7 +92,7 @@ jobs:
           name: next-build-${{ github.sha }}
           path: |
             .next/
-            !.next/cache/
+            !.next/cache/**
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -206,7 +206,7 @@ jobs:
           name: next-e2e-build-${{ github.sha }}
           path: |
             .next/e2e/
-            !.next/e2e/cache/
+            !.next/e2e/cache/**
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -216,7 +216,7 @@ jobs:
     # the three-mode switcher, the earlier desktop sidebar and the flag-off desktop parity tests. The earlier phone menu is retired on ui-rework (R1): phones always get the new dock.
     name: browser earlier menus (HARVEST_UNIFIED_NAV=disabled)
     needs: e2e_build
-    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') && (inputs.browser_mode == 'baseline' || needs.e2e_build.result == 'success') }}
+    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 60
     runs-on: ubuntu-latest
     env:
@@ -267,7 +267,7 @@ jobs:
     # `audit` runs the Phase 0 page audit (tag @phase0-audit, 244 short cases) on its own: Playwright shards by test count in contiguous blocks, so inside the eight shards it would crowd the other specs together.
     name: ${{ matrix.shard == 'audit' && 'browser phase 0 audit' || format('browser {0}/8', matrix.shard) }}${{ inputs.browser_repetitions == '3' && format(' (run {0})', matrix.repetition) || '' }}
     needs: e2e_build
-    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') && (inputs.browser_mode == 'baseline' || needs.e2e_build.result == 'success') }}
+    if: ${{ !cancelled() && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
     timeout-minutes: 45
     runs-on: ubuntu-latest
     strategy:

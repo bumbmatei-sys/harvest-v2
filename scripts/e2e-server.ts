@@ -26,7 +26,10 @@ if (skipBuild) {
     throw new Error(`E2E_SKIP_BUILD=1 requires ${manifestPath}, but the file is missing.`);
   }
   try {
-    JSON.parse(readFileSync(manifestPath, "utf8"));
+    const parsed: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("expected a JSON object");
+    }
   } catch (error) {
     throw new Error(`E2E_SKIP_BUILD=1 found a corrupt ${manifestPath}: ${error instanceof Error ? error.message : String(error)}.`);
   }
