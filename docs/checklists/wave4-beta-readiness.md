@@ -34,12 +34,13 @@ Summary across `origin/main` (`538b282e`):
 ### 1.2 Classification of All 57 PR #1165 Points
 
 #### A. Implemented & Verified (Code + Unit/Integration Evidence on `main`)
-- **38 baseline merged points** from `#1172`, `#1182`, `#1183`, `#1187`, `#1190`, `#1191`, and `#1193` (including Point 52 Unicode PDF receipts, Points 5, 22, 29, 37, 38, Point 40, editor/form/link-in-bio/community/newsletter-block fixes, nav/chrome, personal directory, and launch cleanup).
-- **Point 46** — Functional reliability fixes landed in `#1194` (`75932116`).
-- **Point 48** — Campaign budget/money currency separation and reliability landed in `#1194` (`drizzle/0432_campaign_budget_totals_currency.sql`, `src/server/campaign-budget.ts`, `src/server/campaign-money.ts`, `tests/unit/finance-reliability.test.ts`).
-- **Point 49** — Shared connection / usage meter and volunteer/service reliability landed in `#1194` (`drizzle/0430_volunteer_double_booked_service_gone.sql`, `drizzle/0431_shared_connection_and_usage_meters.sql`).
-- **Point 50** — Event RSVP & QR check-in idempotency and offline queue fixes landed across `#1192` and `#1194` (`drizzle/0429_event_rsvp_checkin_idempotency.sql`, `src/lib/event-checkin/queue.ts`, `tests/unit/event-checkin-queue.test.ts`).
-- **Point 51** — Giving statement CSV / bank import and export reliability landed across `#1192` and `#1194` (`src/server/giving-statements.ts`, `src/server/giving-export.ts`, `src/server/giving-recurrences.ts`, `tests/integration/giving-statements.test.ts`).
+- **42 baseline merged points** from `#1172`, `#1182`, `#1183`, `#1187`, `#1190`, `#1191`, and `#1193` (including Point 52 Unicode PDF receipts, Points 5, 22, 29, 37, 38, Point 40, editor/form/link-in-bio/community/newsletter-block fixes, nav/chrome, personal directory, and launch cleanup). *(Totals across Section 1.2: `42` baseline merged + `5` of the `13` tracked items verified below + `6` in Section B + `2` in Section C + `2` declined/parked in Section E = **57 points**.)*
+- **5 of the 13 tracked items now verified on `main`:**
+  - **Point 46** — Functional reliability fixes landed in `#1194` (`75932116`).
+  - **Point 48** — Campaign budget/money currency separation and reliability landed in `#1194` (`drizzle/0432_campaign_budget_totals_currency.sql`, `src/server/campaign-budget.ts`, `src/server/campaign-money.ts`, `tests/unit/finance-reliability.test.ts`).
+  - **Point 49** — Shared connection / usage meter and volunteer/service reliability landed in `#1194` (`drizzle/0430_volunteer_double_booked_service_gone.sql`, `drizzle/0431_shared_connection_and_usage_meters.sql`).
+  - **Point 50** — Event RSVP & QR check-in idempotency and offline queue fixes landed across `#1192` and `#1194` (`drizzle/0429_event_rsvp_checkin_idempotency.sql`, `src/lib/event-checkin/queue.ts`, `tests/unit/event-checkin-queue.test.ts`).
+  - **Point 51** — Giving statement CSV / bank import and export reliability landed across `#1192` and `#1194` (`src/server/giving-statements.ts`, `src/server/giving-export.ts`, `src/server/giving-recurrences.ts`, `tests/integration/giving-statements.test.ts`).
 - **Wave 3 Security / Readiness Additions (`#1196`)** — `drizzle/0433_auto_dm_opt_out.sql` + `src/server/social/auto-dm-worker.ts` (HMAC-hashed STOP opt-out storage & race-free check), `drizzle/0434_managed_ads_inflight_quota.sql` (in-flight quota guard), `src/server/recent-open.ts` (SQLSTATE-only error logging), `.github/dependabot.yml`, observability config in `scripts/cf-prepare-production.ts` & `tests/cf07/prepare-staging.ts`.
 
 #### B. Implemented, Awaiting Manual Physical-Device Acceptance
@@ -61,7 +62,7 @@ These items cannot be completed purely in code and block real-data beta and/or p
 - **Legal & Privacy Review** — DPIA, breach-log owner & 72-hour notification workflow, lead supervisory authority, minors/children boundary, GDPR Art. 9 prayer/religious data basis, DPAs & cross-border transfers, statutory tax/receipt retention, published company details & counsel-reviewed legal pages.
 - **Security Controls** — Managed KMS (`src/server/connect-key-provider.ts`) before live connected accounts; active malware scanning (`src/server/files/scan-gate.ts`) before general public file uploads/"Look inside"; 12-month log retention lifecycle; repository-private gate & private runner memory sizing (build up to 8.2 GB vs 8 GB private runners).
 - **Infrastructure & Secrets** — Neon `prod` compute (`br-twilight-dust-bak1tfvb`), Hyperdrive `harvest-production-app` (caching disabled), private R2 bucket `harvest-production-files`, unique production Worker secrets (`BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY`), GitHub `cloudflare-production` environment with required reviewers, optional `CF07_STAGING_MAP_FILE` / `CF07_STAGING_MAP_BUCKET`, Cloudflare DPA & alerts.
-- **Separate Open PRs (Not Merged Here)** — **PR #1120** (send-once guarantees for mail/posts/comments), **PR #1123** (scheduled retention cleanup — stays OFF until approved), **PR #1189** (kept separate from Wave 4 docs/reconciliation).
+- **Separate Open PRs (Not Merged Here)** — **PR #1120** (send-once guarantees for mail/posts/comments), **PR #1123** (scheduled retention cleanup — stays OFF until approved), **PR #1189** (marketing positioning, pricing calculator, paywalls & partner/affiliate docs — kept separate from Wave 4 docs/reconciliation).
 
 #### E. Deferred by Founder Approval
 - **Point 6** — Declined / parked by founder.
