@@ -1,6 +1,7 @@
 /** Harvest-owned composition of the shared phone drawer, colour tiles and installed shadcn Textarea and Switch (design approved 23 Dec 2026). No new kit code. */
 "use client";
 import { useState } from "react";
+import { useOnce } from "@/hooks/use-once";
 import { useTranslations } from "next-intl";
 import { Eye, Heart, UsersRound } from "lucide-react";
 import { builderFields, builderMainButton } from "@/components/builder/builder-phone";
@@ -27,13 +28,14 @@ export function LivePrayerSheet({ slug, eventId, className }: { slug: string; ev
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
   const length = [...body.trim()].length, ready = length >= 1 && length <= 1000 && agreed;
+  const once = useOnce(), errors = useTranslations("Errors");
   async function submit() {
     setBusy(true); setError("");
-    const result = await request(`/api/communities/${slug}/live/${eventId}/prayer`, { method: "POST",
+    const result = await request(`/api/communities/${slug}/live/${eventId}/prayer`, { method: "POST", headers: { "Idempotency-Key": once.key() },
       body: { body: body.trim(), identity: named ? "named" : "anonymous", privateReviewConsent: agreed, wallOptIn: wall } });
     setBusy(false);
-    if (!result.ok) { setError(result.status === 429 ? t("slowDown") : result.error); return; }
-    setBody(""); setSent(true);
+    if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.status === 429 ? t("slowDown") : result.error); return; }
+    once.answered(result); setBody(""); setSent(true);
   }
   const toggle = (id: string, icon: typeof Eye, tone: PhoneTone, label: string, hint: string, on: boolean, change: (value: boolean) => void) =>
     <Label htmlFor={`prayer-${id}`} className="flex min-h-16 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 py-2 font-normal last:border-b-0">

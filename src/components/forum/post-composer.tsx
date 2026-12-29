@@ -2,6 +2,7 @@
 "use client";
 import { MemberInitials } from "@/components/communities/member-initials";
 import { DockCreate } from "@/components/communities/phone/dock-create";
+import { useOnce } from "@/hooks/use-once";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
@@ -130,6 +131,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     for (const file of list) await upload(file, kind);
     setUploading(false);
   }
+  const once = useOnce(), errors = useTranslations("Errors");
   async function submit(namesChecked = false) {
     // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
     if (seed && !initial && !namesChecked) { setAsking(true); return; }
@@ -138,10 +140,10 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
     const payload = { categoryId: form.categoryId, title: form.title.trim(), body: form.body ?? { type: "doc", content: [{ type: "paragraph" }] }, videoUrl: form.videoUrl.trim() || null,
       coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails };
-    const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload });
+    const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload, ...(initial ? {} : { headers: { "Idempotency-Key": once.key() } }) });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    close(false); setForm(fresh());
+    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }
+    once.answered(result); close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
   const hasText = Boolean(form.body?.content?.some((b) => "content" in b && b.content?.length));
