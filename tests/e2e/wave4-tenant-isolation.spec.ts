@@ -31,7 +31,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
   expect(contactRes.status(), await contactRes.text()).toBeLessThan(300);
 
   const campaignRes = await ownerA.request.post(`${apiA}/campaigns`, {
-    headers: { origin },
+    headers: { origin, "Idempotency-Key": randomUUID() },
     data: { name: campaignName, type: "conference" },
   });
   expect(campaignRes.status(), await campaignRes.text()).toBeLessThan(300);
@@ -43,6 +43,7 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
       subject: `Subject ${newsletterName}`,
       preheader: null,
       selection: { listIds: [], segmentIds: [] },
+      starterId: "ministry-update",
     },
   });
   expect(newsletterRes.status(), await newsletterRes.text()).toBeLessThan(300);
@@ -165,6 +166,7 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
         subject: "Should fail",
         preheader: null,
         selection: { listIds: [], segmentIds: [] },
+        starterId: "ministry-update",
       },
     });
     expect([403, 404]).toContain(blockedNewsletter.status());
@@ -182,7 +184,7 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
     const bodyAfterRemove = await tabB.locator("body").innerText();
     const refused = pageAfterRemove?.status() === 404
       || !tabB.url().includes(`/workspaces/${tenantId}/`)
-      || /not found|couldn.t find|no access/i.test(bodyAfterRemove);
+      || /not found|couldn.t find|no access|no longer in|no longer a member/i.test(bodyAfterRemove);
     expect(refused).toBe(true);
     expect(bodyAfterRemove).not.toContain(`Allowed Before Revoke ${stamp}`);
 
