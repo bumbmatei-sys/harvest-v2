@@ -36,14 +36,14 @@ export type PlanState = "open" | "coming_soon" | "hidden";
 /** `yearlyCents` is the whole year's price: twelve times a whole-dollar month (founder, 24 December 2026). */
 export type PlanPrice = { monthlyCents: number; yearlyCents: number };
 
-type PlanDefinition = { label: string; state: PlanState; price: PlanPrice; limits: Record<MeterId, Limit>; features: Record<FeatureId, boolean> };
+type PlanDefinition = { label: string; state: PlanState; price: PlanPrice; commercialFeeBps: number; limits: Record<MeterId, Limit>; features: Record<FeatureId, boolean> };
 
 export const recommendedPlan: PlanId = "pro";
 
 export const planCatalog: Record<PlanId, PlanDefinition> = {
   free: {
     label: "Free",
-    state: "open", price: { monthlyCents: 0, yearlyCents: 0 },
+    state: "open", price: { monthlyCents: 0, yearlyCents: 0 }, commercialFeeBps: 800,
     limits: {
       seats: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1, communityMembers: 50, courses: 1, digitalProducts: 1,
       activeEvents: 1, activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageBytes: 250 * MB, socialAccounts: 0, newsletterSends: 0, automations: 0,
@@ -53,7 +53,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
   },
   starter: {
     label: "Starter",
-    state: "coming_soon", price: { monthlyCents: 1_900, yearlyCents: 20_400 },
+    state: "coming_soon", price: { monthlyCents: 1_900, yearlyCents: 20_400 }, commercialFeeBps: 400,
     limits: {
       seats: 2, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 3, communityMembers: 500, courses: 6,
       digitalProducts: 6, activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageBytes: 10 * GB, socialAccounts: 2,
@@ -63,7 +63,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
   },
   pro: {
     label: "Pro",
-    state: "coming_soon", price: { monthlyCents: 4_900, yearlyCents: 52_800 },
+    state: "coming_soon", price: { monthlyCents: 4_900, yearlyCents: 52_800 }, commercialFeeBps: 200,
     limits: {
       seats: 5, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 12, communityMembers: 5_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
@@ -73,7 +73,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
   },
   organization: {
     label: "Max",
-    state: "coming_soon", price: { monthlyCents: 9_900, yearlyCents: 106_800 },
+    state: "coming_soon", price: { monthlyCents: 9_900, yearlyCents: 106_800 }, commercialFeeBps: 0,
     limits: {
       seats: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 20_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
@@ -112,6 +112,10 @@ export function yearlyDiscountPercent(): number {
 
 export function planLimit(plan: PlanId, meter: MeterId): Limit {
   return planCatalog[plan].limits[meter];
+}
+
+export function planCommercialFeeBps(plan: PlanId): number {
+  return planCatalog[plan].commercialFeeBps;
 }
 
 export function planAllowsFeature(plan: PlanId, feature: FeatureId): boolean {

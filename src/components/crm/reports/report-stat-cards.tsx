@@ -1,8 +1,10 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/ai-analytics/components/stat-cards.tsx. Harvest changes: docs/ui-sources.md. */
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { prefersReducedMotion } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type ReportStat = {
@@ -22,13 +24,50 @@ export type ReportStat = {
 
 const SEGMENT_COUNT = 32;
 
+export function shouldPulseStatValue(previous: string | null, next: string | null, words?: boolean): boolean {
+  if (words || previous === null || next === null) return false;
+  return previous !== next;
+}
+
+function StatValue({ value, words }: { value: string; words?: boolean }) {
+  const [last, setLast] = useState(value);
+  const [revision, setRevision] = useState(0);
+  if (last !== value) {
+    setLast(value);
+    if (shouldPulseStatValue(last, value, words)) setRevision((current) => current + 1);
+  }
+  if (words) {
+    return <span className="text-muted-foreground text-lg font-semibold" data-testid="report-value">{value}</span>;
+  }
+  const animate = revision > 0 && !prefersReducedMotion();
+  return (
+    <span
+      key={revision}
+      className={cn(
+        "text-[28px] leading-tight font-semibold tabular-nums lg:text-3xl",
+        animate && "animate-in fade-in duration-200 motion-reduce:animate-none",
+      )}
+      data-testid="report-value"
+    >
+      {value}
+    </span>
+  );
+}
+
 function TickProgress({ ratio, color, label }: { ratio: number | null; color: string; label: string }) {
   const filled = ratio === null ? 0 : Math.round(ratio * SEGMENT_COUNT);
   const track = (
     <>
       {Array.from({ length: SEGMENT_COUNT }).map((_, index) => (
         <span key={index} className="bg-muted-foreground/20 relative h-4 w-1 min-w-0 flex-1 rounded-full sm:h-5">
-          {index < filled && <span className={cn(color, "absolute inset-0 rounded-full")} />}
+          <span
+            aria-hidden="true"
+            className={cn(
+              color,
+              "absolute inset-0 rounded-full transition-opacity duration-200 ease-out motion-reduce:transition-none",
+              index < filled ? "opacity-100" : "opacity-0",
+            )}
+          />
         </span>
       ))}
     </>
@@ -56,7 +95,7 @@ export function ReportStatCards({ stats, columns = 4 }: { stats: readonly Report
             <div className="flex flex-wrap items-baseline gap-1.5">
               {item.value === null
                 ? <span className="text-muted-foreground text-lg font-semibold" data-testid="report-hidden">{t("hidden")}</span>
-                : <span className={cn("font-semibold", item.words ? "text-muted-foreground text-lg" : "text-[28px] leading-tight tabular-nums lg:text-3xl")} data-testid="report-value">{item.value}</span>}
+                : <StatValue value={item.value} words={item.words} />}
               {item.value !== null && item.target && <span className="text-muted-foreground text-xs sm:text-sm">{item.target}</span>}
             </div>
             {item.ratio !== undefined && <TickProgress ratio={item.value === null ? null : item.ratio} color={item.color} label={item.name} />}

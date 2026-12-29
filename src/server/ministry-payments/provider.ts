@@ -66,6 +66,10 @@ export const stripeConnectAdapter: MinistryPaymentProvider = {
   subscriptionPortal: connectDisabled,
 };
 
+export function selectMinistryPaymentProvider(): MinistryPaymentProvider {
+  return CONNECT_LIVE_ENABLED ? stripeConnectAdapter : fakePaymentProvider;
+}
+
 export function syntheticMinistryPayments() {
   return process.env.HARVEST_ENV !== "staging" && process.env.HARVEST_ENV !== "production" && process.env.NODE_ENV !== "production" && process.env.HARVEST_SYNTHETIC_MINISTRY_PAYMENTS === "1";
 }

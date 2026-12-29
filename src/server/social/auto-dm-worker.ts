@@ -28,6 +28,27 @@ type ResultState = "queued" | "sent" | "unknown" | "skipped" | "handed_off";
 type Options = { fake: SocialProvider & SocialSender & { id: "fake" }; recipientKey: Buffer; limit?: number;
   now?: () => Date; media?: (key: string, mime: string) => Promise<{ url: string; expiresAt: Date }> };
 
+async function withTransaction<T>(pool: Pool, fn: (client: Queryable) => Promise<T>): Promise<T> {
+  if (pool.transaction) {
+    return pool.transaction(fn);
+  }
+  if (pool.connect) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN", []);
+      const value = await fn(client);
+      await client.query("COMMIT", []);
+      return value;
+    } catch (error) {
+      await client.query("ROLLBACK", []).catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  throw new Error("AUTO_DM_POOL_TRANSACTION_REQUIRED");
+}
+
 /** Uses the separate inbox sender port only after the worker role reserves dispatch. */
 export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 5, now = () => new Date(), media }: Options) {
   if (fake.id !== "fake" || recipientKey.length < 32) throw new Error("AUTO_DM_WORKER_UNAVAILABLE");
@@ -78,7 +99,13 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
         recipient = createHmac("sha256", recipientKey).update(JSON.stringify([job.tenant_id, job.connection_id, evidence.recipientRef])).digest("hex");
         conversation = evidence.conversationRef;
         const matched = matchAutoDm(config.match, evidence.text);
-        if (matched !== "matched") { await finish("skipped", matched === "stop" ? "suppressed" : "ineligible"); continue; }
+        if (matched === "stop") {
+          await withTransaction(pool, (client) =>
+            client.query("select public.social_auto_dm_opt_out($1,$2,$3)", [job.tenant_id, job.connection_id, recipient]));
+          await finish("skipped", "suppressed");
+          continue;
+        }
+        if (matched !== "matched") { await finish("skipped", "ineligible"); continue; }
         const instant = now();
         const outside = config.hours !== "ignore" && job.timezone && job.hours && !autoDmOpen(instant, { timezone: job.timezone, hours: job.hours });
         if (outside && (config.hours !== "away" || !job.away_template || job.step !== "primary")) {
@@ -138,23 +165,7 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
               [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
             return begun.state;
           };
-          if (pool.transaction) {
-            state = await pool.transaction(checkAndBegin);
-          } else if (pool.connect) {
-            const client = await pool.connect();
-            try {
-              await client.query("BEGIN", []);
-              state = await checkAndBegin(client);
-              await client.query("COMMIT", []);
-            } catch (error) {
-              await client.query("ROLLBACK", []).catch(() => {});
-              throw error;
-            } finally {
-              client.release();
-            }
-          } else {
-            throw new Error("AUTO_DM_POOL_TRANSACTION_REQUIRED");
-          }
+          state = await withTransaction(pool, checkAndBegin);
           if (state === "plan_limit") { await finish("skipped", "limit"); continue; }
         } else {
           const { rows: [begun] } = await pool.query<{ state: string }>(

@@ -43,7 +43,13 @@ describe("CF-08 production config", () => {
   it("builds a production-only config", () => {
     const config = productionConfig(filled, staging);
     expect(config.vars).toMatchObject({ HARVEST_ENV: "production", BETTER_AUTH_URL: filled.CF08_PRODUCTION_ORIGIN, HARVEST_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN });
-    expect(config).toMatchObject({ workers_dev: false, preview_urls: false, placement: { region: PLACEMENT_REGION }, upload_source_maps: false });
+    expect(config).toMatchObject({
+      workers_dev: false,
+      preview_urls: false,
+      placement: { region: PLACEMENT_REGION },
+      upload_source_maps: false,
+      observability: { enabled: true, logs: { enabled: true, invocation_logs: false } },
+    });
     expect(config).not.toHaveProperty("services");
     expect(config).not.toHaveProperty("routes");
     expect(config.alias).toEqual({ "server-only": "./server-only.mjs" });

@@ -3888,6 +3888,17 @@ export const socialAutoDmJobs = pgTable("social_auto_dm_jobs", {
     ((${t.lease} is null) = (${t.leasedUntil} is null))`),
 ]);
 
+export const socialAutoDmOptOuts = pgTable("social_auto_dm_opt_outs", {
+  tenantId: uuid("tenant_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  recipientHash: text("recipient_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "social_auto_dm_opt_outs_pk", columns: [t.tenantId, t.connectionId, t.recipientHash] }),
+  foreignKey({ name: "social_auto_dm_opt_outs_connection_fk", columns: [t.tenantId, t.connectionId], foreignColumns: [socialConnections.tenantId, socialConnections.id] }).onDelete("cascade"),
+  check("social_auto_dm_opt_out_hash_shape", sql`${t.recipientHash} ~ '^[0-9a-f]{64}$'`),
+]);
+
 const numericAnalytics = (column: AnyPgColumn, fields: readonly string[]) =>
   sql`jsonb_typeof(${column}) = 'object' AND ${column} - array[${sql.raw(fields.map(field => "'" + field + "'").join(","))}] = '{}'::jsonb
     AND NOT jsonb_path_exists(${column}, '$.keyvalue() ? (@.value.type() != "number")')`;

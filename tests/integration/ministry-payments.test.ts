@@ -119,10 +119,11 @@ it("builds idempotent direct charges with canonical server-side course pricing",
   const provider = { ...fakePaymentProvider, createDirectCharge: vi.fn(fakePaymentProvider.createDirectCharge) };
   const request = { kind: "sale", requestKey: "sale-1", itemId: item };
   const checkout = await startMinistryCheckout(f.db, donor, tenant, request, provider);
-  expect(checkout).toMatchObject({ amountMinor: "10001", applicationFeeMinor: "300" });
+  // Approved PRD commercial sales fee on the free plan is 8% (800 bps): floor(10001 * 800 / 10000) = 800.
+  expect(checkout).toMatchObject({ amountMinor: "10001", applicationFeeMinor: "800" });
   expect(await startMinistryCheckout(f.db, donor, tenant, request, provider)).toEqual(checkout);
   expect(provider.createDirectCharge).toHaveBeenCalledWith(expect.objectContaining({ accountId: fakeConnectedAccountId(tenant),
-    idempotencyKey: checkout.id, amountMinor: 10001n, applicationFeeMinor: 300n }));
+    idempotencyKey: checkout.id, amountMinor: 10001n, applicationFeeMinor: 800n }));
   await expect(startMinistryCheckout(f.db, donor, tenant, { ...request, amountMinor: "1" })).rejects.toThrow();
   expect((await f.admin.query("select count(*)::int as n from ministry_payment_intents where kind='sale'")).rows[0].n).toBe(1);
 });
