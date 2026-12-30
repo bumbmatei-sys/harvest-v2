@@ -50,8 +50,8 @@ Checked locally on 26 Nov with fixture values (not real ones): the generated con
 | Hyperdrive | `harvest-production-app` | `harvest_app` on the `prod` endpoint, **caching disabled** (as staging) |
 | R2 bucket | `harvest-production-files` | Private, no public access, no `r2.dev` URL; location hint Europe |
 | Worker | `harvest-production` | Created by the first `wrangler secret put` or the first deploy |
-| Worker secrets (names only) | `BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY` | New production values, each 32+ characters where generated; the two app secrets must differ. Never reuse staging or local values |
-| Email sending | `SEND_EMAIL` binding, `EMAIL_PROVIDER` | The binding is emitted in the generated config only when `CF08_PRODUCTION_EMAIL_PROVIDER` is `cloudflare`, restricted to the `EMAIL_FROM` address. `CF08_PRODUCTION_EMAIL_PROVIDER` stays `resend` until the founder switches it (`docs/runbooks/email-sending.md`); `RESEND_API_KEY` stays set as the backup |
+| Worker secrets (names only) | `BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY` | Prepared account Secrets Store bindings named `HARVEST_PRODUCTION_BETTER_AUTH_SECRET`, `HARVEST_PRODUCTION_FILE_GRANT_SECRET`, and `RESEND_API_KEY`. Unique generated values; never reuse staging/local secrets. Values are resolved asynchronously on a request, without logging or global caching. Bind only on approved production deploy. |
+| Email sending | `SEND_EMAIL` binding, `EMAIL_PROVIDER` | The binding is emitted in the generated config only when `CF08_PRODUCTION_EMAIL_PROVIDER` is `cloudflare`, restricted to the `EMAIL_FROM` address. `CF08_PRODUCTION_EMAIL_PROVIDER` is prepared as `cloudflare` in the draft; `resend` is an explicit manual fallback (`docs/runbooks/email-sending.md`). No automatic retry to the other provider; `RESEND_API_KEY` remains required |
 | GitHub environment | `cloudflare-production` | Required reviewers; deployment branches `main` only; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Cloudflare API token | production only | Permission **Account → Workers Scripts → Edit** for this account only. No zone or DNS permission (the config has no routes); no other accounts. Optional client IP filter is not practical with GitHub runners |
 
@@ -123,8 +123,7 @@ Rollback:
 5. Cloudflare → Hyperdrive → Create `harvest-production-app` with the `harvest_app` login on the `prod` endpoint; turn
    caching off. Copy the ID into `cloudflare/production.json` and `cloudflare/staging.json` (PR).
 6. Cloudflare → R2 → Create `harvest-production-files`, private, Europe.
-7. Set the Worker secrets: `wrangler secret put BETTER_AUTH_SECRET --name harvest-production` (and `FILE_GRANT_SECRET`,
-   `RESEND_API_KEY`), or in the dashboard.
+7. Verify the three Secrets Store entries are active, and that only their names and store ID are in the generated production config. Do not run `wrangler secret put` before deployment (it can create a Worker). Do not combine plain Worker secrets with the prepared bindings.
 8. Email provider: verify the sending domain; put the sender in `cloudflare/production.json`.
 9. Lower the production hostname's DNS TTL to 60 s a day before.
 10. On the day: run the workflow (`smoke=false`), then attach the custom domain (cut-over step 7), then run it with

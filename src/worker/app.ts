@@ -2,7 +2,7 @@
 // OpenNext handler inside a request-scoped database and auth context that stays open until the response body has been
 // fully sent or cancelled, so streamed pages never touch a closed connection or another request's handle.
 import type { readWorkerSettings, WorkerBindings } from "@/server/worker-settings";
-import { resolveProductionSecrets, type ProductionSecretBindings } from "./production-secrets";
+import type { ProductionSecretBindings } from "./production-secrets";
 
 type WorkerSettings = ReturnType<typeof readWorkerSettings>;
 type Runtime = typeof import("./app-runtime");
@@ -62,8 +62,12 @@ export function createAppWorker(pages: PageHandler) {
   const app = appHandler(pages);
   return {
     async fetch(request: Request, env: WorkerBindings & ProductionSecretBindings, ctx: ExecutionContext) {
-      let resolved: WorkerBindings;
-      try { resolved = await resolveProductionSecrets(env); } catch {
+      let resolved: WorkerBindings = env;
+      try {
+        if (env.PRODUCTION_AUTH_SECRET_STORE !== undefined || env.PRODUCTION_FILE_GRANT_SECRET_STORE !== undefined || env.PRODUCTION_RESEND_KEY_STORE !== undefined) {
+          resolved = await (await import("./production-secrets")).resolveProductionSecrets(env);
+        }
+      } catch {
         console.error("worker_configuration_invalid");
         return new Response(null, { status: 503, headers: { "cache-control": "private, no-store" } });
       }

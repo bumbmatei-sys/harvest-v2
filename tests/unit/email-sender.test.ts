@@ -227,9 +227,9 @@ describe("production Wrangler config", () => {
   const filled = { ...committedProduction, CF08_PRODUCTION_ORIGIN: origin, CF08_PRODUCTION_HYPERDRIVE_ID: hyperdrive,
     CF08_PRODUCTION_EMAIL_FROM: "Harvest <noreply@harvest-fixture.org>" };
   const staging = { ...committedStaging, CF07_PRODUCTION_ORIGIN: origin, CF07_PRODUCTION_HYPERDRIVE_ID: hyperdrive };
-  it("stays on Resend with no email binding, and declares the binding for the one sender only once switched", () => {
-    expect(committedProduction.CF08_PRODUCTION_EMAIL_PROVIDER).toBe("resend");
-    const config = productionConfig(filled, staging);
+  it("uses the prepared Cloudflare primary, manual Resend fallback and restricted sender binding", () => {
+    expect(committedProduction.CF08_PRODUCTION_EMAIL_PROVIDER).toBe("cloudflare");
+    const config = productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_PROVIDER: "resend" }, staging);
     expect(config.vars.EMAIL_PROVIDER).toBe("resend");
     expect(config).not.toHaveProperty("send_email");
     const switched = productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_PROVIDER: "cloudflare" }, staging);
