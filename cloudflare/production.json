@@ -1,7 +1,7 @@
 {
   "CF08_PRODUCTION_WORKER": "harvest-production",
   "CF08_PRODUCTION_ORIGIN": "https://app.theharvest.io",
-  "CF08_PRODUCTION_HYPERDRIVE_ID": "00000000000000000000000000000000",
+  "CF08_PRODUCTION_HYPERDRIVE_ID": "3d1b3469db18439ca8bf015f4f63daf2",
   "CF08_PRODUCTION_DATABASE": "harvest",
   "CF08_PRODUCTION_BUCKET": "harvest-production-files",
   "CF08_PRODUCTION_EMAIL_FROM": "Harvest <no-reply@production.example.invalid>",

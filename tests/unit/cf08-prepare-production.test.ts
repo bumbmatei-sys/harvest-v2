@@ -15,10 +15,10 @@ const staging = { ...committedStaging, CF07_PRODUCTION_ORIGIN: filled.CF08_PRODU
 
 describe("CF-08 production config", () => {
   it("refuses the committed placeholders", () => {
-    // The committed addresses are the planned ones; the placeholder Hyperdrive and sender keep production off.
-    expect(() => productionConfig(committedProduction, committedStaging)).toThrow(/HYPERDRIVE/);
+    // The committed addresses and production Hyperdrive ID are filled; the placeholder sender still keeps production off.
+    expect(() => productionConfig(committedProduction, committedStaging)).toThrow(/EMAIL_FROM/);
     expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_ORIGIN: "https://production.example.invalid" }, committedStaging)).toThrow(/CF08_PRODUCTION_ORIGIN/);
-    expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN }, staging)).toThrow(/HYPERDRIVE/);
+    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_HYPERDRIVE_ID: "00000000000000000000000000000000" }, staging)).toThrow(/HYPERDRIVE/);
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_FROM: committedProduction.CF08_PRODUCTION_EMAIL_FROM }, staging)).toThrow(/EMAIL_FROM/);
   });
 
