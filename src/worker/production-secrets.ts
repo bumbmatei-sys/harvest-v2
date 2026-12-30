@@ -21,7 +21,10 @@ export async function resolveProductionSecrets(env: WorkerBindings & ProductionS
     const [authSecret, grantSecret, resendKey] = await Promise.all([auth.get(), grant.get(), resend.get()]);
     if (typeof authSecret !== "string" || typeof grantSecret !== "string" || typeof resendKey !== "string" ||
         authSecret.trim().length < 32 || grantSecret.trim().length < 32 || authSecret === grantSecret || !resendKey.trim()) throw invalid();
-    const { PRODUCTION_AUTH_SECRET_STORE: _auth, PRODUCTION_FILE_GRANT_SECRET_STORE: _grant, PRODUCTION_RESEND_KEY_STORE: _resend, ...bindings } = env;
+    const bindings = { ...env };
+    delete bindings.PRODUCTION_AUTH_SECRET_STORE;
+    delete bindings.PRODUCTION_FILE_GRANT_SECRET_STORE;
+    delete bindings.PRODUCTION_RESEND_KEY_STORE;
     return { ...bindings, BETTER_AUTH_SECRET: authSecret, FILE_GRANT_SECRET: grantSecret, RESEND_API_KEY: resendKey };
   } catch { throw invalid(); }
 }

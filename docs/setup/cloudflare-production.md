@@ -53,7 +53,7 @@ Checked locally on 26 Nov with fixture values (not real ones): the generated con
 | Worker secrets (names only) | `BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY` | Prepared account Secrets Store bindings named `HARVEST_PRODUCTION_BETTER_AUTH_SECRET`, `HARVEST_PRODUCTION_FILE_GRANT_SECRET`, and `RESEND_API_KEY`. Unique generated values; never reuse staging/local secrets. Values are resolved asynchronously on a request, without logging or global caching. Bind only on approved production deploy. |
 | Email sending | `SEND_EMAIL` binding, `EMAIL_PROVIDER` | The binding is emitted in the generated config only when `CF08_PRODUCTION_EMAIL_PROVIDER` is `cloudflare`, restricted to the `EMAIL_FROM` address. `CF08_PRODUCTION_EMAIL_PROVIDER` is prepared as `cloudflare` in the draft; `resend` is an explicit manual fallback (`docs/runbooks/email-sending.md`). No automatic retry to the other provider; `RESEND_API_KEY` remains required |
 | GitHub environment | `cloudflare-production` | Required reviewers; deployment branches `main` only; secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| Cloudflare API token | production only | Permission **Account → Workers Scripts → Edit** for this account only. No zone or DNS permission (the config has no routes); no other accounts. Optional client IP filter is not practical with GitHub runners |
+| Cloudflare API token | production only | Permissions **Account → Workers Scripts → Edit** and **Account → Secrets Store → Edit** for this account only (binding store secrets requires Edit; Read is insufficient). These are account-wide capabilities, not limited to one Worker. No zone/DNS or other account permission. Create only with explicit founder approval; use the protected environment and revoke after deployment if not needed. |
 
 The app refuses to start (503, `private, no-store`) if any secret is missing, too short, the two app secrets are equal,
 or a QA sign-in binding is present. It answers 421 on any origin other than `BETTER_AUTH_URL`.
@@ -115,8 +115,7 @@ Rollback:
 
 1. If the production domain's DNS is not on Cloudflare yet: Cloudflare → Add a domain → follow the nameserver change
    at the registrar, well before the day (a custom domain needs the zone in this account). Copy the existing records first.
-2. Cloudflare → My Profile → API Tokens → Create Token → Custom token: Account → Workers Scripts → Edit; Account
-   resources: this account only. Name it `harvest-production-deploy`. Copy it once.
+2. Once the founder explicitly approves the account-level deployment token, Cloudflare → API Tokens → Create Token → Custom token: Account → Workers Scripts → Edit and Account → Secrets Store → Edit; account resources: this account only. Name it `harvest-production-deploy`. Transfer it directly into the protected GitHub environment without printing it. No DNS permission or other account access; revoke when no longer needed.
 3. GitHub → Settings → Environments → New environment `cloudflare-production`: add required reviewers; Deployment
    branches → Selected branches → `main`; add secrets `CLOUDFLARE_API_TOKEN` (the new token) and `CLOUDFLARE_ACCOUNT_ID`.
 4. Neon → `prod` branch: set the compute size; create the restore point before migrating.
