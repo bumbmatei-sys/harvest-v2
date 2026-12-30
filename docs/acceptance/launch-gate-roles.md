@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1057 |
-| Role matrix | 896 |
+| Explicit API methods | 1058 |
+| Role matrix | 897 |
 | Not covered by ministry roles | 161 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -759,6 +759,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/newsletter/sender-domains` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/reissue` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/revoke` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/verify` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities/[identityId]` | PATCH, DELETE | PATCH, DELETE |

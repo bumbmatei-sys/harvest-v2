@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronRight, CircleAlert, Clock, Eye, Send, Users } from "lucide-react";
+import { ChevronRight, CircleAlert, Clock, Eye, Globe, Send, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -13,9 +13,11 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { builderMainButton } from "@/components/builder/builder-phone";
 import { useCrmRequest } from "@/components/crm/request";
+import { useSettings } from "@/components/settings/settings-context";
 import { ReviewStatus, type StatusAction } from "@/components/newsletter/review-status";
 import { ScheduleTimePicker } from "@/components/newsletter/schedule-time-picker";
 import { useRecipientEstimate, type SenderOption, type When } from "@/components/newsletter/send-step";
+import type { SenderSetupData } from "@/components/newsletter/sender-setup";
 import type { InboxCheck } from "@/lib/email/inbox-check";
 import { newsletterMissed } from "@/lib/newsletter-late";
 import { formatScheduled, NEWSLETTER_SCHEDULE_HORIZON_MS, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
@@ -23,7 +25,7 @@ import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
 
 export type Dispatch = { state: string; version: number; scheduledAt: string | null; timezone: string | null; frozenAt: string | null };
-export type TestResult = { ok: boolean; at: number } | null;
+export type TestResult = { ok: boolean; at: number; mailbox?: "ses_staging" | "synthetic"; error?: string } | null;
 /** Where a missing thing is fixed. */
 export type Place = "audience" | "mail" | "when" | "content" | "design" | "sender" | "links";
 type Review = { token: string; version: number; expiresAt: string; estimate: { selected: number; eligible: number } };
@@ -52,14 +54,42 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   onPlace: (place: Place) => void; onReader: () => void; readerName: string; audienceName: string; beforeReview: () => Promise<number | null>; busy: boolean;
 }) {
   const t = useTranslations("NewsletterCampaigns.review"), c = useTranslations("NewsletterCampaigns.checks"), s = useTranslations("NewsletterCampaigns.status");
-  const locale = useLocale(), request = useCrmRequest(), router = useRouter();
+  const locale = useLocale(), request = useCrmRequest(), router = useRouter(), settings = useSettings();
   const { estimate, failed } = useRecipientEstimate(tenantId, listIds, segmentIds);
   const [review, setReview] = useState<Review | null>(null), [working, setWorking] = useState(false), [error, setError] = useState("");
   const [testing, setTesting] = useState(false), [cancelOpen, setCancelOpen] = useState(false);
   const [changing, setChanging] = useState(false), [newAt, setNewAt] = useState(() => dispatch.scheduledAt ? scheduleInputValue(dispatch.scheduledAt, dispatch.timezone ?? timeZone) : "");
+  const [domainInfo, setDomainInfo] = useState<{ tenantId: string; ready: boolean; domain: string | null } | null>(null);
   // The clock for the time check, refreshed every 30 seconds so a time that passes while the screen is open turns into a problem.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
+  useEffect(() => {
+    if (mode !== "send") return;
+    let active = true;
+    let seq = 0;
+    const load = async () => {
+      const current = ++seq;
+      const result = await request<SenderSetupData>(`/api/workspaces/${tenantId}/newsletter/sender-setup`, { method: "GET" });
+      if (!active || current !== seq || !result.ok) return;
+      const verified = result.data.domains.find((d) => d.status === "verified" && !d.revokedAt);
+      setDomainInfo({ tenantId, ready: Boolean(result.data.readiness.domain || verified), domain: verified?.domain ?? null });
+    };
+    void load();
+    const onDomainsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ tenantId?: string }>).detail;
+      if (detail?.tenantId === tenantId) void load();
+    };
+    window.addEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+    return () => {
+      active = false;
+      window.removeEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+    };
+  }, [mode, request, tenantId]);
+  const currentDomain = domainInfo?.tenantId === tenantId ? domainInfo : null;
+  const openDomains = () => {
+    if (settings) settings.open("domains", null, true);
+    else router.push("?settings=domains");
+  };
   const base = `/api/workspaces/${tenantId}/newsletter/campaigns/${campaignId}`;
   const audienceHref = `/workspaces/${tenantId}/newsletter/audience`;
   const zone = dispatch.timezone ?? timeZone;
@@ -169,7 +199,12 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const audienceMissing = !listIds.length ? t("nobody") : failed ? t("countFailed") : estimate && estimate.eligible === 0 ? t("nobodyCan") : "";
   const timeMissing = items.some((item) => item.id === "time" && item.level === "fail") ? (schedule ? t("items.time.fail", { count: 0 }) : t("noTime")) : "";
   const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
-  const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;
+  const testTime = testResult ? new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) : "";
+  const test_ = testResult
+    ? (testResult.ok
+      ? t(testResult.mailbox === "ses_staging" ? "testSentStaging" : "testSent", { time: testTime })
+      : (testResult.error || t("testFailed")))
+    : undefined;
 
   const status = <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s((missed ? "missed" : dispatch.state) as "draft")}
     tone={missed ? "danger" : scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
@@ -198,6 +233,15 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
         <EditorRow id="send-when" icon={Clock} tone="violet" title={t("when")} missing={timeMissing !== ""} sub={timeMissing || whenText} onClick={() => onPlace("when")} />
         <EditorRow id="send-reader" icon={Eye} tone="blue" title={t("seeAs", { name: readerName })} onClick={onReader} />
         <EditorRow id="send-test" icon={Send} tone="orange" title={t("sendTest")} sub={testing ? t("counting") : test_} onClick={() => { if (!testing) void test(); }} />
+        {currentDomain && <EditorRow
+          id="send-domain"
+          icon={Globe}
+          tone={currentDomain.ready ? "teal" : "rose"}
+          title={t("configureDomain")}
+          missing={!currentDomain.ready}
+          sub={currentDomain.ready ? (currentDomain.domain ? t("domainReadyNamed", { domain: currentDomain.domain }) : t("domainReady")) : t("domainMissing")}
+          onClick={openDomains}
+        />}
       </div>
       <p role="status" className="sr-only" data-test-result={testResult ? (testResult.ok ? "sent" : "failed") : "none"}>{test_}</p>
       {missing.length > 0 && <ul className="overflow-hidden rounded-2xl border" aria-label={t("checklist")} data-missing="">{missing.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0" data-blocking={item.id}>

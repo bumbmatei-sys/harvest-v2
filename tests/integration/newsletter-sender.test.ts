@@ -138,7 +138,10 @@ it("exposes the verification function only to the application role, and only for
   await expect(fixture.pool.query("update newsletter_connections set ownership=true")).rejects.toThrow();
 });
 
+const resetRateLimits = () => fixture.admin.query("delete from public.newsletter_sender_rate_limits where tenant_id = $1", [tenant]);
+
 it("reports a stale version when the domain changes after the caller's read, instead of recording a check", async () => {
+  await resetRateLimits();
   const added = await addDomain(fixture.db, owner, tenant, { domain: "race.example.test" });
   const rival = new Client({ connectionString: fixture.admin.options.connectionString });
   await rival.connect();
@@ -198,6 +201,7 @@ it("deletes an unused address for real and refuses one that any campaign revisio
 });
 
 it("removes a domain only when no sender uses it, and re-issues records with every check reset", async () => {
+  await resetRateLimits();
   const withSender = await domainNamed("news.example.test"), empty = await domainNamed("church.example.org");
   expect([withSender.senderCount, empty.senderCount]).toEqual([1, 0]);
   await expect(removeDomain(fixture.db, owner, tenant, withSender.id, { version: withSender.version })).rejects.toMatchObject({ status: 409, details: { code: "DOMAIN_HAS_SENDERS" } });

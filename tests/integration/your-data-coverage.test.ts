@@ -554,6 +554,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_connections",
   "newsletter_growth_scans",
   "newsletter_retention_runs",
+  "newsletter_sender_rate_limits",
+  "newsletter_ses_tenants",
   "newsletter_settings",
   "newsletter_templates",
   "retention_rule_runs",

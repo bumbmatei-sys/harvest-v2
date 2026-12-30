@@ -43,6 +43,7 @@ import { EmailChangeScreen } from "@/components/settings/screens/email-change-sc
 import { LanguageRegionScreen } from "@/components/settings/screens/language-region-screen";
 import { ArrowLeft } from "lucide-react";
 import { AppearanceScreen } from "@/components/settings/screens/appearance-screen";
+import { DomainsPanel } from "@/components/settings/domains-panel";
 import { PlanPanel } from "@/components/plan/plan-panel";
 
 type Props = {
@@ -128,6 +129,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "domains" && shell.tenantId && <DomainsPanel key={shell.tenantId} tenantId={shell.tenantId} />}
           {section === "notifications" && <NotificationsPanel shell={shell} />}
           {section === "calendar" && <CalendarScreen />}
           {section === "ministries" && <MinistriesScreens currentTenantId={shell.tenantId} item={item} onTitle={setItemTitle} onOpen={(key) => guard(() => onSection(key))} />}

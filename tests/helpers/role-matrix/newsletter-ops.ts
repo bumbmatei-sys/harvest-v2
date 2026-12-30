@@ -110,11 +110,25 @@ export const newsletterOpsCases = areaCases<Records>("/newsletter", [
       return { ...ids(fixture, records), body: { address: "1 Main Street, Example City", ...(rows[0] ? { version: rows[0].version } : {}) } };
     } },
   // Sender domains and identities on the synthetic provider.
-  { path: "/sender-domains/[domainId]/verify", method: "POST", ...delivery, tables: [newsletterConnections], prepare: ids },
+  { path: "/sender-domains/[domainId]/verify", method: "POST", ...delivery, tables: [newsletterConnections],
+    prepare: async (fixture, records) => {
+      await fixture.admin.query("DELETE FROM public.newsletter_sender_rate_limits WHERE tenant_id = $1", [fixture.people.tenant]);
+      return ids(fixture, records);
+    } },
   { path: "/sender-domains/[domainId]/reissue", method: "POST", ...delivery, tables: [newsletterConnections],
     prepare: async (fixture, records) => {
+      await fixture.admin.query("DELETE FROM public.newsletter_sender_rate_limits WHERE tenant_id = $1", [fixture.people.tenant]);
       const { rows } = await fixture.admin.query("SELECT version FROM newsletter_connections WHERE id = $1", [records.ownOps.connection]);
       return { ...ids(fixture, records), body: { version: rows[0].version } };
+    } },
+  { path: "/sender-domains/[domainId]/revoke", method: "POST", ...delivery, tables: [newsletterConnections],
+    prepare: async (fixture, records) => {
+      await fixture.admin.query("DELETE FROM public.newsletter_sender_rate_limits WHERE tenant_id = $1", [fixture.people.tenant]);
+      await fixture.admin.query(
+        "UPDATE public.newsletter_connections SET revoked_at = NULL, revocation_reason = NULL, sending_status = 'active' WHERE id = $1",
+        [records.ownOps.connection],
+      );
+      return { ...ids(fixture, records), body: { reason: "matrix revoke" } };
     } },
   { path: "/sender-identities", method: "GET", ...delivery, prepare: ids },
   { path: "/sender-identities", method: "POST", ...delivery, tables: [newsletterIdentities],

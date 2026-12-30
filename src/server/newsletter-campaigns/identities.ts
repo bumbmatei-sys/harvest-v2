@@ -8,6 +8,7 @@ import { AccessError } from "../permissions";
 import { audit, conflict, digest, id, pageInput, unavailable, version, withNewsletter } from "./access";
 import { FakeNewsletterProvider } from "./fake-provider";
 import type { DomainRecord } from "./port";
+import { checkNewsletterRateLimit } from "./rate-limits";
 
 const createInput = z.object({ address: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   purpose: z.enum(["sender", "reply-to"]).default("sender") }).strict();
@@ -25,7 +26,8 @@ const domainMaxAgeMs = 48 * 60 * 60_000;
 export const emailDomain = (address: string) => address.slice(address.lastIndexOf("@") + 1);
 
 export function domainVerified(domain: typeof newsletterConnections.$inferSelect) {
-  return Boolean(domain.checkedAt && domain.checkedAt.getTime() > Date.now() - domainMaxAgeMs &&
+  return Boolean(!domain.revokedAt && domain.sendingStatus === "active" &&
+    domain.checkedAt && domain.checkedAt.getTime() > Date.now() - domainMaxAgeMs &&
     domain.ownership && domain.spf && domain.dkim && domain.bounce && domain.dmarc);
 }
 
@@ -68,6 +70,12 @@ export async function identity(tx: Transaction, tenant: string, identityId: stri
 
 export function assertVerified(row: Awaited<ReturnType<typeof identity>>, sender: boolean) {
   const { identity, domain } = row;
+  if (sender && domain?.revokedAt) {
+    throw conflict("DOMAIN_REVOKED");
+  }
+  if (sender && domain && domain.sendingStatus !== "active") {
+    throw conflict("DOMAIN_SENDING_PAUSED");
+  }
   if (!identity.enabled || !identity.ownershipVerified || identity.purpose !== (sender ? "sender" : "reply-to") ||
       (sender && (!domain || domain.domain !== emailDomain(identity.address) || !domainVerified(domain)))) {
     throw conflict("IDENTITY_UNVERIFIED");
@@ -91,6 +99,7 @@ export async function createIdentity(db: Database, actor: string, workspace: str
   sink: Pick<FakeNewsletterProvider, "confirmMailbox"> = new FakeNewsletterProvider()) {
   const created = await withNewsletter(db, actor, workspace, "newsletter:delivery", async (tx, tenant) => {
     const { address, purpose } = createInput.parse(raw);
+    await checkNewsletterRateLimit(tx, tenant, "identityCreate");
     const domain = emailDomain(address);
     let connection: typeof newsletterConnections.$inferSelect | null = null;
     if (purpose === "sender") {

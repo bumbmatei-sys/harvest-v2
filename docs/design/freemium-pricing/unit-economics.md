@@ -14,7 +14,7 @@
 | Cloudflare R2 | $0.0185 per GB-month from 1 January 2027 (15 March 2027 for an existing subscription), $0.015 until then; operations extra | Cloudflare documentation | Confirmed |
 | Cloudflare Email Service | 3,000 a month free per account, then $0.35 per 1,000 | Cloudflare documentation | Confirmed |
 | Dodo Payments | 4% + $0.40, +0.5% on subscriptions and add-ons, +1.5% for cards from outside the US; **charged on the total including tax**; payouts cost extra | Dodo documentation and price page | Confirmed |
-| Amazon SES | $0.16 per 1,000 for our account; the older rate is $0.10 | Founder, from the account's billing page, 24 December 2026 | Confirmed. In table 2 the upper rows use $0.10; the rows with the newer rate are ours |
+| Amazon SES | $0.16 per 1,000 for our account; the older rate is $0.10. **Tenant Management (à la carte, not yet in tables):** $0.005/month/tenant + $0.005/1,000 emails; old 3,000/mo free tier ended **July 21, 2026** for new accounts (replaced by general AWS Free Tier credits) | Founder, from the account's billing page, 24 December 2026; AWS SES pricing & free-tier docs | Confirmed. In table 2 the upper rows use $0.10; the rows with the newer rate are ours |
 | Composio | $0.0003 per call with our own sign-in app; per-app price on their shared app: $0.002 (mail, calendar, chat), $0.0005 (most), $0.01 (some sales, ads and social apps) | Search results only | **To confirm** on the provider's page before the add-on is sold |
 
 ## 1. The founder's table holds

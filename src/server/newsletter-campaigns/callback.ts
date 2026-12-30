@@ -26,6 +26,11 @@ export async function readCallback(request: Request) {
   } finally { reader.releaseLock(); }
 }
 
+/**
+ * Processes a signed newsletter delivery callback.
+ * Defaults to `FakeNewsletterProvider` in dev/test; pass a provider verifier explicitly when configured.
+ * Remains hard-off unless `HARVEST_NEWSLETTER_CALLBACK_ENABLED` is enabled.
+ */
 export async function newsletterCallback(request: Request, env = process.env,
   open: (url: string) => Pool = createPool, now = new Date(),
   verifier?: Pick<NewsletterProvider, "verifyCallback">) {

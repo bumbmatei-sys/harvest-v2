@@ -2829,6 +2829,13 @@
       "when": 1798490833000,
       "tag": "0435_cleanup_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 436,
+      "version": "7",
+      "when": 1798627316732,
+      "tag": "0436_ses_multi_tenant_newsletter",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Amazon SES production setup (community and newsletter email)
 
-Drafted 27 Nov 2026. **Preparation only. No real sending until the founder says go.** Sign-in email stays on its current sender (`docs/setup/email.md`). Founder decision: [27 Nov, G4](../decisions/founder-decisions-2026-11.md#founder-decisions-27-nov-launch-gates). Bounce and complaint handling is required before any real community or newsletter email.
+Drafted 27 Nov 2026. **Preparation only. No real sending until the founder says go (`LIVE_NEWSLETTER_ENABLED=false`, `SES_TENANT_MANAGEMENT_ENABLED=false`).** Sign-in email stays on its current sender (`docs/setup/email.md`). Keep Harvest's marketing subdomain (`marketing.theharvest.io`) strictly separate from tenant newsletters. Founder decision: [27 Nov, G4](../decisions/founder-decisions-2026-11.md#founder-decisions-27-nov-launch-gates). Bounce and complaint handling is required before any real community or newsletter email.
 
 This guide holds no secrets. Keys, ARNs with account numbers, certificates and peppers go in the deployment secret store, never in the repository, logs, PR text or screenshots.
 
@@ -23,9 +23,9 @@ Related: newsletter SES adapter `src/server/newsletter-campaigns/ses-adapter.ts`
 
 1. Use a dedicated AWS account for Harvest email, or a dedicated organisation unit. Turn on MFA for the root user. Do not create root access keys.
 2. Use **`us-east-1` (N. Virginia)** for SES, SNS and alarms (founder, 27 Nov: US audience first). The main database stays in the EU (Frankfurt) for now. SES quotas, identities and suppression are per region. Email addresses and message content therefore go to a US processor; see the transfer section of `docs/decisions/hc-02-policy-pack.md` (§10).
-3. Create two IAM roles (no long-lived user keys if the runtime can assume roles):
-   - **Sender role:** `ses:SendEmail` only, limited to the Harvest identities and the two configuration sets.
-   - **Identity worker role:** `ses:CreateEmailIdentity`, `ses:GetEmailIdentity`, `ses:DeleteEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes`, for ministry domains on the worker path.
+3. Create two separated IAM roles or users (no long-lived user keys if the runtime can assume roles; `SES_CONTROL_ACCESS_KEY_ID` must differ from `SES_ACCESS_KEY_ID`):
+   - **Data-plane sender (`SES_ACCESS_KEY_ID` / `SES_SECRET_ACCESS_KEY`):** `ses:SendEmail` only, limited to the Harvest identities and the two configuration sets (conditioned on `ses:TenantName` once Tenant Management is enabled).
+   - **Control-plane identity & tenant manager (`SES_CONTROL_ACCESS_KEY_ID` / `SES_CONTROL_SECRET_ACCESS_KEY`):** `ses:CreateEmailIdentity`, `ses:GetEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes`, `ses:DeleteEmailIdentity`, `ses:CreateConfigurationSet`, `ses:CreateTenant`, `ses:GetTenant`, `ses:CreateTenantResourceAssociation`, `ses:UpdateTenant`, `ses:DeleteTenant`. **NO `ses:SendEmail` permission.**
    If the runtime cannot assume a role, create one access key per role, store it only in the secret store, and rotate it every 90 days.
 4. Turn on CloudTrail for the account (management events) so SES and IAM changes are logged.
 
@@ -131,7 +131,10 @@ The handler deliberately does not confirm SNS subscriptions or fetch any URL. Th
 
 | Name | Where | Notes |
 | --- | --- | --- |
-| SES sender role or key | Secret store, web and worker runtimes | New; name chosen in the sender PR |
+| `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` | Secret store, web and worker runtimes | Data-plane sending only (`ses:SendEmail`); must differ from `SES_CONTROL_ACCESS_KEY_ID` |
+| `SES_CONTROL_ACCESS_KEY_ID`, `SES_CONTROL_SECRET_ACCESS_KEY` | Secret store, control-plane worker | Control-plane domain & tenant management only (NO `ses:SendEmail`) |
+| `SES_DOMAIN_API_ENABLED` | Deployment variable (default off) | `1` enables SES v2 domain identity API calls |
+| `SES_TENANT_MANAGEMENT_ENABLED` | Code literal (`false`) | Hard-off until explicit founder approval |
 | Topic ARNs and SNS certificate material | Deployment configuration | Not secret, but kept out of the repo because they include the account number |
 | `HARVEST_NEWSLETTER_SUPPRESSION_KEYS` | Secret store | Existing |
 | `HARVEST_NEWSLETTER_TOKEN_KEY` | Secret store | Existing |

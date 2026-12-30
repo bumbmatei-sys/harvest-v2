@@ -3968,8 +3968,47 @@ export const newsletterConnections = pgTable("newsletter_connections", {
   dmarc: boolean("dmarc").notNull().default(false),
   checkedAt: timestamp("checked_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
+  provider: text("provider", { enum: ["synthetic", "ses"] }).notNull().default("synthetic"),
+  sesIdentityArn: text("ses_identity_arn"),
+  mailFromDomain: text("mail_from_domain"),
+  dkimTokens: jsonb("dkim_tokens").$type<string[] | null>(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revocationReason: text("revocation_reason"),
+  lastErrorCode: text("last_error_code"),
+  sendingStatus: text("sending_status", { enum: ["active", "paused", "suspended"] }).notNull().default("active"),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] }), unique().on(t.tenantId, t.domain),
-  uniqueIndex("newsletter_verified_domain").on(t.domain).where(sql`${t.ownership} and ${t.spf} and ${t.dkim} and ${t.bounce} and ${t.dmarc}`)]);
+  uniqueIndex("newsletter_verified_domain").on(t.domain).where(sql`${t.ownership} and ${t.spf} and ${t.dkim} and ${t.bounce} and ${t.dmarc}`),
+  check("newsletter_connections_provider_check", sql`${t.provider} in ('synthetic','ses')`),
+  check("newsletter_connections_sending_status_check", sql`${t.sendingStatus} in ('active','paused','suspended')`)]);
+
+export const newsletterSesTenants = pgTable("newsletter_ses_tenants", {
+  tenantId: uuid("tenant_id").primaryKey().notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  sesTenantName: text("ses_tenant_name").notNull(),
+  sesTenantId: text("ses_tenant_id"),
+  configurationSetName: text("configuration_set_name").notNull(),
+  enforcementLevel: text("enforcement_level", { enum: ["standard", "strict", "none"] }).notNull().default("standard"),
+  tenantSuppressionEnabled: boolean("tenant_suppression_enabled").notNull().default(true),
+  sendingStatus: text("sending_status", { enum: ["active", "paused", "suspended"] }).notNull().default("active"),
+  suspendedReason: text("suspended_reason"),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+}, t => [
+  unique("newsletter_ses_tenants_ses_tenant_name_unique").on(t.sesTenantName),
+  unique("newsletter_ses_tenants_configuration_set_name_unique").on(t.configurationSetName),
+  check("newsletter_ses_tenants_enforcement_level_check", sql`${t.enforcementLevel} in ('standard','strict','none')`),
+  check("newsletter_ses_tenants_sending_status_check", sql`${t.sendingStatus} in ('active','paused','suspended')`),
+]);
+
+export const newsletterSenderRateLimits = pgTable("newsletter_sender_rate_limits", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  action: text("action").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull().default(0),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.action, t.windowStart] }),
+  check("newsletter_sender_rate_limits_count_check", sql`${t.count} >= 0`),
+]);
 
 export const newsletterIdentities = pgTable("newsletter_identities", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),

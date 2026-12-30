@@ -52,8 +52,8 @@ const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "cours
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
-export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
-  /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
+export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions, stagingSendTest = false }: {
+  /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; stagingSendTest?: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
   const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), addText = useTranslations("NewsletterCampaigns.add"), request = useCrmRequest();
   const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
@@ -185,9 +185,20 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
           return;
         }
       }
-      const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
-      setTestResult({ ok: result.ok, at: Date.now() });
-      if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
+      const endpoint = stagingSendTest ? "send-test" : "test-sink";
+      const result = await request<{ test?: boolean; mailbox?: "ses_staging" | "synthetic"; messageId?: string }>(
+        `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/${endpoint}`,
+        { method: "POST", body: {} },
+      );
+      if (result.ok) {
+        const mailbox = result.data.mailbox === "ses_staging" ? "ses_staging" : "synthetic";
+        setTestResult({ ok: true, at: Date.now(), mailbox });
+        notify.success(mailbox === "ses_staging" ? e("testSentStaging") : e("testSent"));
+      } else {
+        const errorMessage = result.error || e("testFailed");
+        setTestResult({ ok: false, at: Date.now(), error: errorMessage });
+        notify.error(errorMessage);
+      }
     } finally {
       testSendingRef.current = false;
       setTestSending(false);

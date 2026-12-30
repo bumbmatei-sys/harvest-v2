@@ -23,13 +23,24 @@ export function id(value: string) {
   return value;
 }
 
+const preserved403Codes = new Set([
+  "OWNER_ONLY",
+  "RECIPIENT_NOT_ALLOWLISTED",
+  "SENDING_DISABLED",
+  "TENANT_SENDING_PAUSED",
+]);
+
+function isPreserved403(error: AccessError): boolean {
+  return error.details?.reason === "plan_limit" || preserved403Codes.has(String(error.details?.code ?? ""));
+}
+
 export async function withNewsletter<T>(db: Database, actor: string, workspace: string, permission: Permission,
   run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>) {
   requireNewsletterEnabled();
   try {
     return await withTenant(db, actor, id(workspace), permission, run);
   } catch (error) {
-    if (error instanceof AccessError && error.status === 403) throw unavailable();
+    if (error instanceof AccessError && error.status === 403 && !isPreserved403(error)) throw unavailable();
     throw error;
   }
 }
