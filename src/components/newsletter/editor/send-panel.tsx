@@ -236,7 +236,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
         {currentDomain && <EditorRow
           id="send-domain"
           icon={Globe}
-          tone={currentDomain.ready ? "teal" : "gold"}
+          tone={currentDomain.ready ? "teal" : "rose"}
           title={t("configureDomain")}
           missing={!currentDomain.ready}
           sub={currentDomain.ready ? (currentDomain.domain ? t("domainReadyNamed", { domain: currentDomain.domain }) : t("domainReady")) : t("domainMissing")}
