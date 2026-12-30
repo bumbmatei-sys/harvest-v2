@@ -3,7 +3,7 @@
   "CF07_STAGING_ORIGIN": "https://staging.theharvest.io",
   "CF07_PRODUCTION_ORIGIN": "https://app.theharvest.io",
   "CF07_STAGING_HYPERDRIVE_ID": "2cf97de592ea4784b37f0e44f8cd8805",
-  "CF07_PRODUCTION_HYPERDRIVE_ID": "00000000000000000000000000000000",
+  "CF07_PRODUCTION_HYPERDRIVE_ID": "3d1b3469db18439ca8bf015f4f63daf2",
   "CF07_STAGING_DATABASE": "harvest",
   "CF07_STAGING_BUCKET": "harvest-staging-files",
   "CF07_STAGING_MAP_BUCKET": "harvest-staging-map",
