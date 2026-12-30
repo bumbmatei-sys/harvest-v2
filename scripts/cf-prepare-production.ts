@@ -6,8 +6,8 @@ import { parseSender, replyAddress, readEmailProvider } from "../src/server/emai
 // (IDs and names only, no secrets), and the config for deploying the pre-built bundle. Mirrors
 // tests/cf07/prepare-staging.ts, but fails closed: it refuses the committed placeholders, anything that names or equals a
 // staging resource, a workers.dev origin, a test-only mailbox or alias, and a staging.json whose production guards do not
-// name the same production origin and Hyperdrive. Secrets (BETTER_AUTH_SECRET, FILE_GRANT_SECRET, RESEND_API_KEY) are set
-// on the Worker by the founder, never here. Nothing runs unless CF08_PREPARE_PRODUCTION=1, and in CI only inside the
+// name the same production origin and Hyperdrive. Runtime secrets are retrieved from the account Secrets Store;
+// only store IDs and names are in the generated config. Nothing runs unless CF08_PREPARE_PRODUCTION=1, and in CI only inside the
 // production workflow (CF08_DEPLOY_JOB=1).
 type Settings = Record<string, unknown>;
 
@@ -44,6 +44,8 @@ export function productionConfig(production: Settings, staging: Settings) {
   }
   const bucket = read(production, "CF08_PRODUCTION_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
   if (bucket.includes("staging") || bucket === staging.CF07_STAGING_BUCKET) throw new Error("The production Worker needs its own bucket");
+  const secretsStore = read(production, "CF08_PRODUCTION_SECRETS_STORE_ID", /^[a-f0-9]{32}$/);
+  if (/^0+$/.test(secretsStore)) throw new Error("Set CF08_PRODUCTION_SECRETS_STORE_ID to the production secrets store");
   const from = read(production, "CF08_PRODUCTION_EMAIL_FROM", /^[^\n<>@]*<?[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}>?$/i);
   const fromHost = /@([a-z0-9.-]+)>?$/i.exec(from)?.[1]?.toLowerCase() ?? "";
   if (reservedHost.test(fromHost)) throw new Error("Set CF08_PRODUCTION_EMAIL_FROM to the verified production sender");
@@ -90,6 +92,11 @@ export function productionConfig(production: Settings, staging: Settings) {
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
     r2_buckets: [{ binding: "FILES", bucket_name: bucket }],
+    secrets_store_secrets: [
+      { binding: "PRODUCTION_AUTH_SECRET_STORE", store_id: secretsStore, secret_name: "HARVEST_PRODUCTION_BETTER_AUTH_SECRET" },
+      { binding: "PRODUCTION_FILE_GRANT_SECRET_STORE", store_id: secretsStore, secret_name: "HARVEST_PRODUCTION_FILE_GRANT_SECRET" },
+      { binding: "PRODUCTION_RESEND_KEY_STORE", store_id: secretsStore, secret_name: "RESEND_API_KEY" },
+    ],
     // Cloudflare Email Service, restricted to the one sender address from EMAIL_FROM. Declared only once the provider is
     // switched, so a deploy on Resend never depends on an onboarded sending domain.
     ...(provider === "cloudflare" ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: [parseSender(from).email] }] } : {}),
