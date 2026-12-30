@@ -214,7 +214,7 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
             return <div key={p} className="space-y-2" data-record-group={p}>
               <h4 className="flex flex-wrap items-center gap-2 text-sm font-medium">{t(`purpose.${p}`)}
                 <StatusBadge tone={tone(recordStatus)} label={t(`domainStatus.${recordStatus}`)} /></h4>
-              <DataTable label={t(`purpose.${p}`)} columns={[{ id: "type", header: t("columns.type"), className: "w-24" }, { id: "host", header: t("columns.host") }, { id: "value", header: t("columns.value") }]}
+              <DataTable fixed label={t(`purpose.${p}`)} columns={[{ id: "type", header: t("columns.type"), className: "w-24" }, { id: "host", header: t("columns.host"), className: "w-[40%] whitespace-normal" }, { id: "value", header: t("columns.value"), className: "whitespace-normal" }]}
                 rows={records.map((r, i) => ({ id: p + i, label: r.name, cells: {
                   type: r.type,
                   host: <span className="flex items-center gap-1"><code className="min-w-0 break-all text-xs">{r.name}</code><CopyButton value={r.name} label={t("copyHost", { host: r.name })} /></span>,
