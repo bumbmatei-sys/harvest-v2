@@ -275,7 +275,11 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(card("follow.example.test").getByText("Not checked", { exact: true }).first()).toBeVisible();
   await expect.poll(ownership).not.toBe(before);
-  await expect(row("hello@follow.example.test").getByText("Pending", { exact: true })).toBeAttached();
+  await page.keyboard.press("Escape");
+  await expect(domainsDialog).toHaveCount(0);
+  await expect(row("hello@follow.example.test").getByText("Pending", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Manage domains" }).click();
+  await expect(domainsDialog.locator("[data-settings-domains]")).toBeVisible();
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
   await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
 
