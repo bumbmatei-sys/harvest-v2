@@ -116,6 +116,8 @@ export const newsletterOpsCases = areaCases<Records>("/newsletter", [
       const { rows } = await fixture.admin.query("SELECT version FROM newsletter_connections WHERE id = $1", [records.ownOps.connection]);
       return { ...ids(fixture, records), body: { version: rows[0].version } };
     } },
+  { path: "/sender-domains/[domainId]/revoke", method: "POST", ...delivery, tables: [newsletterConnections],
+    prepare: withBody({ reason: "matrix revoke" }) },
   { path: "/sender-identities", method: "GET", ...delivery, prepare: ids },
   { path: "/sender-identities", method: "POST", ...delivery, tables: [newsletterIdentities],
     prepare: (fixture, records) => ({ ...ids(fixture, records), body: { address: `matrix-${randomUUID().slice(0, 8)}@${records.own.domain}`, purpose: "reply-to" } }) },

@@ -78,7 +78,7 @@ DO $$ BEGIN
         SELECT 1 FROM public.workspace_members m
         WHERE m.tenant_id = newsletter_ses_tenants.tenant_id
           AND m.user_id = nullif(current_setting('app.user_id', true), '')
-          AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+          AND public.newsletter_capability(public.access_role(m.tenant_id, m.user_id, 'newsletter', m.role_id), 'newsletter:delivery')
       ))$p$);
 
   EXECUTE format($p$CREATE POLICY newsletter_ses_tenants_owner ON public.newsletter_ses_tenants TO %I
@@ -94,6 +94,7 @@ DO $$ BEGIN
       OR tenant_id = nullif(current_setting('app.nl_send_tenant', true), '')::uuid)$p$, current_user);
 END $$;
 GRANT SELECT ON "public"."newsletter_ses_tenants" TO harvest_app;
+GRANT INSERT (provider, mail_from_domain, dkim_tokens) ON "public"."newsletter_connections" TO harvest_app;
 --> statement-breakpoint
 -- Real-domain counterpart to 0073's synthetic newsletter_domain_check:
 -- no .example.test restriction, refuses revoked domains, preserves advisory lock
@@ -218,7 +219,7 @@ BEGIN
     SELECT 1 FROM public.workspace_members m
      WHERE m.tenant_id = p_tenant
        AND m.user_id = caller_user
-       AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+       AND public.newsletter_capability(public.access_role(m.tenant_id, m.user_id, 'newsletter', m.role_id), 'newsletter:delivery')
   ) THEN
     RAISE insufficient_privilege;
   END IF;
@@ -296,7 +297,7 @@ BEGIN
     SELECT 1 FROM public.workspace_members m
      WHERE m.tenant_id = p_tenant
        AND m.user_id = caller_user
-       AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+       AND public.newsletter_capability(public.access_role(m.tenant_id, m.user_id, 'newsletter', m.role_id), 'newsletter:delivery')
   ) THEN
     RAISE insufficient_privilege;
   END IF;
@@ -356,7 +357,7 @@ BEGIN
         SELECT 1 FROM public.workspace_members m
          WHERE m.tenant_id = p_tenant
            AND m.user_id = caller_user
-           AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+           AND public.newsletter_capability(public.access_role(m.tenant_id, m.user_id, 'newsletter', m.role_id), 'newsletter:delivery')
       ) INTO is_admin;
     END IF;
     IF NOT is_admin OR p_status = 'suspended' THEN
@@ -426,7 +427,7 @@ BEGIN
       SELECT 1 FROM public.workspace_members m
        WHERE m.tenant_id = p_tenant
          AND m.user_id = caller_user
-         AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+         AND public.newsletter_capability(public.access_role(m.tenant_id, m.user_id, 'newsletter', m.role_id), 'newsletter:delivery')
     ) THEN
       RAISE insufficient_privilege;
     END IF;
