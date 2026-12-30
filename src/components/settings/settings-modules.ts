@@ -14,7 +14,7 @@ export const settingsModules: readonly SettingsModule[] = [
   { id: "store", icon: ShoppingBag, rows: [["checkoutCurrency"], ["guestCheckout"], ["digitalDelivery"], ["refundInstructions"], ["receiptEmails"]] },
   { id: "social", icon: Inbox, rows: [["openingTime", "inbox"], ["closingTime", "inbox"], ["assignment"], ["awayReply", "inbox"], ["awayMessage", "inbox"]] },
   { id: "publishing", icon: Send, rows: [["postingDays", "schedules"], ["postingTime", "schedules"], ["socialApproval", "nav:socialAccounts"], ["teamDrafts"], ["postingZone"]], more: ["accounts", [["socialConnections", "open:connections"]]] },
-  { id: "newsletter", icon: Mail, rows: [["senderName", "nav:newsletterSender"], ["senderAddress", "nav:newsletterSender"], ["sendingDomain", "nav:newsletterSender"], ["mailingAddress", "nav:newsletterSender"], ["trackClicks", "nav:newsletterSender"], ["trackOpens"]] },
+  { id: "newsletter", icon: Mail, rows: [["senderName", "nav:newsletterSender"], ["senderAddress", "nav:newsletterSender"], ["sendingDomain", "open:domains"], ["mailingAddress", "nav:newsletterSender"], ["trackClicks", "nav:newsletterSender"], ["trackOpens"]] },
   { id: "connect", icon: Network, rows: [["connectionRequests"], ["welcome"], ["welcomeMessage"], ["assignFollowups"]] },
   { id: "chat", icon: MessageCircle, rows: [["membersSend"], ["attachments"], ["chatModeration"], ["newChannels"]] },
   { id: "volunteers", icon: Handshake, rows: [["volunteerApproval"], ["availabilityReminders"], ["assignmentReminders"]] },

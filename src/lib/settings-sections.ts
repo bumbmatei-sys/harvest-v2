@@ -1,4 +1,4 @@
-import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, LayoutGrid, Lock, Palette, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, type LucideIcon } from "lucide-react";
+import { Bell, Building2, Cable, CalendarSync, CircleHelp, Database, Gauge, Globe, LayoutGrid, Lock, Palette, Bookmark, Church, ShieldCheck, UserRound, UserRoundCog, UsersRound, type LucideIcon } from "lucide-react";
 import { can } from "./permissions";
 import type { NavFeature } from "./navigation";
 
@@ -7,7 +7,7 @@ import type { NavFeature } from "./navigation";
  * A section appears only when it already has a screen: Privacy and data and Plan billing (checkout) are not built and are not listed. Plan and usage (13 Dec 2026, owners only) is listed.
  * Presentation only: every route and API behind a section still enforces its own permissions.
  */
-export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "connections", "modules", "data", "saved", "help"] as const;
+export const settingsSectionIds = ["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "connections", "domains", "modules", "data", "saved", "help"] as const;
 export type SettingsSectionId = typeof settingsSectionIds[number];
 /** The reference layout (docs/design/settings/settings-reference.html, 18 Dec 2026): You, Ministry (in a ministry), Your activity (the personal view) and Support. */
 export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
@@ -35,6 +35,8 @@ const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => bo
   { id: "members", group: "ministry", icon: UsersRound, visible: ({ staff, role }) => staff && can(role ?? "", "members:write") },
   // Connections (Church network and Referrals live under it, founder 11 Dec 2026): the social accounts for those who can connect them, the church network for owners and the referral liaisons for owners and admins while referrals are on.
   { id: "connections", group: "ministry", icon: Cable, visible: ({ staff, role, features }) => staff && connectionsVisible(role, features) },
+  // Domains: sending-domain management moved from Newsletter Sender (matching docs/prd/harvest-domain-management.md placement).
+  { id: "domains", group: "ministry", icon: Globe, visible: ({ staff, role, features }) => staff && features.includes("newsletter") && can(role ?? "", "newsletter:delivery") },
   // Applications (module setup): the setup pages each module already has (CRM fields and pipelines, Social inbox hours, Newsletter sender, Giving receipts, Connect).
   { id: "modules", group: "ministry", icon: LayoutGrid, visible: ({ staff }) => staff },
   // Data and security: the CRM export and import that exist today (other exports, Recently deleted and the retention setting have no backing).

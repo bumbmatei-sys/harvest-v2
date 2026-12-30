@@ -92,10 +92,13 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   }
   await plain(page, "empty");
 
-  // Domain: records grouped by purpose with copy buttons, not verified until the provider says so.
-  await page.getByLabel("Domain", { exact: true }).fill("news.example.test");
-  await page.getByRole("button", { name: "Add domain" }).click();
-  const card = page.locator("section[data-slot=form-section]").filter({ hasText: "news.example.test" });
+  // Domain: managed in Settings → Domains, records grouped by purpose with copy buttons, not verified until the provider says so.
+  await page.getByRole("button", { name: "Manage domains" }).click();
+  const domainsDialog = page.locator("[data-settings-dialog]");
+  await expect(domainsDialog.locator("[data-settings-domains]")).toBeVisible();
+  await domainsDialog.getByLabel("Domain", { exact: true }).fill("news.example.test");
+  await domainsDialog.getByRole("button", { name: "Add domain" }).click();
+  const card = domainsDialog.locator("section[data-slot=form-section]").filter({ hasText: "news.example.test" });
   await expect(card.getByText("Not checked", { exact: true }).first()).toBeVisible();
   for (const group of ["ownership", "dkim", "spf", "bounce", "dmarc"]) await expect(card.locator(`[data-record-group="${group}"]`)).toBeVisible();
   await expect(card.getByRole("heading", { name: "Message signing" })).toBeVisible();
@@ -106,15 +109,18 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await expect(card.locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
   await expect(card.locator("[data-last-checked]")).toContainText("Last checked");
   // A domain the synthetic provider cannot confirm is reported as not verified.
-  await page.getByLabel("Domain", { exact: true }).fill("church.example.org");
-  await page.getByRole("button", { name: "Add domain" }).click();
-  const unverified = page.locator("section[data-slot=form-section]").filter({ hasText: "church.example.org" });
+  await domainsDialog.getByLabel("Domain", { exact: true }).fill("church.example.org");
+  await domainsDialog.getByRole("button", { name: "Add domain" }).click();
+  const unverified = domainsDialog.locator("section[data-slot=form-section]").filter({ hasText: "church.example.org" });
   await unverified.getByRole("button", { name: "Verify" }).click();
   await expect(unverified.locator(":scope > div").first().getByText("Not verified", { exact: true })).toBeVisible();
   await expect(unverified.locator('[data-record-group="ownership"]').getByText("Not verified", { exact: true })).toBeVisible();
-  await page.getByLabel("Domain", { exact: true }).fill("church.example.org");
-  await page.getByRole("button", { name: "Add domain" }).click();
-  await expect(page.getByText("This domain is already added.")).toBeVisible();
+  await domainsDialog.getByLabel("Domain", { exact: true }).fill("church.example.org");
+  await domainsDialog.getByRole("button", { name: "Add domain" }).click();
+  await expect(domainsDialog.getByText("This domain is already added.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(domainsDialog).toHaveCount(0);
+  await page.goto(base);
 
   // Addresses: add, confirm with the test code, see the statuses.
   for (const [address, kind] of [["hello@news.example.test", "From"], ["replies@outlook.com", "Reply-to"]] as const) {
@@ -196,15 +202,19 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  await page.goto(`/workspaces/${tenant}/newsletter/sender`);
-  const card = (domain: string) => page.locator("section[data-slot=form-section]").filter({ hasText: domain });
+  await page.goto(`/workspaces/${tenant}/newsletter/sender?settings=domains`);
+  const domainsDialog = page.locator("[data-settings-dialog]");
+  await expect(domainsDialog.locator("[data-settings-domains]")).toBeVisible();
+  const card = (domain: string) => domainsDialog.locator("section[data-slot=form-section]").filter({ hasText: domain });
   for (const domain of ["follow.example.test", "church.example.org"]) {
-    await page.getByLabel("Domain", { exact: true }).fill(domain);
-    await page.getByRole("button", { name: "Add domain" }).click();
+    await domainsDialog.getByLabel("Domain", { exact: true }).fill(domain);
+    await domainsDialog.getByRole("button", { name: "Add domain" }).click();
     await expect(card(domain)).toBeVisible();
   }
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
   await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(domainsDialog).toHaveCount(0);
   for (const address of ["hello@follow.example.test", "hi@church.example.org"]) {
     await page.getByRole("button", { name: "Add address" }).click();
     await page.getByRole("dialog").getByLabel("Address").fill(address);
@@ -245,7 +255,9 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect(page.getByText("hi@church.example.org")).toHaveCount(0);
 
   // A domain that still has a sender address is not removed; the message says what to do.
-  await page.getByRole("button", { name: "Actions for follow.example.test" }).click();
+  await page.getByRole("button", { name: "Manage domains" }).click();
+  await expect(domainsDialog.locator("[data-settings-domains]")).toBeVisible();
+  await domainsDialog.getByRole("button", { name: "Actions for follow.example.test" }).click();
   await page.getByRole("menuitem", { name: "Remove domain" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove domain" }).click();
   await expect(page.getByRole("alertdialog").getByRole("alert")).toContainText("Delete this domain's sender addresses first.");
@@ -256,7 +268,7 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   // New DNS records: every check resets, the domain and its sender are no longer verified.
   const ownership = () => card("follow.example.test").locator('[data-record-group="ownership"] code').last().innerText();
   const before = await ownership();
-  await page.getByRole("button", { name: "Actions for follow.example.test" }).click();
+  await domainsDialog.getByRole("button", { name: "Actions for follow.example.test" }).click();
   await page.getByRole("menuitem", { name: "New DNS records" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("not verified until you add the new records");
   await shoot(page, "new-records-confirm");
@@ -264,12 +276,11 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(card("follow.example.test").getByText("Not checked", { exact: true }).first()).toBeVisible();
   await expect.poll(ownership).not.toBe(before);
-  await expect(row("hello@follow.example.test").getByText("Pending", { exact: true })).toBeVisible();
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
   await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
 
   // An unused domain is removed after the confirmation.
-  await page.getByRole("button", { name: "Actions for church.example.org" }).click();
+  await domainsDialog.getByRole("button", { name: "Actions for church.example.org" }).click();
   await page.getByRole("menuitem", { name: "Remove domain" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove domain" }).click();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);

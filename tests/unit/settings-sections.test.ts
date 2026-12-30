@@ -58,8 +58,17 @@ describe("settings sections by role", () => {
     expect(ids(settingsViewer({ role: "owner", hasMinistry: true, settings: { calendar: true } }))).toContain("calendar");
   });
   it("lists no section that has no screen (Serve directory, Recently deleted, Connected apps, Terms are not built)", () => {
-    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "connections", "modules", "data", "saved", "help"]);
+    expect(settingsSectionIds).toEqual(["profile", "account", "appearance", "notifications", "calendar", "ministries", "privacy", "security", "ministry", "plan", "members", "connections", "domains", "modules", "data", "saved", "help"]);
     expect(settingsGroups).toEqual(["you", "ministry", "activity", "support"]);
+  });
+  it("shows Domains only to ministry staff with newsletter enabled and newsletter:delivery permission", () => {
+    expect(ids(viewer("owner", { features: ["newsletter"] }))).toContain("domains");
+    expect(ids(viewer("admin", { features: ["newsletter"] }))).toContain("domains");
+    expect(ids(viewer("owner", { features: [] }))).not.toContain("domains");
+    expect(ids(viewer("collaborator;settings=manage", { features: ["newsletter"] }))).not.toContain("domains");
+    expect(ids(viewer("member", { features: ["newsletter"] }))).not.toContain("domains");
+    expect(ids(viewer("viewer", { features: ["newsletter"] }))).not.toContain("domains");
+    expect(openSection("domains", resolveSettingsSections(viewer("member", { features: ["newsletter"] })))).toBe("profile");
   });
   it("gives every section its own icon and keeps the groups in order", () => {
     const sections = resolveSettingsSections(viewer("owner"));
