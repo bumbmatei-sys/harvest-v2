@@ -122,6 +122,9 @@ export function illustrativeCommercialTotalCents(plan: PlanId, eligibleVolumeCen
 }
 
 // ---- Provider rates checked 24 December 2026 (sources in unit-economics.md) ----
+// Amazon SES note (verified Dec 2026; NOT added to directCostUsd/rate math below yet):
+// - Tenant Management à la carte: $0.005/month/tenant + $0.005/1,000 emails.
+// - Old 3,000/month SES free tier ended July 21, 2026 for new AWS accounts (replaced by general AWS Free Tier credits).
 export const rates = {
   newsletterPer1k: { flat: 0.10, newAccountDefault: 0.16 },
   notificationPer1k: 0.35,

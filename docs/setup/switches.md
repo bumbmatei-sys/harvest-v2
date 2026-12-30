@@ -79,6 +79,8 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_COMMUNITY_EMAIL` | `test` with a mailbox file, loopback | off | off (`COMMUNITY_EMAIL_LIVE_DELIVERY = false`) | community email job | provider choice |
 | `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
 | `HARVEST_NEWSLETTER_WORKER_ENABLED`, `HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED`, `HARVEST_NEWSLETTER_CALLBACK_ENABLED`, `HARVEST_NEWSLETTER_DOMAIN_RECHECK_ENABLED`, `HARVEST_NEWSLETTER_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
+| `SES_DOMAIN_API_ENABLED` | unset (off) | off unless `1` | off unless `1` | SES v2 domain identity API calls | separated control-plane IAM credentials and founder approval |
+| `SES_CONTROL_ACCESS_KEY_ID`, `SES_CONTROL_SECRET_ACCESS_KEY` | unset | Worker secret (separate from `SES_ACCESS_KEY_ID`) | Worker secret (separate from `SES_ACCESS_KEY_ID`) | control-plane IAM credentials for domain and tenant management (must differ from `SES_ACCESS_KEY_ID`; no `ses:SendEmail`) | AWS IAM setup and founder approval |
 | `HARVEST_SOCIAL_PUBLISHER` | `test` | off | off | social publish, inbox and analytics jobs against the fake provider | provider activation |
 | `HARVEST_SOCIAL_AUTO_DM_KEY` | 64 hex characters, local worker | unset | off | the automatic social messages job (fake provider only) | social activation |
 | `HARVEST_WEBHOOK_DELIVERY` + `HARVEST_WEBHOOK_SIGNING_KEY` | off | off (refused) | off unless `enabled` with a key (*founder to confirm absent*) | outgoing CRM webhooks | founder approval |
@@ -117,7 +119,7 @@ These are `false` in the code. No variable or dashboard setting can turn one on:
 | `FILE_SCAN_JOB_ENABLED` | the virus check's retries and seven-day limit |
 | `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
 | `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
-| `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `BOOKING_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
+| `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `BOOKING_EMAIL_LIVE_DELIVERY`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `SES_TENANT_MANAGEMENT_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people and AWS SES Native Tenant Management (hard-off until explicit founder approval) |
 | `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED`, `BOOKING_PRODUCTION_ENABLED` | collecting from real people |
 | `SERVING_INVITATION_LIVE_DELIVERY` | mailing serving invitations; the leader shares the link |
 | `CONNECT_LIVE_ENABLED` | real ministry payments |
