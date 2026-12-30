@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
 import { Globe, MoreHorizontal, Plus } from "lucide-react";
@@ -24,6 +24,12 @@ type Purpose = "ownership" | "dkim" | "spf" | "bounce" | "dmarc";
 const tone = defineStatusTones({ verified: "success", pending: "pending", unverified: "neutral", failed: "danger", revoked: "danger" });
 const purposes: Purpose[] = ["ownership", "dkim", "spf", "bounce", "dmarc"];
 
+export const NEWSLETTER_DOMAINS_CHANGED_EVENT = "harvest:newsletter-domains-changed";
+
+function notifyDomainsChanged(tenantId: string) {
+  window.dispatchEvent(new CustomEvent(NEWSLETTER_DOMAINS_CHANGED_EVENT, { detail: { tenantId } }));
+}
+
 /**
  * Settings → Domains: sending-domain verification, DNS instructions, reissue, revoke, and remove.
  * Uses the existing `/newsletter/sender-setup` and `/newsletter/sender-domains*` endpoints.
@@ -35,15 +41,35 @@ export function DomainsPanel({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
+  const [busyKeys, setBusyKeys] = useState<Set<string>>(() => new Set());
   const [domain, setDomain] = useState("");
   const [domainError, setDomainError] = useState("");
   const [removing, setRemoving] = useState<Domain | null>(null);
   const [reissuing, setReissuing] = useState<Domain | null>(null);
   const [revoking, setRevoking] = useState<Domain | null>(null);
 
+  const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+  const addingRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const setKeyBusy = useCallback((key: string, busy: boolean) => {
+    if (!mountedRef.current) return;
+    setBusyKeys((prev) => {
+      const next = new Set(prev);
+      if (busy) next.add(key); else next.delete(key);
+      return next;
+    });
+  }, []);
+
   const reload = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     const result = await request<SenderSetupData>(`${base}/sender-setup`, { method: "GET" });
+    if (!mountedRef.current || seq !== requestSeqRef.current) return;
     if (result.ok) {
       setData(result.data);
       setLoadError("");
@@ -54,10 +80,10 @@ export function DomainsPanel({ tenantId }: { tenantId: string }) {
   }, [base, request, t]);
 
   useEffect(() => {
-    let active = true;
+    const seq = ++requestSeqRef.current;
     void (async () => {
       const result = await request<SenderSetupData>(`${base}/sender-setup`, { method: "GET" });
-      if (!active) return;
+      if (!mountedRef.current || seq !== requestSeqRef.current) return;
       if (result.ok) {
         setData(result.data);
         setLoadError("");
@@ -66,29 +92,48 @@ export function DomainsPanel({ tenantId }: { tenantId: string }) {
       }
       setLoading(false);
     })();
-    return () => { active = false; };
   }, [base, request, t]);
 
   async function run(key: string, call: () => Promise<{ ok: boolean; error?: string }>) {
-    setBusy(key); setError("");
-    const result = await call();
-    if (!result.ok) setError(result.error ?? t("failed"));
-    await reload(); setBusy("");
-    return result.ok;
+    if (busyKeys.has(key)) return false;
+    setKeyBusy(key, true);
+    setError("");
+    try {
+      const result = await call();
+      if (!mountedRef.current) return result.ok;
+      if (!result.ok) setError(result.error ?? t("failed"));
+      else notifyDomainsChanged(tenantId);
+      await reload();
+      return result.ok;
+    } finally {
+      setKeyBusy(key, false);
+    }
   }
 
   /** Runs a confirmed mutation for a ConfirmDialog: the server's message stays in the dialog on failure, a success reloads the data. */
   async function confirmed(call: () => Promise<{ ok: boolean; error?: string }>) {
     const result = await call();
     if (!result.ok) return result.error ?? t("failed");
+    notifyDomainsChanged(tenantId);
     await reload();
   }
 
   async function addDomain() {
+    if (addingRef.current || !domain.trim()) return;
+    addingRef.current = true;
+    setKeyBusy("add-domain", true);
     setDomainError("");
-    const result = await request(`${base}/sender-domains`, { method: "POST", body: { domain } });
-    if (!result.ok) { setDomainError(result.status === 409 ? t("domainExists") : t("domainInvalid")); return; }
-    setDomain(""); await reload();
+    try {
+      const result = await request(`${base}/sender-domains`, { method: "POST", body: { domain } });
+      if (!mountedRef.current) return;
+      if (!result.ok) { setDomainError(result.status === 409 ? t("domainExists") : t("domainInvalid")); return; }
+      setDomain("");
+      notifyDomainsChanged(tenantId);
+      await reload();
+    } finally {
+      addingRef.current = false;
+      setKeyBusy("add-domain", false);
+    }
   }
 
   const checked = (value: string | null) => value ? t("lastChecked", { when: moment(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
@@ -96,6 +141,7 @@ export function DomainsPanel({ tenantId }: { tenantId: string }) {
   if (loading) return <p className="text-sm text-muted-foreground" role="status">{t("domainStatus.pending")}</p>;
   if (loadError && !data) return <Alert variant="destructive"><AlertDescription>{loadError}</AlertDescription></Alert>;
   const domains = data?.domains ?? [];
+  const addingDomain = busyKeys.has("add-domain");
 
   return <div className="min-w-0 space-y-6" data-settings-domains>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -107,19 +153,19 @@ export function DomainsPanel({ tenantId }: { tenantId: string }) {
       </Alert>
     )}
 
-    <section id="sender-domains" aria-labelledby="sender-domains-title" className="space-y-4">
-      <h3 id="sender-domains-title" className="text-base font-semibold">{t("domains")}</h3>
+    <section id="settings-domains-section" aria-labelledby="settings-domains-title" className="space-y-4">
+      <h3 id="settings-domains-title" className="text-base font-semibold">{t("domains")}</h3>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void addDomain(); }}>
         <div className="min-w-52 flex-1 space-y-2 sm:max-w-sm"><Label htmlFor="sender-domain">{t("domain")}</Label>
           <Input id="sender-domain" className="min-h-11" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder={t("domainPlaceholder")} autoComplete="off" aria-invalid={domainError ? true : undefined} aria-describedby={domainError ? "sender-domain-error" : undefined} /></div>
-        <Button type="submit" className="min-h-11" disabled={!domain.trim()}><Plus aria-hidden="true" />{t("addDomain")}</Button>
+        <Button type="submit" className="min-h-11" disabled={addingDomain || !domain.trim()}><Plus aria-hidden="true" />{t("addDomain")}</Button>
         {domainError && <p id="sender-domain-error" role="alert" className="w-full text-sm text-destructive">{domainError}</p>}
       </form>
       {domains.length === 0 ? <EmptyState icon={Globe} size="compact" title={t("domainsEmpty")} />
         : <div className="space-y-6">{domains.map((d) => {
           const isRevoked = d.status === "revoked" || Boolean(d.revokedAt);
           return <FormSection key={d.id} title={d.domain} as="section" actions={<><StatusBadge tone={tone(isRevoked ? "revoked" : d.status)} label={t(`domainStatus.${isRevoked ? "revoked" : d.status}`)} />
-          <Button type="button" variant="outline" className="min-h-11" disabled={isRevoked || busy === "verify-" + d.id} onClick={() => void run("verify-" + d.id, () => request(`${base}/sender-domains/${d.id}/verify`, { method: "POST", body: {} }))}>{t("verify")}</Button>
+          <Button type="button" variant="outline" className="min-h-11" disabled={isRevoked || busyKeys.has("verify-" + d.id)} onClick={() => void run("verify-" + d.id, () => request(`${base}/sender-domains/${d.id}/verify`, { method: "POST", body: {} }))}>{t("verify")}</Button>
           <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("domainMenu", { domain: d.domain })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">{!isRevoked && <DropdownMenuItem className="min-h-11" onSelect={() => setReissuing(d)}>{t("reissue")}</DropdownMenuItem>}
               {!isRevoked && <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setRevoking(d)}>{t("revokeDomain")}</DropdownMenuItem>}

@@ -1,6 +1,6 @@
 "use client";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CircleAlert, CircleCheck, Globe, MoreHorizontal, Plus, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -72,6 +72,15 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
     const result = await request<SenderSetupData>(`${base}/sender-setup`, { method: "GET" });
     if (result.ok) setData(result.data);
   }, [base, request]);
+
+  useEffect(() => {
+    const onDomainsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ tenantId?: string }>).detail;
+      if (detail?.tenantId === tenantId) void reload();
+    };
+    window.addEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+    return () => window.removeEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+  }, [reload, tenantId]);
 
   async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
     setError("");

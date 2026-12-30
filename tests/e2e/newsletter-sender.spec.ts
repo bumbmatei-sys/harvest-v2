@@ -120,7 +120,6 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await expect(domainsDialog.getByText("This domain is already added.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(domainsDialog).toHaveCount(0);
-  await page.goto(base);
 
   // Addresses: add, confirm with the test code, see the statuses.
   for (const [address, kind] of [["hello@news.example.test", "From"], ["replies@outlook.com", "Reply-to"]] as const) {
@@ -276,6 +275,7 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(card("follow.example.test").getByText("Not checked", { exact: true }).first()).toBeVisible();
   await expect.poll(ownership).not.toBe(before);
+  await expect(row("hello@follow.example.test").getByText("Pending", { exact: true })).toBeAttached();
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
   await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
 
