@@ -15,6 +15,7 @@ import { CONNECT_LIVE_ENABLED, CONNECT_WEBHOOK_SECRET, fakePaymentProvider, sele
 import { normalizeConnectEvent, validConnectSignature } from "../../src/server/ministry-payments/webhook";
 import { POST } from "../../src/app/api/payments/stripe/connect-webhook/route";
 import { GET as readLedger } from "../../src/app/api/workspaces/[tenantId]/payments/ledger/route";
+import { changePaymentAccount, donationManagementLink, startMinistryCheckout } from "../../src/server/ministry-payments/service";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -86,4 +87,21 @@ it("keeps the Connect adapter and endpoint offline and SaaS billing separate", a
   const webhook = await readFile("src/server/ministry-payments/webhook.ts", "utf8");
   expect(service + webhook).not.toMatch(/dodo|from [^\n]+\/payments["']/i);
   expect(service).not.toMatch(/fakePaymentProvider\./);
+});
+
+it("refuses fake provider calls in service.ts outside synthetic environments", async () => {
+  const db = {} as Parameters<typeof changePaymentAccount>[0];
+  const tenant = "0c341737-eea5-421c-af34-0b325c7eab2b";
+
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
+  expect(() => changePaymentAccount(db, "actor", tenant, {}, fakePaymentProvider)).toThrow(expect.objectContaining({ status: 404 }));
+  await expect(startMinistryCheckout(db, "actor", tenant, {}, fakePaymentProvider)).rejects.toMatchObject({ status: 404 });
+  expect(() => donationManagementLink(db, "actor", tenant, {}, fakePaymentProvider)).toThrow(expect.objectContaining({ status: 404 }));
+
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "0");
+  expect(() => changePaymentAccount(db, "actor", tenant, {}, fakePaymentProvider)).toThrow(expect.objectContaining({ status: 404 }));
+  await expect(startMinistryCheckout(db, "actor", tenant, {}, fakePaymentProvider)).rejects.toMatchObject({ status: 404 });
+  expect(() => donationManagementLink(db, "actor", tenant, {}, fakePaymentProvider)).toThrow(expect.objectContaining({ status: 404 }));
 });

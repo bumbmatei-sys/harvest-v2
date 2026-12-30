@@ -9,13 +9,13 @@ import { message } from "../../i18n/messages";
 import { checkoutInput, ministryApplicationFee, paymentAccountAction, paymentPolicy, type MinistryPaymentKind } from "../../lib/ministry-payments";
 import { AccessError, can } from "../permissions";
 import { withTenant, withUser } from "../tenancy";
-import { fakeConnectedAccountId, selectMinistryPaymentProvider, type AccountStatus, type MinistryPaymentProvider } from "./provider";
+import { fakeConnectedAccountId, selectMinistryPaymentProvider, syntheticMinistryPayments, type AccountStatus, type MinistryPaymentProvider } from "./provider";
 
 export const paymentMissing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
 
 const synthetic = (provider: MinistryPaymentProvider) => {
-  if (provider.identity !== "fake") throw paymentMissing();
+  if (provider.identity !== "fake" || !syntheticMinistryPayments()) throw paymentMissing();
 };
 
 async function finance<T>(db: Database, user: string, tenant: string,
