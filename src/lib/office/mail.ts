@@ -81,7 +81,7 @@ export const mailApi = (tenantId: string) => {
     updateDraft: (id: string, draftRef: string, version: string, content: DraftContent) => run<Draft>("updateDraft", id, { draftRef, version, content }),
     deleteDraft: (id: string, draftRef: string) => run<{ deleted: true }>("deleteDraft", id, { draftRef }),
     reviewMail: (id: string, content: DraftContent & { sendAt?: string }) => run<{ reviewToken: string }>("reviewMail", id, { content }),
-    sendMail: (id: string, content: DraftContent & { sendAt?: string }, reviewToken: string) => run<Sent>("sendMail", id, { content, reviewToken }),
+    sendMail: (id: string, content: DraftContent & { sendAt?: string }, reviewToken: string, sendKey?: string) => run<Sent>("sendMail", id, { content, reviewToken, ...(sendKey ? { sendKey } : {}) }),
     cancelSend: (id: string, scheduledRef: string) => run<{ draftRef: string }>("cancelSend", id, { scheduledRef }),
   };
 };
