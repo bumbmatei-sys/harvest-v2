@@ -36,6 +36,7 @@ const count = async (table: string) => (await f.admin.query(`select count(*)::in
 
 beforeAll(async () => {
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
   vi.stubEnv("HARVEST_NEWSLETTER_SUPPRESSION_KEYS", JSON.stringify(["45".repeat(32)]));
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected_network"));
   useKeyProvider(createTestKeyProvider({ keys: () => ({ "test-1": "45".repeat(32) }), current: "test-1" }));

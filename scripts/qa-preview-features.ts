@@ -12,6 +12,7 @@ import { createCatalogItem, enrolInCatalogItem, listCatalog, setCatalogState } f
 import { getBioPage, saveBioDraft, transitionBioPage } from "../src/server/link-in-bio";
 import { createBioPhotoUpload, confirmBioPhotoUpload, setBioPhoto } from "../src/server/link-in-bio-photo";
 import { readMinistryProfile, saveMinistryProfile } from "../src/server/ministry-profile";
+import { syntheticMinistryPayments } from "../src/server/ministry-payments/provider";
 import { changePaymentAccount, paymentAccount } from "../src/server/ministry-payments/service";
 import { changeVolunteerRoster, getVolunteerRoster } from "../src/server/volunteer-roster";
 import { createGivingMethod, listGivingMethods } from "../src/server/ways-to-give";
@@ -82,11 +83,13 @@ async function seedProfileAndGiving(db: Database, { owner, tenant }: Church) {
       { name: "Riverside Hall", address1: "42 Fictional Road", city: "Sampleton", country: "US", primary: false, visibility: "public" },
     ] });
   }
-  const { account } = await paymentAccount(db, owner, tenant);
-  if (account.status === "not_connected") {
-    await changePaymentAccount(db, owner, tenant, { action: "connect", requestKey: "qa-preview-account", legalName: "QA Preview Church", country: "US", currency: "USD" });
+  if (syntheticMinistryPayments()) {
+    const { account } = await paymentAccount(db, owner, tenant);
+    if (account.status === "not_connected") {
+      await changePaymentAccount(db, owner, tenant, { action: "connect", requestKey: "qa-preview-account", legalName: "QA Preview Church", country: "US", currency: "USD" });
+    }
+    if (account.status !== "disconnected") await changePaymentAccount(db, owner, tenant, { action: "disconnect" });
   }
-  if (account.status !== "disconnected") await changePaymentAccount(db, owner, tenant, { action: "disconnect" });
   const methods = await listGivingMethods(db, owner, tenant);
   if (!methods.some((row) => row.kind === "paypal")) {
     await createGivingMethod(db, owner, tenant, { kind: "paypal", label: "PayPal (synthetic)",
