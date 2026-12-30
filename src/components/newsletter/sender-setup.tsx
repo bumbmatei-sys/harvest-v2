@@ -28,14 +28,17 @@ import { defineStatusTones } from "@/lib/status-tone";
 type Identity = SenderSetupData["identities"][number];
 type Domain = SenderSetupData["domains"][number];
 type Purpose = "ownership" | "dkim" | "spf" | "bounce" | "dmarc";
+type SendingStatus = "active" | "paused" | "suspended";
 export type SenderSetupData = {
   identities: { id: string; address: string; purpose: "sender" | "reply-to"; enabled: boolean; ownershipVerified: boolean; displayName: string | null; inUse: boolean; version: number; confirmationPending: boolean; domain: string | null; status: "unverified" | "pending" | "verified" | "failed" }[];
-  domains: { id: string; domain: string; version: number; senderCount: number; status: "pending" | "verified" | "failed"; checkedAt: string | null;
+  domains: { id: string; domain: string; version: number; senderCount: number; status: "pending" | "verified" | "failed" | "revoked"; checkedAt: string | null;
+    provider?: "synthetic" | "ses"; sendingStatus?: SendingStatus; revokedAt?: string | null; lastErrorCode?: string | null;
     records: { purpose: Purpose; type: string; name: string; value: string }[]; checks: Record<Purpose, boolean> }[];
   mailingAddress: { address: string; version: number };
   readiness: { domain: boolean; sender: boolean; replyTo: boolean; mailingAddress: boolean; unsubscribe: boolean; ready: boolean };
+  tenantSendingStatus?: SendingStatus;
 };
-const tone = defineStatusTones({ verified: "success", pending: "pending", unverified: "neutral", failed: "danger" });
+const tone = defineStatusTones({ verified: "success", pending: "pending", unverified: "neutral", failed: "danger", revoked: "danger" });
 const purposes: Purpose[] = ["ownership", "dkim", "spf", "bounce", "dmarc"];
 
 /** Sender setup: sender addresses, sending-domain verification, mailing address and a readiness summary. Sending itself is off. */
@@ -47,7 +50,7 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   const [adding, setAdding] = useState(false), [address, setAddress] = useState(""), [purpose, setPurpose] = useState<"sender" | "reply-to">("sender"), [formError, setFormError] = useState("");
   const [confirming, setConfirming] = useState<SenderSetupData["identities"][number] | null>(null), [code, setCode] = useState(""), [testCode, setTestCode] = useState<string | null>(null), [codeError, setCodeError] = useState("");
   const [naming, setNaming] = useState<Identity | null>(null), [nameValue, setNameValue] = useState(""), [nameError, setNameError] = useState("");
-  const [deleting, setDeleting] = useState<Identity | null>(null), [removing, setRemoving] = useState<Domain | null>(null), [reissuing, setReissuing] = useState<Domain | null>(null);
+  const [deleting, setDeleting] = useState<Identity | null>(null), [removing, setRemoving] = useState<Domain | null>(null), [reissuing, setReissuing] = useState<Domain | null>(null), [revoking, setRevoking] = useState<Domain | null>(null);
   const [domain, setDomain] = useState(""), [domainError, setDomainError] = useState("");
   const [mailing, setMailing] = useState(initial.mailingAddress.address), [mailingState, setMailingState] = useState<"idle" | "saved" | "error" | "changed">("idle");
   // What the box was filled from. A newer address only replaces words the person has not changed; otherwise the save says so first.
@@ -88,6 +91,8 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   }
   async function openConfirm(row: SenderSetupData["identities"][number]) {
     setConfirming(row); setCode(""); setCodeError(""); setTestCode(null);
+    const matchedDomain = data.domains.find((d) => d.domain === row.domain);
+    if (matchedDomain?.provider === "ses") return;
     const result = await request<{ code: string | null }>(`${base}/sender-identities/${row.id}/test-code`, { method: "GET" });
     if (result.ok) setTestCode(result.data.code);
   }
@@ -157,6 +162,13 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   return <div className="min-w-0 space-y-8" data-sender-setup>
     {!embedded && <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    {data.tenantSendingStatus && data.tenantSendingStatus !== "active" && (
+      <Alert variant="destructive" data-tenant-sending-status={data.tenantSendingStatus}>
+        <AlertDescription>
+          {data.tenantSendingStatus === "suspended" ? t("tenantSuspendedTitle") : t("tenantPausedTitle")}
+        </AlertDescription>
+      </Alert>
+    )}
 
     <section id="sender-readiness" aria-labelledby="sender-readiness-title" className="space-y-3 rounded-lg border bg-card p-4 sm:p-6" data-readiness={data.readiness.ready ? "ready" : "missing"}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="sender-readiness-title" className="text-base font-semibold">{data.readiness.ready ? t("ready") : t("notReady")}</h2>
@@ -183,23 +195,31 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
         {domainError && <p id="sender-domain-error" role="alert" className="w-full text-sm text-destructive">{domainError}</p>}
       </form>
       {data.domains.length === 0 ? <EmptyState icon={Globe} size="compact" title={t("domainsEmpty")} />
-        : <div className="space-y-6">{data.domains.map((d) => <FormSection key={d.id} title={d.domain} as="section" actions={<><StatusBadge tone={tone(d.status)} label={t(`domainStatus.${d.status}`)} />
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy === "verify-" + d.id} onClick={() => void run("verify-" + d.id, () => request(`${base}/sender-domains/${d.id}/verify`, { method: "POST", body: {} }))}>{t("verify")}</Button>
+        : <div className="space-y-6">{data.domains.map((d) => {
+          const isRevoked = d.status === "revoked" || Boolean(d.revokedAt);
+          return <FormSection key={d.id} title={d.domain} as="section" actions={<><StatusBadge tone={tone(isRevoked ? "revoked" : d.status)} label={t(`domainStatus.${isRevoked ? "revoked" : d.status}`)} />
+          <Button type="button" variant="outline" className="min-h-11" disabled={isRevoked || busy === "verify-" + d.id} onClick={() => void run("verify-" + d.id, () => request(`${base}/sender-domains/${d.id}/verify`, { method: "POST", body: {} }))}>{t("verify")}</Button>
           <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("domainMenu", { domain: d.domain })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => setReissuing(d)}>{t("reissue")}</DropdownMenuItem>
+            <DropdownMenuContent align="end">{!isRevoked && <DropdownMenuItem className="min-h-11" onSelect={() => setReissuing(d)}>{t("reissue")}</DropdownMenuItem>}
+              {!isRevoked && <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setRevoking(d)}>{t("revokeDomain")}</DropdownMenuItem>}
               <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setRemoving(d)}>{t("removeDomain")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></>}>
+          {!isRevoked && d.sendingStatus && d.sendingStatus !== "active" && (
+            <Alert variant="destructive" data-domain-sending-status={d.sendingStatus}>
+              <AlertDescription>{d.sendingStatus === "suspended" ? t("domainSuspended") : t("domainPaused")}</AlertDescription>
+            </Alert>
+          )}
           <p className="text-sm text-muted-foreground" data-last-checked>{checked(d.checkedAt)}</p>
           {purposes.map((p) => { const records = d.records.filter((r) => r.purpose === p); if (!records.length) return null;
+            const recordStatus = isRevoked ? "revoked" : d.checkedAt ? (d.checks[p] ? "verified" : "failed") : "pending";
             return <div key={p} className="space-y-2" data-record-group={p}>
-              <h4 className="flex items-center gap-2 text-sm font-medium">{t(`purpose.${p}`)}{d.checkedAt && (d.checks[p]
-                ? <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><CircleCheck className="size-3.5 text-primary" aria-hidden="true" />{t("found")}</span>
-                : <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><CircleAlert className="size-3.5 text-destructive" aria-hidden="true" />{t("notFound")}</span>)}</h4>
+              <h4 className="flex flex-wrap items-center gap-2 text-sm font-medium">{t(`purpose.${p}`)}
+                <StatusBadge tone={tone(recordStatus)} label={t(`domainStatus.${recordStatus}`)} /></h4>
               <DataTable label={t(`purpose.${p}`)} columns={[{ id: "type", header: t("columns.type"), className: "w-24" }, { id: "host", header: t("columns.host") }, { id: "value", header: t("columns.value") }]}
                 rows={records.map((r, i) => ({ id: p + i, label: r.name, cells: {
                   type: r.type,
                   host: <span className="flex items-center gap-1"><code className="min-w-0 break-all text-xs">{r.name}</code><CopyButton value={r.name} label={t("copyHost", { host: r.name })} /></span>,
                   value: <span className="flex items-center gap-1"><code className="min-w-0 break-all text-xs">{r.value}</code><CopyButton value={r.value} label={t("copyValue", { host: r.name })} /></span> } }))} /></div>; })}
-        </FormSection>)}</div>}
+        </FormSection>; })}</div>}
     </section>
 
     <section id="sender-mailing" aria-labelledby="sender-mailing-title" className="scroll-mt-20 space-y-3">
@@ -243,6 +263,8 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
       confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={() => deleting ? confirmed(() => request(`${base}/sender-identities/${deleting.id}`, { method: "DELETE", body: { version: deleting.version } })) : undefined} />
     <ConfirmDialog open={!!removing} onOpenChange={(open) => { if (!open) setRemoving(null); }} title={t("removeDomainTitle", { domain: removing?.domain ?? "" })} description={t("removeDomainBody")}
       confirmLabel={t("removeDomain")} cancelLabel={t("cancel")} onConfirm={() => removing ? confirmed(() => request(`${base}/sender-domains/${removing.id}`, { method: "DELETE", body: { version: removing.version } })) : undefined} />
+    <ConfirmDialog open={!!revoking} onOpenChange={(open) => { if (!open) setRevoking(null); }} title={t("revokeDomainTitle", { domain: revoking?.domain ?? "" })} description={t("revokeDomainBody")}
+      confirmLabel={t("revokeDomain")} cancelLabel={t("cancel")} onConfirm={() => revoking ? confirmed(() => request(`${base}/sender-domains/${revoking.id}/revoke`, { method: "POST", body: {} })) : undefined} />
     <ConfirmDialog tone="neutral" open={!!reissuing} onOpenChange={(open) => { if (!open) setReissuing(null); }} title={t("reissueTitle", { domain: reissuing?.domain ?? "" })} description={t("reissueBody")}
       confirmLabel={t("reissue")} cancelLabel={t("cancel")} onConfirm={() => reissuing ? confirmed(() => request(`${base}/sender-domains/${reissuing.id}/reissue`, { method: "POST", body: { version: reissuing.version } })) : undefined} />
 

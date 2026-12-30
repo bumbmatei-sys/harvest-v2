@@ -4,7 +4,7 @@ import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { newsletterCampaigns as campaigns, newsletterCampaignRevisions as revisions, newsletterCampaignLists as lists,
-  newsletterCampaignSegments as segments, newsletterLists } from "../../db/schema";
+  newsletterCampaignSegments as segments, newsletterLists, newsletterSesTenants } from "../../db/schema";
 import { message } from "../../i18n/messages";
 import { newsletterContent, newsletterStarters } from "../../lib/newsletter-content";
 import { assertMailingAddress } from "./sender-setup";
@@ -15,7 +15,11 @@ import { draftSelectionInput, resolveRecipients, selectionPins } from "./recipie
 import { localSchedule, newsletterReviewLifetimeMs, newsletterScheduleHorizonMs, scheduleInput, type NewsletterSchedule } from "./schedule";
 import { readTemplate } from "./templates";
 import { AccessError } from "../permissions";
+import { allowedAddress, StagingEmailRefused, stagingEmailEnabled, submitStagingEmail } from "../staging-email-transport";
 import { FakeNewsletterProvider } from "./fake-provider";
+import { syntheticProviderActive } from "./provider-mode";
+import { checkNewsletterRateLimit } from "./rate-limits";
+import { SES_TENANT_MANAGEMENT_ENABLED } from "./ses-credentials";
 
 const header = z.string().trim().min(1).regex(/^[^\u0000-\u001f\u007f]+$/);
 const draftInput = z.object({
@@ -250,22 +254,99 @@ export function rescheduleCampaign(db: Database, actor: string, workspace: strin
   });
 }
 
-export function testCampaign(db: Database, actor: string, workspace: string, campaignId: string, adminAddress: string | undefined) {
-  return withNewsletter(db, actor, workspace, "newsletter:delivery", async (tx, tenant) => {
+export async function testCampaign(
+  db: Database,
+  actor: string,
+  workspace: string,
+  campaignId: string,
+  adminAddress: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+  transport: typeof fetch = fetch,
+) {
+  const staging = stagingEmailEnabled(env);
+  if (!staging && !syntheticProviderActive(env)) {
+    throw new AccessError(403, message("NewsletterSender.sendingOff"), { code: "SENDING_DISABLED" });
+  }
+
+  const prepared = await withNewsletter(db, actor, workspace, "newsletter:delivery", async (tx, tenant, role) => {
     if (!z.email().safeParse(adminAddress).success) throw unavailable();
+    if (staging) {
+      if (role !== "owner") {
+        throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"), { code: "OWNER_ONLY" });
+      }
+      if (!allowedAddress(env, adminAddress!)) {
+        throw new AccessError(403, message("Errors.stagingRecipientNotAllowed"), { code: "RECIPIENT_NOT_ALLOWLISTED" });
+      }
+      await checkNewsletterRateLimit(tx, tenant, "sendTest");
+      const [sesTenant] = await tx.select({
+        sendingStatus: newsletterSesTenants.sendingStatus,
+        sesTenantName: newsletterSesTenants.sesTenantName,
+      }).from(newsletterSesTenants).where(eq(newsletterSesTenants.tenantId, tenant));
+      if (sesTenant && sesTenant.sendingStatus !== "active") {
+        throw new AccessError(403, message("NewsletterSender.tenantPausedTitle"), { code: "TENANT_SENDING_PAUSED" });
+      }
+      const { revision } = await readCampaign(tx, tenant, campaignId);
+      if (!revision.senderId || !revision.replyToId) throw conflict("IDENTITY_REQUIRED");
+      const sender = await identity(tx, tenant, revision.senderId);
+      const reply = await identity(tx, tenant, revision.replyToId);
+      assertVerified(sender, true);
+      assertVerified(reply, false);
+      const rendered = await campaignPreview(tx, tenant, revision.content, revision.preheader);
+      return {
+        to: adminAddress!,
+        from: formatFromHeader(sender.identity.displayName, sender.identity.address),
+        replyTo: reply.identity.address,
+        subject: message("NewsletterEmail.testSubject", { subject: revision.subject }),
+        preheader: revision.preheader,
+        ...rendered,
+        tenantName: SES_TENANT_MANAGEMENT_ENABLED ? sesTenant?.sesTenantName : undefined,
+      };
+    }
+
     const { revision } = await readCampaign(tx, tenant, campaignId);
     if (!revision.senderId || !revision.replyToId) throw conflict("IDENTITY_REQUIRED");
     const sender = await identity(tx, tenant, revision.senderId);
     const reply = await identity(tx, tenant, revision.replyToId);
     assertVerified(sender, true);
     assertVerified(reply, false);
-    return { to: adminAddress!, from: formatFromHeader(sender.identity.displayName, sender.identity.address), replyTo: reply.identity.address,
+    return {
+      to: adminAddress!,
+      from: formatFromHeader(sender.identity.displayName, sender.identity.address),
+      replyTo: reply.identity.address,
       subject: message("NewsletterEmail.testSubject", { subject: revision.subject }),
-      preheader: revision.preheader, ...(await campaignPreview(tx, tenant, revision.content, revision.preheader)) };
-  }).then(async preview => {
-    const result = await new FakeNewsletterProvider().submit({ ...preview, deliveryId: randomUUID() });
-    return { test: true, mailbox: "synthetic", state: result.state };
+      preheader: revision.preheader,
+      ...(await campaignPreview(tx, tenant, revision.content, revision.preheader)),
+      tenantName: undefined,
+    };
   });
+
+  if (staging) {
+    try {
+      const messageId = await submitStagingEmail(
+        env,
+        {
+          to: prepared.to,
+          subject: prepared.subject,
+          text: prepared.text,
+          html: prepared.html,
+          replyTo: prepared.replyTo,
+          headers: {},
+          deliveryId: randomUUID(),
+          tenantName: prepared.tenantName,
+        },
+        transport,
+      );
+      return { test: true as const, mailbox: "ses_staging" as const, messageId };
+    } catch (error) {
+      if (error instanceof StagingEmailRefused) {
+        throw new AccessError(403, message("Errors.stagingRecipientNotAllowed"), { code: "STAGING_EMAIL_REFUSED" });
+      }
+      throw new AccessError(502, message("NewsletterCampaigns.editor.testFailed"), { code: "STAGING_SEND_FAILED" });
+    }
+  }
+
+  const result = await new FakeNewsletterProvider().submit({ ...prepared, deliveryId: randomUUID() });
+  return { test: true as const, mailbox: "synthetic" as const, state: result.state };
 }
 
 /** Test send for the editor: the synthetic sink only, so it needs no verified sender. The message is rendered exactly as a real one would be. */

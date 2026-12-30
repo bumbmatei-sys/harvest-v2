@@ -9,7 +9,7 @@ export function stagingEmailEnabled(env: Env) {
   return env.HARVEST_ENV === "staging" && env.VERCEL_ENV !== "production" && env.EMAIL_LIVE_STAGING === "1";
 }
 
-function allowedAddress(env: Env, value: string) {
+export function allowedAddress(env: Env, value: string) {
   const address = value.trim();
   const allowlist = (env.EMAIL_STAGING_ALLOWLIST ?? "").split(/[\s,]+/);
   return address.length <= 254 && addressPattern.test(address) && allowlist.includes(address) ? address : null;

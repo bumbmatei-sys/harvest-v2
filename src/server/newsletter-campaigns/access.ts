@@ -26,10 +26,14 @@ export function id(value: string) {
 export async function withNewsletter<T>(db: Database, actor: string, workspace: string, permission: Permission,
   run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>) {
   requireNewsletterEnabled();
+  let passed = false;
   try {
-    return await withTenant(db, actor, id(workspace), permission, run);
+    return await withTenant(db, actor, id(workspace), permission, async (...args) => {
+      passed = true;
+      return run(...args);
+    });
   } catch (error) {
-    if (error instanceof AccessError && error.status === 403) throw unavailable();
+    if (!passed && error instanceof AccessError && error.status === 403) throw unavailable();
     throw error;
   }
 }

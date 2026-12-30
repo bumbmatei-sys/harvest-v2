@@ -185,9 +185,19 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
           return;
         }
       }
-      const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
-      setTestResult({ ok: result.ok, at: Date.now() });
-      if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
+      const result = await request<{ test?: boolean; mailbox?: "ses_staging" | "synthetic"; messageId?: string }>(
+        `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/send-test`,
+        { method: "POST", body: {} },
+      );
+      if (result.ok) {
+        const mailbox = result.data.mailbox === "ses_staging" ? "ses_staging" : "synthetic";
+        setTestResult({ ok: true, at: Date.now(), mailbox });
+        notify.success(mailbox === "ses_staging" ? e("testSentStaging") : e("testSent"));
+      } else {
+        const errorMessage = result.error || e("testFailed");
+        setTestResult({ ok: false, at: Date.now(), error: errorMessage });
+        notify.error(errorMessage);
+      }
     } finally {
       testSendingRef.current = false;
       setTestSending(false);

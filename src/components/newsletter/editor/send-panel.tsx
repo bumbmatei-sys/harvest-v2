@@ -23,7 +23,7 @@ import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
 
 export type Dispatch = { state: string; version: number; scheduledAt: string | null; timezone: string | null; frozenAt: string | null };
-export type TestResult = { ok: boolean; at: number } | null;
+export type TestResult = { ok: boolean; at: number; mailbox?: "ses_staging" | "synthetic"; error?: string } | null;
 /** Where a missing thing is fixed. */
 export type Place = "audience" | "mail" | "when" | "content" | "design" | "sender" | "links";
 type Review = { token: string; version: number; expiresAt: string; estimate: { selected: number; eligible: number } };
@@ -169,7 +169,12 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   const audienceMissing = !listIds.length ? t("nobody") : failed ? t("countFailed") : estimate && estimate.eligible === 0 ? t("nobodyCan") : "";
   const timeMissing = items.some((item) => item.id === "time" && item.level === "fail") ? (schedule ? t("items.time.fail", { count: 0 }) : t("noTime")) : "";
   const errorLine = error && <Alert variant="destructive" role="alert" data-review-error><AlertDescription>{error}</AlertDescription></Alert>;
-  const test_ = testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : undefined;
+  const testTime = testResult ? new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) : "";
+  const test_ = testResult
+    ? (testResult.ok
+      ? t(testResult.mailbox === "ses_staging" ? "testSentStaging" : "testSent", { time: testTime })
+      : (testResult.error || t("testFailed")))
+    : undefined;
 
   const status = <ReviewStatus title={t("statusTitle")} state={dispatch.state} stateLabel={s((missed ? "missed" : dispatch.state) as "draft")}
     tone={missed ? "danger" : scheduled ? "live" : dispatch.state === "cancelled" ? "off" : "warn"} moreLabel={t("moreActions")}
