@@ -103,15 +103,15 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await expect(card.getByRole("button", { name: /^Copy value / }).first()).toBeVisible();
   await expect(card.locator("[data-last-checked]")).toHaveText("Not checked yet");
   await card.getByRole("button", { name: "Verify" }).click();
-  await expect(card.getByText("Verified", { exact: true })).toBeVisible();
+  await expect(card.locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
   await expect(card.locator("[data-last-checked]")).toContainText("Last checked");
   // A domain the synthetic provider cannot confirm is reported as not verified.
   await page.getByLabel("Domain", { exact: true }).fill("church.example.org");
   await page.getByRole("button", { name: "Add domain" }).click();
   const unverified = page.locator("section[data-slot=form-section]").filter({ hasText: "church.example.org" });
   await unverified.getByRole("button", { name: "Verify" }).click();
-  await expect(unverified.getByText("Not verified", { exact: true })).toBeVisible();
-  await expect(unverified.getByText("Not found").first()).toBeVisible();
+  await expect(unverified.locator(":scope > div").first().getByText("Not verified", { exact: true })).toBeVisible();
+  await expect(unverified.locator('[data-record-group="ownership"]').getByText("Not verified", { exact: true })).toBeVisible();
   await page.getByLabel("Domain", { exact: true }).fill("church.example.org");
   await page.getByRole("button", { name: "Add domain" }).click();
   await expect(page.getByText("This domain is already added.")).toBeVisible();
@@ -204,7 +204,7 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
     await expect(card(domain)).toBeVisible();
   }
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
-  await expect(card("follow.example.test").getByText("Verified", { exact: true })).toBeVisible();
+  await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
   for (const address of ["hello@follow.example.test", "hi@church.example.org"]) {
     await page.getByRole("button", { name: "Add address" }).click();
     await page.getByRole("dialog").getByLabel("Address").fill(address);
@@ -266,7 +266,7 @@ test("sender follow-ups: display name, real delete, domain removal and new DNS r
   await expect.poll(ownership).not.toBe(before);
   await expect(row("hello@follow.example.test").getByText("Pending", { exact: true })).toBeVisible();
   await card("follow.example.test").getByRole("button", { name: "Verify" }).click();
-  await expect(card("follow.example.test").getByText("Verified", { exact: true })).toBeVisible();
+  await expect(card("follow.example.test").locator(":scope > div").first().getByText("Verified", { exact: true })).toBeVisible();
 
   // An unused domain is removed after the confirmation.
   await page.getByRole("button", { name: "Actions for church.example.org" }).click();
