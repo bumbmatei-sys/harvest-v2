@@ -7,6 +7,36 @@ See also: [wave3-production-readiness.md](wave3-production-readiness.md), [wave3
 
 ---
 
+## Current private-beta readiness — 30 December 2026
+
+**Internal testing: GO (synthetic data only). Real-data private beta: NO-GO until the remaining gates below are signed off. Paid public launch: NO-GO.** This section supersedes earlier operational-status statements in the historical Wave 4 reconciliation; it does not change the 57-point scope.
+
+### Completed / verified
+
+- [x] Waves 1–5 and PRs #1212, #1213, #1216, #1217, #1218 merged; send-once #1120 scope ported by #1212. No live bulk email or paid integrations enabled.
+- [x] Staging migrations 0428–0434 applied: read-only Neon journal check on `cf-staging` returned 403 rows, latest timestamp `1798490832000` (0434). Pre-migration snapshot retained. [Restore drill evidence](https://github.com/bumbmatei-sys/harvest-v2/pull/1165#issuecomment-8215766752): point-in-time database restore matched 449 tables, 2 sequences and 15,742 schema objects. External file recovery and restore-journal replay are still outstanding; do not mark the full recovery runbook passed.
+- [x] Production Neon branch exists in Frankfurt; restricted DB roles provisioned with worker login disabled (recorded in #1165). Current compute is 0.25 CU min/max, not the previously planned ≥1 CU.
+- [x] Production Hyperdrive `harvest-production-app` exists, caching disabled; guard configuration is in open PR #1219. R2 `harvest-production-files` created (private per #1165 evidence); confirm access policy at final deploy.
+- [x] Cloudflare Email primary and Resend backup on `mail.theharvest.io`: DNS ready/verified, Resend sending-only domain (EU West, receiving and tracking off), free plan retained, root Spacemail unchanged. Both one-time direct provider test messages reached `hello@theharvest.io` (founder confirmed). Primary limit at verification: 200/day.
+- [x] Production-only Resend credential `Harvest production backup` created with sending access restricted to `mail.theharvest.io`; `RESEND_API_KEY` stored in encrypted Cloudflare `harvest-secrets`, Workers scope, API status active. No key in repo, logs, or comments. Not bound to any Worker and the newly created key has not been used for a runtime test. No production Worker deployed.
+- [x] Founder decision recorded in #1165: first 5–10 ministries receive complimentary Pro with usage limits enforced and paid integrations disabled. Max margin review deferred until beta telemetry.
+
+### Remaining before real-data private beta (in order)
+
+- [ ] Finish and independently review #1219: production Cloudflare sender/provider/reply-to, actual `RESEND_API_KEY` Secrets Store binding and async retrieval (or equivalent secure mechanism) compatible with Worker validation, manual backup switch/failover behavior and no duplicate sends on ambiguous outcomes. Test config/guard and controlled synthetic auth/OTP workflow; both direct-provider tests are complete but do not prove application routing. Do not bind to staging or deploy production without approval.
+- [ ] Finish #1214 merge-disabled after exact-head CI/review (founder previously approved merge-disabled); 0435 has not been applied to staging. Keep cleanup, cron and queues OFF. If merged, rehearse and verify 0435 in staging before production migration.
+- [ ] Decide whether to retain 0.25 CU for invite-only beta after measured load or provision the previously planned ≥1 CU with explicit cost approval; no compute upgrade assumed. Finalize restricted production roles/permissions and DB migration baseline.
+- [ ] Create restricted `cloudflare-production` GitHub deployment environment with production approval protections; provision unique `BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET` and any required runtime secrets; configure production alerts, DPA and an approved deploy token. Verify R2 private access.
+- [ ] Provision write-only restore-journal storage and key, daily expiry/export/alerts; pass external-file recovery and deletion-journal replay in isolation. Keep destructive cleanup disabled; distinguish approved non-destructive recovery operations from general background jobs.
+- [ ] Apply invite-only signup and complimentary Pro/plan enforcement configuration; verify tenant isolation, gated features and real auth delivery using synthetic test accounts. Keep live newsletter campaigns, automated comms, payments, ads, external integrations, public uploads and unapproved jobs disabled.
+- [ ] Qualified legal/privacy review: complete DPIA/DPAs/transfer and tax/receipt retention decisions, company/legal page details, special-category/minors handling, and name breach-notification owner. No compliance claim on technical readiness alone.
+- [ ] Physical acceptance on Galaxy S22 Ultra, Tab S9+, desktop and iPhone Safari if available using the [manual guide](wave4-founder-manual-acceptance.md); fix confirmed blockers. Re-baseline seeded staging performance if not already evidenced.
+- [ ] Founder approval of exact release SHA, production migrations and deploy; no automatic production cutover. Verify /api/health, sign-in/invite gating, email, R2 access, monitoring and rollback before inviting real ministries.
+
+**Not beta blockers if kept disabled:** optional directory map file; Amazon SES newsletter delivery, managed KMS for connected integrations, public-upload malware scan, live billing, paid-provider activation, Max margin and marketing/affiliate work. Verify log-retention/privacy needs with counsel before real data; paid launch requires the full policy. SES recommended setup later: dedicated `newsletter.theharvest.io` identity, Frankfurt (verify repo/provider region first), Easy DKIM DNS, SES production access, consent and list-unsubscribe, event publishing for bounces/complaints, scoped IAM and secure credentials. AWS public advertised rates: à la carte $0.10/1,000 recipients vs Essentials $0.16/1,000 (plus applicable extras); confirm actual account/region selection before changing pricing assumptions. [AWS pricing](https://aws.amazon.com/ses/pricing/) · [SES production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html). No SES subscription or sending activation authorized.
+
+---
+
 ## 1. Evidence-Based Reconciliation of PR #1165 (57 Points Total)
 
 Summary across `origin/main` (`538b282e`):
@@ -53,8 +83,8 @@ All items below have merged code/tests on `main` (`#1188`, `#1192`, `#1195`, `#1
 - **Wave 3 Animation Polish (`#1196`)** — Kanban drag, lesson progress, report stat cards (`tests/unit/wave3-animations.test.ts`) require touch/drag and reduced-motion spot-check on real devices.
 
 #### C. Partially Completed (Code Present, Operational/Verification Work Remaining — 2 tracked points)
-- **Point 53 (Beta Readiness)** — Core app readiness pack, runbooks, and `wave3-production-readiness.md` / `wave3-legal-privacy-readiness.md` are merged (`#1192`, `#1196`), but external operational checks, staging migration verification (`0428–0434`), backup/restore drill, legal sign-off, and physical-device acceptance remain open.
-- **Point 57L (Plan Allowances, Shared Connection & Usage Meters)** — Code and catalog updates merged across `#1193` and `#1194` (including `drizzle/0431_shared_connection_and_usage_meters.sql` — shared external connection pool, `autoDmRuns` & `managedAds` meters, single-query `ministryUsage`), with decision doc updated in `#1196` (`docs/decisions/2026-12-24-pricing-and-provider-strategy.md`). **Remaining:** founder decision on initial plan for the first 5–10 beta ministries, `HARVEST_PLAN_ENFORCEMENT=enforced` rollout approval, and post-beta Max margin re-evaluation (see Section 1.2 E).
+- **Point 53 (Beta Readiness)** — Core app readiness pack, runbooks, and `wave3-production-readiness.md` / `wave3-legal-privacy-readiness.md` are merged (`#1192`, `#1196`), but remaining operational, recovery-journal, legal and physical-device checks are listed in the current readiness section above. Staging 0428–0434 and the DB-only restore drill are verified.
+- **Point 57L (Plan Allowances, Shared Connection & Usage Meters)** — Code and catalog updates merged across `#1193` and `#1194` (including `drizzle/0431_shared_connection_and_usage_meters.sql` — shared external connection pool, `autoDmRuns` & `managedAds` meters, single-query `ministryUsage`), with decision doc updated in `#1196` (`docs/decisions/2026-12-24-pricing-and-provider-strategy.md`). **Founder decision recorded:** complimentary Pro with enforced usage limits for the first 5–10 beta ministries. Remaining: configure/verify enforcement and re-evaluate Max margins after beta (see current readiness section).
 
 #### D. Blocked by External Requirement (1 tracked point + external gates)
 These items cannot be completed purely in code and block real-data beta and/or public launch (see [wave3-legal-privacy-readiness.md](wave3-legal-privacy-readiness.md) and [wave3-production-readiness.md](wave3-production-readiness.md)):
@@ -126,13 +156,13 @@ Follow [when-something-breaks.md](../runbooks/when-something-breaks.md) and [dat
 | Core app (Home, People, Projects, Events, Communities, Services, Volunteers, Writing, Help) | **Planned Enabled** (post Tier-2 gates) | Tier 2 sign-off + physical-device acceptance |
 | QR connect, RSVP & offline door check-in | **Planned Enabled** (post Tier-2 gates) | Migrations `0428–0434` verified on staging |
 | Manual giving, expenses, pledges, Unicode PDF receipts | **Planned Enabled** (post Tier-2 gates) | Counsel-approved tax/receipt retention policy |
-| Real email, SMS & automated messages | **GATED (OFF)** | PR `#1120` (send-once), bounce isolation, SES/Resend production approval |
+| Real email, SMS & automated messages | **GATED (OFF)** | Send-once port merged via #1212; application email-routing acceptance, bounce isolation, separate approval for real newsletter/SMS/automated messages |
 | Auto-DM / STOP-reply social automation | **GATED (OFF)** | `drizzle/0433` deployed + managed KMS + live social provider approval |
 | Free public files & "Look inside" | **GATED (OFF)** | Active malware scanning (`src/server/files/scan-gate.ts`) approved & funded |
 | Live payments / donation collection | **GATED (OFF)** | Founder approval + payment provider onboarding + webhook secret verification |
 | Background jobs, CF-04 queues & cron triggers | **GATED (OFF)** | Separate founder approval (hosting move does not enable them) |
 | Closed-ministry erasure & retention cleanup (`#1123`) | **GATED (OFF)** | Separate founder approval of `#1123` |
-| Plan enforcement (`HARVEST_PLAN_ENFORCEMENT=enforced`) | **GATED (Pending)** | Founder decision on initial beta plan tier |
+| Plan enforcement (`HARVEST_PLAN_ENFORCEMENT=enforced`) | **GATED (Pending)** | Complimentary Pro with usage limits approved; configure and verify enforcement |
 | Post-beta modules (connected drives, task board, quizzes, AI, visual automation, website builder, custom domains) | **OUT OF SCOPE** | Deferred post-beta |
 
 ### 3.5 Concise Founder Approval Checklist
@@ -143,11 +173,13 @@ Follow [when-something-breaks.md](../runbooks/when-something-breaks.md) and [dat
 - [ ] **Managed KMS:** Verified for `src/server/connect-key-provider.ts` before live connected accounts.
 - [ ] **Malware scanning:** Funded and wired (`src/server/files/scan-gate.ts`) before enabling public file uploads / "Look inside".
 - [ ] **12-month log retention:** Lifecycle configured (no raw PII or message bodies in logs).
-- [ ] **Infrastructure provisioned:** Neon `prod` (≥1 CU), Hyperdrive `harvest-production-app` (caching disabled), private R2 `harvest-production-files`, unique Worker secrets (`BETTER_AUTH_SECRET`, `FILE_GRANT_SECRET`, `RESEND_API_KEY`), GitHub `cloudflare-production` environment with required reviewers, Cloudflare DPA & alerts.
+- [x] **Infrastructure partially provisioned:** Neon `prod` branch; Hyperdrive `harvest-production-app` (caching disabled); private R2 `harvest-production-files`; encrypted, active `RESEND_API_KEY` in Cloudflare Secrets Store; both email providers delivered direct tests.
+- [ ] **Infrastructure remaining:** compute sizing decision (current 0.25 CU), final config PR #1219, runtime binding and OTP test, unique `BETTER_AUTH_SECRET` / `FILE_GRANT_SECRET`, GitHub `cloudflare-production` environment with required reviewers, Cloudflare DPA & alerts, private R2 access verification.
 - [ ] **Optional map file:** Decision on `CF07_STAGING_MAP_FILE` (and `CF07_STAGING_MAP_BUCKET`) for staging street map tiles.
-- [ ] **Staging migrations & restore drill:** `0428–0434` verified on staging; Neon backup/restore drill & row-count compare passed.
+- [x] **Staging migrations & DB restore drill:** `0428–0434` verified on staging; Neon point-in-time restore matched database objects per #1165.
+- [ ] **Full restore readiness:** external file recovery and restore-journal replay, storage/key, expiry/export/alerts.
 - [ ] **Physical-device acceptance:** Completed on real hardware per [wave4-founder-manual-acceptance.md](wave4-founder-manual-acceptance.md).
-- [ ] **Max margin decision:** Confirm deferred until private beta usage data is collected.
+- [x] **Max margin decision:** Deferred until private beta usage data is collected.
 - [ ] **SES rate verification:** Confirm existing `pricing-reference.ts` assumptions stay until actual SES rates are verified.
 - [ ] **Repository-private gate:** Confirm private repo visibility and plan for build memory (up to 8.2 GB vs 8 GB private runners).
-- [ ] **Separate PRs kept distinct:** Confirm PR `#1120` (send-once), PR `#1123` (retention cleanup), and PR `#1189` remain tracked and reviewed separately.
+- [ ] **Separate PRs kept distinct:** #1120 port merged as #1212; #1123 replacement #1214 awaits merge-disabled and staging migration rehearsal; #1189 stays separate.
