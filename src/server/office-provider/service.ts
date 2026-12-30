@@ -134,7 +134,7 @@ function runConnectionAction(db: Database, actor: string, workspace: string, req
         if (!review.consume(input.reviewToken, binding)) {
           throw new AccessError(409, message("Office.reviewRequired"));
         }
-        return finish(available(await sender.simulateDelivery(credential, account, input.content, input.reviewToken)));
+        return finish(available(await sender.simulateDelivery(credential, account, input.content, input.sendKey ?? input.reviewToken)));
       }
       if (action === "cancelSend") {
         if (!sender) return finish({ state: "disabled" });

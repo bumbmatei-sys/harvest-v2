@@ -13,7 +13,7 @@ See also: [wave4-beta-readiness.md](wave4-beta-readiness.md), [handoff-codex.md]
 - **Accounts:** Prepare two synthetic accounts — (1) Ministry Owner, (2) Personal Member.
 - **Environment:** Use the approved staging/preview URL pointing at the target `main` SHA (record SHA below).
 - **Modes:** Check both **Light** and **Dark** modes across each device.
-- **Log defects immediately:** Note device, OS/browser version, route, mode, steps, screenshot (synthetic data only).
+- **Log defects immediately:** Submit via **in-app Help** (preferred) or a private redacted tracker — note device, OS/browser version, route, mode, steps, and screenshot (synthetic data only). **Never paste real names, emails, or PII into GitHub issues or PRs.**
 
 | Field | Value |
 | --- | --- |
@@ -36,7 +36,7 @@ Focus: **touch/drag, native keyboard insets, hardware Back, IME composition, doc
 | S5 | Scroll deep into a long list, open a detail item, press **hardware Back**. | List returns to previous scroll position (scroll memory); skeleton does not flash or reset to top. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | S6 | Touch-drag a **Kanban card** (and reorder a newsletter block if editable on phone). | Drag responds immediately without fighting page scroll; drop target highlights clearly; state persists after reload. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | S7 | Open **Bible reader**, scroll down and back up. | Reading bars hide/show smoothly while scrolling without jitter or clipped text. | [ ] P / [ ] F | [ ] P / [ ] F | |
-| S8 | Open **Event RSVP / Check-in** as Personal Member, submit `"going"` twice, scan/check in via QR/tap twice. | QR pass stays valid; retry does not show `not_found`; offline queue indicator behaves cleanly. | [ ] P / [ ] F | [ ] P / [ ] F | |
+| S8 | Open **Event RSVP / Check-in** as Personal Member, submit `"going"` twice, scan/check in via QR/tap twice. Then enable **airplane mode**, queue one check-in offline, disable airplane mode, and wait for reconnect. | QR pass stays valid; retry does not show `not_found`; offline queue indicator shows pending while offline and **drains cleanly** on reconnect with zero duplicate check-in. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | S9 | Open **Help**, attach a screenshot, rotate phone, submit synthetic bug report. | Draft survives rotation/keyboard toggle; report saves cleanly without errors. | [ ] P / [ ] F | [ ] P / [ ] F | |
 
 ---
@@ -68,6 +68,7 @@ Focus: **wide layout, keyboard navigation, newsletter/writing editors, reports, 
 | D5 | **Reports & Stat Cards:** Open CRM/campaign/giving reports; inspect animations and currency-separated totals. | Stat cards animate smoothly (respecting `prefers-reduced-motion` if enabled); numbers match synthetic ledger; PDF receipt renders Unicode characters cleanly. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | D6 | **Kanban drag:** Drag cards across columns and reorder within a column; reload page. | Smooth drag/drop transition, clear placeholder, updated order persists after reload. | [ ] P / [ ] F | [ ] P / [ ] F | |
 | D7 | **Gated features check:** Inspect Settings, Payments, Social, Files/"Look inside", and Ministry Erasure. | All gated integrations remain OFF and clearly unavailable. | [ ] P / [ ] F | [ ] P / [ ] F | |
+| D8 | **Invite-only signup gate (`HARVEST_SIGNUP_BY_INVITATION`):** Attempt `/sign-in` with an unlisted synthetic email (when gate is enabled for beta dry run), then with an allowlisted/invited synthetic email. | Unlisted address is blocked from creating an account; allowlisted/invited address (and existing accounts) proceed cleanly. | [ ] P / [ ] F | [ ] P / [ ] F | |
 
 ---
 

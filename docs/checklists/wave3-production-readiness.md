@@ -53,13 +53,13 @@ SELECT count(*), max(created_at) FROM drizzle.__drizzle_migrations;
 
 ## 3. Backup & Restore Drill Checklist
 
-- [ ] **30-day Neon branch retention check:** Run `npm run restore-drill:branch-ages` and confirm no backup branches remain past 30 days without explicit review.
+- [ ] **30-day Neon branch retention check:** Run `npm run restore-drill:branch-ages -- branches.json` and confirm no backup branches remain past 30 days without explicit review. Note: `agedBranches()` in `scripts/restore-drill.ts` defaults to `live = ["prod", "dev"]`; if `staging` is a persistent Neon branch, pass `["prod", "dev", "staging"]` as the `live` argument (or exclude `staging` from `branches.json` before running) so it is not falsely flagged `PAST DUE` after 30 days.
 - [ ] **Scheduled `restore-journal:export`:** Confirm the founder-provisioned write-only S3/R2 bucket, 30-day object lifecycle rule, 32-byte `RESTORE_JOURNAL_KEY`, and 5-minute schedule are configured for `npm run restore-journal:export` (`RESTORE_JOURNAL_EXPORT_ENABLED=1`) per [database-backups.md](../runbooks/database-backups.md).
 - [ ] **Restore drill & SQL row-count verification:**
   - Restore a throwaway Neon branch from a recent restore point.
   - Mark the restored branch with `scripts/restore-journal-replay.ts --mark --database <name> --host <restored-host> --restore-point <ISO time>` and replay exported journal batches.
   - Confirm `blocked` is empty.
-  - Run `npm run restore-drill:compare` and verify table row counts match expected values against the source snapshot.
+  - Dump the source snapshot and restored Neon branch into local PostgreSQL databases on `127.0.0.1` / `localhost` (`pg_dump` / `pg_restore` against read-only snapshots), then run `DRILL_SOURCE_URL=postgresql://...127.0.0.1/... DRILL_RESTORED_URL=postgresql://...127.0.0.1/... npm run restore-drill:compare`. `scripts/restore-drill-compare.ts` enforces `LOCAL_ONLY` (`127.0.0.1` or `localhost`, without a `host` query param) and will reject remote Neon URLs directly. Verify table row counts and checksums match expected values.
   - Delete the throwaway branch after recording results.
 
 ---

@@ -33,6 +33,7 @@ export const BACKUP_DAYS = 30;
 /**
  * Every branch other than the live ones is a copy of real data and goes within 30 days, counted from the moment its data shows
  * (docs/runbooks/database-backups.md): the earliest of the point it was taken from, the date in its name and the day it was made.
+ * Defaults `live` to `["prod", "dev"]`; pass `"staging"` when `staging` is kept as a persistent branch.
  */
 export function agedBranches(branches: Branch[], now: Date, live: readonly string[] = ["prod", "dev"]) {
   return branches.filter((branch) => !branch.default && !branch.primary && !live.includes(branch.name)).map((branch) => {

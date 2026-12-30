@@ -1,4 +1,5 @@
 import { defaultBrand } from "../../src/lib/email/blocks";
+import { loseAnswer } from "./helpers/lose-answer";
 import { templateDocument } from "../../src/lib/email/templates";
 import { mkdir, readFile } from "node:fs/promises";
 import { Client } from "pg";
@@ -134,6 +135,8 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   const confirm = page.getByRole("alertdialog", { name: "Schedule for 1 person?" });
   await expect(confirm).toContainText("1 of 1 people");
   await expect(confirm).toContainText("Sending is off, so nobody receives it yet.");
+  // The answer is lost: the screen reads the email and shows it scheduled (done-twice C1).
+  await loseAnswer(page, /\/schedule$/);
   await confirm.getByRole("button", { name: "Schedule" }).click();
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("9:00 AM");

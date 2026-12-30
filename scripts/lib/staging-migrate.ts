@@ -22,6 +22,33 @@ export const stagingTarget: Target = {
 /** A reason to stop, said plainly. Nothing has been changed when one is thrown before the run. */
 export class Stop extends Error {}
 
+/**
+ * Parses optional `--expected-rows=<int>` and `--expected-last-when=<int>` flags to override the baseline guard
+ * for incremental staging batches past 0256. Fails closed on partial, duplicate, or malformed flags.
+ */
+export function resolveTarget(argv: readonly string[], base: Target = stagingTarget): Target {
+  const rowsFlags = argv.filter((arg) => arg === "--expected-rows" || arg.startsWith("--expected-rows="));
+  const lastWhenFlags = argv.filter((arg) => arg === "--expected-last-when" || arg.startsWith("--expected-last-when="));
+  if (!rowsFlags.length && !lastWhenFlags.length) return base;
+  if (rowsFlags.length !== 1 || lastWhenFlags.length !== 1) {
+    throw new Stop("Supply both --expected-rows=<int> and --expected-last-when=<int> exactly once.");
+  }
+  const parsePositiveInt = (flag: string, name: string): number => {
+    const prefix = `${name}=`;
+    if (!flag.startsWith(prefix)) throw new Stop(`Use ${name}=<positive integer>.`);
+    const raw = flag.slice(prefix.length);
+    if (!/^[1-9]\d*$/.test(raw)) throw new Stop(`${name} must be a positive integer.`);
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value <= 0) throw new Stop(`${name} must be a safe positive integer.`);
+    return value;
+  };
+  return {
+    ...base,
+    rows: parsePositiveInt(rowsFlags[0]!, "--expected-rows"),
+    lastWhen: parsePositiveInt(lastWhenFlags[0]!, "--expected-last-when"),
+  };
+}
+
 export function checkAddress(address: string | undefined, target: Target = stagingTarget) {
   if (!address) throw new Stop("Set STAGING_OWNER_DATABASE_URL to the staging owner's direct connection string.");
   let url: URL;
