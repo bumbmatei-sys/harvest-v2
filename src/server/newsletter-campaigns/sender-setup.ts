@@ -138,25 +138,40 @@ export async function addDomain(
   let mailFromDomain: string | null = null;
   let dkimTokens: string[] | null = null;
 
-  if (useSesApi) {
-    const { region } = loadSesControlCredentials(env);
-    const identity = await createDomainIdentity(env, domain, { transport: fetchImpl });
-    const mailFrom = await configureMailFrom(env, domain, "bounce", { transport: fetchImpl });
-    dkimTokens = identity.dkimAttributes.tokens.slice(0, 3);
-    mailFromDomain = mailFrom.mailFromDomain;
-    records = buildRealDnsInstructions(domain, `harvest-verification=${ownershipToken}`, dkimTokens, mailFromDomain, region);
-    provider = "ses";
-  }
+  let sesIdentityCreated = false;
+  try {
+    if (useSesApi) {
+      const { region } = loadSesControlCredentials(env);
+      const identity = await createDomainIdentity(env, domain, { transport: fetchImpl });
+      sesIdentityCreated = true;
+      const mailFrom = await configureMailFrom(env, domain, "bounce", { transport: fetchImpl });
+      dkimTokens = identity.dkimAttributes.tokens.slice(0, 3);
+      mailFromDomain = mailFrom.mailFromDomain;
+      records = buildRealDnsInstructions(domain, `harvest-verification=${ownershipToken}`, dkimTokens, mailFromDomain, region);
+      provider = "ses";
+    }
 
-  return withNewsletter(db, actor, workspace, "newsletter:delivery", async (tx, tenant) => {
-    const { rows: [created] } = await tx.execute<{ id: string }>(sql`insert into public.newsletter_connections (tenant_id,domain,records,provider,mail_from_domain,dkim_tokens)
-      values (${tenant}::uuid,${domain},${JSON.stringify(records)}::jsonb,${provider},${mailFromDomain},${dkimTokens ? JSON.stringify(dkimTokens) : null}::jsonb)
-      on conflict (tenant_id,domain) do nothing returning id`);
-    if (!created) throw conflict("DOMAIN_EXISTS");
-    await audit(tx, tenant, actor, "newsletter.domain.create", created.id, 1);
-    const [row] = await tx.select().from(newsletterConnections).where(and(eq(newsletterConnections.tenantId, tenant), eq(newsletterConnections.id, created.id)));
-    return domainResponse(row);
-  });
+    return await withNewsletter(db, actor, workspace, "newsletter:delivery", async (tx, tenant) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('newsletter_domain_quota'), hashtext(${tenant}::text))`);
+      await checkNewsletterDomainQuota(tx, tenant, { enforce: useSesApi || planEnforcementEnabled(env) });
+      const { rows: [created] } = await tx.execute<{ id: string }>(sql`insert into public.newsletter_connections (tenant_id,domain,records,provider,mail_from_domain,dkim_tokens)
+        values (${tenant}::uuid,${domain},${JSON.stringify(records)}::jsonb,${provider},${mailFromDomain},${dkimTokens ? JSON.stringify(dkimTokens) : null}::jsonb)
+        on conflict (tenant_id,domain) do nothing returning id`);
+      if (!created) throw conflict("DOMAIN_EXISTS");
+      await audit(tx, tenant, actor, "newsletter.domain.create", created.id, 1);
+      const [row] = await tx.select().from(newsletterConnections).where(and(eq(newsletterConnections.tenantId, tenant), eq(newsletterConnections.id, created.id)));
+      return domainResponse(row);
+    });
+  } catch (error) {
+    if (sesIdentityCreated) {
+      try {
+        await deleteDomainIdentity(env, domain, { transport: fetchImpl });
+      } catch {
+        console.error("newsletter_domain_ses_cleanup_failed");
+      }
+    }
+    throw error;
+  }
 }
 
 /** Asks the provider port (SES domain API when enabled, otherwise synthetic) outside any transaction, then records its answer. Never marks a domain verified on its own. */
@@ -194,7 +209,7 @@ export async function verifyDomain(
       );
       if (!revision?.xmin) throw unavailable();
       const { rows: [result] } = await tx.execute<{ checked: boolean }>(
-        sql`select public.newsletter_domain_apply_ses_state(
+        sql`select public.newsletter_domain_verify_ses_state(
           ${tenant}::uuid, ${current.id}::uuid, ${revision.xmin},
           ${ownership}, ${spf}, ${dkim}, ${bounce}, ${dmarc},
           ${null}, ${mailFromDomain}, ${JSON.stringify(dkimTokens)}::jsonb, ${null}

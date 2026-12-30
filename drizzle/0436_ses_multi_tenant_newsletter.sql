@@ -180,6 +180,101 @@ BEGIN
   RETURN updated;
 END $$;
 --> statement-breakpoint
+-- Capability-checked counterpart to newsletter_domain_apply_ses_state for harvest_app web requests:
+-- verifies newsletter:delivery, refuses revoked domains, acquires advisory lock, and enforces uniqueness.
+CREATE OR REPLACE FUNCTION public.newsletter_domain_verify_ses_state(
+  p_tenant uuid,
+  p_id uuid,
+  p_check_revision text,
+  p_ownership boolean,
+  p_spf boolean,
+  p_dkim boolean,
+  p_bounce boolean,
+  p_dmarc boolean,
+  p_ses_identity_arn text DEFAULT NULL,
+  p_mail_from_domain text DEFAULT NULL,
+  p_dkim_tokens jsonb DEFAULT NULL,
+  p_last_error_code text DEFAULT NULL
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  current_domain text;
+  is_revoked timestamptz;
+  owns boolean;
+  has_spf boolean := coalesce(p_spf, false);
+  has_dkim boolean := coalesce(p_dkim, false);
+  has_bounce boolean := coalesce(p_bounce, false);
+  has_dmarc boolean := coalesce(p_dmarc, false);
+  prev_worker text := current_setting('app.nl_send_worker', true);
+  prev_tenant text := current_setting('app.nl_send_tenant', true);
+  caller_tenant uuid := nullif(current_setting('app.tenant_id', true), '')::uuid;
+  caller_user text := nullif(current_setting('app.user_id', true), '');
+  updated boolean := false;
+BEGIN
+  IF p_tenant IS NULL OR caller_tenant IS DISTINCT FROM p_tenant OR caller_user IS NULL THEN
+    RAISE insufficient_privilege;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.workspace_members m
+     WHERE m.tenant_id = p_tenant
+       AND m.user_id = caller_user
+       AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+  ) THEN
+    RAISE insufficient_privilege;
+  END IF;
+
+  PERFORM set_config('app.nl_send_worker', '', true);
+  PERFORM set_config('app.nl_send_tenant', p_tenant::text, true);
+
+  SELECT c.domain, c.revoked_at
+    INTO current_domain, is_revoked
+    FROM public.newsletter_connections c
+   WHERE c.tenant_id = p_tenant
+     AND c.id = p_id
+     AND c.xmin::text = p_check_revision;
+
+  IF NOT FOUND OR is_revoked IS NOT NULL THEN
+    PERFORM set_config('app.nl_send_worker', coalesce(prev_worker, ''), true);
+    PERFORM set_config('app.nl_send_tenant', coalesce(prev_tenant, ''), true);
+    RETURN false;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(current_domain, 0));
+
+  owns := coalesce(p_ownership, false) AND NOT EXISTS (
+    SELECT 1 FROM public.newsletter_connections other
+     WHERE other.domain = current_domain
+       AND other.tenant_id <> p_tenant
+       AND other.ownership AND other.spf AND other.dkim AND other.bounce AND other.dmarc
+  );
+
+  UPDATE public.newsletter_connections c
+     SET checked_at = clock_timestamp(),
+         provider = 'ses',
+         ownership = owns,
+         spf = has_spf,
+         dkim = has_dkim,
+         bounce = has_bounce,
+         dmarc = has_dmarc,
+         ses_identity_arn = coalesce(p_ses_identity_arn, c.ses_identity_arn),
+         mail_from_domain = coalesce(p_mail_from_domain, c.mail_from_domain),
+         dkim_tokens = coalesce(p_dkim_tokens, c.dkim_tokens),
+         last_error_code = p_last_error_code,
+         version = c.version + (
+           (c.ownership, c.spf, c.dkim, c.bounce, c.dmarc) IS DISTINCT FROM
+           (owns, has_spf, has_dkim, has_bounce, has_dmarc)
+         )::integer
+   WHERE c.tenant_id = p_tenant
+     AND c.id = p_id
+     AND c.xmin::text = p_check_revision
+     AND c.revoked_at IS NULL;
+
+  updated := FOUND;
+  PERFORM set_config('app.nl_send_worker', coalesce(prev_worker, ''), true);
+  PERFORM set_config('app.nl_send_tenant', coalesce(prev_tenant, ''), true);
+  RETURN updated;
+END $$;
+--> statement-breakpoint
 -- Capability-checked domain revocation: sets revoked_at, clears all 5 verification flags, bumps version.
 CREATE OR REPLACE FUNCTION public.newsletter_revoke_domain(
   p_tenant uuid,
@@ -231,6 +326,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 -- Worker/admin-only per-tenant sending status update (pause / suspend / resume).
+-- Non-worker callers cannot set 'suspended' or clear a worker-imposed 'suspended' status.
 CREATE OR REPLACE FUNCTION public.newsletter_tenant_set_sending_status(
   p_tenant uuid,
   p_status text,
@@ -244,6 +340,7 @@ DECLARE
   caller_user text := nullif(current_setting('app.user_id', true), '');
   is_worker boolean := (session_user = 'harvest_worker');
   is_admin boolean := false;
+  current_status text;
   updated boolean := false;
 BEGIN
   IF p_status IS NULL OR p_status NOT IN ('active', 'paused', 'suspended') THEN
@@ -262,13 +359,26 @@ BEGIN
            AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
       ) INTO is_admin;
     END IF;
-    IF NOT is_admin THEN
+    IF NOT is_admin OR p_status = 'suspended' THEN
       RAISE insufficient_privilege;
     END IF;
   END IF;
 
   PERFORM set_config('app.nl_send_worker', CASE WHEN is_worker THEN 'on' ELSE '' END, true);
   PERFORM set_config('app.nl_send_tenant', p_tenant::text, true);
+
+  IF NOT is_worker THEN
+    SELECT t.sending_status
+      INTO current_status
+      FROM public.newsletter_ses_tenants t
+     WHERE t.tenant_id = p_tenant
+     FOR UPDATE;
+    IF FOUND AND current_status = 'suspended' THEN
+      PERFORM set_config('app.nl_send_worker', coalesce(prev_worker, ''), true);
+      PERFORM set_config('app.nl_send_tenant', coalesce(prev_tenant, ''), true);
+      RAISE insufficient_privilege;
+    END IF;
+  END IF;
 
   UPDATE public.newsletter_ses_tenants t
      SET sending_status = p_status,
@@ -308,8 +418,18 @@ BEGIN
     RAISE EXCEPTION 'INVALID_RATE_LIMIT_ARGS' USING ERRCODE = '22023';
   END IF;
 
-  IF NOT is_worker AND (caller_tenant IS DISTINCT FROM p_tenant OR caller_user IS NULL) THEN
-    RAISE insufficient_privilege;
+  IF NOT is_worker THEN
+    IF caller_tenant IS DISTINCT FROM p_tenant OR caller_user IS NULL THEN
+      RAISE insufficient_privilege;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM public.workspace_members m
+       WHERE m.tenant_id = p_tenant
+         AND m.user_id = caller_user
+         AND public.newsletter_capability(m.role_id, 'newsletter:delivery')
+    ) THEN
+      RAISE insufficient_privilege;
+    END IF;
   END IF;
 
   v_window := to_timestamp(floor(extract(epoch FROM clock_timestamp()) / p_window_seconds) * p_window_seconds);
@@ -331,9 +451,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.newsletter_domain_apply_ses_state(uuid, uuid, text, boolean, boolean, boolean, boolean, boolean, text, text, jsonb, text) FROM PUBLIC, harvest_app;
+REVOKE ALL ON FUNCTION public.newsletter_domain_verify_ses_state(uuid, uuid, text, boolean, boolean, boolean, boolean, boolean, text, text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.newsletter_revoke_domain(uuid, uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.newsletter_tenant_set_sending_status(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.newsletter_sender_rate_check(uuid, text, integer, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.newsletter_domain_verify_ses_state(uuid, uuid, text, boolean, boolean, boolean, boolean, boolean, text, text, jsonb, text) TO harvest_app;
 GRANT EXECUTE ON FUNCTION public.newsletter_revoke_domain(uuid, uuid, text) TO harvest_app;
 GRANT EXECUTE ON FUNCTION public.newsletter_tenant_set_sending_status(uuid, text, text) TO harvest_app;
 GRANT EXECUTE ON FUNCTION public.newsletter_sender_rate_check(uuid, text, integer, integer) TO harvest_app;
