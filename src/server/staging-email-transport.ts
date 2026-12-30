@@ -1,13 +1,12 @@
 import { signAwsSigV4 } from "./newsletter-campaigns/ses-sigv4";
+import { stagingEmailEnabled } from "./staging-email-flags";
+
+export { stagingEmailEnabled };
 
 type Env = Record<string, string | undefined>;
 
 const sendPath = "/v2/email/outbound-emails";
 const addressPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
-
-export function stagingEmailEnabled(env: Env) {
-  return env.HARVEST_ENV === "staging" && env.VERCEL_ENV !== "production" && env.EMAIL_LIVE_STAGING === "1";
-}
 
 export function allowedAddress(env: Env, value: string) {
   const address = value.trim();

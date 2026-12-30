@@ -15,11 +15,12 @@ import { draftSelectionInput, resolveRecipients, selectionPins } from "./recipie
 import { localSchedule, newsletterReviewLifetimeMs, newsletterScheduleHorizonMs, scheduleInput, type NewsletterSchedule } from "./schedule";
 import { readTemplate } from "./templates";
 import { AccessError } from "../permissions";
-import { allowedAddress, StagingEmailRefused, stagingEmailEnabled, submitStagingEmail } from "../staging-email-transport";
+import { stagingEmailEnabled } from "../staging-email-flags";
 import { FakeNewsletterProvider } from "./fake-provider";
 import { syntheticProviderActive } from "./provider-mode";
 import { checkNewsletterRateLimit } from "./rate-limits";
 import { SES_TENANT_MANAGEMENT_ENABLED } from "./ses-credentials";
+import { isStagingTestRecipientAllowed, sendStagingSelfTest, StagingEmailRefused } from "./staging-self-test";
 
 const header = z.string().trim().min(1).regex(/^[^\u0000-\u001f\u007f]+$/);
 const draftInput = z.object({
@@ -274,7 +275,7 @@ export async function testCampaign(
       if (role !== "owner") {
         throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"), { code: "OWNER_ONLY" });
       }
-      if (!allowedAddress(env, adminAddress!)) {
+      if (!isStagingTestRecipientAllowed(env, adminAddress!)) {
         throw new AccessError(403, message("Errors.stagingRecipientNotAllowed"), { code: "RECIPIENT_NOT_ALLOWLISTED" });
       }
       await checkNewsletterRateLimit(tx, tenant, "sendTest");
@@ -322,7 +323,7 @@ export async function testCampaign(
 
   if (staging) {
     try {
-      const messageId = await submitStagingEmail(
+      const messageId = await sendStagingSelfTest(
         env,
         {
           to: prepared.to,
@@ -330,8 +331,6 @@ export async function testCampaign(
           text: prepared.text,
           html: prepared.html,
           replyTo: prepared.replyTo,
-          headers: {},
-          deliveryId: randomUUID(),
           tenantName: prepared.tenantName,
         },
         transport,

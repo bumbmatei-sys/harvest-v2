@@ -14,7 +14,7 @@ import { timeZoneOrDefault } from "@/lib/time-zone";
 import { AccessState } from "@/components/access-state";
 import { appOrigin } from "@/lib/site-address";
 import { thumbnailSuggestionsEnabled } from "@/server/newsletter-campaigns/images";
-import { stagingEmailEnabled } from "@/server/staging-email-transport";
+import { stagingEmailEnabled } from "@/server/staging-email-flags";
 import { CampaignEditor } from "@/components/newsletter/campaign-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";

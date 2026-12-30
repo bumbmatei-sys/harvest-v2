@@ -89,6 +89,7 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/auth.ts": "Sends the sign-in code only: authentication, not a consent purpose.",
   "src/server/community-email-sender.ts": "Community notification adapter for opted-in members and explicitly allowed staging recipients.",
   "src/server/newsletter-campaigns/ses-adapter.ts": "Newsletter worker checks subscription and suppression before submission; the transport only accepts allowed staging recipients.",
+  "src/server/newsletter-campaigns/staging-self-test.ts": "Owner-only staging self-test to the owner's own verified allowlisted email address; transport refuses non-allowlisted recipients and production.",
   "scripts/ses-staging-test.ts": "Explicit operator request for one allowed staging test recipient.",
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
