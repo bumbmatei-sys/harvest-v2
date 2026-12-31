@@ -25,7 +25,7 @@ export const scopeNamespaces = {
   "l": ["Booking.picker","Booking.visitor","CatalogPublic","Connect","Creator","CrmForms.field","CrmForms.newsletterForm","CrmForms.public","Events","FileViewer","FilesScreen","HostedForm","LinkInBio","MinisterProfile","NewsletterForms.hosted","PhotoViewer","PublicEvent","PublicGive","PublicMinistry","ShareLink","WaysToGive"],
   "legal": [],
   "newsletter": ["CrmForms.defaults","CrmForms.field","CrmForms.newsletterForm","CrmForms.public","HostedForm","NewsletterForms.confirm","NewsletterForms.unsubscribe"],
-  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsStickySaveBar","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","ReadingPlans","StaffCheck","StaffHelp","WaysToGive.report","WaysToGive.staff"],
+  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsStickySaveBar","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","ReadingPlans","StaffCheck","StaffHelp","StaffScreens","WaysToGive.report","WaysToGive.staff"],
   "products": ["Carousel","CatalogLanding","CatalogPhone","CatalogPublic","CommunityNotifications","CoursePage","Directories","DiscoverScreens","FileViewer","FreeApp","FreeShell","Invitations","Library","ProductPage","ShareLink"],
   "profile": [],
   "resources": [],
