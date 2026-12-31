@@ -183,3 +183,67 @@ DO $$ DECLARE fn text; BEGIN
     IF fn NOT LIKE 'ministry_staff_state%' THEN EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO harvest_app', fn); END IF;
   END LOOP;
 END $$;
+--> statement-breakpoint
+-- The team screens' read flag is one an owner-role policy reads, so every function that clears all flags clears it too. These are the
+-- bodies as of 0436, with that one name added.
+CREATE OR REPLACE FUNCTION public.blog_scope_clear()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+DECLARE prior jsonb := '{}'::jsonb; key text;
+BEGIN
+  FOREACH key IN ARRAY ARRAY['app.blog_public_handle','app.blog_public_tenant','app.blog_public_file','app.blog_publish','app.points_tenant','app.points_community','app.access_tenant','app.account_erase','app.closing_exempt','app.closing_lookup','app.ministry_cancel','app.account_export','app.access_token',
+      'app.ads_definer','app.bio_handle','app.bio_tenant','app.campaign_budget_tenant','app.campaign_invite_tenant','app.campaign_invite_token',
+      'app.catalog_slug','app.catalog_tenant','app.catalog_learner_tenant','app.catalog_my_notes','app.catalog_progress_tenant','app.chat_purge','app.chat_settings','app.community_definer_tenant','app.community_email_worker','app.community_email_feedback_token',
+      'app.community_purge','app.community_takedown','app.community_resolve_email','app.community_resolve_ids','app.community_resolve_invite','app.community_resolve_slug',
+      'app.community_resolve_user','app.community_stats_write','app.post_saves_sweep','app.follower_total','app.address_registry','app.inquiries','app.minister_directory_read','app.minister_directory_staff','app.home_church','app.church_directory_staff','app.recent_items_erase','app.crm_contact_stars_erase','app.discover_member_count','app.community_picture_public','app.social_feed_hash','app.community_support_id','app.community_calendar_feed_hash','app.member_invite_community','app.bible_import_language','app.bible_import_version','app.church_network_names','app.church_network_child','app.church_directory_read','app.connect_campaign','app.connect_flow','app.connect_intake_mode',
+      'app.connect_invite_id','app.connect_invite_token','app.connect_invite_worker','app.crm_maintenance','app.crm_release','app.connect_join_tenant','app.connect_landing_link','app.connect_metrics',
+      'app.connect_purge','app.connect_receipt','app.contact_rotation','app.connect_resolve_code','app.connect_resolve_tenant','app.connect_retention','app.retention_jobs','app.cleanup','app.booking_definer','app.booking_address','app.plan_definer','app.plan_lookup','app.live_notes_doc','app.catalog_my_learning','app.catalog_my_purchases','app.notification_area_lookup','app.campaign_list_progress','app.access_target','app.correction_note','app.docs_visibility','app.file_uses','app.file_gone','app.community_hand_over','app.staff_leaving_tenant','app.staff_leaving_user','app.file_scan','app.signup_check','app.storage_count','app.help_staff','app.blog_heart','app.public_page','app.docs_public_hash','app.serving_forget','app.followup_offer','app.office_release','app.author_read','app.first_week_totals','app.social_release','app.blog_closing','app.blog_report','app.blog_team','app.author_user','app.author_leaving','app.photo_viewer','app.photo_owner','app.restore_journal','app.community_member_count','app.ministry_plan_count','app.store_analytics_tenant','app.live_heartbeat_purge','app.church_referral','app.church_referral_crm','app.manual_giving_contact_tenant','app.discover_viewer_currency','app.checkin_event','app.retention_contact_move',
+      'app.connect_version','app.crm_forms_slug','app.crm_forms_tenant','app.discover_platform','app.discover_read','app.dm_evidence_report',
+      'app.dm_purge','app.docs_purge','app.bio_gallery_cleanup','app.crm_rights_merge','app.crm_restriction_read','app.rights_retention','app.event_cover_cleanup','app.events_tenant','app.campaign_details','app.mute_lookup','app.serving_team_names','app.event_notice','app.public_event_search','app.reading_plans','app.reading_plan_cleanup','app.my_events','app.ministry_give_list','app.give_public_fundraising','app.give_public_slug',
+      'app.give_public_tenant','app.giving_definer','app.giving_definer_tenant','app.giving_public_tenant','app.live_community',
+      'app.newsletter_erasure_contact','app.newsletter_erasure_tenant','app.nl02_tenant','app.nl02_private','app.nl_auto_private','app.nl_forms_tenant','app.nl_growth_scan',
+      'app.nl_send_insight','app.nl_send_tenant','app.nl_send_worker','app.office_erasure_contact','app.platform_staff','app.platform_ministries',
+      'app.social_analytics_worker','app.social_approval_definer','app.social_auto_dm_worker','app.social_definer','app.social_inbox_worker',
+      'app.social_media_tenant','app.social_upload_cleanup','app.tenant_id','app.user_id'] LOOP
+    prior := prior || pg_catalog.jsonb_build_object(key, coalesce(pg_catalog.current_setting(key, true), ''));
+    PERFORM pg_catalog.set_config(key, '', true);
+  END LOOP;
+  RETURN prior;
+END $function$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.account_self_reset()
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT pg_catalog.set_config(name, '', true) FROM pg_catalog.unnest(ARRAY['app.account_export','app.account_erase','app.closing_exempt','app.closing_lookup','app.ministry_cancel',
+    'app.access_tenant','app.access_token','app.ads_definer','app.blog_public_file','app.blog_public_handle','app.blog_public_tenant','app.blog_publish','app.bio_handle','app.bio_tenant','app.campaign_budget_tenant','app.campaign_invite_tenant',
+    'app.campaign_invite_token','app.catalog_learner_tenant','app.catalog_my_notes','app.catalog_progress_tenant','app.catalog_slug','app.catalog_tenant',
+    'app.chat_purge','app.chat_settings','app.community_definer_tenant','app.community_email_worker','app.community_takedown','app.community_email_feedback_token','app.community_purge','app.community_resolve_email',
+    'app.community_resolve_ids','app.community_resolve_invite','app.community_resolve_slug','app.community_resolve_user','app.community_stats_write','app.post_saves_sweep','app.follower_total','app.address_registry','app.inquiries','app.minister_directory_read','app.minister_directory_staff','app.home_church','app.church_directory_staff','app.recent_items_erase','app.crm_contact_stars_erase','app.discover_member_count','app.community_picture_public','app.social_feed_hash','app.community_support_id','app.community_calendar_feed_hash','app.member_invite_community','app.bible_import_language','app.bible_import_version','app.church_network_names','app.church_network_child','app.church_directory_read','app.points_tenant','app.points_community',
+    'app.connect_campaign','app.connect_flow','app.connect_intake_mode','app.connect_invite_id','app.connect_invite_token','app.connect_invite_worker','app.crm_maintenance','app.crm_release','app.connect_join_tenant',
+    'app.connect_landing_link','app.connect_metrics','app.connect_purge','app.connect_receipt','app.contact_rotation','app.connect_resolve_code','app.connect_resolve_tenant',
+    'app.connect_retention','app.retention_jobs','app.cleanup','app.booking_definer','app.booking_address','app.plan_definer','app.plan_lookup','app.live_notes_doc','app.catalog_my_learning','app.catalog_my_purchases','app.notification_area_lookup','app.campaign_list_progress','app.access_target','app.correction_note','app.docs_visibility','app.file_uses','app.file_gone','app.community_hand_over','app.staff_leaving_tenant','app.staff_leaving_user','app.file_scan','app.signup_check','app.storage_count','app.help_staff','app.blog_heart','app.public_page','app.docs_public_hash','app.serving_forget','app.followup_offer','app.office_release','app.author_read','app.first_week_totals','app.social_release','app.blog_closing','app.blog_report','app.blog_team','app.author_user','app.author_leaving','app.photo_viewer','app.photo_owner','app.restore_journal','app.community_member_count','app.ministry_plan_count','app.store_analytics_tenant','app.live_heartbeat_purge','app.church_referral','app.church_referral_crm','app.manual_giving_contact_tenant','app.discover_viewer_currency','app.checkin_event','app.retention_contact_move','app.connect_version','app.crm_forms_slug','app.crm_forms_tenant','app.discover_platform','app.discover_read',
+    'app.dm_evidence_report','app.dm_purge','app.docs_purge','app.bio_gallery_cleanup','app.crm_rights_merge','app.crm_restriction_read','app.rights_retention','app.event_cover_cleanup','app.events_tenant','app.campaign_details','app.mute_lookup','app.serving_team_names','app.event_notice','app.public_event_search','app.reading_plans','app.reading_plan_cleanup','app.my_events','app.ministry_give_list','app.give_public_fundraising',
+    'app.give_public_slug','app.give_public_tenant','app.giving_definer','app.giving_definer_tenant','app.giving_public_tenant','app.live_community',
+    'app.newsletter_erasure_contact','app.newsletter_erasure_tenant','app.nl02_private','app.nl02_tenant','app.nl_auto_private','app.nl_forms_tenant','app.nl_growth_scan',
+    'app.nl_send_insight','app.nl_send_tenant','app.nl_send_worker','app.office_erasure_contact','app.platform_staff','app.platform_ministries','app.social_analytics_worker',
+    'app.social_approval_definer','app.social_auto_dm_worker','app.social_definer','app.social_inbox_worker','app.social_media_tenant',
+    'app.social_upload_cleanup','app.tenant_id']) AS name;
+$function$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.community_definer_reset()
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+  SELECT set_config(name, '', true) FROM unnest(ARRAY['app.community_resolve_slug','app.community_definer_tenant','app.community_resolve_ids',
+    'app.community_resolve_invite','app.community_resolve_email','app.discover_read','app.community_resolve_user','app.community_purge',
+    'app.community_email_worker','app.community_email_feedback_token','app.giving_definer','app.giving_definer_tenant','app.giving_public_tenant',
+    'app.give_public_slug','app.give_public_tenant','app.give_public_fundraising',
+    'app.catalog_tenant','app.chat_purge','app.chat_settings','app.community_stats_write','app.post_saves_sweep','app.follower_total','app.address_registry','app.inquiries','app.minister_directory_read','app.minister_directory_staff','app.home_church','app.church_directory_staff','app.recent_items_erase','app.crm_contact_stars_erase','app.discover_member_count','app.community_picture_public','app.social_feed_hash','app.community_support_id','app.community_calendar_feed_hash','app.member_invite_community','app.bible_import_language','app.bible_import_version','app.church_network_names','app.church_network_child','app.church_directory_read','app.contact_rotation','app.points_tenant','app.points_community','app.discover_platform',
+    'app.dm_evidence_report','app.dm_purge','app.events_tenant','app.campaign_details','app.mute_lookup','app.serving_team_names','app.event_notice','app.public_event_search','app.reading_plans','app.reading_plan_cleanup','app.my_events','app.ministry_give_list','app.live_community',
+    'app.account_export','app.retention_jobs','app.cleanup','app.booking_definer','app.booking_address','app.plan_definer','app.plan_lookup','app.live_notes_doc','app.catalog_my_learning','app.catalog_my_purchases','app.notification_area_lookup','app.campaign_list_progress','app.access_target','app.correction_note','app.docs_visibility','app.file_uses','app.file_gone','app.community_hand_over','app.staff_leaving_tenant','app.staff_leaving_user','app.file_scan','app.signup_check','app.storage_count','app.help_staff','app.blog_heart','app.public_page','app.docs_public_hash','app.serving_forget','app.followup_offer','app.office_release','app.author_read','app.first_week_totals','app.social_release','app.blog_closing','app.blog_report','app.blog_team','app.author_user','app.author_leaving','app.photo_viewer','app.photo_owner','app.restore_journal','app.community_member_count','app.ministry_plan_count','app.store_analytics_tenant','app.live_heartbeat_purge','app.church_referral','app.church_referral_crm','app.manual_giving_contact_tenant','app.discover_viewer_currency','app.checkin_event','app.retention_contact_move','app.account_erase','app.closing_exempt','app.closing_lookup','app.ministry_cancel','app.community_takedown','app.platform_ministries']) AS name;
+$function$;
