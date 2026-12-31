@@ -3,7 +3,18 @@ import { emailColors as K } from "../email-theme-registry";
 import { base, optionalUrl, text } from "../schema";
 import { definePart, empty } from "./define";
 
-const amount = (value: string) => Number(value.replace(/[^\d.]/g, "")) || 0;
+/**
+ * The number in a typed amount ("$1,500", "1.500 €", "1.500.000", "1 500,50"). With both a point and a comma the later one is the decimal sign; one that stands
+ * more than once, or before exactly three last digits, groups thousands. An amount is money, which has no three decimals.
+ */
+export function amount(value: string) {
+  const typed = /\d(?:[\d.,'’]|\s(?=\d{3}(?!\d)))*/.exec(value)?.[0].replace(/['’\s]/g, "").replace(/[.,]+$/, "") ?? "";
+  const at = Math.max(typed.lastIndexOf("."), typed.lastIndexOf(",")), sign = typed[at];
+  const both = typed.includes(".") && typed.includes(",");
+  const decimal = at > 0 && typed.indexOf(sign!) === at && (both || typed.length - at - 1 !== 3 || /^0+[.,]/.test(typed));
+  const whole = (decimal ? typed.slice(0, at) : typed).replace(/[.,]/g, "");
+  return Number(decimal ? `${whole}.${typed.slice(at + 1)}` : whole) || 0;
+}
 /** A giving goal: the bar, the amounts as they stand on the day of sending, and one button. Without a goal it is a plain appeal with a button. */
 export const giving = definePart(z.object({ ...base, type: z.literal("giving"), heading: text(160), text: text(500), buttonLabel: text(60), buttonUrl: optionalUrl, noButton: z.boolean().optional(), raised: text(20).optional(), goal: text(20).optional() }).strict())({
   type: "giving",
