@@ -34,8 +34,9 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
     const name = words.name.trim();
     if (!name || name.length > 120) { setInvalid(true); return; }
     setBusy(true);
-    const ok = await context.act({ action: "role", ...(role ? { id: role.id, archived: words.archived, was: { name: from.name, department: from.department || null, description: from.description, archived: from.archived } } : { people: people.map((item) => item.person) }), name, department: words.department || null, description: words.description.trim() }, undefined,
-      (stored) => { const saved = stored as { name: string; department: string | null; description: string; archived: boolean }; setTheirs({ name: saved.name, department: saved.department ?? "", description: saved.description, archived: saved.archived }); }, role ? undefined : once.key());
+    const body = { action: "role", ...(role ? { id: role.id, archived: words.archived, was: { name: from.name, department: from.department || null, description: from.description, archived: from.archived } } : { people: people.map((item) => item.person) }), name, department: words.department || null, description: words.description.trim() };
+    const ok = await context.act(body, undefined,
+      (stored) => { const saved = stored as { name: string; department: string | null; description: string; archived: boolean }; setTheirs({ name: saved.name, department: saved.department ?? "", description: saved.description, archived: saved.archived }); }, role ? undefined : once.key(body));
     setBusy(false);
     if (ok) { once.answered({ ok: true }); close(false); }
   }

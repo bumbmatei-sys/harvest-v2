@@ -56,7 +56,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
         const [from, to] = (saved.when ?? "/").split("/");
         setTheirs(ofService ? { ...ready, needed: String(saved.needed) }
           : shiftDraft({ ...slot!, roleId: saved.roleId!, title: saved.title!, startsAt: `${from}:00.000Z`, endsAt: `${to}:00.000Z`, needed: saved.needed, open: saved.open! }, timeZone));
-      }, draft.id ? undefined : once.key());
+      }, draft.id ? undefined : once.key(body));
     } finally { setBusy(false); }
     if (ok) { once.answered({ ok: true }); close(false); }
   }

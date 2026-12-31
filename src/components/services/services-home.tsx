@@ -57,7 +57,8 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
     if (!title.trim() || !starts) { setError(t("needTitleAndTime")); return; }
     setBusy(true); setError("");
     const [kind, id] = from.split(":");
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/services`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { title: title.trim(), startsAt: starts, from: kind === "order" ? { orderId: id } : kind === "service" ? { serviceId: id } : null } });
+    const body = { title: title.trim(), startsAt: starts, from: kind === "order" ? { orderId: id } : kind === "service" ? { serviceId: id } : null };
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/services`, { method: "POST", headers: { "Idempotency-Key": once.key(body) }, body });
     if (!result.ok) { setBusy(false); setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
     once.answered(result);
     router.push(`${base}/${result.data.id}`);

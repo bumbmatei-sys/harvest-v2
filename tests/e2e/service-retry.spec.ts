@@ -134,6 +134,10 @@ test("after a lost answer and a closed window, the next order, team, shift and g
   await newTeam("Choir");
   await expect(team).toHaveCount(0);
   expect(await teams()).toEqual(["Choir", "Kids", "Ushers", "Welcome"]);
+  // The one whose answer was lost, entered again: it is that team, not a second one.
+  await newTeam("Ushers");
+  await expect(team).toHaveCount(0);
+  expect(await teams()).toEqual(["Choir", "Kids", "Ushers", "Welcome"]);
 
   await page.goto(`/workspaces/${tenant}/volunteers?tab=rota&day=2027-01-10`);
   await page.waitForLoadState("networkidle");
@@ -152,6 +156,9 @@ test("after a lost answer and a closed window, the next order, team, shift and g
   await newShift("Make coffee");
   await expect(shift).toHaveCount(0);
   await expect(page.locator('[data-shift-row="Make coffee"]')).toBeVisible();
+  await newShift("Set up chairs");
+  await expect(shift).toHaveCount(0);
+  await expect(page.locator('[data-shift-row="Set up chairs"]')).toHaveCount(1);
 
   await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof.id}`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
