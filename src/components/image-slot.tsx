@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { coverAccept, coverFileProblem, coverMaxMb } from "@/lib/event-cover";
+import { coverAccept, coverMaxMb } from "@/lib/event-cover";
 import { cropRect, croppedFile, maxZoom, startCrop, type Crop } from "@/lib/image-crop";
+import { checkFile, publicPicturePolicy } from "@/lib/media-upload";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -34,11 +35,11 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   /** What an empty shape shows behind its button (initials, a gradient). */
   children?: ReactNode; className?: string;
 }) {
-  const t = useTranslations("ImageSlot");
+  const t = useTranslations("ImageSlot"), uploads = useTranslations("Uploads.problems");
   const phone = useMediaQuery("(max-width: 767px)");
   const [menu, setMenu] = useState(false), [library, setLibrary] = useState(false), [adjust, setAdjust] = useState<{ blob: Blob; name: string; src: string } | null>(null);
   const [progress, setProgress] = useState<number | null>(null), [problem, setProblem] = useState<Problem | null>(null), [dragging, setDragging] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), latest = useRef(0);
   useEffect(() => () => { if (adjust) URL.revokeObjectURL(adjust.src); }, [adjust]);
   const busy = progress !== null, filled = Boolean(url);
 
@@ -49,10 +50,13 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     if (failed) setProblem({ message: failed, retry: () => void send(file) });
   }
   /** A new file is adjusted first; a wrong one is refused with what is accepted. */
-  function take(file: File | undefined) {
-    if (!file || disabled || busy) return;
-    if (coverFileProblem(file)) { setProblem({ message: t("wrong", { mb: coverMaxMb }) }); return; }
-    setProblem(null); setMenu(false); setAdjust({ blob: file, name: file.name, src: URL.createObjectURL(file) });
+  async function take(chosen: File | undefined) {
+    if (!chosen || disabled || busy) return;
+    const mine = ++latest.current, checked = await checkFile(chosen, publicPicturePolicy);
+    // Another picture was chosen meanwhile.
+    if (mine !== latest.current) return;
+    if (!checked.ok) { setProblem({ message: uploads(checked.problem, { mb: coverMaxMb }) }); return; }
+    setProblem(null); setMenu(false); setAdjust({ blob: checked.file, name: checked.file.name, src: URL.createObjectURL(checked.file) });
   }
   async function adjustStored() {
     setMenu(false); setProblem(null);
@@ -82,7 +86,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   return <div className={cn("relative", shape === "cover" ? "w-full" : "size-24 shrink-0", className)} data-image-slot={shape} data-filled={filled || undefined}
     onDragEnter={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }} onDragOver={(event) => event.preventDefault()}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-    onDrop={(event) => { event.preventDefault(); setDragging(false); take(event.dataTransfer.files?.[0]); }}>
+    onDrop={(event) => { event.preventDefault(); setDragging(false); void take(event.dataTransfer.files?.[0]); }}>
     <div style={shape === "cover" ? { aspectRatio: ratio ?? aspects.cover } : undefined} className={cn("relative overflow-hidden bg-muted", shape === "cover" ? "w-full" : "size-24", round ? "rounded-full ring-4 ring-background" : "rounded-xl", dragging && "outline-2 outline-ring")}>
       {filled
         // eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable
@@ -97,7 +101,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
       <Button type="button" variant="secondary" size={pill ? "default" : "icon"} disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" {...(pill ? { "data-round": "" } : {})} className={cn("rounded-full border shadow-soft", pill ? "min-h-11 gap-2 px-4 text-sm font-medium" : "size-11")}><Camera aria-hidden="true" className="size-5" />{pill && title}</Button>
     </span>}
     <input ref={input} type="file" accept={coverAccept} className="sr-only" tabIndex={-1} aria-label={t("upload")} disabled={disabled || busy}
-      onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
+      onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void take(file); }} />
     {problem && <div role="alert" className={cn("mt-2 flex flex-wrap items-center gap-2 text-sm text-destructive", shape !== "cover" && "w-48")}>{problem.message}
       {problem.retry && <Button type="button" variant="outline" className="min-h-11 text-foreground" onClick={problem.retry}>{t("retry")}</Button>}</div>}
 

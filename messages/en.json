@@ -15663,6 +15663,17 @@
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
     "pledges": "Pledges"
   },
+  "Uploads": {
+    "problems": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This picture has too many pixels to open here. Choose a smaller one.",
+      "outputTooLarge": "This picture could not be made small enough. Choose another.",
+      "type": "Use a JPG, PNG or WebP image.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This picture could not be opened. Choose another."
+    }
+  },
   "Volunteers": {
     "title": "Volunteers",
     "tabsLabel": "Volunteer views",
@@ -20140,7 +20151,6 @@
     "vertical": "Up and down",
     "uploading": "Uploading {percent}%",
     "working": "Checking…",
-    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
     "unreadable": "This picture could not be opened here. Upload it again.",
     "failed": "The picture could not be uploaded."
   },

@@ -20,6 +20,11 @@ export class PublicPictureError extends Error {
   }
 }
 
+/** The picture opens, but it is over a limit the caller gave: too large to work with here, or not to be made small enough. */
+export class PictureLimitError extends Error {
+  constructor(readonly limit: "pixels" | "bytes") { super(limit); this.name = "PictureLimitError"; }
+}
+
 /**
  * A JPEG a browser has just written, without its APP13 and comment blocks: an iPhone may add an empty APP13 of its own, and the server refuses any. Only
  * those whole blocks go; the picture's data is not touched. Anything that is not a JPEG comes back as it was.
@@ -39,7 +44,7 @@ export async function withoutJpegNotes(picture: Blob): Promise<Blob> {
   return new Blob(kept, { type: picture.type });
 }
 
-export async function withoutHiddenData(file: File, edge: number = publicPictureEdge): Promise<File> {
+export async function withoutHiddenData(file: File, edge: number = publicPictureEdge, { maxBytes = Infinity, maxPixels = Infinity }: { /** What the result may weigh. */ maxBytes?: number; /** How large a picture may be opened. */ maxPixels?: number } = {}): Promise<File> {
   const inputMime = normalizeImageMime(file.type);
   if (!pictures.includes(inputMime)) return file;
   // "from-image" turns the picture the way the camera meant before that note is dropped.
@@ -50,18 +55,25 @@ export async function withoutHiddenData(file: File, edge: number = publicPicture
     throw new PublicPictureError("DECODE", { cause });
   }
   try {
-    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
-    const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
-    const context = canvas.getContext("2d");
-    if (!context) throw new PublicPictureError("CANVAS");
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    let out: Blob | null = null;
-    // A large result is tried again at lower quality; PNG has no quality and stays as drawn.
-    for (const quality of [0.92, 0.8, 0.65]) {
-      out = await new Promise<Blob | null>((done) => canvas.toBlob(done, inputMime, quality));
-      if (!out || out.size <= file.size || inputMime === "image/png") break;
+    if (bitmap.width * bitmap.height > maxPixels) throw new PictureLimitError("pixels");
+    let scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height)), out: Blob | null = null;
+    // Drawn again smaller while it is over the limit: a PNG has no quality to lower, and a photo kept as PNG can weigh more than it did.
+    for (let turn = 0; turn < 5; turn += 1) {
+      const canvas = Object.assign(document.createElement("canvas"), { width: Math.max(1, Math.round(bitmap.width * scale)), height: Math.max(1, Math.round(bitmap.height * scale)) });
+      const context = canvas.getContext("2d");
+      if (!context) throw new PublicPictureError("CANVAS");
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      // A large result is tried again at lower quality; PNG has no quality and stays as drawn.
+      for (const quality of [0.92, 0.8, 0.65]) {
+        out = await new Promise<Blob | null>((done) => canvas.toBlob(done, inputMime, quality));
+        if (!out || out.size <= Math.min(file.size, maxBytes) || inputMime === "image/png") break;
+      }
+      if (!out) throw new PublicPictureError("ENCODE");
+      if (out.size <= maxBytes) break;
+      scale *= Math.min(0.8, Math.sqrt(maxBytes / out.size) * 0.95);
     }
     if (!out) throw new PublicPictureError("ENCODE");
+    if (out.size > maxBytes) throw new PictureLimitError("bytes");
     out = await withoutJpegNotes(out);
     // A browser that cannot write this type answers with another one (PNG): the name follows what was written.
     const outMime = normalizeImageMime(out.type);

@@ -46,6 +46,33 @@ test("the stored picture holds none of the camera's notes", async ({ page }) => 
   expect(stored.includes("Exif")).toBe(false);
 });
 
+test("a phone's photo with no type or extension, over 10 MB, becomes the cover: made smaller and without its place", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Phone Church", audience: "church" } })).json()).tenantId as string;
+  const id = crypto.randomUUID(), api = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
+  expect((await page.request.put(api, { headers, data: { version: 0, title: "Harvest day", description: "", timeZone: "UTC", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString(), capacity: null, reminderMinutes: null, joinUrl: null } })).ok()).toBe(true);
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/events/${id}`);
+  await expect(async () => {
+    if (!(await page.getByTestId("cover-zone").isVisible())) await page.locator("[data-event-cover]").click({ timeout: 2_000 });
+    await expect(page.getByTestId("cover-zone")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  // Made inside the page: a file handed over by the test tool always has a type. Bytes after a JPEG's end are ignored, so they make it heavy.
+  await page.getByTestId("cover-input").evaluate((element: HTMLInputElement, photo) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(photo), new Uint8Array(11 * 1024 * 1024)], "1000012345", { type: "" }));
+    element.files = transfer.files;
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [...await photoWithPlace(page)]);
+  await expect(page.getByText("Cover updated.")).toBeVisible({ timeout: 60_000 });
+  const stored = await (await page.request.get((await (await page.request.get(`${api}/cover`)).json()).url)).body();
+  expect(stored.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+  expect(stored.length).toBeLessThan(1024 * 1024);
+  expect(stored.includes(note)).toBe(false);
+});
+
 test("closing the picker while a picture uploads chooses nothing", async ({ page }) => {
   test.setTimeout(240_000);
   const { tenant, picker } = await setup(page);
