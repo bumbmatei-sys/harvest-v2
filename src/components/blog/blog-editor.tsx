@@ -27,6 +27,8 @@ import { useEditorHosted } from "@/components/editor/editor-context";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { StickySaveBar } from "@/components/sticky-save-bar";
+import { useProblemWords } from "@/components/newsletter/use-problem-words";
+import { documentProblem } from "@/lib/email/document-problem";
 import { WizardLayout } from "@/components/wizard-layout";
 import { ArticleBlocksEditor, type ArticleBlocksEditorHandle } from "@/components/blog/article-blocks-editor";
 import { BlogArticleCard } from "@/components/blog/blog-card";
@@ -71,6 +73,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const titleField = useAutoGrow(fields.title);
   const [body, setBody] = useState<BlogBody>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
   const isBlocks = isArticleBlocksEnvelope(body);
+  const problemWords = useProblemWords();
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
   // "Schedule as blog" in Docs arrives asking for the drawer.
   const query = useSearchParams();
@@ -175,6 +178,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       else if (goesOut) { setError(t("addressUnavailable")); return null; }
     }
     const content = bodyDirtyRef.current ? currentBody() : undefined, sentEdits = bodyEdits.current;
+    // The server would refuse the whole article: say which part to fix instead of sending it.
+    const problem = content && isArticleBlocksEnvelope(content) ? documentProblem(content.doc) : null;
+    if (problem) { setError(problemWords(problem)); return null; }
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: activePost.version, title: sent.title, slug, excerpt: sent.excerpt || null, seoTitle: sent.seoTitle || null,
       seoDescription: sent.seoDescription || null, coverFileId: sent.coverFileId, shareFileId: sent.shareFileId, harvestPage: wanted.harvestPage, kind: wanted.kind, showProject: wanted.showProject, reactions: wanted.reactions, ...(content ? { body: content } : {}) } });
     if (!result.ok) { fail(result); return null; }

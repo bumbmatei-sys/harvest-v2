@@ -112,6 +112,15 @@ export function createSalesSaver(initial: SalesLanding, device: { tenant: string
     return false;
   }
 
+  /** True once everything on the screen as it stands now is stored. */
+  function save(keepalive = false): Promise<boolean> {
+    if (!dirty()) return Promise.resolve(true);
+    waiting++; set({ saving: true });
+    const done = running.then(() => store(keepalive)).finally(() => { waiting--; set({ saving: waiting > 0 }); });
+    running = done.catch(() => undefined);
+    return done;
+  }
+
   return {
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     state: () => state,
@@ -127,17 +136,20 @@ export function createSalesSaver(initial: SalesLanding, device: { tenant: string
       if (sample) picked = sample;
       set({ fields: change(state.fields), edits: state.edits + 1 });
     },
-    /** The person was asked and let the unsaved words go: the screen is the stored page again. */
-    discard() { picked = null; set({ fields: salesFields(stored), saved: state.edits, failure: null }); },
     live: () => live,
-    /** True once everything on the screen as it stands now is stored. */
-    save(keepalive = false): Promise<boolean> {
-      if (!dirty()) return Promise.resolve(true);
-      waiting++; set({ saving: true });
-      const done = running.then(() => store(keepalive)).finally(() => { waiting--; set({ saving: waiting > 0 }); });
-      running = done.catch(() => undefined);
-      return done;
+    /**
+     * The person was asked and let the unsaved words go: the screen is the stored page again. A save already on its way cannot be called back and will store
+     * them, so the old page is then a change of its own, sent after it, and only its success is "Saved".
+     */
+    discard() {
+      const back = salesFields(stored);
+      if (!waiting) { picked = null; set({ fields: back, saved: state.edits, failure: null }); return; }
+      // Pictures on their way are put back too.
+      if (picked) picked = stored.sampleFileIds ?? [];
+      set({ fields: back, edits: state.edits + 1, failure: null });
+      void save();
     },
+    save,
     /** The editor says when it is on screen; the return value says when it is gone. */
     opened() { set({ open: true }); return () => set({ open: false }); },
   };
