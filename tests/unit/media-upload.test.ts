@@ -78,6 +78,12 @@ describe("what a chosen picture is", () => {
     expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
     expect(opened).toHaveBeenCalledOnce();
   });
+  it("takes a 50 megapixel photo and not a 108 megapixel one", async () => {
+    Object.assign(browser, { width: 8160, height: 6120 });
+    expect((await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).ok).toBe(true);
+    Object.assign(browser, { width: 12_000, height: 9_000 });
+    expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+  });
   it("sends a photo without the place in it, even when the browser gave no type", async () => {
     const note = [...Buffer.from("Exif\0\0GPS-48.137N", "latin1")];
     const chosen = file("hall.jpg", "", [0xff, 0xd8, 0xff, 0xe1, 0, note.length + 2, ...note, ...jpeg.slice(2)]);
@@ -164,6 +170,11 @@ describe("sending one file", () => {
     put.send.mockRejectedValueOnce(new PutError("FAILED")); server(grant());
     expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: false, problem: "failed", retry: "upload" });
   });
+  it("answers instead of breaking when the phone cannot work out the checksum", async () => {
+    vi.spyOn(crypto.subtle, "digest").mockRejectedValueOnce(new Error("out of memory")); const asked = server();
+    expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: false, problem: "unreadable", retry: "none" });
+    expect(asked).toEqual([]);
+  });
   it("keeps a file still being checked and one that was blocked apart", async () => {
     server(grant(), reply(200, { id: "f", status: "uploaded" })); expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: true, state: "checking", fileId: "f" });
     server(grant(), reply(200, { id: "f", status: "quarantined" })); expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: false, problem: "blocked", fileId: "f", retry: "none" });
@@ -184,6 +195,11 @@ describe("when the answer to the transfer is lost", () => {
   it("asks first the next time when nobody answered, and takes a new slot only if it is not there", async () => {
     put.send.mockRejectedValueOnce(new PutError("CONNECTION")); server(grant(), offline);
     expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: false, problem: "interrupted", retry: "upload", resume: "f" });
+    // A server in trouble has not said that the file is missing.
+    for (const status of [500, 429]) {
+      put.send.mockRejectedValueOnce(new PutError("CONNECTION")); server(grant(), reply(status));
+      expect(await uploadOne(target, photo(), publicPicturePolicy)).toEqual({ ok: false, problem: "interrupted", retry: "upload", resume: "f" });
+    }
     const there = server(reply(200, { id: "f", status: "ready" }));
     expect(await uploadOne(target, photo(), publicPicturePolicy, { resume: "f" })).toEqual({ ok: true, state: "ready", fileId: "f" });
     expect(there).toHaveLength(1);
@@ -215,6 +231,12 @@ describe("sending several", () => {
     const done: number[] = [], results = await uploadMany(target, files(4), publicPicturePolicy, { room: 12, onDone: (index) => done.push(index) });
     expect(results.map((one) => one.ok ? one.fileId : one.problem)).toEqual(["0.jpg", "rejected", "2.jpg", "3.jpg"]);
     expect(done.sort()).toEqual([0, 1, 2, 3]);
+  });
+  it("keeps the other results when one file breaks in an unforeseen way", async () => {
+    many(); const chosen = files(4);
+    Object.defineProperty(chosen[1], "name", { get() { throw new Error("gone"); } });
+    const results = await uploadMany(target, chosen, publicPicturePolicy, { room: 12 });
+    expect(results.map((one) => one.ok ? one.fileId : one.problem)).toEqual(["0.jpg", "failed", "2.jpg", "3.jpg"]);
   });
   it("sends no more than there is room for", async () => {
     const started = many(), results = await uploadMany(target, files(5), publicPicturePolicy, { room: 2 });

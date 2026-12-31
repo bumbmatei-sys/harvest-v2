@@ -15667,7 +15667,7 @@
     "problems": {
       "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
       "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
-      "tooManyPixels": "This picture has too many pixels to open here. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
       "outputTooLarge": "This picture could not be made small enough. Choose another.",
       "type": "Use a JPG, PNG or WebP image.",
       "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",

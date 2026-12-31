@@ -16,9 +16,12 @@ export type MediaTransform = "public-picture" | "keep-original";
 export type MediaKind = "image" | "pdf" | "text";
 export type MediaPolicy = { transform: MediaTransform; kinds: readonly MediaKind[]; /** The file as chosen. */ sourceMaxBytes: number; /** What is sent. */ outputMaxBytes: number; /** Longest side of a picture that is re-made. */ edge?: number };
 
-/** A phone's own large photos fit. Both numbers are for the memory it takes to open a picture, and wait for a measurement on a real phone. */
+/**
+ * Provisional, until measured on a real phone. An open picture takes about four bytes a pixel whatever its file weighs, and a browser that runs out closes
+ * the page with everything unsaved on it: 64 million is about 256 MB. A usual phone photo has 12 to 50 million pixels, a high-resolution one 108.
+ */
 export const pictureSourceMaxBytes = 40 * 1024 * 1024;
-export const pictureSourceMaxPixels = 120_000_000;
+export const pictureSourceMaxPixels = 64_000_000;
 
 export const publicPicturePolicy = { transform: "public-picture", kinds: ["image"], sourceMaxBytes: pictureSourceMaxBytes, outputMaxBytes: MAX_FILE_SIZE, edge: publicPictureEdge } as const satisfies MediaPolicy;
 export const storedFilePolicy = { transform: "keep-original", kinds: ["image", "pdf", "text"], sourceMaxBytes: MAX_FILE_SIZE, outputMaxBytes: MAX_FILE_SIZE } as const satisfies MediaPolicy;
@@ -129,6 +132,8 @@ export async function confirmMedia(target: MediaTarget, fileId: string): Promise
   const url = ours(target.confirmUrl(fileId));
   let response: Response;
   try { response = await post(url); } catch { return { ok: false, problem: "interrupted", fileId, retry: "confirm" }; }
+  // The server is in trouble or asks to wait: that says nothing about the file.
+  if (response.status >= 500 || response.status === 429) return { ok: false, problem: "interrupted", fileId, retry: "confirm" };
   const file = response.ok ? await json<Summary>(response) : null;
   if (!file) return { ok: false, problem: "failed", fileId, retry: "confirm" };
   if (file.status === "quarantined") return { ok: false, problem: "blocked", fileId, retry: "none" };
@@ -150,9 +155,9 @@ export async function uploadOne(target: MediaTarget, chosen: File, policy: Media
   const prepared = await prepareMedia(chosen, policy, onPhase);
   if (!prepared.ok) return { ...prepared, retry: "none" };
   const { file } = prepared;
-  let bytes: ArrayBuffer, created: Response;
-  try { bytes = await file.arrayBuffer(); } catch { return { ok: false, problem: "unreadable", retry: "none" }; }
-  const request = { ...target.fields, name: file.name, mime: file.type, size: file.size, checksum: await sha256Hex(bytes), ...(target.sendsVisibility ? { visibility: target.visibility } : {}) };
+  let bytes: ArrayBuffer, checksum: string, created: Response;
+  try { bytes = await file.arrayBuffer(); checksum = await sha256Hex(bytes); } catch { return { ok: false, problem: "unreadable", retry: "none" }; }
+  const request = { ...target.fields, name: file.name, mime: file.type, size: file.size, checksum, ...(target.sendsVisibility ? { visibility: target.visibility } : {}) };
   if (signal?.aborted) return { ok: false, problem: "interrupted", retry: "upload" };
   try { created = await post(grantUrl, request); } catch { return { ok: false, problem: "interrupted", retry: "upload" }; }
   if (!created.ok) return refused(created);
@@ -189,7 +194,7 @@ export async function uploadMany(target: MediaTarget, files: readonly File[], po
       else if (limit) end(index, limit);
       else if (signal?.aborted) end(index, { ok: false, problem: "interrupted", retry: "upload" });
       else {
-        const result = await uploadOne(target, files[index], policy, { signal });
+        const result = await uploadOne(target, files[index], policy, { signal }).catch((): MediaResult => ({ ok: false, problem: "failed", retry: "upload" }));
         if (!result.ok && result.problem === "quota") limit = result;
         end(index, result);
       }
