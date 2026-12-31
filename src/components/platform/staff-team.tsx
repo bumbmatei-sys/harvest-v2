@@ -1,11 +1,13 @@
 "use client";
 /** Harvest-owned composition of shadcn Sheet, Dialog, RadioGroup and the team rows (harvest-team `team`, `add`, `person`). Notes: docs/ui-sources/harvest-team-check.md. */
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Clock, Plus } from "lucide-react";
+import { Clock } from "lucide-react";
 import { StaffCard, StaffInitials, StaffPill, StaffRow, StaffSection, StaffTile } from "@/components/platform/staff-rows";
+import { staffAdd } from "@/components/platform/staff-shell-context";
 import { StaffTitle } from "@/components/platform/staff-side-frame";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -23,7 +25,22 @@ const never = () => () => {};
 
 export function StaffTeam({ me, origin, members, invitations }: { me: string; /** The app's own address, for the link to send. */ origin: string; members: TeamMember[]; invitations: TeamInvitation[] }) {
   const t = useTranslations("StaffScreens.team"), format = useFormatter(), router = useRouter(), phone = useIsMobile();
-  const [open, setOpen] = useState<Open>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  const [open, setOpenState] = useState<Open>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  // Choosing a role only marks it; the change is asked about first.
+  const [picked, setPicked] = useState<StaffRole | null>(null), [asking, setAsking] = useState<"role" | "revoke" | null>(null);
+  // The row or button that opened the sheet, where the focus goes back to.
+  const opener = useRef<HTMLElement | null>(null);
+  function setOpen(next: Open) {
+    if (next && !open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPicked(null); setAsking(null); setOpenState(next);
+  }
+  const returnFocus = (event: Event) => { if (opener.current?.isConnected) { event.preventDefault(); opener.current.focus(); } };
+  // The phone header's "+" opens the same sheet.
+  useEffect(() => {
+    const add = () => setOpen({ kind: "add" });
+    window.addEventListener(staffAdd, add);
+    return () => window.removeEventListener(staffAdd, add);
+  });
   // "Today" is the reader's day, so it is worked out on the device.
   const today = useSyncExternalStore(never, () => new Date().toDateString(), () => "");
   const close = () => { setOpen(null); setError(null); };
@@ -59,40 +76,47 @@ export function StaffTeam({ me, origin, members, invitations }: { me: string; /*
   const body = open?.kind === "add" ? <AddForm busy={busy} onSend={async (email, role) => { const made = await send("/api/platform/team/invitations", "POST", { email, role }); if (made?.path) setOpen({ kind: "link", path: made.path }); }} />
     : open?.kind === "link" ? <LinkToCopy link={`${origin}${open.path}`} onClose={close} />
     : open?.kind === "confirm" && person ? <div className="space-y-3"><p className="text-center text-[15px] text-muted-foreground">{t(open.action === "remove" ? "removeBody" : "resetBody")}</p>
-        <Button type="button" className={open.action === "remove" ? danger : dark} disabled={busy} onClick={() => void (async () => {
+        <Button type="button" variant={open.action === "remove" ? "ghost" : "default"} className={open.action === "remove" ? danger : dark} disabled={busy} onClick={() => void (async () => {
           const done = open.action === "remove" ? await send(`/api/platform/team/members/${encodeURIComponent(person.userId)}`, "DELETE") : await send(`/api/platform/team/members/${encodeURIComponent(person.userId)}/reset`, "POST");
           if (done) { if (done.path) setOpen({ kind: "link", path: done.path }); else close(); }
         })()}>{t(open.action === "remove" ? "removeConfirm" : "resetConfirm")}</Button></div>
     : open?.kind === "person" && person ? <div className="space-y-3">
         <div className="flex flex-col items-center gap-1 text-center"><StaffInitials name={person.name} round size="large" /><p className="mt-2 text-xl font-bold break-words">{person.name}</p><p className="text-base text-muted-foreground">{t("since", { date: date(person.since) })}</p></div>
-        <RoleCards value={person.role} roles={["admin", "helper", "owner"]} disabled={busy} onChange={(role) => void send(`/api/platform/team/members/${encodeURIComponent(person.userId)}`, "PATCH", { role })} />
+        <RoleCards value={picked ?? person.role} roles={["admin", "helper", "owner"]} disabled={busy} onChange={setPicked} />
+        {picked && picked !== person.role && <Button type="button" className={dark} disabled={busy} onClick={() => setAsking("role")}>{t("changeRole")}</Button>}
         <ul className="overflow-hidden rounded-2xl border"><StaffRow lead={<StaffTile colour="slate" icon={Clock} />} title={t("did", { name: person.name.split(" ")[0] ?? person.name })} href={`/platform/history?actor=${encodeURIComponent(person.userId)}`} />
           {person.role !== "owner" && <StaffRow title={t("reset")} onClick={() => setOpen({ kind: "confirm", action: "reset", id: person.userId })} />}</ul>
-        <Button type="button" className={danger} disabled={busy} onClick={() => setOpen({ kind: "confirm", action: "remove", id: person.userId })}>{t("remove")}</Button>
+        <Button type="button" variant="ghost" className={danger} disabled={busy} onClick={() => setOpen({ kind: "confirm", action: "remove", id: person.userId })}>{t("remove")}</Button>
       </div>
     : invited ? <div className="space-y-3 text-center"><p className="text-xl font-bold break-words">{invited.email}</p><p className="text-base text-muted-foreground">{roleName(invited.role)}</p>
-        <Button type="button" className={danger} disabled={busy} onClick={() => void send(`/api/platform/team/invitations/${invited.id}`, "DELETE").then((done) => { if (done) close(); })}>{t("revoke")}</Button></div>
+        <Button type="button" variant="ghost" className={danger} disabled={busy} onClick={() => setAsking("revoke")}>{t("revoke")}</Button></div>
     : null;
   const label = title ?? person?.name ?? invited?.email ?? "";
   const content = <>{error && <p role="alert" className="text-center text-sm font-medium text-destructive">{error}</p>}{body}</>;
 
   return <>
     <StaffTitle title={t("title")} action={<Button type="button" aria-label={t("add")} onClick={() => setOpen({ kind: "add" })}
-      className="rounded-full max-lg:size-11 max-lg:bg-card max-lg:p-0 max-lg:text-foreground max-lg:shadow-soft lg:min-h-11 lg:bg-foreground lg:px-5 lg:text-[15px] lg:font-semibold lg:text-background lg:hover:bg-foreground/90">
-      <Plus aria-hidden="true" className="size-5 lg:hidden" /><span className="max-lg:hidden">{t("add")}</span></Button>} />
+      className="rounded-full max-lg:hidden lg:min-h-11 lg:bg-foreground lg:px-5 lg:text-[15px] lg:font-semibold lg:text-background lg:hover:bg-foreground/90">
+      {t("add")}</Button>} />
     <StaffSection label={t("members")} className="lg:[&>h2]:hidden" data-staff-team=""><StaffCard>{members.map(memberRow)}</StaffCard></StaffSection>
     {invitations.length > 0 && <StaffSection label={t("invited")} data-staff-invited=""><StaffCard>{invitations.map(inviteRow)}</StaffCard></StaffSection>}
     {open && (phone
       ? <Sheet open onOpenChange={(next) => { if (!next && !busy) close(); }}>
-          <SheetContent side="bottom" fit className="gap-3 rounded-t-[26px] px-4 pb-6" aria-describedby={undefined}>
+          <SheetContent side="bottom" fit className="gap-3 rounded-t-[26px] px-4 pb-6" aria-describedby={undefined} onCloseAutoFocus={returnFocus}>
             <SheetHeader className="px-0"><SheetTitle className={title ? "text-center text-lg" : "sr-only"}>{label}</SheetTitle></SheetHeader>{content}
           </SheetContent>
         </Sheet>
       : <Dialog open onOpenChange={(next) => { if (!next && !busy) close(); }}>
-          <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[26px] sm:max-w-[480px]" aria-describedby={undefined}>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-[26px] sm:max-w-[480px]" aria-describedby={undefined} onCloseAutoFocus={returnFocus}>
             <DialogHeader><DialogTitle className={title ? "text-center text-lg" : "sr-only"}>{label}</DialogTitle></DialogHeader>{content}
           </DialogContent>
         </Dialog>)}
+    {person && picked && <ConfirmDialog open={asking === "role"} onOpenChange={(next) => { if (!next) setAsking(null); }} tone={picked === "owner" ? "destructive" : "neutral"}
+      title={t(`ask.${picked}`, { name: person.name })} description={t(picked === "owner" ? "askOwnerBody" : "askBody")} confirmLabel={t("changeRole")} cancelLabel={t("cancel")}
+      onConfirm={async () => { await send(`/api/platform/team/members/${encodeURIComponent(person.userId)}`, "PATCH", { role: picked }); setPicked(null); }} />}
+    {invited && <ConfirmDialog open={asking === "revoke"} onOpenChange={(next) => { if (!next) setAsking(null); }} title={t("revokeTitle", { email: invited.email })} description={t("revokeBody")}
+      confirmLabel={t("revoke")} cancelLabel={t("cancel")}
+      onConfirm={async () => { if (await send(`/api/platform/team/invitations/${invited.id}`, "DELETE")) close(); }} />}
   </>;
 }
 

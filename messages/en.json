@@ -22257,6 +22257,7 @@
       "people": "{count, plural, =1 {1 person} other {# people}}"
     },
     "ministries": {
+      "failed": "That search did not work. Try again.",
       "title": "Ministries",
       "search": "Search ministries",
       "all": "All, {count}",
@@ -22289,6 +22290,13 @@
       "note": "Their people, gifts, messages and notes can’t be opened from here."
     },
     "team": {
+      "changeRole": "Change role",
+      "cancel": "Cancel",
+      "ask": { "owner": "Make {name} an Owner?", "admin": "Make {name} an Admin?", "helper": "Make {name} a Helper?" },
+      "askBody": "They will be asked for the second check again.",
+      "askOwnerBody": "An Owner can do everything, including adding and removing people, you too. They will be asked for the second check again.",
+      "revokeTitle": "Take back the invitation for {email}?",
+      "revokeBody": "The link stops working.",
       "title": "Team",
       "add": "Add someone",
       "addTitle": "Add to the team",

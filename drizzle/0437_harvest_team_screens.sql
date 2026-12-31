@@ -17,8 +17,9 @@ BEGIN
   RETURN 'open';
 END $$;
 --> statement-breakpoint
+-- Without the query compiler (jit): these small counts are read in milliseconds, and compiling them under row policies takes seconds.
 CREATE FUNCTION public.platform_home_counts() RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET jit = off AS $$
 DECLARE result jsonb;
 BEGIN
   PERFORM public.platform_staff_require('answer', false);
@@ -78,6 +79,9 @@ BEGIN
     END IF;
     PERFORM set_config('app.platform_staff', '', true);
     PERFORM public.platform_staff_log(actor, 'ministries.search', 'ministries', 'list', NULL);
+  ELSE
+    -- Loading the list is kept as the other staff lists are; History does not show it.
+    PERFORM public.platform_staff_log(actor, 'ministries.list', 'ministries', 'list', NULL);
   END IF;
   PERFORM set_config('app.platform_ministries', 'on', true);
   WITH ministries AS MATERIALIZED (
@@ -139,7 +143,7 @@ BEGIN
     WHERE (p_before IS NULL OR a.created_at < p_before) AND (p_actor IS NULL OR a.actor_id = p_actor)
       -- Passing the second check and loading a list are kept, not listed: History shows what was done and what was opened.
       AND a.action <> ALL (ARRAY['staff.check.passed','help.list','discover.queue','discover.reports','reading_plan.queue','church_directory.queue',
-        'church_referral.spam_queue','giving.reports','community.reports','minister_directory.reports','totals.first_week'])
+        'church_referral.spam_queue','ministries.list','giving.reports','community.reports','minister_directory.reports','totals.first_week'])
     ORDER BY a.created_at DESC, a.id DESC LIMIT 50
   )
   SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'at', c.created_at, 'action', c.action, 'actorId', c.actor_id,

@@ -52,6 +52,13 @@ it("lists ministries with plan and state only, searches and filters, and logs a 
   await q("select set_config('app.platform_staff','on',false)");
   const logged = (await q("select target_id from platform_staff_audit where action = 'ministries.search'")).rows;
   expect(logged).toEqual([{ target_id: "list" }, { target_id: "list" }]);
+  // The reads without words are recorded too, page by page.
+  await q("select set_config('app.platform_staff','on',false)");
+  const listed = async () => (await q("select count(*)::int n from platform_staff_audit where action = 'ministries.list'")).rows[0].n;
+  const before = await listed();
+  await as("sc-helper", () => ministryList(f.db, "sc-helper", { offset: 50 }));
+  await q("select set_config('app.platform_staff','on',false)");
+  expect(await listed()).toBe(before + 1);
 });
 
 it("opens one ministry with what it published and counts, and writes it down", async () => {
@@ -67,6 +74,7 @@ it("shows History to owners and admins only, naming who and what", async () => {
   await expect(as("sc-helper", () => staffHistory(f.db, "sc-helper"))).rejects.toMatchObject({ cause: { message: "not staff" } });
   const entries = await as("sc-admin", () => staffHistory(f.db, "sc-admin"));
   expect(entries.find(e => e.action === "ministries.open")).toMatchObject({ actor: "sc-helper", target: "Grace Church" });
+  expect(entries.some(e => e.action === "ministries.list")).toBe(false);
   expect((await as("sc-owner", () => staffHistory(f.db, "sc-owner", { actor: "sc-helper" }))).every(e => e.actorId === "sc-helper")).toBe(true);
   expect((await as("sc-owner", () => staffHistory(f.db, "sc-owner", { before: entries.at(-1)!.at }))).some(e => e.id === entries[0]!.id)).toBe(false);
 });

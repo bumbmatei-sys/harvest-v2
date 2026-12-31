@@ -22,6 +22,7 @@ Differences from the drawing:
 - The phone header's back button leads to Home; on a phone the staff pages are reached from Home, not from a menu button.
 - Pages the drawing has no row for (Listings, Directory reports, First week totals) are rows under "Harvest" on the phone.
 - Team: the role cards also offer Owner, and a member's sheet has "Set up the second check again" (the server has both and there is no other screen for them); inviting shows the link to copy, since no email is sent.
-- Ministries: 50 at a time with "Show more"; a search is sent with Enter, so each search is one line in History.
+- Ministries: 50 at a time with "Show more"; a search is sent with Enter, so each search is one line in History. The words searched for are not put in the address.
+- Team: choosing a role only marks it; "Change role" asks before anything changes, and taking an invitation back asks first (the shared confirm window). On a phone the header's button on this page is "+", as drawn.
 - "Page hidden" means Harvest has hidden the ministry's giving details.
 - History is for Owners and Admins; loading a list and passing the second check are kept but not listed.

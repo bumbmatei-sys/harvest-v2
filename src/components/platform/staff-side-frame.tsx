@@ -3,12 +3,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useTranslations } from "next-intl";
-import { staffBack, StaffShellContext } from "@/components/platform/staff-shell-context";
+import { staffAdd, staffBack, StaffShellContext } from "@/components/platform/staff-shell-context";
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { StaffSideMenu, type StaffMenuItem } from "@/components/platform/staff-side-menu";
 import { AppFrame } from "@/components/shell/app-frame";
 import { SidebarInset, useSidebar } from "@/components/ui/sidebar";
-import { Menu } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** The phone's header as drawn: the app's curved band, a round back button and the page's name in the middle; the menu button stands at its end. */
@@ -23,7 +23,10 @@ function PhoneHead({ name, items, path }: { name: string; items: StaffMenuItem[]
   };
   return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden" data-staff-phone-header="">
     <PhoneDetailHeader title={title} strong backLabel={t("back")} onBack={back}
-      action={<PhoneRoundButton label={t("open")} onClick={toggleSidebar}><Menu aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>} />
+      action={path === "/platform/team"
+        // As drawn: the team page's one action stands in the header. The menu is reached from Home.
+        ? <PhoneRoundButton label={screens("team.add")} onClick={() => window.dispatchEvent(new CustomEvent(staffAdd))}><Plus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+        : <PhoneRoundButton label={t("open")} onClick={toggleSidebar}><Menu aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>} />
   </div>;
 }
 
