@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { plainName, productFileAddress, resourceHref, resourceKey, resourceKind, resourceSourceHref, type MyResource } from "../../src/lib/my-resources";
 import { deleteOfflineFiles, forgetOtherPeople, forgetOthersAfterSignIn, listOfflineFiles, pruneOfflineFiles, readOfflineFile, removeOfflineFile, saveOfflineFile } from "../../src/lib/offline-files";
 import { signOut } from "../../src/lib/sign-out";
+import { checkOfflineAccess } from "../../src/lib/offline-access";
 import { matchesResource } from "../../src/components/library/resources-list";
+
+// Who the access check is told is signed in.
+vi.mock("../../src/lib/auth-client", () => ({ authClient: { getSession: async () => ({ data: { user: { id: "user-now" } } }), signOut: async () => ({ error: null }) } }));
 
 const lesson = "11111111-1111-4111-8111-111111111111", file = "22222222-2222-4222-8222-222222222222";
 const resource = (patch: Partial<MyResource> = {}): MyResource => ({ key: resourceKey("lesson", "faith", file, lesson), source: "lesson", slug: "faith",
@@ -22,7 +26,7 @@ function fakeCaches() {
       keys: async () => [...entries.keys()].map((href) => new Request(href)),
     };
   };
-  return { stores, api: { open: async (name: string) => cache(name), keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name) } };
+  return { stores, api: { open: async (name: string) => cache(name), keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name), has: async (name: string) => stores.has(name) } };
 }
 
 describe("Library resource helpers", () => {
@@ -52,6 +56,25 @@ describe("Library resource helpers", () => {
 });
 
 describe("offline copies", () => {
+  it("never makes a store by only looking: a person with nothing saved leaves nothing behind", async () => {
+    const { stores, api } = fakeCaches();
+    vi.stubGlobal("window", { caches: api });
+    vi.stubGlobal("caches", api);
+    expect(await listOfflineFiles("user-a")).toEqual([]);
+    expect(await readOfflineFile("user-a", resource().key)).toBeNull();
+    await removeOfflineFile("user-a", resource().key);
+    expect([...stores.keys()]).toEqual([]);
+  });
+  it("after a session ends, the access check beside the clean-up leaves no store, whichever finishes first", async () => {
+    const { stores, api } = fakeCaches();
+    // Another person's copies are still here when the check looks, and are cleared while it waits for the server.
+    stores.set("harvest-downloads-before", new Map());
+    vi.stubGlobal("window", { caches: api, localStorage: { setItem: () => {}, removeItem: () => {} } });
+    vi.stubGlobal("caches", api);
+    vi.stubGlobal("fetch", vi.fn(async () => { await forgetOtherPeople("user-now"); return Response.json([]); }));
+    await checkOfflineAccess();
+    expect([...stores.keys()]).toEqual([]);
+  });
   afterEach(() => { vi.unstubAllGlobals(); });
   it("saves, lists, reads, removes and prunes one person's copies; sign-out deletes every person's", async () => {
     const { stores, api } = fakeCaches();
