@@ -1171,6 +1171,7 @@
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
     "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
+    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes} minutes.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",

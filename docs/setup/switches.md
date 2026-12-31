@@ -169,3 +169,11 @@ Numbers, not switches (the values are not written in this public repository). Le
 | `HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE` | Public community, giving-page and product pictures, from one internet address, in a minute |
 | `HARVEST_CALENDAR_FEED_READS_PER_MINUTE` | Reading one calendar link, from one internet address, in a minute |
 
+## Download limit
+
+A number, not a switch, set as a secret of the Worker (the value is not written in this public repository). Left out, there is no limit. **Leave it unset until the download buttons show the refusal's words** (they are plain links today, so a refused download would fail without saying why).
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_EXPORTS_PER_HOUR` | Data files one account downloads (CSV, document and rights exports) in an hour, across every ministry |
+
