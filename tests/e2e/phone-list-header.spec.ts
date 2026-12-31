@@ -39,8 +39,9 @@ async function order(page: Page, label: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
+test.use({ actionTimeout: 30_000 });
 test("phone list header: search, filter, then a primary +", async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(400_000);
   const headers = { origin };
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
@@ -62,6 +63,44 @@ test("phone list header: search, filter, then a primary +", async ({ page }) => 
     }
     await shot(page, name);
   }
+
+  // The sheet holds no second "Add": filters and sorting first, everything else in its own "More" group.
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  const head = page.locator('main [data-phone-slot="actions"]');
+  await head.getByRole("button", { name: "Filters", exact: true }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator("[data-phone-more-group]")).toHaveText("More");
+  await expect(sheet.getByRole("button", { name: "Add person" })).toHaveCount(0);
+  for (const name of [/^Select$/, /Import/]) {
+    const row = sheet.getByRole("button", { name }).or(sheet.getByRole("link", { name })).first();
+    await expect(row).toBeVisible();
+    // Both measured at once: the sheet is still sliding up.
+    await expect.poll(async () => (await row.boundingBox())!.y - (await sheet.locator("[data-phone-more-group]").boundingBox())!.y).toBeGreaterThan(0);
+  }
+  await page.waitForTimeout(600);
+  await page.screenshot({ caret: "initial", path: `${process.env.B1_SHOTS ?? "audit-shots"}/list-people-sheet-390.png` });
+  await page.keyboard.press("Escape");
+  await expect(page.locator('main [data-phone-list-head] input[type="search"]')).toHaveAttribute("placeholder", "Search");
+
+  // A set filter, or a changed order, shows on the button and in its name.
+  await page.goto(`/workspaces/${tenant}/crm/people?f=name~contains~a`);
+  await expect(head.getByRole("button", { name: "Filters, on", exact: true })).toHaveAttribute("data-active", "true");
+  await page.goto(`/workspaces/${tenant}/crm/forms`);
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  await head.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Name (A to Z)", exact: true }).click();
+  await expect(head.getByRole("button", { name: "Filters, on", exact: true })).toHaveAttribute("data-active", "true");
+
+  await page.waitForTimeout(600);
+  await page.screenshot({ caret: "initial", path: `${process.env.B1_SHOTS ?? "audit-shots"}/list-forms-filters-on-390.png` });
+  // A status chosen in that sheet counts as a filter too.
+  await head.getByRole("button", { name: "Filters, on", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Recently edited", exact: true }).click();
+  await expect(head.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+  await head.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filter: Draft", exact: true }).click();
+  await expect(head.getByRole("button", { name: "Filters, on", exact: true })).toBeVisible();
 
   // The + is the brand's primary button, and it opens the list's own create dialog.
   await page.goto(`/workspaces/${tenant}/crm/people`);

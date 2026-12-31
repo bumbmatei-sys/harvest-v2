@@ -176,6 +176,7 @@
   /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { background: var(--hv-filter-on); }
   /* Search, filter, then the list's own + last and in the brand's primary (founder, 30 Dec 2026; replaces the hidden list add of 20 Dec). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add] { order: 1; color: var(--primary-foreground); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add][data-round]::before { inset: 0; border-radius: 13px; border-color: transparent; background: var(--primary); box-shadow: none; }
