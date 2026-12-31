@@ -64,6 +64,8 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
       - name: Build for Workers (pinned tooling and cookie patch)
         run: scripts/cf-build.sh
+      - name: Check what the build sends to browsers
+        run: node scripts/check-build-hygiene.mjs
       - name: Check the Worker startup budget (local profile; Cloudflare's limit is 1 s)
         run: node scripts/cf-check-startup.mjs
       - name: Write the production config (IDs only; refuses placeholders and staging resources)
