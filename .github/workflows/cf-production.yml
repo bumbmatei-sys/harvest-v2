@@ -102,6 +102,7 @@ jobs:
           sparse-checkout: |
             cloudflare/tooling
             cloudflare/production.json
+            scripts/check-worker-settings.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
@@ -138,6 +139,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RUN_SHA: ${{ github.sha }}
         run: cloudflare/tooling/node_modules/.bin/wrangler deploy -c dist/wrangler.json --message "main $RUN_SHA"
+      - name: Name the limit settings the Worker does not have
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: cloudflare/tooling/node_modules/.bin/wrangler secret list -c dist/wrangler.json --format json | node scripts/check-worker-settings.mjs
       - name: Smoke check
         if: ${{ inputs.smoke }}
         run: |

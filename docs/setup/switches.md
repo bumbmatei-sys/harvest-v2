@@ -147,7 +147,7 @@ The latest migrations are those at the end of `drizzle/meta/_journal.json`; numb
 
 ## Sign-in limits
 
-Numbers, not switches. Set them as variables of the deployment (the values are not written in this public repository). Left out, the built-in values apply and there is no hourly limit and no daily total.
+Numbers, not switches. Set them as **secrets** of the Worker (the values are not written in this public repository): a deploy keeps secrets, and removes a plain variable typed into the dashboard. After each deploy the workflow names, never shows, the limit settings that are missing. Left out, the built-in values apply and there is no hourly limit and no daily total.
 
 | Setting | What it limits |
 | --- | --- |
@@ -159,4 +159,13 @@ Numbers, not switches. Set them as variables of the deployment (the values are n
 | `HARVEST_SIGNIN_MAILS_PER_DAY` | Sign-in code mails for the whole app in 24 hours; a `sign_in_mail_alert` log line is written at half |
 
 The limits for one email address are fixed in code (`otpPolicy`) and are not settings.
+
+## Read limits
+
+Numbers, not switches (the values are not written in this public repository). Left out, there is no limit. One internet address may be a whole congregation, so set them well above what that many people do in a minute; members' pictures of their communities are counted too, so a congregation on one wifi shares that budget.
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE` | Public community, giving-page and product pictures, from one internet address, in a minute |
+| `HARVEST_CALENDAR_FEED_READS_PER_MINUTE` | Reading one calendar link, from one internet address, in a minute |
 
