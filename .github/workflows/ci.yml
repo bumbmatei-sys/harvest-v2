@@ -72,6 +72,10 @@ jobs:
         env:
           # The type check needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
           NODE_OPTIONS: --max-old-space-size=6144
+      # What a visitor can download from the real build: no source maps, no debug output, no staff or development screens on ordinary pages.
+      - name: Check what the build sends to browsers
+        if: ${{ matrix.check == 'build' }}
+        run: node scripts/check-build-hygiene.mjs
       - name: Verify production build artifact
         if: ${{ matrix.check == 'build' && inputs.pr_number == '' && !(github.event.pull_request.draft && github.base_ref != 'main') }}
         run: |
