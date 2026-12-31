@@ -1,0 +1,5 @@
+# Read by Cloudflare's static file server (Workers static assets). Without this it sends "max-age=0, must-revalidate", so every page load asks again about every
+# script and stylesheet. Only files whose own name or folder changes with the build belong here: Next's build output, and nothing else.
+# Pages, /api, /sw.js, /offline and everything else in public/ keep their own answers. tests/unit/static-headers.test.ts holds this.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
