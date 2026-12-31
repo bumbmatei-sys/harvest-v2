@@ -30,17 +30,17 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   const crmRequest = useCrmRequest();
   const t = useTranslations("Crm");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [items, setItems] = useState<PickerItem[]>([]);
-  const [loading, setLoading] = useState(Boolean(inline)), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(Boolean(inline)), [error, setError] = useState(""), [busy, setBusy] = useState(false), [unread, setUnread] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), request = useRef(0);
   function search(value: string) {
     const ticket = ++request.current;
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setUnread(false);
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => {
       const result = await crmRequest<{ rows: Record<string, unknown>[] }>(`${endpoint}${endpoint.includes("?") ? "&" : "?"}${new URLSearchParams(value.trim() ? { q: value.trim() } : {})}`, { method: "GET" });
       if (ticket !== request.current) return;
       setLoading(false);
-      if (!result.ok) { setError(result.error); setItems([]); return; }
+      if (!result.ok) { setError(result.error); setItems([]); setUnread(true); return; }
       setItems(result.data.rows.map(toItem));
     }, value ? 200 : 0);
   }
@@ -58,7 +58,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     return () => { clearTimeout(first); clearTimeout(timer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
-  const creating = Boolean(onCreate && createLabel && query.trim() && !exact);
+  // Never before the search has answered: a name that is already there would be made a second time.
+  const creating = Boolean(onCreate && createLabel && query.trim() && !exact && !loading && !unread);
   const name = query.trim();
   const nothing = !visible.length && !creating;
   const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
@@ -73,7 +74,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     if (loading) { if (["Enter", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) event.preventDefault(); return; }
     if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true);
   }} className={inline ? "h-auto rounded-xl border" : undefined}>
-    <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); setActive(""); search(value); }} placeholder={placeholder} disabled={busy} />
+    <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); setActive(""); search(value); }} placeholder={placeholder} disabled={busy} wrapperClassName="shrink-0 max-lg:h-11" className="max-lg:h-11" />
     <CommandList aria-busy={loading} className={nothing && !createNew ? "hidden" : undefined}>
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
       {(creating || createNew) && <><CommandGroup>
