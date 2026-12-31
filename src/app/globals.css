@@ -183,6 +183,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { background: var(--hv-filter-on); color: var(--primary); }
+  /* In dark the brand blue on its own tint is too faint: the theme's lighter blue. */
+  :is([data-theme="dark"], .dark) [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { color: var(--hv-link); }
   /* One gap: search, filter and + stand equally apart. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { gap: 7px; margin-left: 0; }
   /* Search, filter, then the list's own + last and in the brand's primary (founder, 30 Dec 2026; replaces the hidden list add of 20 Dec). */
@@ -274,7 +276,7 @@
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 44px; height: 44px; min-width: 44px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
   /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
