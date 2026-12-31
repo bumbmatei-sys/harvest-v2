@@ -151,3 +151,29 @@ test("phone list header: search, filter, then a primary +", async ({ page }) => 
   await add.click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("phone list header with large text, and the set filter in dark", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people?f=name~contains~a`);
+  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
+  const actions = page.locator('main [data-phone-slot="actions"]');
+  const filter = actions.locator("[data-phone-more]"), plus = actions.locator("[data-list-add]").first();
+  // Text set to 150%: both buttons grow alike.
+  await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
+  await expect.poll(async () => { const a = (await filter.boundingBox())!, b = (await plus.boundingBox())!; return [Math.round(a.width - b.width), Math.round(a.height - b.height)]; }).toEqual([0, 0]);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; document.documentElement.dataset.theme = "dark"; document.documentElement.classList.add("dark"); });
+  await page.waitForTimeout(400);
+  // The set filter's icon stands at least 3:1 from its tint.
+  const ratio = await filter.evaluate((button) => {
+    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const read = (...layers: string[]) => { context.clearRect(0, 0, 1, 1); for (const layer of layers) { context.fillStyle = layer; context.fillRect(0, 0, 1, 1); } return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    const light = (rgb: number[]) => rgb.map((v) => v / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, at) => sum + v * [0.2126, 0.7152, 0.0722][at]!, 0);
+    const header = button.closest(".phone-header-curve") ?? document.querySelector(".phone-header-curve")!;
+    const tint = light(read(getComputedStyle(header).backgroundColor, getComputedStyle(button).backgroundColor)), ink = light(read(getComputedStyle(button).color));
+    return (Math.max(tint, ink) + 0.05) / (Math.min(tint, ink) + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(3);
+});
