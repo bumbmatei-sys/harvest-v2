@@ -6,6 +6,7 @@ import { docFavorites, docPageVersions, docShares, docFolders, docPages, docs, u
 import { docLimits, docRights, DocContentError, docTitleSchema, emptyContent, paragraphs, folderNameKey, folderNameSchema, pageStyleSchema, pageTitleSchema, reorder, sanitizeDocContent, subtreeIds, type DocContent, type DocRights, type PageStyle } from "../lib/docs";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { mayReadAll } from "./files/read-right";
 import { withTenant } from "./tenancy";
 
 import { audit, bad, denied, id, loadDoc, needManage, needWrite, privateDocRole, requireDocsEnabled, stale } from "./docs-access";
@@ -353,7 +354,7 @@ export async function updatePage(db: Database, user: string, workspace: string, 
   const input = pagePatch.parse(raw);
   let content: DocContent | undefined;
   if (input.content !== undefined) { try { content = sanitizeDocContent(input.content); } catch (error) { if (error instanceof DocContentError) throw bad(error.reason === "SIZE" ? "Errors.docContentTooLarge" : "Errors.docContentInvalid"); throw error; } }
-  return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
+  return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role, access) => {
     const { row, rights } = await loadDoc(tx, tenantId, id(docId), user, role, true, false, id(pageId));
     needWrite(rights);
     // A page share changes the words of that one page: not protection, and nothing about the doc.
@@ -365,6 +366,9 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     if (page.version !== input.version && !afterOwn) throw stale();
     const onlyUnprotect = input.protected === false && input.title === undefined && content === undefined && input.style === undefined && input.icon === undefined && input.subtitle === undefined;
     if (page.protected && !onlyUnprotect) throw new AccessError(409, message("Errors.pageProtected"), { reason: "protected" });
+    // A newly chosen cover follows the file's own reading rule; the one already on the page stays.
+    const cover = input.style?.coverFileId;
+    if (cover && cover !== (page.style as PageStyle).coverFileId && !await mayReadAll(tx, tenantId, access, user, [cover])) throw new AccessError(404, message("Errors.fileNotFound"));
     const now = new Date();
     if (!rights.pageOnly && content && JSON.stringify(content) !== JSON.stringify(page.content)) await snapshotPage(tx, tenantId, row.id, page, user, "autosave");
     const [saved] = await tx.update(docPages).set({

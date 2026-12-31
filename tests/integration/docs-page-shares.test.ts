@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { users } from "../../src/db/schema";
 import { createDoc, createPage, getDoc, getPage, listDocs, setDocFavorite, updateDoc, updatePage } from "../../src/server/docs";
@@ -22,6 +23,26 @@ beforeAll(async () => {
 afterAll(async () => { await fixture?.close(); });
 
 describe("share this page", () => {
+  it("takes as a page cover only a file the writer may open", async () => {
+    const d = await createDoc(db(), member, tenant, { title: "Covers" });
+    const page = (await getDoc(db(), member, tenant, d.id)).pages[0].id;
+    await setPageShare(db(), member, tenant, d.id, page, { userId: member2, role: "edit" });
+    const file = async (ownerId: string) => {
+      const fileId = randomUUID();
+      await fixture.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'cover.png','image/png',8,repeat('a',64),'ready')`, [fileId, tenant, ownerId]);
+      return fileId;
+    };
+    await fixture.admin.query("update workspace_members set role_id='guest' where tenant_id=$1 and user_id=$2", [tenant, member2]);
+    const cover = (version: number, coverFileId: string) => updatePage(db(), member2, tenant, d.id, page, { version, style: { coverFileId } });
+    expect(await status(cover(1, await file(owner)))).toBe(404);
+    // Their own file, and a cover already there that somebody else chose.
+    await cover(1, await file(member2));
+    const theirs = await file(owner);
+    await updatePage(db(), member, tenant, d.id, page, { version: 2, style: { coverFileId: theirs } });
+    await cover(3, theirs);
+    await fixture.admin.query("update workspace_members set role_id='member' where tenant_id=$1 and user_id=$2", [tenant, member2]);
+    await removePageShare(db(), member, tenant, d.id, page, member2);
+  });
   it("gives one person one page, never the rest of the doc", async () => {
     const d = await createDoc(db(), member, tenant, { title: "Plan" });
     const first = (await getDoc(db(), member, tenant, d.id)).pages[0].id;
