@@ -30,7 +30,7 @@ export const publicPicturePolicy = { transform: "public-picture", kinds: ["image
 export const storedFilePolicy = { transform: "keep-original", kinds: ["image", "pdf", "text"], sourceMaxBytes: MAX_FILE_SIZE, outputMaxBytes: MAX_FILE_SIZE } as const satisfies MediaPolicy;
 
 /** Why a chosen file cannot be sent, found on the device. Each has its own sentence: Uploads.problems for a picture, Uploads.files for a stored file. */
-export const fileProblems = ["empty", "sourceTooLarge", "tooManyPixels", "outputTooLarge", "type", "heic", "unreadable"] as const;
+export const fileProblems = ["empty", "sourceTooLarge", "tooManyPixels", "outputTooLarge", "type", "heic", "unreadable", "moving"] as const;
 export type FileProblem = typeof fileProblems[number];
 export const uploadProblemKey = (problem: string | undefined) => fileProblems.find((one) => one === problem) ?? null;
 /** `room`: more files than there was place for. `quota`: a plan or storage limit; the server's sentence says which. */
@@ -59,6 +59,8 @@ const webpSize = (bytes: Uint8Array) => {
   if (word === "VP8L") return { width: 1 + (at(21) | (at(22) & 0x3f) << 8), height: 1 + (at(22) >> 6 | at(23) << 2 | (at(24) & 0x0f) << 10) };
   return { width: (at(26) | at(27) << 8) & 0x3fff, height: (at(28) | at(29) << 8) & 0x3fff };
 };
+/** A WebP that moves (the animation flag of its extended header): re-making it would keep only the first still. */
+const isMovingWebp = (head: Uint8Array) => String.fromCharCode(...head.subarray(12, 16)) === "VP8X" && ((head[20] ?? 0) & 0x02) !== 0;
 /** An iPhone's or Samsung's HEIC/HEIF picture: not a type we can open everywhere, and worth its own sentence. */
 const isHeic = (head: Uint8Array) => { const word = (from: number) => String.fromCharCode(...head.subarray(from, from + 4)); return word(4) === "ftyp" && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(word(8)); };
 
@@ -89,6 +91,7 @@ export async function checkFile(chosen: File, policy: MediaPolicy): Promise<Chec
   try { head = new Uint8Array(await chosen.slice(0, 64).arrayBuffer()); } catch { return { ok: false, problem: "unreadable" }; }
   const mime = typeOf(chosen, head), kind: MediaKind | null = mime === null ? null : mime === "application/pdf" ? "pdf" : mime === "text/plain" ? "text" : "image";
   if (!mime || !kind || !policy.kinds.includes(kind)) return { ok: false, problem: isHeic(head) && policy.kinds.includes("image") ? "heic" : "type" };
+  if (mime === "image/webp" && policy.transform === "public-picture" && isMovingWebp(head)) return { ok: false, problem: "moving" };
   // The size stands near the front. Where it does not, it is known only once the picture is open (public-picture.ts looks again).
   if (kind === "image" && policy.transform === "public-picture" && await headerPixels(chosen) > pixelLimit(chosen.size)) return { ok: false, problem: "tooManyPixels" };
   const name = normalizeFilename(chosen.name, mime);

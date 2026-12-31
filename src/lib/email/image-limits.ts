@@ -5,7 +5,8 @@ import { filenameMatchesMime } from "../files";
 export const newsletterImageMimes = ["image/jpeg", "image/png", "image/webp"] as const;
 export const newsletterImageMaxBytes = 5 * 1024 * 1024;
 export const newsletterImageMaxMb = 5;
-export const newsletterImageMaxPixels = 4000;
+/** The longest side a chosen picture is shrunk to: an email shows about 600 px, and this stays sharp on a dense screen. */
+export const newsletterImageMaxPixels = 1600;
 export const newsletterImageAccept = newsletterImageMimes.join(",");
 
 export const newsletterImageInput = z.object({

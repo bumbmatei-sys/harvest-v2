@@ -83,7 +83,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
   /** The exact reason found on this device, or what the server's answer meant. */
   const problemText = (problem: ImageProblem) => {
     const own = uploadProblemKey(problem);
-    return own && own !== "type" && own !== "unreadable" ? uploads(own, { mb: pictureSourceMaxBytes / (1024 * 1024) }) : t(`problems.${problem as Exclude<ImageProblem, "empty" | "sourceTooLarge" | "tooManyPixels" | "outputTooLarge" | "heic" | "unreadable">}`, { px: newsletterImageMaxPixels });
+    return own && own !== "type" && own !== "unreadable" ? uploads(own, { mb: pictureSourceMaxBytes / (1024 * 1024) }) : t(`problems.${problem as Exclude<ImageProblem, "empty" | "sourceTooLarge" | "tooManyPixels" | "outputTooLarge" | "heic" | "unreadable" | "moving">}`, { px: newsletterImageMaxPixels });
   };
   const invalidLink = url !== "" && !httpsUrl(url);
   const pick = () => { setChanging(false); input.current?.click(); };

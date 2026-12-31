@@ -16,7 +16,7 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
-import { checkFile, pictureSourceMaxBytes, publicPicturePolicy } from "@/lib/media-upload";
+import { prepareMedia, pictureSourceMaxBytes, publicPicturePolicy } from "@/lib/media-upload";
 import { uploadCatalogFile } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { Button } from "@/components/ui/button";
@@ -287,9 +287,10 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
 
   /** A picture that cannot be used is said at once, not after the ministry is made. */
   async function chooseLogo(file: File) {
-    const checked = await checkFile(file, publicPicturePolicy);
+    // Opened here, so a broken file is refused now and not after the ministry is made.
+    const checked = await prepareMedia(file, publicPicturePolicy);
     setLogoProblem(checked.ok ? "" : pictureProblems(checked.problem, { mb: pictureSourceMaxBytes / (1024 * 1024) }));
-    if (checked.ok) setLogo(checked.file);
+    if (checked.ok) setLogo(file);
   }
   /** Creates the ministry once, then adds what can fail without losing it: its address and logo. What was not saved is said on its Home. */
   async function createMinistry() {

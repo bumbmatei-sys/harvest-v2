@@ -15666,7 +15666,8 @@
       "outputTooLarge": "This picture could not be made small enough. Choose another.",
       "type": "Use a JPG, PNG or WebP image.",
       "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
-      "unreadable": "This picture could not be opened. Choose another."
+      "unreadable": "This picture could not be opened. Choose another.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
     },
     "files": {
       "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
@@ -15675,7 +15676,8 @@
       "outputTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
       "type": "Choose a JPG, PNG, WebP, PDF or text (.txt) file.",
       "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
-      "unreadable": "This file could not be opened. Choose it again."
+      "unreadable": "This file could not be opened. Choose it again.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
     }
   },
   "Volunteers": {

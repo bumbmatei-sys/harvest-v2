@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { mkdir } from "node:fs/promises";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
@@ -223,4 +224,22 @@ test("newsletter: an uploaded signature picture saves as it is, survives a reloa
   await page.locator("[data-picture-dialog]").getByRole("button", { name: "Remove" }).click();
   await expect.poll(stored).toBeUndefined();
   await expect(saved).toBeAttached();
+});
+
+test("a large transparent PNG goes out as a PNG, 1600 px on its longest side, still transparent", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  await page.context().setExtraHTTPHeaders({});
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
+  await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
+  const cover = picker(page, "nl-cover");
+  await openCover(page);
+  const logo = await sharp({ create: { width: 3000, height: 1500, channels: 4, background: { r: 37, g: 99, b: 235, alpha: 0.4 } } }).png().toBuffer();
+  await cover.getByTestId("image-input").setInputFiles({ name: "see-through.png", mimeType: "image/png", buffer: logo });
+  await expect(cover.getByTestId("image-preview")).toBeVisible();
+  const { images } = await (await page.request.get(`/api/workspaces/${tenant}/newsletter/images`)).json() as { images: { path: string }[] };
+  const stored = await sharp(await (await page.request.get(images[0].path)).body()).metadata();
+  expect([stored.format, stored.width, stored.height, stored.hasAlpha]).toEqual(["png", 1600, 800, true]);
 });

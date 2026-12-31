@@ -112,7 +112,7 @@ describe("uploadNewsletterImage", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("passes oversized images (>4000px) to withoutHiddenData for downscaling instead of rejecting early", async () => {
+  it("passes oversized images (over the longest side) to withoutHiddenData for downscaling instead of rejecting early", async () => {
     const close = vi.fn();
     vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 6000, height: 4000, close }));
     const file = new File([jpegBytes], "huge.jpg", { type: "image/jpeg" });
@@ -126,7 +126,7 @@ describe("uploadNewsletterImage", () => {
     const result = await uploadNewsletterImage("t1", file, hooks());
 
     expect(result).toEqual({ ok: true, state: "ready", fileId: "f3" });
-    expect(mocks.withoutHiddenData).toHaveBeenCalledWith(expect.any(File), 4000, { maxBytes: 5 * 1024 * 1024, maxPixels: Infinity });
+    expect(mocks.withoutHiddenData).toHaveBeenCalledWith(expect.any(File), 1600, { maxBytes: 5 * 1024 * 1024, maxPixels: Infinity });
   });
 
   it("takes a photo over the server's 5 MB, asks for it to be shrunk to it, and refuses only a far too large one", async () => {
@@ -137,7 +137,7 @@ describe("uploadNewsletterImage", () => {
       .mockResolvedValueOnce(jsonResponse(200, { file: { id: "f4", status: "pending" }, upload: { url: "https://s.test/u", method: "PUT", headers: {} } }))
       .mockResolvedValueOnce(jsonResponse(200, { id: "f4", status: "ready" })));
     expect(await uploadNewsletterImage("t1", large, hooks())).toEqual({ ok: true, state: "ready", fileId: "f4" });
-    expect(mocks.withoutHiddenData).toHaveBeenCalledWith(expect.any(File), 4000, { maxBytes: 5 * 1024 * 1024, maxPixels: 64_000_000 });
+    expect(mocks.withoutHiddenData).toHaveBeenCalledWith(expect.any(File), 1600, { maxBytes: 5 * 1024 * 1024, maxPixels: 64_000_000 });
     const huge = new File([jpegBytes, new Uint8Array(40 * 1024 * 1024)], "huge.jpg", { type: "image/jpeg" });
     expect(await uploadNewsletterImage("t1", huge, hooks())).toEqual({ ok: false, problem: "sourceTooLarge" });
     expect(await uploadNewsletterImage("t1", new File(["\0\0\0\x18ftypheic"], "a.heic", { type: "image/heic" }), hooks())).toEqual({ ok: false, problem: "heic" });

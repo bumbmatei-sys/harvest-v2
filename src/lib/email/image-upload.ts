@@ -29,16 +29,6 @@ async function readErrorMessage(response: Response): Promise<string | undefined>
   return text ? text.slice(0, 300) : undefined;
 }
 
-/** Larger than the limit on either side, read from the browser's own decoder. A file the browser cannot decode is left to the server's checks. */
-export async function tooLarge(file: File) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const big = bitmap.width > newsletterImageMaxPixels || bitmap.height > newsletterImageMaxPixels;
-    bitmap.close();
-    return big;
-  } catch { return false; }
-}
-
 /** Asks the server to verify and scan an uploaded image. Safe to repeat. */
 export async function confirmNewsletterImage(tenantId: string, fileId: string): Promise<ImageResult> {
   let response: Response;

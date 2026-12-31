@@ -274,6 +274,9 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     // A picture that cannot be used is said at once, not after the ministry is made.
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
     await expect(page.getByRole("alert").filter({ hasText: "Use a JPG, PNG or WebP image." })).toBeVisible();
+    // A good beginning and broken content is refused here too.
+    await page.getByLabel("Add your logo").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("not a picture from here on")]) });
+    await expect(page.getByRole("alert").filter({ hasText: "This picture could not be opened. Choose another." })).toBeVisible();
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer() });
     await expect(page.locator(".ob-logo img")).toBeVisible();
     await shot(page, "name");
