@@ -27,10 +27,13 @@ export function offlineSupported() {
 }
 
 async function open(user: string) { return caches.open(cacheName(user)); }
+// For looking and removing: opening a store makes it, so a person with nothing saved is never opened. Only saving a file makes one.
+async function existing(user: string) { return await caches.has(cacheName(user)) ? open(user) : null; }
 
 export async function listOfflineFiles(user: string): Promise<OfflineFile[]> {
   if (!offlineSupported()) return [];
-  const cache = await open(user);
+  const cache = await existing(user);
+  if (!cache) return [];
   const files: OfflineFile[] = [];
   for (const request of await cache.keys()) {
     const response = await cache.match(request);
@@ -54,13 +57,13 @@ export async function saveOfflineFile(user: string, resource: MyResource, body: 
 
 export async function readOfflineFile(user: string, key: string): Promise<Blob | null> {
   if (!offlineSupported()) return null;
-  const response = await (await open(user)).match(address(key));
+  const response = await (await existing(user))?.match(address(key));
   return response ? response.blob() : null;
 }
 
 export async function removeOfflineFile(user: string, key: string) {
   if (!offlineSupported()) return;
-  await (await open(user)).delete(address(key));
+  await (await existing(user))?.delete(address(key));
   changed();
 }
 
