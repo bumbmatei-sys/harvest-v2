@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1058 |
+| Explicit API methods | 1059 |
 | Role matrix | 897 |
-| Not covered by ministry roles | 161 |
+| Not covered by ministry roles | 162 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -341,6 +341,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/join` | POST | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
 | `/api/platform/ministers/reports` | GET | — |
+| `/api/platform/ministries/search` | POST | — |
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/platform/second-check` | GET, POST | — |
@@ -940,6 +941,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/join` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/ministries/search` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |
