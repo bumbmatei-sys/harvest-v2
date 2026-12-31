@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Clock, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -105,6 +105,18 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const changeBrand = useCallback((patch: Partial<BrandKit>, key?: string) => change((x) => ({ ...x, doc: { ...x.doc, brand: { ...x.doc.brand, ...patch } } }), key ? `brand-${key}` : undefined), [change]);
 
   const saved = useRef(savedJson);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  const payload = (value: Draft) => ({ name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
+    selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc });
+  /** The stored email is what `body` asked for, read the way the server reads it. */
+  function holds(stored: CampaignData, body: string) {
+    const asked = payload(JSON.parse(body) as Draft), doc = emailDocumentSchema.safeParse(asked.content);
+    const sorted = (ids: string[]) => [...ids].sort();
+    const words = (x: { name: string; subject: string; preheader: string | null; senderId: string | null; replyToId: string | null; selection: CampaignData["selection"] }, content: unknown) =>
+      ({ name: x.name, subject: x.subject, preheader: x.preheader, senderId: x.senderId, replyToId: x.replyToId, lists: sorted(x.selection.listIds), segments: sorted(x.selection.segmentIds), content });
+    return ["draft", "reviewed"].includes(stored.state) && doc.success && sameJson(words(stored, stored.content), words(asked, doc.data));
+  }
   const saveRef = useRef(save);
   const validRef = useRef(valid);
   const lockedRef = useRef(locked);
@@ -118,15 +130,23 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const persist = async (value: Draft, always = false): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
-    if (body === saved.current && !always) return true;
+    // Taken back to what is stored: nothing is left to send, and a failure to send it no longer matters.
+    if (body === saved.current && !always && !sent.current.length) {
+      if (saveRef.current === "error") { saveRef.current = "saved"; setSave("saved"); }
+      return true;
+    }
     const isValid = emailDocumentSchema.safeParse(value.doc).success && value.name.trim().length > 0;
     if (saveRef.current === "conflict" || lockedRef.current || !isValid) return false;
     saveRef.current = "saving";
     setSave("saving");
-    const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`, { method: "PATCH", body: {
-      name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
-      selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc, version: version.current } });
-    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); saveRef.current = "saved"; setSave("saved"); return true; }
+    const url = `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`;
+    const result = await request<{ version: number }>(url, { method: "PATCH", body: { ...payload(value), version: version.current } });
+    if (result.ok) { sent.current = []; version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); saveRef.current = "saved"; setSave("saved"); return true; }
+    if (unanswered(result.status)) sent.current.push(body);
+    if (result.status === 409) {
+      const own = await ownSave(sent.current, async () => { const read = await request<CampaignData>(url, { method: "GET" }); return read.ok ? read.data : null; }, holds);
+      if (own) { sent.current = []; version.current = own.stored.version; saved.current = own.body; setSavedJson(own.body); return persist(value, always); }
+    }
     const nextState: Save = result.status === 409 ? "conflict" : "error";
     saveRef.current = nextState;
     setSave(nextState);
@@ -225,6 +245,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
   const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked);
+  const askLeave = useSaveThenLeave(destination, flush, leave);
 
   /** Closing a drawer: back to where it was opened from. */
   function closePanel() {
@@ -476,6 +497,6 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <EmailPreview tenantId={tenantId} doc={draft.doc} preheader={draft.preheader} ministryName={ministryName} firstName={t("preview.firstName")} />
       </PhoneSheetContent>
     </PhoneSheet>
-    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={r("leaveTitle")} description={r("leaveBody")} confirmLabel={r("leave")} cancelLabel={r("stay")} onConfirm={async () => { leave(); }} />
+    <ConfirmDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={r("leaveTitle")} description={r("leaveBody")} confirmLabel={r("leave")} cancelLabel={r("stay")} onConfirm={async () => { leave(); }} />
   </div>;
 }

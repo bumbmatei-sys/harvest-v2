@@ -1,7 +1,7 @@
 "use client";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Inbox, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
@@ -29,8 +29,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
-import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
-import { signupPath } from "@/lib/newsletter-signup";
+import { commit, formDefinitionSchema, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
+import { sameJson } from "@/lib/same-json";
+import { signupPath, stampNewsletterForm } from "@/lib/newsletter-signup";
 import { NewsletterSharePanel, NewsletterSignupsPanel, type NewsletterEditorData } from "@/components/newsletter/signup-form-panels";
 
 export type Publication = { slug: string; state: "published" | "retired"; versionId: string | null };
@@ -93,18 +94,35 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   useEffect(() => { publicationRef.current = publication; }, [publication]);
 
   const saved = useRef(savedJson);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  /** The stored form is what `body` asked for, read the way the server reads it. */
+  const holds = (stored: FormDefinition, body: string) => {
+    // `body` carries no revision or time; they are taken from the stored form, which the schema needs and the comparison leaves out.
+    const asked = formDefinitionSchema.safeParse({ ...JSON.parse(body) as object, revision: stored.revision, updatedAt: stored.updatedAt });
+    // A sign-up form's consent words are written by the server, so both sides get the same ones before they are compared.
+    return asked.success && sameJson(strip(stampNewsletterForm(stored, "")), strip(stampNewsletterForm(asked.data, "")));
+  };
   const persist = async (definition: FormDefinition): Promise<AutosaveResult> => {
     const body = JSON.stringify(strip(definition));
-    if (body === saved.current) return true;
+    // Taken back to what is stored: nothing is left to send, and a failure to send it no longer matters.
+    if (body === saved.current && !sent.current.length) { setSave((current) => current === "error" ? "saved" : current); return true; }
     if (save === "conflict" || save === "rejected") return false;
     setSave("saving");
-    const result = await request<{ revision: number }>(`/api/workspaces/${tenantId}/crm/forms/${formId}`, { method: "PUT", body: { definition, revision: rev.current } });
-    if (result.ok) { rev.current = result.data.revision; saved.current = body; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); return true; }
-    else if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
+    const url = `/api/workspaces/${tenantId}/crm/forms/${formId}`;
+    const result = await request<{ revision: number }>(url, { method: "PUT", body: { definition, revision: rev.current } });
+    if (result.ok) { sent.current = []; rev.current = result.data.revision; saved.current = body; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); return true; }
+    if (unanswered(result.status)) sent.current.push(body);
+    if (result.status === 409) {
+      const own = await ownSave(sent.current, async () => { const read = await request<{ definition: FormDefinition }>(url, { method: "GET" }); return read.ok ? read.data.definition : null; }, holds);
+      if (own) { sent.current = []; rev.current = own.stored.revision; saved.current = own.body; setSavedJson(own.body); return persist(definition); }
+    }
+    if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
     return result.status === 0 ? "retry" : false;
   };
   const canAutosave = save !== "conflict" && save !== "rejected";
   const { schedule, flush, cancel } = useAutosave(() => persist(form), AUTOSAVE_MS, canAutosave);
+  const askLeave = useSaveThenLeave(destination, flush, leave);
 
   useEffect(() => {
     if (!canAutosave) return;
@@ -276,7 +294,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
             {acting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{dialog === "unpublish" ? t("publish.unpublishConfirm") : t("publish.confirm")}</AlertDialogAction>
         </AlertDialogFooter></AlertDialogContent></AlertDialog>
 
-    <AlertDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}>
+    <AlertDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("leave.title")}</AlertDialogTitle><AlertDialogDescription>{t("leave.body")}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{t("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;

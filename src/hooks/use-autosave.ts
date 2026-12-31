@@ -82,3 +82,37 @@ export function useAutosave(save: () => Promise<AutosaveResult>, delay: number, 
 
   return autosave;
 }
+
+/**
+ * A save whose answer never came (the connection dropped, or a gateway gave up) may have been stored. The next save is then refused as older than what is
+ * there: `sent` holds what went unanswered, and when the stored record is one of those, it is this editor's own save and not a colleague's.
+ */
+export const unanswered = (status: number) => status === 0 || status >= 502;
+export async function ownSave<S>(sent: readonly string[], read: () => Promise<S | null>, same: (stored: S, body: string) => boolean) {
+  if (!sent.length) return null;
+  const stored = await read();
+  const body = stored === null ? undefined : sent.find((each) => same(stored, each));
+  return stored === null || body === undefined ? null : { stored, body };
+}
+
+/**
+ * Leaving an editor that saves by itself: save what is pending, then go. True when that could not be done (or takes too long), and the editor should ask
+ * before throwing words away.
+ */
+export function useSaveThenLeave(destination: string | null, flush: () => Promise<boolean>, leave: () => void, limit = 8_000) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!destination) return;
+    let live = true;
+    const slow = setTimeout(() => setStuck(true), limit);
+    void flush().catch(() => false).then((stored) => {
+      if (!live) return;
+      clearTimeout(slow);
+      if (stored) leave(); else setStuck(true);
+    });
+    return () => { live = false; clearTimeout(slow); setStuck(false); };
+    // Only a new destination starts this; `flush` and `leave` are new functions on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destination]);
+  return stuck && destination !== null;
+}
