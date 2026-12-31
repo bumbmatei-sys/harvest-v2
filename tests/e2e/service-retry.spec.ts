@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { loseAnswer, saidLost } from "./helpers/lose-answer";
-import { expect as baseExpect, test, type Page } from "./helpers/test";
+import { expect as baseExpect, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 // Services and teams (docs/plans/done-twice.md D2): the server did it, the answer was lost, and the person presses again.
@@ -61,4 +61,112 @@ test("a service, a saved order and a new team pressed again after a lost answer 
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
   expect((await get<{ roles: unknown[] }>("/volunteers?from=2027-01-01&to=2027-01-31")).roles).toHaveLength(1);
+});
+
+test("after a lost answer and a closed window, the next order, team, shift and gift are the new ones", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { tenant, get, post } = await church(page);
+  const service = await post("/services", { title: "Sunday service", startsAt: "2027-01-10T09:00:00.000Z", from: null });
+  const roof = await (await page.request.post(`/api/workspaces/${tenant}/fundraising`, { headers: { origin, "idempotency-key": randomUUID() }, data: { title: "New roof", goalCents: "200000", currency: "USD" } })).json() as { id: string };
+  const close = async (window: Locator) => {
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("alertdialog").getByRole("button", { name: "Discard" });
+    await discard.click({ timeout: 3_000 }).catch(() => {});
+    await expect(window).toHaveCount(0);
+  };
+
+  await page.goto(`/workspaces/${tenant}/services/${service.id}`);
+  await page.waitForLoadState("networkidle");
+  const part = page.locator("[data-service-part-drawer]");
+  const addPart = async (title: string) => {
+    await page.locator("[data-service-add]").click();
+    await part.getByRole("textbox", { name: "Title" }).fill(title);
+    await part.getByRole("button", { name: "Add to the service" }).click();
+    await expect(part).toHaveCount(0);
+  };
+  const order = page.getByRole("dialog").filter({ has: page.getByLabel("Name of the order") });
+  const openOrder = async () => {
+    await page.getByRole("button", { name: "More" }).locator("visible=true").click();
+    await page.getByRole("button", { name: "Save as a saved order" }).click();
+  };
+  await addPart("Opening song");
+  await loseAnswer(page, /\/service-orders$/);
+  await openOrder();
+  await order.getByRole("button", { name: "Save as a saved order" }).click();
+  await expect(page.getByText(saidLost).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(order).toHaveCount(0);
+  await addPart("Sermon");
+  await openOrder();
+  await order.getByRole("button", { name: "Save as a saved order" }).click();
+  await expect(page.getByText("Order saved")).toBeVisible();
+  await expect.poll(async () => (await get<{ orders: { parts: number }[] }>("/services")).orders.map((item) => item.parts).sort()).toEqual([1, 2]);
+
+  const teams = async () => (await get<{ roles: { name: string }[] }>("/volunteers?from=2027-01-01&to=2027-01-31")).roles.map((role) => role.name).sort();
+  const team = page.locator("[data-role-dialog]");
+  await loseAnswer(page, /\/volunteers$/);
+  await page.getByRole("button", { name: "New team" }).locator("visible=true").click();
+  await team.getByLabel("Name").fill("Welcome");
+  await team.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(saidLost).last()).toBeVisible();
+  await close(team);
+  await page.reload();
+  await page.getByRole("button", { name: "Add a team" }).click();
+  await page.getByRole("button", { name: "New team" }).locator("visible=true").click();
+  await team.getByLabel("Name").fill("Kids");
+  await team.getByRole("button", { name: "Save" }).click();
+  await expect(team).toHaveCount(0);
+  expect(await teams()).toEqual(["Kids", "Welcome"]);
+
+  // The same window, closed and opened again without leaving the page.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/workspaces/${tenant}/volunteers?tab=teams`);
+  await page.waitForLoadState("networkidle");
+  const newTeam = async (name: string) => {
+    await page.getByRole("button", { name: "New team" }).locator("visible=true").first().click();
+    await team.getByLabel("Name").fill(name);
+    await team.getByRole("button", { name: "Save" }).click();
+  };
+  await loseAnswer(page, /\/volunteers$/);
+  await newTeam("Ushers");
+  await expect(page.getByText(saidLost).last()).toBeVisible();
+  await close(team);
+  await newTeam("Choir");
+  await expect(team).toHaveCount(0);
+  expect(await teams()).toEqual(["Choir", "Kids", "Ushers", "Welcome"]);
+
+  await page.goto(`/workspaces/${tenant}/volunteers?tab=rota&day=2027-01-10`);
+  await page.waitForLoadState("networkidle");
+  const shift = page.getByRole("dialog", { name: "New shift" });
+  const newShift = async (title: string) => {
+    await page.locator("[data-volunteers-add]").click();
+    await shift.getByLabel("Title").fill(title);
+    await shift.getByLabel("Start time").fill("09:00");
+    await shift.getByLabel("End time").fill("11:00");
+    await shift.getByRole("button", { name: "Save" }).click();
+  };
+  await loseAnswer(page, /\/volunteers$/);
+  await newShift("Set up chairs");
+  await expect(page.getByText(saidLost).last()).toBeVisible();
+  await close(shift);
+  await newShift("Make coffee");
+  await expect(shift).toHaveCount(0);
+  await expect(page.locator('[data-shift-row="Make coffee"]')).toBeVisible();
+
+  await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof.id}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const gift = page.getByRole("dialog", { name: "Record a confirmed gift" });
+  const record = async (amount: string) => {
+    await page.getByRole("button", { name: "Record gift" }).click();
+    await gift.getByLabel("Amount").fill(amount);
+    await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
+    await gift.getByRole("button", { name: "Record gift" }).click();
+  };
+  await loseAnswer(page, /\/gifts$/);
+  await record("30");
+  await expect(gift.getByRole("alert")).toBeVisible();
+  await close(gift);
+  await record("45");
+  await expect(gift).toHaveCount(0);
+  await expect(page.getByText("$75").first()).toBeVisible();
 });

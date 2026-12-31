@@ -60,12 +60,13 @@ const NONE = "none";
  * record a confirmed gift and correct a gift. Each submit carries one retry key per open sheet, so a double click or a retried request is the same record.
  * `trigger` opens the sheet itself; `open` and `onOpenChange` let a row menu open it.
  */
-function FormDialog({ trigger, open: controlled, onOpenChange, title, description, submitLabel, busyLabel, onSubmit, children, attest, footnote }: {
+function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, title, description, submitLabel, busyLabel, onSubmit, children, attest, footnote }: {
+  /** Closed after a save that did not succeed: what it may have saved all the same is read again. */ onDropped?: () => void;
   /** A consequence that stays on the form, under its fields. */ footnote?: string;
   trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; title: string; /** A consequence the person has to know before saving. */ description?: string; submitLabel: string; busyLabel: string; attest?: string;
   onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
 }) {
-  const id = useId(), key = useRef(crypto.randomUUID());
+  const id = useId(), key = useRef(crypto.randomUUID()), failedOnce = useRef(false);
   const [inner, setInner] = useState(false), [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [agreed, setAgreed] = useState(false);
   const open = controlled ?? inner;
   const setOpen = (value: boolean) => { setInner(value); onOpenChange?.(value); };
@@ -73,13 +74,18 @@ function FormDialog({ trigger, open: controlled, onOpenChange, title, descriptio
     setSubmitting(true); setError("");
     const failed = await onSubmit(form, key.current);
     setSubmitting(false);
-    if (failed) { setError(failed); return; }
-    key.current = crypto.randomUUID(); setAgreed(false); setOpen(false);
+    if (failed) { failedOnce.current = true; setError(failed); return; }
+    failedOnce.current = false; key.current = crypto.randomUUID(); setAgreed(false); setOpen(false);
+  }
+  function close() {
+    setError(""); setOpen(false);
+    // The next entry is another record: it never goes under the key of one that may be saved.
+    if (failedOnce.current) { failedOnce.current = false; key.current = crypto.randomUUID(); onDropped?.(); }
   }
   return <>
     {trigger && <Slot onClick={() => { setError(""); setOpen(true); }}>{trigger}</Slot>}
     {open && <QuickSheet formId="giving" title={title} context={description} submitLabel={submitLabel} busyLabel={busyLabel} busy={isSubmitting} error={error} noValidate
-      submitDisabled={attest !== undefined && !agreed} onClose={() => { setError(""); setOpen(false); }} onSubmit={(form) => void submit(form)}>
+      submitDisabled={attest !== undefined && !agreed} onClose={close} onSubmit={(form) => void submit(form)}>
       <FieldGroup>
         {children}
         {footnote && <p className="text-xs text-muted-foreground">{footnote}</p>}
@@ -186,11 +192,11 @@ function OptionField({ name, label, defaultValue, options }: { name: string; lab
 export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, row, campaigns, onSaved }: Common & {
   row?: FundraisingRow; campaigns?: { id: string; name: string }[]; onSaved: (row: FundraisingRow) => void;
 }) {
-  const t = useTranslations("Fundraising"), request = useRequest(), id = useId();
+  const t = useTranslations("Fundraising"), request = useRequest(), id = useId(), router = useRouter();
   const [currency, setCurrency] = useState<string>(row?.currency ?? "USD");
   const [note, setNote] = useState(row?.summary ?? "");
   const fromBudget = !row && Boolean(campaigns?.length);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={() => router.refresh()} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
     onSubmit={async (form, key) => {
       const goalText = String(form.get("goal") ?? "").trim(), goalCents = goalText ? parseCents(goalText) : null;
       if (goalText && !goalCents) return t("invalidAmount");
@@ -287,7 +293,7 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
 /** A pledge recorded by staff. An intention only; it never counts as raised. */
 export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & { currency: string; onSaved: () => void }) {
   const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
+  return <FormDialog trigger={trigger} onDropped={onSaved} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
@@ -321,7 +327,7 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
   const today = useMinistryToday();
   const t = useTranslations("Fundraising"), request = useRequest();
   const open = pledges.filter((pledge) => pledge.status !== "cancelled");
-  return <FormDialog trigger={trigger} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
+  return <FormDialog trigger={trigger} onDropped={onSaved} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
@@ -360,7 +366,7 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
 export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChange, currency, onSaved, path }: Common & { entryId: string; currency: string; onSaved: () => void; path?: string }) {
   const today = useMinistryToday();
   const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
     onSubmit={async (form, key) => {
       const replacementText = String(form.get("replacement") ?? "").trim(), replacementCents = replacementText ? parseCents(replacementText) : null;
       if (replacementText && !replacementCents) return t("invalidAmount");
@@ -396,7 +402,7 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
   const today = useMinistryToday();
   const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), request = useRequest(), id = useId();
   const [currency, setCurrency] = useState<string>(entry?.currency ?? defaultCurrency);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return f("invalidAmount");

@@ -179,8 +179,9 @@ export function deleteService(db: Database, user: string, tenant: string, id: st
 export function saveServiceOrder(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newOrderInput.parse(raw);
-    return once(tx, { tenantId, userId: user, kind: "services.order", key, input }, async () => {
-      const { parts } = await read(tx, tenantId, input.serviceId);
+    // The parts are part of what is compared: a changed order is never answered with the one saved before.
+    const { parts } = await read(tx, tenantId, input.serviceId);
+    return once(tx, { tenantId, userId: user, kind: "services.order", key, input: { ...input, parts } }, async () => {
       const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
       return { id: made!.id };
     });

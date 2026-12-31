@@ -30,10 +30,11 @@ export function useOnce() {
     lost.current ||= gone;
     return gone;
   }, []);
-  /** The form is closed: what may have been saved is read again. */
+  /** The form is closed: its keys are done with, whether or not the save's end was told, and what may have been saved is read again. */
   const closed = useCallback((reload: () => void) => {
+    sent.current.clear();
     if (!lost.current) return;
-    lost.current = false; sent.current.clear();
+    lost.current = false;
     void readAgainIfReachable(reload);
   }, []);
   /** An earlier press went unanswered: a refusal now may be about what that one saved. */

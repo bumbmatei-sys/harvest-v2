@@ -171,7 +171,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   async function saveOrder() {
     setError("");
     if (!(await saveNow())) return;
-    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", headers: { "Idempotency-Key": orderOnce.key(orderName.trim()) }, body: { name: orderName.trim(), serviceId: service.id } });
+    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", headers: { "Idempotency-Key": orderOnce.key({ name: orderName.trim(), version: version.current }) }, body: { name: orderName.trim(), serviceId: service.id } });
     if (!result.ok) { setError(orderOnce.answered(result) ? answers("maybeSavedSafe") : result.error); return; }
     orderOnce.answered(result);
     setPanel(null); notify.success(t("orderSaved"));

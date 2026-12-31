@@ -176,7 +176,7 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
     if (!commentText || busy) return;
     setLost(false);
     void run(async (r) => {
-      const result = await r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { body: commentText } });
+      const result = await r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", headers: { "Idempotency-Key": once.key(commentText) }, body: { body: commentText } });
       // Without an answer the replies are read again at once: this one may be among them.
       if (once.answered(result)) { setLost(true); router.refresh(); }
       return result;

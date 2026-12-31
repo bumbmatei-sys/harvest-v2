@@ -38,7 +38,7 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
     set({ roleId: "" }); setMade(name);
   }
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));
-  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setShown([]); setTheirs(null); setWas(slot ? shiftDraft(slot, timeZone) : null); } onOpenChange(next); };
+  const close = (next: boolean) => { if (!next) { once.closed(() => {}); team.closed(() => {}); setDraft(fresh()); setShown([]); setTheirs(null); setWas(slot ? shiftDraft(slot, timeZone) : null); } onOpenChange(next); };
   // A role of the edited shift that is archived still shows, so the select never silently changes team.
   const options = slot && !roles.some((role) => role.id === slot.roleId) ? [...roles, { id: slot.roleId, name: t("noRole") }] : roles;
 
