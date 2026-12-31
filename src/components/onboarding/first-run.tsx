@@ -240,12 +240,12 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   }
   function codeChanged(value: string) { setCode(value); setInvalid(false); setError(""); setRetry(null); }
 
-  /** The person's own picture, through the same route as in Settings: made a small WebP here (nothing else of the file, its location included, leaves the device). */
+  /** The person's own picture, through the same route as in Settings: made a small picture here (nothing else of the file, its location included, leaves the device). */
   function sendPhoto(file: File) {
     const sent = (async () => {
       let blob: Blob;
       try { blob = await encodeProfilePhoto(file); } catch (problem) { return t(problem instanceof PhotoEncodeError && problem.reason === photoFailure.unreadable ? "profile.photoUnreadable" : "profile.photoFailed"); }
-      const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: blob, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": blob.type }, body: blob, signal: AbortSignal.timeout(30_000) }).catch(() => null);
       const saved = response?.ok ? await response.json().catch(() => null) as { image?: string } | null : null;
       if (!saved?.image) return t("profile.photoFailed");
       setPhoto(saved.image);
