@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 19:25 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 20:00 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,7 +11,7 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `9cdfcc06` (#1234) |
+| `main` | `0e8c95bb` (#1235) |
 | Test site | `ce6ad0c8`, deployed 30 Dec; everything merged on 31 Dec is on `main` but not there yet |
 | Test site database | up to date, last migration `0436` |
 | Next free migration | `0439`; `0437` is given to B5 for #1125, `0438` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
@@ -50,8 +50,8 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | Wave | Task | Owner | PR | Commit | Checks | Independent review | Test site | Device | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
 | PB1 | New profile picture shows at once in the header | B2 | #1225, merged `8ee59a1c` | `695884b1` | green | R3: OK | no | no | author picture in the course builder can stay old for an hour: B2, next |
-| PB1 | Static files cached for a year; pages and private answers never | B5 | #1226 | `fb657846` | red: browser 7/16, a test looked before the streamed page was in place; run stopped, repeat after #1237 | R1: OK (at `b8ebbcd5`, same change) | no | no | #1237, then update from `main` |
-| PB1 | One upload helper (first consumers: event cover, image slot) | B2 | #1227 | `26e0a054` | running | R1 and R3: changes (large photos up to 10 MB must keep working; still missing at this commit) | no | no | that fix, then both reviews of the new commit |
+| PB1 | Files with a fixed name are kept by the browser | B5 | #1226 | `0173ae8e` (updated from `main`) | running | R1: OK | no | no | checks |
+| PB1 | One upload helper; photos up to 40 MB, never refused for pixels at 10 MB or less | B2 | #1227 | `ef49e159` | running | R1: OK, R3: OK | no | no | checks; a very large photo on a real phone |
 | PB1 | Article pictures in feed and blogs | B3 | #1228, merged `d009a1c9` | `d40f3ee2` | green | R3: OK | no | no | – |
 | PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229, merged `bce12285` | `486de764` | green | R2: OK | no | no | – |
 | PB1 | One person field in giving | B4 | #1230, merged `7d3f5956` | `3fce52c8` | green | R1: OK, R2: OK; founder approved the look 31 Dec | no | no | – |
@@ -61,23 +61,27 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | No extra space under a Save bar in sheets and at the end of full screens | B1 | #1234, merged `9cdfcc06` | `e52b858a` | green | R2: OK | no | no | – |
 | PB1 | **The founder's white space** (Fundraising, Forms Build and Preview, reading plan editor): `main#main-content` is not `position: relative`, hidden fields make the frame taller than the screen and the app slides up | B1 | – | in work, first priority | – | R2 found the cause; pictures on `claude/pictures-1234` | no | no | the fix; then the founder on the installed app |
 | PB1 | Follow-up of #1234: end of Givers and community editor, tablet Save bar | B1 | – | in work | – | – | – | – | – |
-| PB1 | Shared picker: no early Create, focus after Clear, search errors with Try again | B4 | #1235 | `f91d1f0b` | running | R1: OK, R2: OK | no | no | checks |
-| PB1 | Check what the production build sends to browsers | B5 | #1236 | `0279df74` | running, none failed | R1: OK | checks only | – | checks |
-| PB1 | Tests wait until a streamed page is in place | O | #1237 | `2f06e83b` | running | R3: OK at `6b5b3502`; looks at the small correction after it | tests only | – | review, checks |
+| PB1 | Shared picker: no early Create, focus after Clear, search errors with Try again | B4 | #1235, merged `0e8c95bb` | `f91d1f0b` | green | R1: OK, R2: OK | no | no | follow-up: "Already chosen", visible searching, 44 px rows |
+| PB1 | Automatic build checks (screens, source rules) | B5 | #1236, merged `37a94b4d` | `0279df74` | green | R1: OK | – | – | small follow-ups |
+| PB1 | Browser tests wait for pieces of a page that are still arriving | O | #1237, merged `bcf12e06` | `2f06e83b` | green | R3: OK | – | – | two specs still to move to the helper (B5) |
 | PB1 | Restore drill on the current schema | B5 | #1238 | `0014a542` | stopped by O to free places | – | documents | – | read by O; run again when the fixes are through |
-| PB1 | A service, saved order or team is made once after a lost answer | B4 | #1239 | `aefaa323` | stopped by O, code changes | R3: changes (after a lost answer: another team refused until reload; a saved order can miss a new part) | no | no | those fixes |
+| PB1 | Made once after a lost answer: services, orders, teams, shifts, gifts, forum replies | B4 | #1239 | `297cc2d2` | conflict with `main` | R3: changes (the same gift after closing the window is recorded twice; closing while offline leaves the page) | no | no | both, then R3 |
 | PB1 | One save lifecycle for every editor: no false clash after a lost answer, no stuck "Not saved", no lost last words | B3 | #1240 | `46cbd8e3` | stopped by O, code changes | R1 and R3: changes (stuck "Saving" when the same words go again; words typed while leaving are lost) | no | no | both fixes, both reviews |
 | PB1 | The editor names the part that stops saving, with Fix | B3 | #1244 | `d9a4a0f1` | none, conflict with `main` | R3: OK | no | no | update from `main` after #1240 |
-| PB1 | List header: Search, Filters, + (phone; desktop in its own change after it) | B1 | #1243 | `bdeaeccc` | running | R2: changes (active filter must show; same + on People) | no | no | those; then pictures to the founder |
-| PB1 | Read limits for public pictures and calendar links | B5 | #1242 | `22bd4a84` | stopped by O, code changes | R3: OK; R1: changes | no | – | R1's point (private) |
-| PB1 | Course, product and attached files on the upload helper | B2 | #1245, on top of #1227 | `d7b6f996` | – | not started, waits for #1227 | no | no | #1227 |
+| PB1 | Lessons and sales pages keep every word | B3 | #1246 | `9ed0a508` | stopped by O | R3: changes (closing the sales window during a failed save) | no | no | on top of #1240 |
+| PB1 | Short message bar at the bottom center | B1 | #1247 | `77609ce0` | queued | R2: running | no | no | pictures to the founder |
+| PB1 | Limit on data downloads, switched off | B5 | #1248, on top of #1242 | `718c0e49` | queued | R1: OK | – | – | stays off until the buttons show its message |
+| PB1 | Attached files follow the file's own reading rule | B4 | #1249 | `29d74a2e` | stopped by O, code grows | R1 and R3: not started | no | – | one more place added, then both reviews |
+| PB1 | List header: Search, Filters, + (phone; desktop in its own change after it) | B1 | #1243 | `bdeaeccc` | browser 5/16 red: a test and "Select" still use the old menu name | R2: changes | no | no | those; then pictures to the founder |
+| PB1 | Read limits for public pictures and calendar links | B5 | #1242 | `9e586f26` | running | R1: OK, R3: OK | no | – | checks; values as Worker secrets, set later |
+| PB1 | Course, product and attached files on the upload helper | B2 | #1245, on top of #1227 | `d7b6f996` | – | waits for the new version (crop window must say when a picture will not open) | no | no | new version |
 | PB1 | Project totals in the ministry's currency (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
 | PB1 | Services: attached files follow the file's own reading rule; task routes follow the board limits | B4 | – | after #1235 | – | two reviews for the first | – | – | – |
 | PB1 | Remaining uploads on the helper, in this order: course and product files, Files (PDF), galleries, newsletter picker and ministry logo, communities; social uploads that never finish; slow uploads cut at 30 s; account photo without WebP | B2 | – | – | – | – | – | – | #1227 |
 | PB1 | Shared shell contract; first the space kept for a hidden bottom bar on full-screen pages | B1 | – | in work | – | – | – | – | white strip not seen in a test browser: device check |
 | PB1 | One editor block schema and save/publish lifecycle: stale second editor, one save lifecycle, name the invalid block, lessons and sales page, caret and geometry, new articles open the block editor | B3 | – | in work | – | – | – | – | – |
 | PB1 | Services, volunteers and giving: safe retries and read contracts | B4 | – | – | – | – | – | – | – |
-| PB1 | Harvest staff screens, port of #1125, migration `0437` | B5 | #1241 | `c6ff8676` | database check on Neon green; the rest stopped by O, code changes | R1: OK; R2: changes (a role changes at once, without a question) | no | no | those, then both look again and the database check is repeated |
+| PB1 | Harvest staff screens, port of #1125, migration `0437` | B5 | #1241 | `7366e035` | running; database check on Neon running | R1: OK, R2: OK | no | no | checks; then restore branch, rehearse, apply on staging |
 | PB1 | Server limits, in small changes: exports, roster, body sizes after measuring | B5 | – | in work | – | two reviews each | – | – | details private |
 | PB1 | Map file for the test site | O | – | waits | – | – | no | no | founder's yes for the 3.8 GB upload |
 
