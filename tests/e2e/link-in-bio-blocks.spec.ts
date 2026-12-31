@@ -139,10 +139,10 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   // An empty gallery cannot be saved.
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Fix highlighted fields").first()).toBeVisible();
-  for (const name of ["one.png", "two.png"]) {
-    await page.locator('[data-testid="gallery-input"]').setInputFiles({ name, mimeType: "image/png", buffer: png });
-    await expect(page.locator("[data-bio-gallery-editor] li")).toHaveCount(name === "one.png" ? 1 : 2, { timeout: 90_000 });
-  }
+  // Several pictures at once: the ones that work are added, the one that does not is named with its reason.
+  await page.locator('[data-testid="gallery-input"]').setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png }, { name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, { name: "two.png", mimeType: "image/png", buffer: png }]);
+  await expect(page.locator("[data-bio-gallery-editor] li")).toHaveCount(2, { timeout: 90_000 });
+  await expect(page.locator('[data-bio-gallery-editor] [role="status"]')).toContainText("broken.png could not be added. Use a JPG, PNG or WebP image.");
   await expect(page.locator("[data-bio-preview] [data-bio-gallery-thumb] img")).toHaveCount(2, { timeout: 30_000 });
   await add("Share and QR code");
   await add("Countdown");

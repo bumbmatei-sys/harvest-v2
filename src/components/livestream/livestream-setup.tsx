@@ -21,6 +21,7 @@ import { useRequest } from "@/hooks/use-request";
 import { navigationBlocked, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { parseLiveVideoUrl, type liveCommentsModes, type LiveState } from "@/lib/community-live";
 import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
+import { useCoverSentence } from "@/components/events/use-cover-sentence";
 import { coverAccept, uploadEventCover } from "@/lib/event-cover";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { LiveCover, liveCoverSrc } from "./live-cover";
@@ -40,7 +41,7 @@ const fromEvent = (event: SetupEvent | null, giveUrl: string, notes: NotesDoc | 
 export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, notesOn, prayerOn, controlRoom, publicCommunity }: {
   tenantId: string; community: { id: string; slug: string; name: string }; event: SetupEvent | null; giveUrl: string; notes: NotesDoc | null;
   /** Sermon notes and prayer requests are on in this environment; the control room is open to this person. */ notesOn: boolean; prayerOn: boolean; controlRoom: boolean; /** The community has a public page. */ publicCommunity: boolean }) {
-  const t = useTranslations("Livestream"), states = useTranslations("CommunityLive.states"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), request = useRequest(), router = useRouter();
+  const t = useTranslations("Livestream"), states = useTranslations("CommunityLive.states"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), request = useRequest(), router = useRouter(), sentence = useCoverSentence();
   const [draft, setDraft] = useState<Draft>(() => fromEvent(event, giveUrl, notes, time.zone)), [saved, setSaved] = useState(event), [savedGive, setSavedGive] = useState(giveUrl);
   // Sent only when changed here: a note this person can't open, or one in the trash, must not be taken away by saving a title.
   const [savedNotes, setSavedNotes] = useState(notes?.id ?? null);
@@ -68,7 +69,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     setUploading(true); setError("");
     const result = await uploadEventCover(`/api/workspaces/${tenantId}/communities/${community.id}/picture`, picked, { onPhase: () => undefined, onProgress: () => undefined });
     setUploading(false);
-    if (!result.ok || result.state !== "ready") { setError((result.ok ? undefined : result.message) ?? t("coverFailed")); return; }
+    if (!result.ok || result.state !== "ready") { setError(result.ok ? t("coverChecking") : sentence(result)); return; }
     setPreview(URL.createObjectURL(picked)); set("coverFileId", result.fileId);
   }
 
