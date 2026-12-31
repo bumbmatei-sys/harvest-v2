@@ -7,6 +7,8 @@ import { settleForAxe } from "./helpers/settle";
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const headers = { origin };
+/** What the drawer says when a save is refused or fails. */
+const refused = /record changed|went wrong|Could not connect|could not/i;
 const shots = process.env.HARVEST_E2E_SHOTS ?? "test-results/lessons-sales-words-shots";
 async function look(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) {
@@ -99,4 +101,128 @@ test("a lesson too long to store is named, and saving goes on once it is shorter
   await page.keyboard.type("Short again.");
   await expect.poll(async () => JSON.stringify((await stored()).lessons[0].body)).toContain("Short again.");
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+});
+
+/** The first save takes two seconds; `then` answers the one asked for after it. Closing the drawer happens in between. */
+async function closeDuringSave(page: Page, drawer: ReturnType<Page["locator"]>, answer: "second fails" | "first is lost") {
+  let sent = 0;
+  await page.route("**/landing", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    const at = ++sent;
+    if (at === 1) {
+      await new Promise((done) => setTimeout(done, 2_000));
+      if (answer === "second fails") return route.continue();
+      await route.fetch();
+      return route.abort();
+    }
+    return answer === "second fails" && at === 2 ? route.fulfill({ status: 500, json: { error: "synthetic" } }) : route.continue();
+  });
+  await drawer.locator("#sales-subtitle").fill("One");
+  await expect.poll(() => sent).toBe(1);
+  await drawer.locator("#sales-subtitle").fill("One and two");
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  await expect(drawer).toBeHidden();
+}
+
+test("a save that fails after the drawer closed keeps the words, says so and can be tried again", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored } = await sales(page);
+  await closeDuringSave(page, drawer, "second fails");
+  const message = page.locator("[data-sonner-toast]").filter({ hasText: "The sales page is not saved." });
+  await expect(message).toBeVisible();
+  expect((await stored()).landing.subtitle).toBe("One");
+  await expect(page.locator("[data-builder-screen]").getByRole("status").first()).toHaveText(/^Not saved/);
+  await look(page, "sales-not-saved");
+  await message.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("One and two");
+  await expect(message).toHaveCount(0);
+});
+
+test("after a save that failed behind the closed drawer, opening it again shows the kept words and stores them", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored, open } = await sales(page);
+  await closeDuringSave(page, drawer, "second fails");
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "The sales page is not saved." })).toBeVisible();
+  await open();
+  await expect(drawer.locator("#sales-subtitle")).toHaveValue("One and two");
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("One and two");
+});
+
+test("discarding words that could not be saved really drops them", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored, open } = await sales(page);
+  await page.route("**/landing", (route) => route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "synthetic" } }) : route.continue());
+  await drawer.locator("#sales-subtitle").fill("Words let go");
+  await expect(drawer.getByText(refused).first()).toBeVisible();
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "The sales page is not saved." })).toHaveCount(0);
+  await open();
+  await expect(drawer.locator("#sales-subtitle")).toHaveValue("");
+  expect((await stored()).landing.subtitle).toBe("");
+});
+
+test("a lost answer after the drawer closed is not a clash, and the newest words are stored", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored, open } = await sales(page);
+  await closeDuringSave(page, drawer, "first is lost");
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("One and two");
+  await open();
+  await expect(drawer.locator("#sales-subtitle")).toHaveValue("One and two");
+  await expect(drawer.getByText(refused)).toHaveCount(0);
+});
+
+test("a drawer opened while the closing save runs has the newest words and keeps saving", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored, open } = await sales(page);
+  await page.route("**/landing", async (route) => { if (route.request().method() === "PUT") await new Promise((done) => setTimeout(done, 2_500)); await route.continue(); });
+  await drawer.locator("#sales-subtitle").fill("Typed just before closing");
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  await expect(drawer).toBeHidden();
+  await open();
+  await expect(drawer.locator("#sales-subtitle")).toHaveValue("Typed just before closing");
+  await drawer.locator("#sales-subtitle").fill("And typed after reopening");
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("And typed after reopening");
+  await expect(drawer.getByText(refused)).toHaveCount(0);
+});
+
+test("a lost answer with the drawer open is not a clash", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, stored } = await sales(page);
+  let lose = true;
+  await page.route("**/landing", async (route) => {
+    if (route.request().method() !== "PUT" || !lose) return route.continue();
+    lose = false;
+    await route.fetch();
+    await route.abort();
+  });
+  await drawer.locator("#sales-subtitle").fill("Stored, but no answer");
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("Stored, but no answer");
+  await drawer.locator("#sales-subtitle").fill("Typed after the lost answer");
+  await expect.poll(async () => (await stored()).landing.subtitle).toBe("Typed after the lost answer");
+  await expect(drawer.getByText(refused)).toHaveCount(0);
+});
+
+test("leaving a draft saves it first and asks nothing; it asks only when it cannot be saved", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await ministry(page);
+  const made = await (await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers, data: { kind: "download", title: "Family prayer guide", slug: `guide-${randomUUID().slice(0, 8)}`, summary: "", visibility: "listed", fileIds: [] } })).json() as { id: string };
+  const stored = async () => ((await (await page.request.get(`/api/workspaces/${tenant}/catalog/${made.id}`)).json()) as { title: string }).title;
+  const title = page.locator("#builder-title");
+  const away = () => page.locator(`a[href="/workspaces/${tenant}/products"]:visible`).first().click();
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  await expect(page.locator("[data-hydrated=true]").first()).toBeAttached();
+  await title.fill("Left at once");
+  await away();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await stored()).toBe("Left at once");
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  await expect(page.locator("[data-hydrated=true]").first()).toBeAttached();
+  await page.route(`**/catalog/${made.id}`, (route) => route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "synthetic" } }) : route.continue());
+  await title.fill("Cannot be saved");
+  await away();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
 });

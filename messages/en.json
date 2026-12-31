@@ -13188,6 +13188,8 @@
         "noPhoto": "No photo",
         "photoHint": "Ready images from Files.",
         "faqHalf": "Not saved until it has both a question and an answer.",
+        "notSaved": "The sales page is not saved.",
+        "tryAgain": "Try again",
         "faqTitle": "Questions",
         "question": "Question {number}",
         "answer": "Answer {number}",

@@ -77,21 +77,30 @@ for (const editor of editors) {
   test(`${editor.name}: words typed while the leaving save runs are kept too`, async ({ page }) => {
     test.setTimeout(300_000);
     const { api, stored, leave, back } = await editor.open(page);
-    let sent = 0;
+    // The list is opened once first, so going back to it is quick and nothing but the save holds the leaving.
+    const here = page.url();
+    await page.goto(back);
+    await page.goto(here);
+    await expect(page.locator("[data-hydrated=true]").first()).toBeAttached();
+    if (editor.name === "newsletter") await page.locator('[data-editor-row="mail"]').click();
     await page.route(api, async (route) => {
-      if (route.request().method() !== editor.method) return route.continue();
-      if (++sent === 1) await new Promise((done) => setTimeout(done, 3_000));
+      if (route.request().method() === editor.method) await new Promise((done) => setTimeout(done, 1_500));
       await route.continue();
     });
     const field = editor.field(page);
     await field.fill("First words");
     if (editor.name === "form") await leave();
     else await page.evaluate((href) => { (document.querySelector(`header a[href="${href}"]`) as HTMLAnchorElement).click(); }, back);
-    await expect.poll(() => sent).toBe(1);
-    await page.waitForTimeout(2_600);
-    await field.fill("First words, and the rest");
+    // Typing goes on without a stop until the page is gone; what was last on the screen is what has to be stored.
+    let last = "First words";
+    for (let next = 1; next < 60 && !page.url().endsWith(back); next++) {
+      const words = `First words ${next}`;
+      if (await field.fill(words, { timeout: 500 }).then(() => true, () => false)) last = words;
+      await page.waitForTimeout(150);
+      if (next === 30) break;
+    }
     await expect(page).toHaveURL(new RegExp(`${back}$`));
-    expect(await stored()).toBe("First words, and the rest");
+    await expect.poll(stored).toBe(last);
   });
 
   test(`${editor.name}: if the rest cannot be saved, leaving asks`, async ({ page }) => {
