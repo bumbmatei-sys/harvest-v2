@@ -2,6 +2,7 @@ import { getDb } from "@/db/client";
 import { articleBlocksImageIds, isArticleBlocksEnvelope, renderArticleBlocks } from "@/lib/article-blocks";
 import { docToHtml } from "@/lib/docs-convert";
 import { blogPath, rssDocument } from "@/lib/blog";
+import { appOriginIfConfigured } from "@/lib/site-address";
 import { blogEnabled } from "@/server/blog-mode";
 import { publicBlogFeed } from "@/server/blog";
 import { absoluteUrl, blogImagePath } from "@/server/blog-public";
@@ -25,6 +26,7 @@ export async function GET(request: Request, context: { params: Promise<{ handle:
       html: isArticleBlocksEnvelope(item.body)
         ? renderArticleBlocks(item.body.doc, {
             ministryName: feed.title,
+            assetOrigin: appOriginIfConfigured(),
             images: new Map(articleBlocksImageIds(item.body.doc).flatMap((id) => {
               const url = absoluteUrl(blogImagePath(feed.handle, id));
               return url ? [[id, url] as const] : [];

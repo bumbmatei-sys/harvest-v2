@@ -86,9 +86,13 @@ test("the photo is cropped to WebP in the browser, stored, shown, and removable"
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("image/webp");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+  // The avatar in the header behind Settings follows at once, without a reload, and again when the photo is removed.
+  const behind = () => page.locator("img").evaluateAll((images) => images.filter((one) => !one.closest("[role=dialog]")).map((one) => one.getAttribute("src")).filter((src) => src?.startsWith("/api/account/photo/")));
+  await expect.poll(async () => new Set(await behind())).toEqual(new Set([image]));
   await expect(content(page).getByRole("button", { name: "Remove photo" })).toBeVisible();
   await content(page).getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored(page)).image).toBeNull();
+  await expect.poll(behind).toEqual([]);
   // The server refuses anything that is not a plain WebP, even from a script.
   expect((await page.request.put("/api/account/photo", { headers: { ...headers, "Content-Type": "image/webp" }, data: png })).status()).toBe(400);
 });

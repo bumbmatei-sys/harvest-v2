@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { useTranslations } from "next-intl";
 import { Camera, Check, ChevronLeft, ChevronRight, Church, Globe } from "lucide-react";
 
+import { refreshMyPhoto } from "@/hooks/use-my-photo";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
@@ -247,6 +248,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const saved = response?.ok ? await response.json().catch(() => null) as { image?: string } | null : null;
       if (!saved?.image) return t("profile.photoFailed");
       setPhoto(saved.image);
+      refreshMyPhoto();
       return null;
     })();
     sendingPhoto.current = sent;
@@ -256,6 +258,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     const response = await fetch("/api/account/photo", { method: "DELETE" }).catch(() => null);
     if (!response?.ok) return t("profile.photoFailed");
     setPhoto(null);
+    refreshMyPhoto();
     return null;
   }
 

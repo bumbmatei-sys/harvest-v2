@@ -42,6 +42,16 @@ async function inbound(word: string, recipient = randomUUID(), ref = randomUUID(
   await drainJobs(f.db,p.owner,p.tenant,"test-worker");
   return payload;
 }
+type ClaimedJob = { tenant_id: string; id: string; lease: string; rule_id: string };
+/** Every enabled rule in this file queues a job for each message, more than one batch in all, so claim the way the worker does: batch after batch. */
+async function claimFor(ruleId: string): Promise<ClaimedJob> {
+  for (;;) {
+    const batch: ClaimedJob[] = (await f.workerPool.query("select public.social_auto_dm_claim(20) as claim")).rows[0].claim;
+    const job = batch.find((row) => row.rule_id === ruleId);
+    if (job) return job;
+    if (!batch.length) throw new Error("The rule's job was never claimed");
+  }
+}
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner:true }); p=await seedPeople(f,"automation"); useTestKeys(); spy=noNetwork();
   const link = async (accountRef:string) => (await linkConnection(f.db,p.owner,p.tenant,{ provider:"fake",credential:CANARY,accountRef },deps)).connection.id;
@@ -260,9 +270,7 @@ it("refuses a worker-supplied conversation that is not the signed event subject"
   const r=await enable(draft("subject-bind"));
   const ref=randomUUID();
   await inbound("subject-bind",randomUUID(),ref);
-  const { rows:[{ claim }] }=await f.workerPool.query("select public.social_auto_dm_claim(20) as claim");
-  const job=(claim as Array<{ tenant_id:string; id:string; lease:string; rule_id:string }>).find(row=>row.rule_id===r.id)!;
-  expect(job).toBeTruthy();
+  const job=await claimFor(r.id);
   const hex=(ch:string)=>ch.repeat(64);
   const begin=(conversation:string|null)=>f.workerPool.query("select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,0,'rule',$7) as state",
     [job.tenant_id,job.id,job.lease,hex("a"),conversation,new Date(Date.now()+60_000),hex("b")]);
@@ -380,9 +388,7 @@ it("serializes concurrent social_auto_dm_opt_out and social_auto_dm_begin via ad
   const r = await enable(draft("optout-race"));
   const ref = randomUUID();
   await inbound("optout-race", randomUUID(), ref);
-  const { rows: [{ claim }] } = await f.workerPool.query("select public.social_auto_dm_claim(20) as claim");
-  const job = (claim as Array<{ tenant_id: string; id: string; lease: string; rule_id: string }>).find((row) => row.rule_id === r.id)!;
-  expect(job).toBeTruthy();
+  const job = await claimFor(r.id);
 
   const recipientHash = "c".repeat(64);
   const eventKey = "d".repeat(64);
