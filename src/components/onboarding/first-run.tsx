@@ -15,7 +15,7 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -300,7 +300,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const taken = address?.handle === handle && address.open && !address.available;
       if (handle && address?.open !== false && !taken) missed = !(await request(`/api/workspaces/${tenant}/link-in-bio`, { method: "PUT", body: { version: 0, handle } })).ok;
       if (logo) {
-        const file = await uploadCatalogFile(request, tenant, logo, { accept: ["image/jpeg", "image/png", "image/webp"], publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
+        const file = await uploadCatalogFile(request, tenant, logo, { publicPicture: true });
         missed = !(file.ok && (await request(`/api/workspaces/${tenant}/profile`, { method: "PUT", body: { version: 0, fields: { logo: { value: file.id, visibility: "public" } } } })).ok) || missed;
       }
       keepInTab(null);

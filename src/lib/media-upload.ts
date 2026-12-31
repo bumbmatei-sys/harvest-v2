@@ -33,7 +33,9 @@ export const uploadProblemKey = (problem: string | undefined) => fileProblems.fi
 /** `room`: more files than there was place for. `quota`: a plan or storage limit; the server's sentence says which. */
 export type MediaProblem = FileProblem | "rejected" | "stale" | "quota" | "interrupted" | "failed" | "blocked" | "room";
 export type MediaPhase = "preparing" | "uploading" | "verifying";
-export type MediaHooks = { onPhase?: (phase: MediaPhase) => void; onProgress?: (percent: number) => void; signal?: AbortSignal };
+/** How the two requests beside the transfer are made, where a screen has its own way (an ended sign-in is waited out, say). Throws when not answered. */
+export type MediaSend = (url: string, body?: unknown) => Promise<Response>;
+export type MediaHooks = { onPhase?: (phase: MediaPhase) => void; onProgress?: (percent: number) => void; signal?: AbortSignal; send?: MediaSend };
 export type MediaResult =
   | { ok: true; state: "ready" | "checking"; fileId: string }
   /** `retry: "confirm"` only when the bytes were sent: asking for the check again is enough. `resume`: sent perhaps; see uploadOne. */
@@ -110,7 +112,7 @@ export async function sha256Hex(bytes: ArrayBuffer) {
 type Summary = { id: string; status: "pending" | "uploaded" | "quarantined" | "ready" };
 type Refusal = { error?: unknown; details?: { reason?: unknown } };
 const json = async <T>(response: Response) => (await response.json().catch(() => null)) as T | null;
-const post = (url: string, body?: unknown) => fetch(url, { method: "POST", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+const post: MediaSend = (url, body) => fetch(url, { method: "POST", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 /** An address on this site only; anything else is a fault in our code. */
 function ours(url: string) {
   if (!/^\/(?![/\\])/.test(url)) throw new Error("UPLOAD_ADDRESS_NOT_OURS");
@@ -128,10 +130,10 @@ async function refused(response: Response): Promise<MediaResult> {
 }
 
 /** Asks the server to check (and scan) what was sent. Safe to repeat: a file still being checked stays "checking". */
-export async function confirmMedia(target: MediaTarget, fileId: string): Promise<MediaResult> {
+export async function confirmMedia(target: MediaTarget, fileId: string, send: MediaSend = post): Promise<MediaResult> {
   const url = ours(target.confirmUrl(fileId));
   let response: Response;
-  try { response = await post(url); } catch { return { ok: false, problem: "interrupted", fileId, retry: "confirm" }; }
+  try { response = await send(url); } catch { return { ok: false, problem: "interrupted", fileId, retry: "confirm" }; }
   // The server is in trouble or asks to wait: that says nothing about the file.
   if (response.status >= 500 || response.status === 429) return { ok: false, problem: "interrupted", fileId, retry: "confirm" };
   const file = response.ok ? await json<Summary>(response) : null;
@@ -144,11 +146,11 @@ export async function confirmMedia(target: MediaTarget, fileId: string): Promise
  * The whole upload of one file. When the answer to the transfer is lost the file may be there all the same, so it is asked for once before anything is sent
  * again; if that question is lost too, the result carries `resume`, and handing it back asks first the next time. No slot is spent on a file already sent.
  */
-export async function uploadOne(target: MediaTarget, chosen: File, policy: MediaPolicy, { onPhase, onProgress, signal, resume }: MediaHooks & { resume?: string } = {}): Promise<MediaResult> {
+export async function uploadOne(target: MediaTarget, chosen: File, policy: MediaPolicy, { onPhase, onProgress, signal, resume, send = post }: MediaHooks & { resume?: string } = {}): Promise<MediaResult> {
   const grantUrl = ours(target.grantUrl);
   if (resume) {
     onPhase?.("verifying");
-    const there = await confirmMedia(target, resume);
+    const there = await confirmMedia(target, resume, send);
     if (there.ok || there.problem === "blocked") return there;
     if (there.problem === "interrupted") return { ok: false, problem: "interrupted", resume, retry: "upload" };
   }
@@ -159,7 +161,7 @@ export async function uploadOne(target: MediaTarget, chosen: File, policy: Media
   try { bytes = await file.arrayBuffer(); checksum = await sha256Hex(bytes); } catch { return { ok: false, problem: "unreadable", retry: "none" }; }
   const request = { ...target.fields, name: file.name, mime: file.type, size: file.size, checksum, ...(target.sendsVisibility ? { visibility: target.visibility } : {}) };
   if (signal?.aborted) return { ok: false, problem: "interrupted", retry: "upload" };
-  try { created = await post(grantUrl, request); } catch { return { ok: false, problem: "interrupted", retry: "upload" }; }
+  try { created = await send(grantUrl, request); } catch { return { ok: false, problem: "interrupted", retry: "upload" }; }
   if (!created.ok) return refused(created);
   const grant = await json<{ file: Summary; upload: PutGrant }>(created);
   if (!grant) return { ok: false, problem: "failed", retry: "upload" };
@@ -170,13 +172,13 @@ export async function uploadOne(target: MediaTarget, chosen: File, policy: Media
     if (code === "FAILED") return { ok: false, problem: "failed", retry: "upload" };
     if (code === "ABORTED" || signal?.aborted) return { ok: false, problem: "interrupted", retry: "upload" };
     onPhase?.("verifying");
-    const there = await confirmMedia(target, grant.file.id);
+    const there = await confirmMedia(target, grant.file.id, send);
     if (there.ok || there.problem === "blocked") return there;
     // Answered, but nothing there: the next try starts anew. Not answered: the next try asks again first.
     return { ok: false, problem: "interrupted", retry: "upload", ...(there.problem === "interrupted" ? { resume: grant.file.id } : {}) };
   }
   onProgress?.(100); onPhase?.("verifying");
-  return confirmMedia(target, grant.file.id);
+  return confirmMedia(target, grant.file.id, send);
 }
 
 /**
