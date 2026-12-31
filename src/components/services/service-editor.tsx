@@ -89,8 +89,18 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
     queue.current = queue.current.catch(() => false).then(() => JSON.stringify(next) === savedRef.current ? true : put(next));
     return queue.current;
   };
-  const put = async (next: typeof value) => {
+  const put = async (next: typeof value): Promise<boolean> => {
     const result = await request<{ version: number }>(endpoint, { method: "PUT", body: { ...next, version: version.current } });
+    // A file this person may not put back (Undo brings one with its part): the part stays without it and the rest is saved.
+    if (!result.ok && result.details?.reason === "files") {
+      const refused = new Set(String(result.details.files).split(","));
+      if (next.parts.some((part) => part.fileId && refused.has(part.fileId))) {
+        const without = <T extends { fileId: string | null }>(parts: T[]) => parts.map((part) => part.fileId && refused.has(part.fileId) ? { ...part, fileId: null } : part);
+        setDraft((current) => ({ ...current, parts: without(current.parts) }));
+        for (const id of refused) notify.error(t("fileNotPutBack", { name: fileNames[id] ?? t("fileUnnamed") }));
+        return put({ ...next, parts: without(next.parts) });
+      }
+    }
     if (!result.ok) { if (result.status === 409) setConflict(true); setError(result.error); return false; }
     version.current = result.data.version; setCurrent(result.data.version); setTold(""); savedRef.current = JSON.stringify(next); setSavedText(savedRef.current); setError("");
     return true;

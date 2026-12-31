@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { files, socialDrafts, socialPosts } from "../../db/schema";
-import { mayReadAll } from "../files/read-right";
+import { mayReadNamed } from "../files/read-right";
 import type { ImageMime, StorageAdapter } from "../storage/adapter";
 import { composerInput, partMedia, type ComposerInput } from "../../lib/social/composer";
 import { inspectComposer } from "./compose-validation";
@@ -96,7 +96,7 @@ function draftFileIds(document: ComposerInput) {
 async function requireReadableFiles(tx: Transaction, tenant: string, access: string, user: string, next: ComposerInput, prior?: ComposerInput) {
   const ids = (document?: ComposerInput) => JSON.stringify(document ?? {}).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
   const held = new Set(ids(prior));
-  if (!await mayReadAll(tx, tenant, access, user, [...new Set(ids(next))].filter((id) => !held.has(id)))) throw unavailable();
+  if (!await mayReadNamed(tx, tenant, access, user, [...new Set(ids(next))].filter((id) => !held.has(id)))) throw unavailable();
 }
 /**
  * The files of a draft, so the composer can show a reopened draft's pictures: name, type and a private address that lasts five minutes. The rights are

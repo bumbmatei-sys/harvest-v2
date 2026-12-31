@@ -10465,7 +10465,9 @@
     "sharedShare": "Share",
     "sharedMore": "More",
     "sharedDone": "Done",
-    "sharedNotDone": "Not done"
+    "sharedNotDone": "Not done",
+    "coverNotUsed": "{name} could not be used as the cover. Ask someone who can open it to choose it again.",
+    "chosenFile": "That file"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Newsletter",
@@ -21146,7 +21148,9 @@
     "eventLine": "Event: {title}, {day}",
     "eventChoice": "{title}, {day}",
     "noEvent": "No event",
-    "linkedServices": "Services"
+    "linkedServices": "Services",
+    "fileNotPutBack": "{name} could not be put back. Ask someone who can open it to attach it again.",
+    "fileUnnamed": "A file"
   },
   "HostedForm": {
     "tabTitle": "{form} · {ministry}",
