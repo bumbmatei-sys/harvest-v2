@@ -380,7 +380,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           onToggle={(community, on) => void toggleShelf(community, on)}
           onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
   </>;
-  const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} onUnsaved={setSalesLost} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
+  const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} onUnsaved={setSalesLost} live={state === "published"} auto={builder && state !== "published"} reviews={sales.reviews} images={sales.images} disabled={!editable}
     pdfIds={kind === "download" ? saved.fileIds.filter((id) => files.find((file) => file.id === id)?.mime === "application/pdf") : []} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 

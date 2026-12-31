@@ -18,6 +18,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { Stars } from "@/components/catalog/landing/landing-review-card";
 import { useRequest } from "@/hooks/use-request";
 import { LookInsideSwitch } from "@/components/catalog/look-inside-switch";
+import { keepUnpublished, unpublished } from "@/components/catalog/unpublished-sales";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { centsToInput, landingCurrencies, landingLimits, saleProblem, toCents, type LandingCurrency } from "@/lib/catalog-landing";
 import { emptyContent, type DocContent } from "@/lib/docs";
 
@@ -27,6 +29,10 @@ export type SalesLanding = { version: number; subtitle: string; body: unknown; i
 export type SalesReview = { userId: string; name: string; rating: number; body: string; hidden: boolean; updatedAt: string };
 /** A question with no answer, or an answer with no question. */
 const halfRow = (row: { question: string; answer: string }) => Boolean(row.question.trim()) !== Boolean(row.answer.trim());
+/** Everything the screen holds, as typed. */
+type Fields = { landing: SalesLanding; price: string; currency: LandingCurrency; sale: string; starts: string; ends: string };
+const fieldsOf = (from: SalesLanding): Fields => ({ landing: from, price: centsToInput(from.price?.cents), currency: from.price?.currency ?? "USD", sale: centsToInput(from.sale?.cents),
+  starts: localInput(from.sale?.startsAt), ends: localInput(from.sale?.endsAt) });
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc"];
 /** A datetime-local value (the owner's own time) as an instant, or null. */
 const iso = (local: string) => { const ms = local ? Date.parse(local) : NaN; return Number.isNaN(ms) ? null : new Date(ms).toISOString(); };
@@ -41,18 +47,25 @@ const localInput = (value: string | null | undefined) => {
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved, onUnsaved, pdfIds = [] }: { tenantId: string; itemId: string; initial: SalesLanding; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
+export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, live = false, onSaved, onUnsaved, pdfIds = [] }: { tenantId: string; itemId: string; initial: SalesLanding; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
   reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
-  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void; /** The last save did not go through and these words are only here. */ onUnsaved?: (lost: boolean) => void }) {
+  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean;
+  /** The item is published, so this page is public: nothing goes out by itself; changes wait on this device until "Publish changes". */ live?: boolean; onSaved?: (landing: SalesLanding) => void; /** The last save did not go through and these words are only here. */ onUnsaved?: (lost: boolean) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
-  const [landing, setLanding] = useState(initial), [reviews, setReviews] = useState(initialReviews);
-  const [price, setPrice] = useState(centsToInput(initial.price?.cents)), [currency, setCurrency] = useState<LandingCurrency>(initial.price?.currency ?? "USD");
-  const [sale, setSale] = useState(centsToInput(initial.sale?.cents)), [starts, setStarts] = useState(localInput(initial.sale?.startsAt)), [ends, setEnds] = useState(localInput(initial.sale?.endsAt));
+  // What is on the server, and what waits on this device for a live page. Words written on the page as it is now come straight back; older ones are offered.
+  const stored = useRef(initial);
+  const [waiting] = useState(() => (live && !disabled && typeof window !== "undefined" ? unpublished<Fields>(tenantId, itemId) : null));
+  const restored = waiting && waiting.version === initial.version ? waiting.fields : null;
+  const [older, setOlder] = useState(restored ? waiting?.older ?? null : waiting?.fields ?? null), [revision, setRevision] = useState(0), [onlyHere, setOnlyHere] = useState(false), [discarding, setDiscarding] = useState(false);
+  const [start] = useState(() => restored ?? fieldsOf(initial));
+  const [landing, setLanding] = useState<SalesLanding>(() => ({ ...initial, ...start.landing })), [reviews, setReviews] = useState(initialReviews);
+  const [price, setPrice] = useState(start.price), [currency, setCurrency] = useState<LandingCurrency>(start.currency);
+  const [sale, setSale] = useState(start.sale), [starts, setStarts] = useState(start.starts), [ends, setEnds] = useState(start.ends);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [problem, setProblem] = useState("");
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   const api = `/api/workspaces/${tenantId}/catalog/${itemId}/landing`;
-  const [edits, setEdits] = useState(0), [savedEdits, setSavedEdits] = useState(0), count = useRef(0);
+  const [edits, setEdits] = useState(restored ? 1 : 0), [savedEdits, setSavedEdits] = useState(0), count = useRef(restored ? 1 : 0);
   const edited = () => { setNotice(""); count.current += 1; setEdits(count.current); };
   // A use of the "Look inside" switch that is not saved yet. Nothing else sends the pictures, so other saves never depend on them.
   const picked = useRef<string[] | null>(null), kept = useRef({ ids: initial.sampleFileIds ?? [], source: initial.sampleSourceId ?? null });
@@ -95,6 +108,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       return false;
     }
     version.current = result.data.version;
+    stored.current = { ...body, version: result.data.version };
     setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved")); setFailed(false);
     if (sample) {
       kept.current = { ids: sample, source: sample.length ? pdfIds[0] ?? null : null };
@@ -104,6 +118,21 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     return true;
   }
   const dirty = edits !== savedEdits;
+  // A live page's changes are written down on the device with every one of them; published or discarded, they are forgotten.
+  useEffect(() => {
+    if (!live || disabled) return;
+    // Words still on offer are never written over: beside newer ones, or alone under no page's version.
+    if (!dirty) { keepUnpublished<Fields>(tenantId, itemId, older ? { version: -1, fields: older } : null); return; }
+    const body = readBody.current ? readBody.current() : landing.body;
+    setOnlyHere(!keepUnpublished<Fields>(tenantId, itemId, { version: version.current, fields: { landing: { ...landing, body }, price, currency, sale, starts, ends }, ...(older ? { older } : {}) }));
+  }, [live, disabled, dirty, older, edits, landing, price, currency, sale, starts, ends, tenantId, itemId]);
+  /** Puts other words on the screen; the text box reads its words only when it is made, so it is made again. */
+  function show(fields: Fields, changed: boolean) {
+    readBody.current = null;
+    setLanding((current) => ({ ...current, ...fields.landing, version: current.version })); setPrice(fields.price); setCurrency(fields.currency); setSale(fields.sale); setStarts(fields.starts); setEnds(fields.ends);
+    setRevision((at) => at + 1); setOlder(null); setProblem(""); setError(""); setNotice(""); setFailed(false);
+    if (changed) edited(); else { picked.current = null; setSavedEdits(count.current); }
+  }
   useAutosave({ value: edits, dirty, enabled: auto && !disabled && !busy, save: () => save() });
   // Closing the drawer before the pause has passed still saves.
   const last = useRef({ dirty: false, save });
@@ -111,15 +140,15 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   useEffect(() => () => { if (last.current.dirty) void last.current.save(true); }, []);
   // A question and its answer are stored together: one without the other is only here.
   const incomplete = landing.faq.some(halfRow);
-  // Closing the tab before the words are stored asks first.
-  const unsent = !disabled && (dirty || busy || incomplete);
+  // Closing the tab before the words are stored asks first. A live page's words wait on the device, so only those it could not keep ask.
+  const unsent = !disabled && (busy || (live ? onlyHere && dirty : dirty || incomplete));
   useEffect(() => {
     if (!unsent) return;
     const ask = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", ask); return () => window.removeEventListener("beforeunload", ask);
   }, [unsent]);
   // What could not be saved: the drawer asks before it closes over it, and the screen behind does not read "Saved".
-  const lost = (failed && dirty) || incomplete;
+  const lost = live ? onlyHere && dirty : (failed && dirty) || incomplete;
   useEffect(() => { onUnsaved?.(lost); }, [lost, onUnsaved]);
   useEffect(() => () => onUnsaved?.(false), [onUnsaved]);
   async function toggle(review: SalesReview) {
@@ -136,6 +165,9 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   return <div className="space-y-6" data-slot="sales-page-editor">
     <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && !incomplete && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+    {older && <Alert><AlertDescription className="flex flex-wrap items-center gap-3"><span>{t("older")}</span>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => show(older, true)}>{t("showMine")}</Button>
+      <Button type="button" variant="ghost" className="min-h-11" onClick={() => setOlder(null)}>{t("discard")}</Button></AlertDescription></Alert>}
     {/* The step's own heading already reads "Sales page". */}
     <FormSection title={<span className="sr-only">{t("title")}</span>}>
       <Field><FieldLabel htmlFor="sales-subtitle">{t("subtitle")}</FieldLabel>
@@ -143,7 +175,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       <div className="space-y-2">
         <p className="text-sm font-medium" id="sales-body-label">{t("body")}</p>
         <div className="rounded-md border">
-          <DocEditorSurface content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
+          <DocEditorSurface key={revision} content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
             bodyClassName="w-full px-4 pb-4 [&_.docs-prose]:min-h-24! [&>div]:mt-2" slashExclude={slashExclude} mentions={false}
             onChange={(read) => { readBody.current = read; edited(); }} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
         </div>
@@ -173,7 +205,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     </FormSection>
 
     {(pdfIds.length > 0 || showing || stale) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={showing} changed={stale} disabled={disabled}
-      onChange={(ids) => { picked.current = ids; edited(); setLanding((current) => ({ ...current, sampleFileIds: ids, sampleSourceId: ids.length ? pdfIds[0] ?? null : null })); void save(); }} />}
+      onChange={(ids) => { picked.current = ids; edited(); setLanding((current) => ({ ...current, sampleFileIds: ids, sampleSourceId: ids.length ? pdfIds[0] ?? null : null })); if (!live) void save(); }} />}
 
     <FormSection title={t("faqTitle")}>
       <ol className="space-y-4">{landing.faq.map((row, index) => <li key={index} className="space-y-2 rounded-md border p-3">
@@ -217,7 +249,17 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       {problem && <FieldError>{t(`saleProblems.${problem as "amount"}`)}</FieldError>}
     </FormSection>
 
-    {!disabled && !auto && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
+    {!disabled && !auto && !live && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
+    {/* A live page: in reach wherever the long drawer is scrolled to. */}
+    {!disabled && live && <div className="sticky bottom-0 z-10 space-y-2 rounded-2xl bg-card p-3 shadow-soft" data-sales-publish="">
+      <p className="text-sm text-muted-foreground">{t("liveNote")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="min-h-11 flex-1" disabled={busy || !dirty || incomplete} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("publishChanges")}</Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={busy || !dirty} onClick={() => setDiscarding(true)}>{t("discard")}</Button>
+      </div>
+    </div>}
+    <ConfirmDialog tone="destructive" open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} cancelLabel={t("keep")} confirmLabel={t("discard")}
+      onConfirm={() => { setDiscarding(false); show(fieldsOf(stored.current), false); }} />
 
     <FormSection title={t("reviewsTitle")}>
       {reviews.length === 0 ? <p className="text-sm text-muted-foreground">{t("noReviews")}</p>
