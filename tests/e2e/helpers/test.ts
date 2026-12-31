@@ -36,7 +36,9 @@ const waitForPieces = (page: Page) => {
   page.goto = async (url, options) => { const response = await goto(url, options); if (!options?.waitUntil) await settled(page); return response; };
   page.reload = async (options) => { const response = await reload(options); if (!options?.waitUntil) await settled(page); return response; };
 };
-const prepare = (page: Page) => { keepCaret(page); waitForPieces(page); };
+// The test's own page is announced twice (by the patched browser and by the context fixture): wrap it once, or the wait doubles.
+const prepared = new WeakSet<Page>();
+const prepare = (page: Page) => { if (prepared.has(page)) return; prepared.add(page); keepCaret(page); waitForPieces(page); };
 const watchPages = (context: BrowserContext) => { context.pages().forEach(prepare); context.on("page", prepare); };
 
 export const test = base.extend<{ noMissingMessages: void }>({
