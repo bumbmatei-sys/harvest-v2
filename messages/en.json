@@ -1175,6 +1175,7 @@
     "invalidCode": "Check your code and try again.",
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
+    "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
@@ -13315,7 +13316,6 @@
       "add": "Add {name}",
       "addShort": "Add",
       "problems": {
-        "type": "Choose a JPEG, PNG, WebP, PDF or text file up to the size limit.",
         "rejected": "The file was rejected and cannot be used.",
         "scanning": "The file is still being checked. Add it when it is ready.",
         "failed": "The upload failed. Choose the file and try again.",
@@ -13342,7 +13342,6 @@
       "replace": "Replace cover image",
       "remove": "Remove cover image",
       "problems": {
-        "type": "Choose a JPEG, PNG or WebP image up to {size} MB.",
         "rejected": "The image was rejected and cannot be used.",
         "scanning": "The image is still being checked. Try again in a moment.",
         "failed": "The upload failed. Choose the image and try again.",
@@ -15684,6 +15683,7 @@
     "createAnother": "Create another"
   },
   "Uploads": {
+    "tryAgain": "Try again",
     "problems": {
       "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
       "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
@@ -16819,7 +16819,7 @@
       "done": "Done",
       "edit": "Edit album, {count, plural, one {# photo} other {# photos}}",
       "uploading": "Adding {position} of {count}",
-      "refused": "{name} could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "refused": "{name} could not be added. {reason}",
       "full": "An album holds up to {count} photos.",
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
@@ -20231,8 +20231,7 @@
     "openStorage": "Open Harvest Files",
     "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
-    "uploading": "Uploading…",
-    "wrongPicture": "Use a JPEG, PNG or WebP picture."
+    "uploading": "Uploading…"
   },
   "MyServing": {
     "requestSent": "Request sent",
