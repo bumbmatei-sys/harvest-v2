@@ -14,12 +14,30 @@ const filled = {
 const staging = { ...committedStaging, CF07_PRODUCTION_ORIGIN: filled.CF08_PRODUCTION_ORIGIN, CF07_PRODUCTION_HYPERDRIVE_ID: filled.CF08_PRODUCTION_HYPERDRIVE_ID };
 
 describe("CF-08 production config", () => {
-  it("refuses the committed placeholders", () => {
-    // The committed addresses and production Hyperdrive ID are filled; the placeholder sender still keeps production off.
-    expect(() => productionConfig(committedProduction, committedStaging)).toThrow(/EMAIL_FROM/);
+  it("refuses explicit placeholders even after production settings are prepared", () => {
+    // Keep fail-closed checks explicit; the committed sender is now a verified address.
     expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_ORIGIN: "https://production.example.invalid" }, committedStaging)).toThrow(/CF08_PRODUCTION_ORIGIN/);
     expect(() => productionConfig({ ...filled, CF08_PRODUCTION_HYPERDRIVE_ID: "00000000000000000000000000000000" }, staging)).toThrow(/HYPERDRIVE/);
-    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_FROM: committedProduction.CF08_PRODUCTION_EMAIL_FROM }, staging)).toThrow(/EMAIL_FROM/);
+    expect(() => productionConfig({ ...filled, CF08_PRODUCTION_EMAIL_FROM: "Harvest <no-reply@production.example.invalid>" }, staging)).toThrow(/EMAIL_FROM/);
+  });
+
+  it("prepares the verified production sender, restricted Cloudflare binding and manual Resend fallback", () => {
+    const primary = productionConfig(committedProduction, committedStaging);
+    expect(primary.vars).toMatchObject({ EMAIL_PROVIDER: "cloudflare", EMAIL_FROM: "Harvest <noreply@mail.theharvest.io>", EMAIL_REPLY_TO: "hello@theharvest.io" });
+    expect(primary.send_email).toEqual([{ name: "SEND_EMAIL", allowed_sender_addresses: ["noreply@mail.theharvest.io"] }]);
+    const backup = productionConfig({ ...committedProduction, CF08_PRODUCTION_EMAIL_PROVIDER: "resend" }, committedStaging);
+    expect(backup.vars).toMatchObject({ EMAIL_PROVIDER: "resend", EMAIL_FROM: "Harvest <noreply@mail.theharvest.io>", EMAIL_REPLY_TO: "hello@theharvest.io" });
+    expect(backup).not.toHaveProperty("send_email");
+    expect(primary.secrets_store_secrets).toEqual([
+      { binding: "PRODUCTION_AUTH_SECRET_STORE", store_id: committedProduction.CF08_PRODUCTION_SECRETS_STORE_ID, secret_name: "HARVEST_PRODUCTION_BETTER_AUTH_SECRET" },
+      { binding: "PRODUCTION_FILE_GRANT_SECRET_STORE", store_id: committedProduction.CF08_PRODUCTION_SECRETS_STORE_ID, secret_name: "HARVEST_PRODUCTION_FILE_GRANT_SECRET" },
+      { binding: "PRODUCTION_RESEND_KEY_STORE", store_id: committedProduction.CF08_PRODUCTION_SECRETS_STORE_ID, secret_name: "RESEND_API_KEY" },
+    ]);
+    expect(bundledConfig(primary).secrets_store_secrets).toEqual(primary.secrets_store_secrets);
+    expect(backup.secrets_store_secrets).toEqual(primary.secrets_store_secrets);
+    expect(() => productionConfig({ ...committedProduction, CF08_PRODUCTION_SECRETS_STORE_ID: "0".repeat(32) }, committedStaging)).toThrow(/SECRETS_STORE_ID/);
+    expect(primary).not.toHaveProperty("routes");
+    expect(primary.workers_dev).toBe(false);
   });
 
   it("refuses staging resources, workers.dev and test hosts", () => {

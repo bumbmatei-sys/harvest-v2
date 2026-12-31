@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 /** HARVEST_ names that turn nothing on or off. */
 const settings: Record<string, string> = {
+  HARVEST_PRODUCTION_BETTER_AUTH_SECRET: "production auth secret name in Secrets Store", HARVEST_PRODUCTION_FILE_GRANT_SECRET: "production file grant secret name in Secrets Store",
   HARVEST_SIGNIN_SEND_PER_MINUTE: "sign-in limit", HARVEST_SIGNIN_SEND_PER_HOUR: "sign-in limit", HARVEST_SIGNIN_CHECK_PER_MINUTE: "sign-in limit",
   HARVEST_SIGNIN_REQUESTS_PER_MINUTE: "sign-in limit", HARVEST_SIGNIN_MAILS_PER_DAY: "sign-in limit",
   HARVEST_ANALYZE: "bundle report tooling", HARVEST_PERF_ROUTES: "bundle report tooling", HARVEST_THEME_NAMES: "palette build tooling",
