@@ -140,12 +140,17 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     saveRef.current = "saving";
     setSave("saving");
     const url = `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`;
+    /** What `body` holds is now stored as `stored`, whether the save said so itself or the stored record showed it. */
+    function acknowledged(stored: number, text: string) {
+      sent.current = []; version.current = stored; setDispatch((x) => ({ ...x, state: "draft", version: stored })); saved.current = text; filledIn.current = false; setSavedJson(text); saveRef.current = "saved"; setSave("saved");
+    }
     const result = await request<{ version: number }>(url, { method: "PATCH", body: { ...payload(value), version: version.current } });
-    if (result.ok) { sent.current = []; version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); saveRef.current = "saved"; setSave("saved"); return true; }
+    if (result.ok) { acknowledged(result.data.version, body); return true; }
     if (unanswered(result.status)) sent.current.push(body);
     if (result.status === 409) {
       const own = await ownSave(sent.current, async () => { const read = await request<CampaignData>(url, { method: "GET" }); return read.ok ? read.data : null; }, holds);
-      if (own) { sent.current = []; version.current = own.stored.version; saved.current = own.body; setSavedJson(own.body); return persist(value, always); }
+      // Ours after all: then anything newer is sent on top of it.
+      if (own) { acknowledged(own.stored.version, own.body); return body === own.body || persist(value, always); }
     }
     const nextState: Save = result.status === 409 ? "conflict" : "error";
     saveRef.current = nextState;
@@ -245,7 +250,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
   const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked);
-  const askLeave = useSaveThenLeave(destination, flush, leave);
+  const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(draftRef.current) !== saved.current, leave);
 
   /** Closing a drawer: back to where it was opened from. */
   function closePanel() {

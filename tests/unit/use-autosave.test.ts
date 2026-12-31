@@ -55,9 +55,9 @@ describe("useAutosave scheduling", () => {
 });
 
 describe("a save that got no answer", () => {
-  it("counts a dropped connection and a gateway that gave up, never a refusal or a server's own error", () => {
-    expect([0, 502, 503, 504].map(unanswered)).toEqual([true, true, true, true]);
-    expect([400, 409, 500].map(unanswered)).toEqual([false, false, false]);
+  it("counts a dropped connection and any failure of the server or a gateway, never a refusal", () => {
+    expect([0, 500, 502, 503, 504].map(unanswered)).toEqual([true, true, true, true, true]);
+    expect([400, 401, 409].map(unanswered)).toEqual([false, false, false]);
   });
   it("is this editor's own only when what is stored is one of the texts sent", async () => {
     const read = vi.fn(async () => "second"), same = (stored: string, body: string) => stored === body;

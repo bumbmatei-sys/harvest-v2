@@ -1,6 +1,6 @@
 "use client";
 import { SignInAgainLine } from "@/components/sign-in-again";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -94,6 +94,8 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   useEffect(() => { publicationRef.current = publication; }, [publication]);
 
   const saved = useRef(savedJson);
+  const formRef = useRef(form);
+  useLayoutEffect(() => { formRef.current = form; }, [form]);
   /** Saves sent with no answer since the last acknowledged one. */
   const sent = useRef<string[]>([]);
   /** The stored form is what `body` asked for, read the way the server reads it. */
@@ -110,19 +112,24 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     if (save === "conflict" || save === "rejected") return false;
     setSave("saving");
     const url = `/api/workspaces/${tenantId}/crm/forms/${formId}`;
+    /** What `text` holds is now stored at `revision`, whether the save said so itself or the stored form showed it. */
+    function acknowledged(revision: number, text: string) {
+      sent.current = []; rev.current = revision; saved.current = text; setSavedJson(text); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true);
+    }
     const result = await request<{ revision: number }>(url, { method: "PUT", body: { definition, revision: rev.current } });
-    if (result.ok) { sent.current = []; rev.current = result.data.revision; saved.current = body; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); return true; }
+    if (result.ok) { acknowledged(result.data.revision, body); return true; }
     if (unanswered(result.status)) sent.current.push(body);
     if (result.status === 409) {
       const own = await ownSave(sent.current, async () => { const read = await request<{ definition: FormDefinition }>(url, { method: "GET" }); return read.ok ? read.data.definition : null; }, holds);
-      if (own) { sent.current = []; rev.current = own.stored.revision; saved.current = own.body; setSavedJson(own.body); return persist(definition); }
+      // Ours after all: then anything newer is sent on top of it.
+      if (own) { acknowledged(own.stored.revision, own.body); return body === own.body || persist(definition); }
     }
     if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
     return result.status === 0 ? "retry" : false;
   };
   const canAutosave = save !== "conflict" && save !== "rejected";
   const { schedule, flush, cancel } = useAutosave(() => persist(form), AUTOSAVE_MS, canAutosave);
-  const askLeave = useSaveThenLeave(destination, flush, leave);
+  const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(strip(formRef.current)) !== saved.current, leave);
 
   useEffect(() => {
     if (!canAutosave) return;

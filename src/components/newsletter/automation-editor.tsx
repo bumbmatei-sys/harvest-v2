@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
@@ -62,6 +62,8 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
   const patchStep = (id: string, patch: Record<string, unknown>, key?: string) => changeSteps((list) => list.map((s) => s.id === id ? { ...s, ...patch } as AutomationStep : s), key);
 
   const saved = useRef(savedJson);
+  const draftRef = useRef(draft);
+  useLayoutEffect(() => { draftRef.current = draft; }, [draft]);
   const persist = async (value: Draft): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
     if (body === saved.current) return true;
@@ -75,7 +77,7 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
   const { destination, setDestination, leave } = useUnsavedChangesGuard(!locked && (dirty || save === "saving"));
   const canAutosave = valid && !locked && save !== "conflict";
   const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
-  const askLeave = useSaveThenLeave(destination, flush, leave);
+  const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(draftRef.current) !== saved.current, leave);
 
   useEffect(() => {
     if (!canAutosave) return;
