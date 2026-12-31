@@ -93,7 +93,7 @@ export async function prepareMedia(chosen: File, policy: MediaPolicy, onPhase?: 
   if (policy.transform === "public-picture") {
     try { file = await withoutHiddenData(file, policy.edge, { maxBytes: policy.outputMaxBytes, maxPixels: pictureSourceMaxPixels }); }
     catch (error) {
-      if (error instanceof PictureLimitError) return { ok: false, problem: error.limit === "pixels" ? "tooManyPixels" : "outputTooLarge" };
+      if (error instanceof PictureLimitError) return { ok: false, problem: error.limit === "PIXELS" ? "tooManyPixels" : "outputTooLarge" };
       return { ok: false, problem: "unreadable" };
     }
     // Only a picture that was really made anew goes on.

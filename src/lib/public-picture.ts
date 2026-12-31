@@ -22,7 +22,7 @@ export class PublicPictureError extends Error {
 
 /** The picture opens, but it is over a limit the caller gave: too large to work with here, or not to be made small enough. */
 export class PictureLimitError extends Error {
-  constructor(readonly limit: "pixels" | "bytes") { super(limit); this.name = "PictureLimitError"; }
+  constructor(readonly limit: "PIXELS" | "BYTES") { super(limit); this.name = "PictureLimitError"; }
 }
 
 /**
@@ -55,7 +55,7 @@ export async function withoutHiddenData(file: File, edge: number = publicPicture
     throw new PublicPictureError("DECODE", { cause });
   }
   try {
-    if (bitmap.width * bitmap.height > maxPixels) throw new PictureLimitError("pixels");
+    if (bitmap.width * bitmap.height > maxPixels) throw new PictureLimitError("PIXELS");
     let scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height)), out: Blob | null = null;
     // Drawn again smaller while it is over the limit: a PNG has no quality to lower, and a photo kept as PNG can weigh more than it did.
     for (let turn = 0; turn < 5; turn += 1) {
@@ -73,7 +73,7 @@ export async function withoutHiddenData(file: File, edge: number = publicPicture
       scale *= Math.min(0.8, Math.sqrt(maxBytes / out.size) * 0.95);
     }
     if (!out) throw new PublicPictureError("ENCODE");
-    if (out.size > maxBytes) throw new PictureLimitError("bytes");
+    if (out.size > maxBytes) throw new PictureLimitError("BYTES");
     out = await withoutJpegNotes(out);
     // A browser that cannot write this type answers with another one (PNG): the name follows what was written.
     const outMime = normalizeImageMime(out.type);
