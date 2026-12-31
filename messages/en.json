@@ -15662,6 +15662,7 @@
     "pledges": "Pledges"
   },
   "Uploads": {
+    "tryAgain": "Try again",
     "problems": {
       "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
       "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
