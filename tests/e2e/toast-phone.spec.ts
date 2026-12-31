@@ -144,3 +144,34 @@ test("a phone toast stays still while the page scrolls, keeps off the field bein
   await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 700 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
   await expect.poll(async () => { const box = (await toast.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(700);
 });
+
+test("a failure's Try again leaves with its page, and one message shows at a time", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const me = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (const title of ["Call the new family", "Visit the hospital"]) expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title, assigneeUserId: me } })).ok()).toBe(true);
+  // Two messages at once: only the newest is drawn, never an empty card of the older one behind it.
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  const boxes = page.locator("main").getByRole("checkbox");
+  await boxes.first().click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(1);
+  await boxes.first().click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(2);
+  await expect(page.locator('[data-sonner-toast][data-visible="true"]')).toHaveCount(1);
+  // A failure that offers Try again stays, and goes when its page is left.
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.route("**/home-layout/favorites", (route) => route.request().method() === "PUT" ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : route.fallback());
+  const dock = page.locator("[data-app-dock]").first();
+  await dock.getByRole("button", { name: "Open applications" }).click();
+  await page.locator("[data-app-edit]").click();
+  await page.locator("[data-app-grid]").getByRole("button", { name: /^Docs, / }).click();
+  const failed = page.locator("[data-sonner-toast]").filter({ hasText: "Your pinned apps were not saved." });
+  await expect(failed).toBeVisible();
+  await page.keyboard.press("Escape");
+  await dock.getByRole("link", { name: "People" }).click();
+  await expect(page).toHaveURL(/crm\/people/);
+  await expect(failed).toHaveCount(0);
+});

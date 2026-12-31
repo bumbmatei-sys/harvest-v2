@@ -23,6 +23,8 @@ export type ToastKind = "success" | "error" | "info";
 type Showing = { round: number; closed: boolean };
 const showings = new Map<string | number, Showing>();
 const inside = (id: string | number, { round }: Showing) => round ? `${id}~${round}` : id;
+// The failures still standing that offer an action, with the page each was raised on: its action makes sense only there.
+const ofPage = new Map<string | number, string>();
 
 function show(kind: ToastKind, title: string, options: ToastOptions = {}) {
   const { action, id, ...rest } = options;
@@ -30,13 +32,24 @@ function show(kind: ToastKind, title: string, options: ToastOptions = {}) {
   if (showing?.closed) showing = { round: showing.round + 1, closed: false };
   if (id !== undefined && showing) showings.set(id, showing);
   const closed = () => { if (showing) showing.closed = true; };
-  return toast[kind](title, {
+  const shown = toast[kind](title, {
     ...rest,
     // A failure that offers a way out (Try again, Undo, Fix) stays until it is used or closed.
     ...(kind === "error" && action ? { duration: Infinity } : {}), ...(id !== undefined && showing ? { id: inside(id, showing), onDismiss: closed, onAutoClose: closed } : {}),
     // Closed before the action runs: the toast leaves on this press, whatever the action shows.
     ...(action ? { action: { label: action.label, onClick: () => { closed(); action.onClick(); } } } : {}),
   });
+  if (kind === "error" && action && typeof window !== "undefined") ofPage.set(shown, window.location.pathname);
+  return shown;
+}
+
+/** The screen moved to `path`: a failure that offered an action on another page leaves with it. */
+function leftPage(path: string) {
+  for (const [shown, from] of ofPage) {
+    if (from === path) continue;
+    ofPage.delete(shown);
+    toast.dismiss(shown);
+  }
 }
 
 function dismiss(id?: string | number) {
@@ -52,4 +65,5 @@ export const notify = {
   error: (title: string, options?: ToastOptions) => show("error", title, options),
   info: (title: string, options?: ToastOptions) => show("info", title, options),
   dismiss,
+  leftPage,
 };

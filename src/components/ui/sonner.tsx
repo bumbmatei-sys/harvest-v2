@@ -6,6 +6,8 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon, XIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useMediaQuery } from "@/hooks/use-media-query"
 import { isKeyboardOpen } from "@/lib/sticky-save-bar"
+import { usePathname } from "next/navigation"
+import { notify } from "@/lib/toast"
 
 /** Sonner switches to its full-width phone layout at this width; the position follows the same breakpoint. */
 const phoneQuery = "(max-width: 600px)"
@@ -67,7 +69,7 @@ const typedIn = () => document.activeElement?.matches('input:not([type="checkbox
  * typed in. The message starts above all of it. Measured only while a message is shown.
  */
 const bottomTaken = () => {
-  const message = document.querySelector<HTMLElement>("[data-sonner-toast]")
+  const message = (document.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]') ?? document.querySelector<HTMLElement>("[data-sonner-toast]"))
   if (!message) return 0
   const screen = window.innerHeight - keyboardHeight()
   const panel = [...document.querySelectorAll(openPanels)].at(-1)
@@ -118,6 +120,8 @@ function Toaster({ ...props }: ToasterProps) {
   const taken = useSyncExternalStore(watchPage, bottomTaken, () => 0)
   const keyboard = useSyncExternalStore(watchPage, keyboardHeight, () => 0)
   const room = useSyncExternalStore(watchPage, () => window.innerHeight - keyboardHeight() - bottomTaken() > 200, () => true)
+  const path = usePathname()
+  React.useEffect(() => { if (path) notify.leftPage(path) }, [path])
   const clear = useSyncExternalStore(watchPage, topClearance, () => 0)
   return (
     <Sonner
@@ -125,7 +129,8 @@ function Toaster({ ...props }: ToasterProps) {
       offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: dock && keyboard ? `${keyboard + Math.max(taken, 16) + 8}px` : edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
       mobileOffset={{ top: clear ? `${clear}px` : edge(16, "top"), right: edge(16, "right"), bottom: taken ? `${keyboard + taken + 8}px` : `calc(${keyboard + 12}px + env(safe-area-inset-bottom, 0px))`, left: edge(16, "left") }}
       duration={5000}
-      visibleToasts={3}
+      // One on a phone: an older one behind would show as an empty card. It comes back when the newer one is gone.
+      visibleToasts={phone ? 1 : 3}
       closeButton
       containerAriaLabel={t("notifications")}
       hotkey={["altKey", "KeyT"]}
