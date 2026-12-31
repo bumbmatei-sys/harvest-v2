@@ -441,3 +441,22 @@ it("keeps another planner's places on a service's shift when this screen did not
   await run(admin, { action: "places", slotId: made.id, needed: 3, was: { needed: 3 } });
   expect((await f.admin.query("select needed from volunteer_slots where id=$1", [made.id])).rows[0].needed).toBe(5);
 });
+
+it("tells the person on a plain shift once when it changes, and nothing new when they are assigned again", async () => {
+  const team = (await run(owner, { action: "role", name: "Coffee team" })).id!;
+  const shift = await slot("Coffee table", { roleId: team });
+  const notices = async () => (await volunteerNotifications(f.db, third, tenant)).items!.filter((notice) => notice.slotId === shift.id);
+  await run(admin, { action: "assign", slotId: shift.id, userId: third });
+  const asked = await notices();
+  const again = await run(admin, { action: "assign", slotId: shift.id, userId: third }).catch((error: { status: number }) => error);
+  expect(await assigned(shift.id)).toEqual([third]);
+  expect(await notices(), JSON.stringify(again)).toEqual(asked);
+
+  const edit = () => run(admin, { action: "slot", id: shift.id, title: "Coffee table", startsAt: `${day}T12:00:00Z`, endsAt: `${day}T13:00:00Z`, roleId: team, needed: 1, open: true });
+  await edit();
+  const changed = (await notices()).filter((notice) => notice.kind === "volunteer_changed");
+  expect(changed).toHaveLength(1);
+  // Saving the same times again is nothing to hear about.
+  await edit();
+  expect((await notices()).filter((notice) => notice.kind === "volunteer_changed")).toEqual(changed);
+});
