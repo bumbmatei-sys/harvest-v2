@@ -68,21 +68,33 @@ describe("what a chosen picture is", () => {
     expect(await problem(file("a.pdf", "application/pdf", "%PDF-1.7"))).toBe("type");
     browser.opens = false; expect(await problem(file("a.jpg", "image/jpeg"))).toBe("unreadable");
   });
-  it("does not open a picture with too many pixels, whether its header says so or only the picture does", async () => {
+  const over = 10 * mb + 1;
+  it("does not open a large file with too many pixels, whether its header says so or only the picture does", async () => {
     const opened = vi.fn(); vi.stubGlobal("createImageBitmap", async () => { opened(); return { width: 20_000, height: 20_000, close() {} }; });
     const header = [...png, 0, 0, 0, 13, ...Buffer.from("IHDR"), 0, 0, 0x4e, 0x20, 0, 0, 0x4e, 0x20];
-    expect(await prepareMedia(file("a.png", "image/png", header), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
-    const wide = (chunk: string, at: number, size: number[]) => { const all = bytes(`RIFF\0\0\0\0WEBP${chunk}`, 40); all.set(size, at); return new File([all], "a.webp", { type: "image/webp" }); };
+    expect(await prepareMedia(file("a.png", "image/png", header, over), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+    const wide = (chunk: string, at: number, size: number[]) => { const all = bytes(`RIFF\0\0\0\0WEBP${chunk}`, over); all.set(size, at); return new File([all], "a.webp", { type: "image/webp" }); };
     expect(await prepareMedia(wide("VP8X", 24, [0x1f, 0x4e, 0, 0x1f, 0x4e, 0]), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
     expect(opened).not.toHaveBeenCalled();
-    expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+    expect(await prepareMedia(file("a.jpg", "image/jpeg", jpeg, over), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
     expect(opened).toHaveBeenCalledOnce();
   });
-  it("takes a 50 megapixel photo and not a 108 megapixel one", async () => {
-    Object.assign(browser, { width: 8160, height: 6120 });
+  it.each([["72", 9000, 8000], ["108", 12_000, 9000]])("takes a %s megapixel photo of 10 MB or less, as before, and refuses the same picture in a larger file", async (_, width, height) => {
+    Object.assign(browser, { width, height });
+    const header = [...png, 0, 0, 0, 13, ...Buffer.from("IHDR"), 0, 0, width >> 8, width & 255, 0, 0, height >> 8, height & 255];
+    expect((await prepareMedia(file("a.png", "image/png", header, 10 * mb), publicPicturePolicy)).ok).toBe(true);
     expect((await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).ok).toBe(true);
-    Object.assign(browser, { width: 12_000, height: 9_000 });
-    expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+    expect(await prepareMedia(file("a.png", "image/png", header, over), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+  });
+  it("takes a 50 megapixel photo from a large file", async () => {
+    Object.assign(browser, { width: 8160, height: 6120 });
+    expect((await prepareMedia(file("a.jpg", "image/jpeg", jpeg, over), publicPicturePolicy)).ok).toBe(true);
+  });
+  it("asks for a smaller copy when a very large picture cannot be opened or drawn, and says unreadable for an ordinary one", async () => {
+    browser.opens = false;
+    const header = [...png, 0, 0, 0, 13, ...Buffer.from("IHDR"), 0, 0, 0x2e, 0xe0, 0, 0, 0x23, 0x28];
+    expect(await prepareMedia(file("a.png", "image/png", header), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
+    expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "unreadable" });
   });
   it("sends a photo without the place in it, even when the browser gave no type", async () => {
     const note = [...Buffer.from("Exif\0\0GPS-48.137N", "latin1")];
@@ -249,5 +261,15 @@ describe("sending several", () => {
     expect(started.length).toBeLessThan(6);
     expect(results.at(-1)).toEqual({ ok: false, problem: "quota", message: "Today's upload limit is reached.", retry: "none" });
     expect(results).toHaveLength(6);
+  });
+});
+
+describe("where an upload is sent", () => {
+  it.each(["/\t/elsewhere.example", "/\n/elsewhere.example", "/\r\\elsewhere.example", "//elsewhere.example", "https://elsewhere.example/x"])("refuses %j before anything is asked", async (address) => {
+    const asked = vi.fn(); vi.stubGlobal("fetch", asked);
+    const target: MediaTarget = { visibility: "private", grantUrl: address, confirmUrl: () => address };
+    await expect(uploadOne(target, file("a.jpg", "image/jpeg"), publicPicturePolicy)).rejects.toThrow("UPLOAD_ADDRESS_NOT_OURS");
+    await expect(confirmMedia(target, "f1")).rejects.toThrow("UPLOAD_ADDRESS_NOT_OURS");
+    expect(asked).not.toHaveBeenCalled();
   });
 });

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Handshake, Plus, User, X } from "lucide-react";
 import { builderFields, builderMainButton } from "@/components/builder/builder-phone";
-import { RecordPicker } from "@/components/crm/record-picker";
+import { PersonPicker } from "@/components/crm/person-field";
 import { DatePicker } from "@/components/date-field";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -133,10 +133,9 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex flex-col gap-2 [&>div]:w-full"><Label htmlFor="pledge-fundraising">{t("fundraising")}</Label>
       <NativeSelect id="pledge-fundraising" value={fundraising} onChange={(event) => setFundraising(event.target.value)}>{fundraisers.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.title}</NativeSelectOption>)}</NativeSelect></div>
-    <div className="flex flex-col gap-2"><Label>{t("person")}</Label>
-      <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(found) => ({ id: String(found.id), label: String(found.name) })} exclude={person ? [person.id] : []} title={t("choosePerson")} placeholder={t("searchPeople")} emptyLabel={t("noneFound")}
-        trigger={<Button type="button" variant="secondary" className="min-h-12 justify-start rounded-[14px] bg-[var(--hv-field)] font-normal" data-pledge-person=""><User aria-hidden="true" />{person?.label ?? t("choosePerson")}</Button>}
-        onSelect={(found) => { setPerson({ id: found.id, label: found.label }); }} />
+    <div className="flex min-w-0 flex-col gap-2"><Label>{t("person")}</Label>
+      <PersonPicker tenantId={tenantId} value={person} onChange={setPerson}
+        trigger={<Button type="button" variant="secondary" className="min-h-12 min-w-0 justify-start rounded-[14px] bg-[var(--hv-field)] font-normal" data-pledge-person=""><User aria-hidden="true" /><span className="truncate">{person?.label ?? t("choosePerson")}</span></Button>} />
       {person ? <Button type="button" variant="ghost" className="min-h-11 self-start" onClick={() => setPerson(null)}><X aria-hidden="true" />{t("clearPerson")}</Button> : <Input aria-label={t("orName")} placeholder={t("orName")} maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />}</div>
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-amount">{t("amount")}</Label><Input id="pledge-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-date">{t("by")}</Label><DatePicker id="pledge-date" value={date} onChange={setDate} className="h-12 rounded-[14px] border-0 bg-[var(--hv-field)]! shadow-none" /></div>

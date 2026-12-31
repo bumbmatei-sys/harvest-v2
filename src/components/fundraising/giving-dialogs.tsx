@@ -5,12 +5,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { UserRound, X } from "lucide-react";
 
 import { Slot } from "@radix-ui/react-slot";
 import { QuickSheet } from "@/components/quick-create/quick-form";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/date-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -40,7 +38,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { useOnce } from "@/hooks/use-once";
-import { RecordPicker } from "@/components/crm/record-picker";
+import { PersonField } from "@/components/crm/person-field";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { recurrenceActive, recurrenceFrequencies, type RecurrenceList, type RecurrenceSchedule, type StatementChoice } from "@/lib/manual-giving";
 import { formatCents } from "@/lib/fundraising";
@@ -156,7 +154,7 @@ function TextField({ name, label, max, defaultValue, hint, placeholder, required
   );
 }
 
-function OptionField({ name, label, defaultValue, options }: { name: string; label: string; defaultValue: string; options: { value: string; label: string }[] }) {
+function OptionField({ name, label, defaultValue, options, onChange }: { name: string; label: string; defaultValue: string; options: { value: string; label: string }[]; onChange?: (value: string) => void }) {
   const id = useId();
   const [value, setValue] = useState(defaultValue);
   return (
@@ -165,7 +163,7 @@ function OptionField({ name, label, defaultValue, options }: { name: string; lab
       <input type="hidden" name={name} value={value === NONE ? "" : value} />
       <Select
         value={value}
-        onValueChange={setValue}
+        onValueChange={(next) => { setValue(next); onChange?.(next); }}
       >
         <SelectTrigger id={id} className="min-h-11 w-full lg:min-h-9">
           <SelectValue />
@@ -285,14 +283,14 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
 }
 
 /** A pledge recorded by staff. An intention only; it never counts as raised. */
-export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & { currency: string; onSaved: () => void }) {
-  const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
+export function PledgeDialog({ endpoint, tenantId, trigger, currency, onSaved }: Common & { tenantId: string; currency: string; onSaved: () => void }) {
+  const t = useTranslations("Fundraising"), request = useRequest(), [person, setPerson] = useState<Person>(null);
+  return <FormDialog trigger={trigger} onOpenChange={(value) => { if (!value) setPerson(null); }} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
       const result = await request(`${endpoint}/pledges`, { method: "POST", headers: { "Idempotency-Key": key },
-        body: { amountCents, supporterName: text(form, "supporterName"), supporterContact: text(form, "supporterContact"), expectedOn: text(form, "expectedOn") } });
+        body: { amountCents, contactId: person?.id ?? null, supporterName: text(form, "supporterName"), supporterContact: text(form, "supporterContact"), expectedOn: text(form, "expectedOn") } });
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
@@ -306,22 +304,26 @@ export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & 
 
     <FieldSeparator />
 
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.supporter")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
-        <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
-        <TextField name="supporterContact" label={t("fields.supporterContact")} max={200} hint={t("pledgePrivacy")} optional />
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
+        <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>
+        {/* A chosen person carries their own name and address. */}
+        {!person && <>
+          <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
+          <TextField name="supporterContact" label={t("fields.supporterContact")} max={200} hint={t("pledgePrivacy")} optional />
+        </>}
       </FieldGroup>
     </FieldSet>
   </FormDialog>;
 }
 
 /** A gift the ministry confirmed outside Harvest: amount, date, optional pledge or supporter, method as free text. Requires the confirmation statement. */
-export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Common & { currency: string; pledges: PledgeRow[]; onSaved: () => void }) {
+export function GiftDialog({ endpoint, tenantId, trigger, currency, pledges, onSaved }: Common & { tenantId: string; currency: string; pledges: PledgeRow[]; onSaved: () => void }) {
   const today = useMinistryToday();
-  const t = useTranslations("Fundraising"), request = useRequest();
+  const t = useTranslations("Fundraising"), request = useRequest(), [person, setPerson] = useState<Person>(null), [pledge, setPledge] = useState(NONE);
   const open = pledges.filter((pledge) => pledge.status !== "cancelled");
-  return <FormDialog trigger={trigger} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
+  return <FormDialog trigger={trigger} onOpenChange={(value) => { if (!value) { setPerson(null); setPledge(NONE); } }} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
     onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
@@ -329,18 +331,20 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
       if (looksLikeAccountNumber(text(form, "methodLabel")) || looksLikeAccountNumber(text(form, "reference"))) return t("accountNumber");
       const pledgeId = text(form, "pledgeId");
       const result = await request(`${endpoint}/gifts`, { method: "POST", headers: { "Idempotency-Key": key }, body: { amountCents, giftDate: text(form, "giftDate"), pledgeId,
-        supporterName: pledgeId ? null : text(form, "supporterName"), methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true } });
+        contactId: pledgeId ? null : person?.id ?? null, supporterName: pledgeId ? null : text(form, "supporterName"), methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true } });
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.gift")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
         <AmountField name="amount" label={t("fields.amount")} currency={currency} />
         <DateField name="giftDate" label={t("fields.giftDate")} defaultValue={today} />
-        {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE}
+        {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE} onChange={setPledge}
           options={[{ value: NONE, label: t("fields.noPledge") }, ...open.map((pledge) => ({ value: pledge.id, label: t("pledgeOption", { name: pledge.supporterName ?? t("anonymous"), amount: `${centsText(pledge.amountCents)} ${pledge.currency}` }) }))]} />}
-        <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
+        {/* A gift towards a pledge is from the person who pledged. */}
+        {pledge === NONE && <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>}
+        {pledge === NONE && !person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />}
       </FieldGroup>
     </FieldSet>
 
@@ -446,29 +450,6 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
 }
 
 type Person = { id: string; label: string } | null;
-
-/** An optional CRM person (the shared RecordPicker over the people list), submitted as `contactId`; without one, the name field takes a free-text donor. */
-function PersonField({ tenantId, value, onChange, optional = true }: { tenantId: string; value: Person; onChange: (person: Person) => void; optional?: boolean }) {
-  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), id = useId();
-  return (
-    <Field>
-      <FieldLabel id={id}>
-        {t("fields.person")}{optional && <>{" "}
-        <span className="text-muted-foreground font-normal">{f("optional")}</span></>}
-      </FieldLabel>
-      <input type="hidden" name="contactId" value={value?.id ?? ""} />
-      <div role="group" aria-labelledby={id} data-form-row="" className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
-        <UserRound className="text-muted-foreground size-4" aria-hidden="true" />
-        <span className={cn("min-w-0 flex-1 truncate text-sm", !value && "text-muted-foreground")} data-gift-person="">{value?.label ?? t("noPerson")}</span>
-        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
-          title={t("choosePerson")} placeholder={t("searchPeople")} emptyLabel={t("noPeople")} align="end"
-          trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changePerson") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>}
-          onSelect={(item) => { onChange({ id: item.id, label: item.label }); }} />
-        {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("clearPerson")} onClick={() => onChange(null)}><X aria-hidden="true" /></Button>}
-      </div>
-    </Field>
-  );
-}
 
 function CurrencyField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const f = useTranslations("Fundraising"), id = useId();
