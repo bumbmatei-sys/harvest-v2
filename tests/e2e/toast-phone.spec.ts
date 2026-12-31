@@ -175,3 +175,25 @@ test("a failure's Try again leaves with its page, and one message shows at a tim
   await expect(page).toHaveURL(/crm\/people/);
   await expect(failed).toHaveCount(0);
 });
+
+test("a failure without a button is read for its whole time before a success takes its place", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const me = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (const title of ["Call the new family", "Visit the hospital"]) expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title, assigneeUserId: me } })).ok()).toBe(true);
+  await page.route("**/undo-completion", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The next task in this series has changed, so this was not undone." }) }));
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  const boxes = page.locator("main").getByRole("checkbox"), visible = page.locator('[data-sonner-toast][data-visible="true"]');
+  await boxes.first().click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  const refusal = visible.filter({ hasText: "has changed" });
+  await expect(refusal).toBeVisible();
+  await boxes.first().click();
+  await page.waitForTimeout(2500);
+  await expect(refusal).toBeVisible();
+  await expect(visible.filter({ hasText: "Task completed" })).toHaveCount(0);
+  await expect(visible.filter({ hasText: "Task completed" })).toBeVisible({ timeout: 10_000 });
+  await expect(refusal).toHaveCount(0);
+});
