@@ -27,7 +27,9 @@ const staff = (role: string) => role === "owner" || role === "admin";
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
 const person = z.union([z.strictObject({ userId }), z.strictObject({ contactId: uuid })]);
 const dayBefore = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-const fromTo = z.strictObject({ from: day, to: day }).refine(range => range.from <= range.to);
+// One read holds at most a little over a year of shifts and what hangs off them; the screens ask for a week, a month or a few months.
+const rosterDays = 370;
+const fromTo = z.strictObject({ from: day, to: day }).refine(range => range.from <= range.to && Date.parse(range.to) - Date.parse(range.from) < rosterDays * 86_400_000);
 /** A stretch of days, or everything of one service wherever its shifts are. */
 const rosterRange = z.union([fromTo, z.strictObject({ serviceId: uuid })]);
 
