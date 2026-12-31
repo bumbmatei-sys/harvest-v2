@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { adjacentTextBlockId, articleBlocksImageIds, articleBlocksText, emailDocFromLegacyBody, isArticleBlocksEnvelope, renderArticleBlocks, scopeArticleBlocksCss, stripBareSlashAt } from "@/lib/article-blocks";
 import { aroundAlbum, BlogBodyError, blogImageIds, derivedExcerpt, publishProblems, readingMinutes, sanitizeBlogBody } from "@/lib/blog";
 import { docLimits } from "@/lib/docs";
-import { defaultBrand, emailDocumentSchema, type EmailDocument } from "@/lib/email/blocks";
+import { artIds, defaultBrand, emailDocumentSchema, rowIcons, type EmailDocument } from "@/lib/email/blocks";
+import { rowIconFiles } from "@/lib/email/rows";
 import { exportBlogHtml } from "@/server/external-blog-html";
 
 const makeEnvelope = (doc: EmailDocument) => ({ kind: "harvest-blocks-v1" as const, doc });
@@ -151,6 +152,35 @@ describe("article-blocks shared Newsletter engine adapter (point 40)", () => {
     expect(scoped).toContain(".dark [data-blog-blocks] .em-bg");
     expect(scoped).toContain("@media (prefers-color-scheme:dark){:root:not(.light) [data-blog-blocks] .em-bg");
     expect(scoped).not.toContain("</style>");
+  });
+
+  it("shows Harvest's own pictures from a real address on the page, in the feed and on another site, never from the stand-in one", () => {
+    const row = { title: "Row", detail: "", url: "" };
+    const blocks = [
+      ...artIds.map((art, index) => ({ id: `verse-${index}`, type: "verse", text: "Pray without ceasing.", reference: "", imageUrl: "", alt: "", art })),
+      { id: "rows-one", type: "facts", items: rowIcons.slice(0, 6).map((icon) => ({ ...row, front: "icon", icon })) },
+      { id: "rows-two", type: "facts", items: rowIcons.slice(6).map((icon) => ({ ...row, front: "icon", icon })) },
+      { id: "notice", type: "notice", icon: "heart", title: "Later", text: "" },
+      { id: "serve", type: "serve", heading: "", items: [{ title: "Kitchen", detail: "" }], buttonLabel: "", url: "" },
+      { id: "social", type: "social", links: ["instagram.com/x", "youtube.com/x", "facebook.com/x", "example.org"].map((address) => ({ label: "Us", url: `https://${address}` })) },
+    ];
+    const doc = emailDocumentSchema.parse({ version: 2, brand: defaultBrand, blocks });
+    const names = [...artIds.map((art) => `${art}.jpg`), ...Object.values(rowIconFiles), "social-instagram.png", "social-youtube-dark.png", "social-facebook.png", "social-web.png"];
+    const standIn = /example\.(test|invalid)/;
+
+    const page = renderArticleBlocks(doc, { allowBlogPaths: true }).bodyHtml;
+    expect(page).not.toMatch(standIn);
+    for (const name of names) expect(page, name).toMatch(new RegExp(`["']/email/${name}["']`));
+
+    const feed = renderArticleBlocks(doc, { assetOrigin: "https://app.example.org" }).bodyHtml;
+    expect(feed).not.toMatch(standIn);
+    for (const name of names) expect(feed, name).toContain(`https://app.example.org/email/${name}`);
+    expect(feed).not.toMatch(/["']\/email\//);
+
+    const unknown = renderArticleBlocks(doc).bodyHtml;
+    expect(unknown).not.toMatch(standIn);
+    expect(unknown).not.toContain("/email/");
+    expect(unknown).toContain("Pray without ceasing.");
   });
 
   it("finds adjacent text blocks across non-text blocks and strips only a bare slash paragraph trigger", () => {

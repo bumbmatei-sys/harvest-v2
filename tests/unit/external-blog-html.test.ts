@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { defaultBrand } from "../../src/lib/email/blocks";
 import { externalBlogPlatforms } from "../../src/lib/external-blog";
 import { exportBlogHtml } from "../../src/server/external-blog-html";
 
@@ -31,4 +32,26 @@ it.each(externalBlogPlatforms)("exports safe HTML and specific format warnings o
 it("rejects non-HTTPS image sources and warns before dropping oversized Wix blocks", () => {
   const out = exportBlogHtml({ type: "doc", content: [image, paragraph("<".repeat(10_000))] }, "wix", () => "javascript:alert(1)");
   expect(out).toEqual({ bodyHtml: "", warnings: ["image_unavailable", "wix_block_limit"] });
+});
+
+const blocksArticle = { kind: "harvest-blocks-v1", doc: { version: 2, brand: defaultBrand, blocks: [
+  { id: "verse", type: "verse", text: "Pray without ceasing.", reference: "", imageUrl: "", alt: "", art: "verse" },
+  { id: "notice", type: "notice", icon: "heart", title: "Later", text: "" }] } };
+afterEach(() => { vi.unstubAllEnvs(); });
+
+it.each(externalBlogPlatforms)("sends Harvest's own pictures to %s from this app's secure address", (platform) => {
+  vi.stubEnv("BETTER_AUTH_URL", "https://app.example.org");
+  const out = exportBlogHtml(blocksArticle, platform, () => null);
+  expect(out.bodyHtml).toContain("https://app.example.org/email/verse.jpg");
+  expect(out.bodyHtml).toContain("https://app.example.org/email/icon-heart.png");
+  expect(out.bodyHtml).not.toMatch(/example\.(test|invalid)/);
+  expect(out.warnings).toEqual([]);
+});
+
+it("leaves them out and says so where the app has no secure address", () => {
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+  const out = exportBlogHtml(blocksArticle, "wordpress", () => null);
+  expect(out.bodyHtml).toContain("Pray without ceasing.");
+  expect(out.bodyHtml).not.toMatch(/example\.(test|invalid)|\/email\//);
+  expect(out.warnings).toEqual(["image_unavailable"]);
 });
