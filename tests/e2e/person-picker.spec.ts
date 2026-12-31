@@ -59,3 +59,50 @@ test("choosing a person on a phone: no early Create, focus after Clear, a 44px s
   await expect(create).toBeVisible();
   for (const part of [search, create]) await expect.poll(async () => { const box = (await part.boundingBox())!; return box.y >= 0 && box.y + box.height <= 508; }).toBe(true);
 });
+
+test("a search that fails or hangs says so and can be tried again; a chosen person is never offered for creation", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page, `picker-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`/api/workspaces/${tenant}${path}`, { headers: { origin, "idempotency-key": randomUUID() }, data });
+    expect(response.ok(), `${path} ${await response.text()}`).toBe(true);
+    return (await response.json()) as { id: string };
+  };
+  await post("/contacts", { name: "Ruth Cole" });
+  const roof = (await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" })).id;
+  // The first "Nora" search gets no answer at all; the first "Omar" search is never answered.
+  let dropped = false, silent = false;
+  await page.route(/\/contacts\?q=(Nora|Omar)/, async (route) => {
+    if (route.request().url().includes("Nora") && !dropped) { dropped = true; await route.abort(); return; }
+    if (route.request().url().includes("Omar") && !silent) { silent = true; return; }
+    await route.continue();
+  });
+
+  await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.getByRole("button", { name: "Record gift" }).click();
+  const form = page.getByRole("dialog", { name: "Record a confirmed gift" });
+  await form.getByRole("button", { name: "Choose person" }).click();
+  const search = page.getByPlaceholder("Search people"), create = page.locator("[data-create-new]"), list = page.locator("[data-slot=popover-content]");
+  for (const name of ["Nora", "Omar"]) {
+    await search.fill(name);
+    if (name === "Omar") await expect(list.getByText("Searching…")).toBeVisible();
+    await expect(list.getByRole("alert")).toHaveText(/Could not connect/);
+    await expect(list.getByText("No people found")).toHaveCount(0);
+    await expect(create).toHaveCount(0);
+    const again = list.getByRole("button", { name: "Try again" });
+    expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await again.click();
+    await expect(create).toBeVisible();
+    await expect(list.getByRole("alert")).toHaveCount(0);
+    await expect(search).toBeFocused();
+  }
+
+  await search.fill("Ruth Cole");
+  await page.getByRole("option", { name: "Ruth Cole" }).click();
+  await form.getByRole("button", { name: "Change person" }).click();
+  await search.fill("Ruth Cole");
+  await expect(page.locator("[cmdk-list]")).toHaveAttribute("aria-busy", "false");
+  await expect(create).toHaveCount(0);
+});

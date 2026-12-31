@@ -2,12 +2,17 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { pickerCreateRow as createRow, pickerHighlight } from "./picker-highlight";
 import { useCrmRequest } from "./request";
+import { sharedMessage } from "@/i18n/errors";
 
 export type PickerItem = { id: string; label: string; hint?: string | null };
+
+/** A search with no answer after this long is said to have failed. A later answer is still taken. */
+const silentAfter = 8_000;
 
 /**
  * Server-searched combobox. Results are tenant-scoped by the same list endpoint the
@@ -28,19 +33,21 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   noneLabel?: string;
 }) {
   const crmRequest = useCrmRequest();
-  const t = useTranslations("Crm");
+  const t = useTranslations("Crm"), shell = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [items, setItems] = useState<PickerItem[]>([]);
-  const [loading, setLoading] = useState(Boolean(inline)), [error, setError] = useState(""), [busy, setBusy] = useState(false), [unread, setUnread] = useState(false);
+  const [loading, setLoading] = useState(Boolean(inline)), [error, setError] = useState(""), [busy, setBusy] = useState(false), [failed, setFailed] = useState("");
+  const silence = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), request = useRef(0);
   function search(value: string) {
     const ticket = ++request.current;
-    setLoading(true); setError(""); setUnread(false);
-    clearTimeout(timer.current);
+    setLoading(true); setError(""); setFailed("");
+    clearTimeout(timer.current); clearTimeout(silence.current);
     timer.current = setTimeout(async () => {
+      silence.current = setTimeout(() => { if (ticket !== request.current) return; setLoading(false); setItems([]); setFailed(sharedMessage("Errors.couldNotConnectPleaseTryAgain")); }, silentAfter);
       const result = await crmRequest<{ rows: Record<string, unknown>[] }>(`${endpoint}${endpoint.includes("?") ? "&" : "?"}${new URLSearchParams(value.trim() ? { q: value.trim() } : {})}`, { method: "GET" });
       if (ticket !== request.current) return;
-      setLoading(false);
-      if (!result.ok) { setError(result.error); setItems([]); setUnread(true); return; }
+      clearTimeout(silence.current); setLoading(false); setFailed("");
+      if (!result.ok) { setItems([]); setFailed(result.error); return; }
       setItems(result.data.rows.map(toItem));
     }, value ? 200 : 0);
   }
@@ -51,15 +58,16 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     if (failure) setError(failure); else { setOpen(false); setQuery(""); onDone?.(); }
   }
   const visible = items.filter((item) => !exclude.includes(item.id));
-  const exact = visible.some((item) => item.label.trim().toLowerCase() === query.trim().toLowerCase());
+  // Against every answer, the ones left out too: somebody already chosen is not offered as new.
+  const exact = items.some((item) => item.label.trim().toLowerCase() === query.trim().toLowerCase());
   // Drawn in place, there is no popover to open: search once when it appears.
   useEffect(() => {
     const first = inline ? setTimeout(() => search(""), 0) : undefined;
-    return () => { clearTimeout(first); clearTimeout(timer.current); };
+    return () => { clearTimeout(first); clearTimeout(timer.current); clearTimeout(silence.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
   // Never before the search has answered: a name that is already there would be made a second time.
-  const creating = Boolean(onCreate && createLabel && query.trim() && !exact && !loading && !unread);
+  const creating = Boolean(onCreate && createLabel && query.trim() && !exact && !loading && !failed);
   const name = query.trim();
   const nothing = !visible.length && !creating;
   const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
@@ -76,7 +84,6 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   }} className={inline ? "h-auto rounded-xl border" : undefined}>
     <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); setActive(""); search(value); }} placeholder={placeholder} disabled={busy} wrapperClassName="shrink-0 max-lg:h-11" className="max-lg:h-11" />
     <CommandList aria-busy={loading} className={nothing && !createNew ? "hidden" : undefined}>
-      {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
       {(creating || createNew) && <><CommandGroup>
         {onCreate && createLabel && creating
           ? <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMoveCapture={point} onSelect={() => void run(() => onCreate(name))}><Plus aria-hidden="true" />{createLabel(name)}</CommandItem>
@@ -89,8 +96,15 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
         </CommandItem>)}
       </CommandGroup>}
     </CommandList>
-    {/* Said beside the list: a listbox may hold only options. */}
-    {nothing && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? <><span className="sr-only">{t("searching")}</span><span aria-hidden="true" className="inline-block h-5" /></> : (!query.trim() && noneLabel) || emptyLabel}</p>}
+    {/* Said beside the list: a listbox may hold only options, and an empty list is hidden. A failed search never says there is nothing. */}
+    {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
+    {failed && <div className="flex flex-col items-center gap-2 px-3 py-3 text-center">
+      <p role="alert" className="text-xs text-destructive">{failed}</p>
+      {/* Enter here is the button's own, not the list's. */}
+      <Button type="button" variant="outline" size="sm" className="max-lg:min-h-11" onKeyDown={(event) => event.stopPropagation()}
+        onClick={(event) => { event.currentTarget.closest("[cmdk-root]")?.querySelector("input")?.focus(); search(query); }}>{shell("phoneSearchRetry")}</Button>
+    </div>}
+    {nothing && !failed && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : (!query.trim() && noneLabel) || emptyLabel}</p>}
   </Command>;
   if (inline) return list;
   return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) { setMoved(false); setActive(""); search(query); } }}>
