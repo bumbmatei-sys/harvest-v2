@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { asReader } from "./helpers/newsletter-reader";
+import { defaultBrand } from "../../src/lib/email/blocks";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter images: cover image, image block, video thumbnail. Upload, library, alt text rule, preview, errors, persistence, axe at 360/768/1280 in both schemes.
@@ -177,4 +178,45 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await page.getByRole("button", { name: "Send me a test" }).click();
   await expect(page.getByText("Test sent to the test inbox.")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("newsletter: an uploaded signature picture saves as it is, survives a reload, and can be changed and removed", async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  await page.context().setExtraHTTPHeaders({});
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  const created = await page.request.post(api, { headers: { origin }, data: { name: "Signature", subject: "Signature", preheader: null, selection: { listIds: [], segmentIds: [] },
+    content: { version: 2, brand: { ...defaultBrand, address: "12 Main Street" }, blocks: [
+      { id: "sign", type: "signoff", name: "Ana Mendes", role: "Pastor", imageUrl: "", alt: "" },
+      { id: "watch", type: "live", kicker: "", title: "Sunday", line: "", buttonLabel: "Watch", url: "https://example.org/live", imageUrl: "", alt: "" }] } } });
+  expect(created.status(), await created.text()).toBeLessThan(300);
+  const id = ((await created.json()) as { id: string }).id;
+  const stored = async () => ((await (await page.request.get(`${api}/${id}`)).json()) as { content: { blocks: { id: string; fileId?: string }[] } }).content.blocks.find((block) => block.id === "sign")!.fileId;
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  const block = page.locator('[data-email-canvas] li[data-block-type="signoff"]'), saved = page.locator('[data-save-status="saved"]');
+
+  // The initials are where the picture goes: a tap on them opens it.
+  await block.click({ position: { x: 4, y: 4 } });
+  await block.locator("[data-face]").click();
+  const picture = partDrawer(page).locator("[data-image-picker]");
+  await picture.getByTestId("image-input").setInputFiles(image("ana.png", 1));
+  await expect(picture.getByTestId("image-preview")).toBeVisible();
+  await expect(picture.getByLabel("Image description")).toHaveCount(0);
+  await expect.poll(stored).toBeTruthy();
+  await expect(saved).toBeAttached();
+  const first = await stored();
+
+  await page.reload();
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  await expect(block.locator(`img[src*="${first}"]`)).toBeVisible();
+  await options(page, "signoff", "Signature");
+  await picture.getByTestId("image-input").setInputFiles(image("ana-two.png", 2));
+  await expect.poll(async () => { const now = await stored(); return Boolean(now) && now !== first; }).toBe(true);
+  await picture.getByRole("button", { name: "Change: Picture" }).click();
+  await page.locator("[data-picture-dialog]").getByRole("button", { name: "Remove" }).click();
+  await expect.poll(stored).toBeUndefined();
+  await expect(saved).toBeAttached();
 });
