@@ -32,6 +32,8 @@ import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawe
 import { SenderDrawer } from "@/components/newsletter/editor/sender-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
+import { useProblemWords } from "@/components/newsletter/use-problem-words";
+import { documentProblem } from "@/lib/email/document-problem";
 import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
@@ -96,6 +98,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const deferredDraft = useDeferredValue(draft);
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
+  const problem = useMemo(() => parsed.success ? null : documentProblem(draft.doc), [parsed, draft.doc]), problemWords = useProblemWords();
   const checks = useMemo(() => inboxCheck({ subject: deferredDraft.subject, preheader: deferredDraft.preheader, doc: deferredDraft.doc }), [deferredDraft.subject, deferredDraft.preheader, deferredDraft.doc]);
   const { estimate } = useRecipientEstimate(tenantId, draft.listIds, draft.segmentIds);
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
@@ -170,7 +173,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     try {
       if (!lockedRef.current) {
         if (!validRef.current) {
-          notify.error(e("fixFields"));
+          notify.error(problem ? problemWords(problem) : e("fixFields"));
           return;
         }
         if (saveRef.current === "conflict") {
@@ -217,7 +220,25 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   }
 
   const shown = save === "saved" && dirty ? (valid ? "saving" : "invalid") : save;
-  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? e("fixFields") : e("saveFailed");
+  // The part that stops saving, when it is not the one being worked on: the screen offers the way to it, and nothing moves while it is being typed in.
+  const open = !problem || (problem.at === "part" ? typeof panel === "object" && panel !== null && "part" in panel && panel.part === problem.id : problem.at === "design" ? panel === "design"
+    : problem.at === "cover" ? typeof panel === "object" && panel !== null && "picture" in panel && panel.picture === COVER : false);
+  function fix() {
+    if (problem?.at === "part") { setSelected(problem.id); setPanel({ part: problem.id }); }
+    else if (problem?.at === "cover") setPanel({ picture: COVER });
+    else if (problem?.at === "design") setPanel("design");
+  }
+  // Said in the shared toast, which stays in sight wherever the page is scrolled to and moves nothing.
+  const blocked = !locked && problem && !open ? problemWords(problem) : null;
+  const fixRef = useRef(fix);
+  useEffect(() => { fixRef.current = fix; });
+  const reachable = problem?.at === "part" || problem?.at === "cover" || problem?.at === "design";
+  useEffect(() => {
+    if (!blocked) return;
+    notify.error(blocked, { id: "save-blocked", duration: Infinity, ...(reachable ? { action: { label: e("fix"), onClick: () => fixRef.current() } } : {}) });
+    return () => { notify.dismiss("save-blocked"); };
+  }, [blocked, reachable, e]);
+  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? (!problem ? e("fixFields") : open ? problemWords(problem) : e("saveFailed")) : e("saveFailed");
   /** Saves pending edits before the server review, which reads the stored revision, and says which revision that is. */
   async function beforeReview() {
     return valid && await storeAll() ? version.current : null;

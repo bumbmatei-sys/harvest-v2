@@ -94,7 +94,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   expect(requests.some((r) => /\/images\/[0-9a-f-]{36}\/confirm$/.test(r))).toBe(true);
   // Alt text is required for an uploaded image until described or marked decorative.
   await expect(cover.getByText("Describe the image, or mark it decorative.")).toBeVisible();
-  await expect(page.getByText("Fix the highlighted fields to save.")).toBeVisible();
+  await expect(page.getByText("Not saved: describe the picture in Cover")).toBeVisible();
   await cover.getByLabel("Image description").fill("Our church on a sunny morning");
   await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
   await page.keyboard.press("Escape");
