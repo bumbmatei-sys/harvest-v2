@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { createAutosave, ownSave, unanswered, type AutosaveResult } from "@/hooks/use-autosave";
 
 afterEach(() => vi.useRealTimers());
 
@@ -51,5 +51,20 @@ describe("useAutosave scheduling", () => {
     await expect(autosave.reconnect()).resolves.toBe(true);
     await expect(autosave.reconnect()).resolves.toBe(false);
     expect(save).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a save that got no answer", () => {
+  it("counts a dropped connection and any failure of the server or a gateway, never a refusal", () => {
+    expect([0, 500, 502, 503, 504].map(unanswered)).toEqual([true, true, true, true, true]);
+    expect([400, 401, 409].map(unanswered)).toEqual([false, false, false]);
+  });
+  it("is this editor's own only when what is stored is one of the texts sent", async () => {
+    const read = vi.fn(async () => "second"), same = (stored: string, body: string) => stored === body;
+    expect(await ownSave([], read, same)).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(await ownSave(["first", "second"], read, same)).toEqual({ stored: "second", body: "second" });
+    expect(await ownSave(["first"], read, same)).toBeNull();
+    expect(await ownSave(["first"], async () => null, same)).toBeNull();
   });
 });
