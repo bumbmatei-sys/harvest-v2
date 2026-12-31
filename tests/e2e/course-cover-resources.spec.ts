@@ -84,7 +84,7 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   expect((await owner.request.get(`${api}/catalog/${created.id}/cover`)).status()).toBe(200);
   // A wrong type is refused before any upload.
   await slot.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
-  await expect(slot.getByText(/JPEG, PNG or WebP/).or(owner.getByText(/JPEG, PNG or WebP/)).first()).toBeVisible();
+  await expect(slot.getByText(/JPG, PNG or WebP/).or(owner.getByText(/JPG, PNG or WebP/)).first()).toBeVisible();
 
   // A lesson: attach a new file from its files sheet; it saves by itself and stays after a reload.
   const lesson = owner.locator("[data-lesson-screen]"), open = async () => { await owner.locator("[data-builder-open]").first().click(); await expect(lesson).toBeVisible(); };
