@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 18:25 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 18:35 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -62,9 +62,10 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | Follow-up of #1234: end of Givers and community editor, tablet Save bar | B1 | – | in work | – | – | – | – | – |
 | PB1 | Shared picker: no early Create, focus after Clear, search errors with Try again | B4 | #1235, on top of #1230 | `6de7f1d1` | – | R1: changes (failed search says "No people found") | no | no | that fix; #1230 |
 | PB1 | Check what the production build sends to browsers | B5 | #1236 | `0279df74` | running, none failed | R1: OK | checks only | – | checks |
-| PB1 | Tests wait until a streamed page is in place | O | #1237 | `6b5b3502` | running | R3: running | tests only | – | review, checks |
+| PB1 | Tests wait until a streamed page is in place | O | #1237 | `2f06e83b` | running | R3: OK at `6b5b3502`; looks at the small correction after it | tests only | – | review, checks |
 | PB1 | Restore drill on the current schema | B5 | #1238 | `0014a542` | stopped by O to free places | – | documents | – | read by O; run again when the fixes are through |
-| PB1 | A service, saved order or team is made once after a lost answer | B4 | #1239 | `aefaa323` | running | R3: next | no | no | review, checks |
+| PB1 | A service, saved order or team is made once after a lost answer | B4 | #1239 | `aefaa323` | stopped by O, code changes | R3: changes (after a lost answer: another team refused until reload; a saved order can miss a new part) | no | no | those fixes |
+| PB1 | One save lifecycle for every editor: no false clash after a lost answer, no stuck "Not saved", no lost last words | B3 | #1240 | `46cbd8e3` | running | R1 and R3: running | no | no | both reviews, checks |
 | PB1 | Project totals in the ministry's currency (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
 | PB1 | Services: attached files follow the file's own reading rule; task routes follow the board limits | B4 | – | after #1235 | – | two reviews for the first | – | – | – |
 | PB1 | Remaining uploads on the helper, in this order: course and product files, Files (PDF), galleries, newsletter picker and ministry logo, communities; social uploads that never finish; slow uploads cut at 30 s; account photo without WebP | B2 | – | – | – | – | – | – | #1227 |
@@ -72,6 +73,16 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | One editor block schema and save/publish lifecycle: stale second editor, one save lifecycle, name the invalid block, lessons and sales page, caret and geometry, new articles open the block editor | B3 | – | in work | – | – | – | – | – |
 | PB1 | Services, volunteers and giving: safe retries and read contracts | B4 | – | – | – | – | – | – | – |
 | PB1 | Harvest staff screens (#1125), then API limits, map file on the test site | B5 | – | in work | – | two reviews | – | – | map file: founder's yes for the 3.8 GB upload to the test site |
+
+## Points 48 to 51: what was really walked through (B4, 31 December)
+On a local copy of `main` with synthetic accounts: 29 browser tests and 163 database tests. Not the test site, not a real phone.
+
+| Point | Works | Fails, being fixed | Not tested yet |
+|---|---|---|---|
+| 48 volunteers | team, shift, assign, answer, cancel with notice, reminder, own rota, conflicts, permissions | a team made twice after a lost answer (#1239) | editing a plain shift and its notice, repeated assign, a volunteer's open screen after a change, another time zone |
+| 49 services | create, reorder, files, share, volunteer view, competing edit, slow or failed save | a service or saved order made twice (#1239) | reload with a part open, reorder then share again |
+| 50 check-in | tap, code, offline queue and replay, undo, roles, capacity, waiting list | – | "Going again keeps the pass" and "Mark as going" twice (fixed in #1192, no test), the real server behind the browser test; camera and two devices need real phones |
+| 51 money | gifts, expenses, void, refund, correction, recurring, pledges, history, budget, export, currencies apart, bank import without duplicates | project spent stays 0 in a ministry that does not use USD (`0438`) | – |
 
 ## Older open pull requests, compared with `main` on 31 December
 | PR | What `main` still lacks | Decision |
