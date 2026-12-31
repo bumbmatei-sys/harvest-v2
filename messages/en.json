@@ -615,18 +615,12 @@
     }
   },
   "ComponentsFilesUploadControl": {
-    "requestFailedPleaseTryAgain": "Request failed. Please try again.",
-    "uploadFailedChooseTheFileAndTryAgain": "Upload failed. Choose the file and try again.",
-    "uploadConnectionFailedPleaseTryAgain": "Upload connection failed. Please try again.",
     "fileQuarantinedItIsUnavailableForDownloadOr": "File quarantined. It is unavailable for download or sharing.",
     "fileUploadedAndReady": "File uploaded and ready.",
     "fileUploadedAndBeingChecked": "File uploaded. It is being checked.",
-    "chooseAJPEGPNGWebPPDFOrText": "Choose a JPEG, PNG, WebP, PDF or text file between 1 byte and 10 MiB.",
     "preparingUpload": "Preparing upload…",
     "uploading": "Uploading…",
     "verifyingFile": "Verifying file…",
-    "couldNotUploadPleaseTryAgain": "Could not upload. Please try again.",
-    "fileVerificationFailedPleaseTryAgain": "File verification failed. Please try again.",
     "yourViewerRoleCanDownloadFilesAskA": "Your viewer role can download files. Ask a ministry member to upload.",
     "chooseFile": "Choose file",
     "jPEGJpgJpegPNGPngWebPWebpPDF": "JPEG (.jpg, .jpeg), PNG (.png), WebP (.webp), PDF (.pdf) or text (.txt). Up to 10 MiB per file.",
@@ -10978,7 +10972,7 @@
     "images": {
       "label": "Image",
       "drop": "Drop an image here",
-      "limits": "JPG, PNG or WebP, up to {mb} MB, at most {px} px",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
       "upload": "Upload",
       "library": "Library",
       "link": "Link",
@@ -11001,7 +10995,6 @@
       },
       "problems": {
         "type": "Use a JPG, PNG or WebP image.",
-        "size": "The image must be at most {mb} MB.",
         "dimensions": "The image is larger than {px} px on a side.",
         "rejected": "This image was not accepted. Choose another.",
         "decode": "Could not read this image in your browser. Try a JPG, PNG, or WebP file.",
@@ -12388,7 +12381,8 @@
       "galleryRemove": "Remove photo {position}",
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
-      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image.",
+      "galleryNotAdded": "{name} could not be added. {reason}",
+      "galleryLeftOut": "{count, plural, one {# picture was} other {# pictures were}} not added: up to {max}. {names}",
       "locations": "Locations",
       "contacts": "Contact",
       "text": "Text",
@@ -13295,6 +13289,8 @@
       "addTextLesson": "Add text {label}"
     },
     "files": {
+      "savedToFiles": "{name} is saved in Files.",
+      "notAdded": "{name} could not be added. {reason}",
       "chosen": "Files in this download",
       "noneChosen": "No files chosen",
       "library": "Your files",
@@ -15678,7 +15674,8 @@
       "outputTooLarge": "This picture could not be made small enough. Choose another.",
       "type": "Use a JPG, PNG or WebP image.",
       "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
-      "unreadable": "This picture could not be opened. Choose another."
+      "unreadable": "This picture could not be opened. Choose another.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
     },
     "files": {
       "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
@@ -15687,7 +15684,8 @@
       "outputTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
       "type": "Choose a JPG, PNG, WebP, PDF or text (.txt) file.",
       "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
-      "unreadable": "This file could not be opened. Choose it again."
+      "unreadable": "This file could not be opened. Choose it again.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
     }
   },
   "Volunteers": {
@@ -20840,7 +20838,7 @@
     "more": "More",
     "changeCover": "Change cover",
     "uploading": "Uploading…",
-    "coverFailed": "The cover could not be used. Try another picture.",
+    "coverChecking": "The picture is still being checked. Choose it again in a moment.",
     "titleField": "Title",
     "untitled": "Untitled",
     "add": "Add",

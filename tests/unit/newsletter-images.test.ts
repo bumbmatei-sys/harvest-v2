@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { blockSchema, defaultBrand, documentFileIds, emailDocumentSchema, newBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck } from "@/lib/email/inbox-check";
-import { newsletterImageInput, newsletterImageProblem } from "@/lib/email/image-limits";
+import { newsletterImageInput } from "@/lib/email/image-limits";
+import { newsletterSourcePolicy } from "@/lib/email/image-upload";
+import { checkFile } from "@/lib/media-upload";
 import { renderEmail } from "@/lib/email/render";
 import { parseVideoLink, youtubeThumbnailUrl } from "@/lib/email/video";
 
@@ -42,13 +44,14 @@ describe("upload limits", () => {
     expect(newsletterImageInput.safeParse({ ...ok, name: "a.jpg" }).success).toBe(false);
     expect(newsletterImageInput.safeParse({ ...ok, name: "../a.png" }).success).toBe(false);
   });
-  it("pre-checks in the browser", () => {
-    expect(newsletterImageProblem({ name: "a.png", type: "image/png", size: 10 })).toBeNull();
-    expect(newsletterImageProblem({ name: "a.jpg", type: "image/jpg", size: 10 })).toBeNull();
-    expect(newsletterImageProblem({ name: "1000012345", type: "", size: 10 })).toBeNull();
-    expect(newsletterImageProblem({ name: "photo.bin", type: "application/octet-stream", size: 10 })).toBeNull();
-    expect(newsletterImageProblem({ name: "a.gif", type: "image/gif", size: 10 })).toBe("type");
-    expect(newsletterImageProblem({ name: "a.png", type: "image/png", size: 6 * 1024 * 1024 })).toBe("size");
+  it("pre-checks the bytes in the browser", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const problem = async (file: File) => { const checked = await checkFile(file, newsletterSourcePolicy); return checked.ok ? null : checked.problem; };
+    for (const [name, type] of [["a.png", "image/png"], ["a.jpg", "image/jpg"], ["1000012345", ""], ["photo.bin", "application/octet-stream"]]) expect(await problem(new File([png], name, { type }))).toBeNull();
+    expect(await problem(new File(["GIF89a"], "a.gif", { type: "image/gif" }))).toBe("type");
+    // Over the server's 5 MB is shrunk before it is sent; only a far too large original is refused.
+    expect(await problem(new File([png, new Uint8Array(6 * 1024 * 1024)], "a.png", { type: "image/png" }))).toBeNull();
+    expect(await problem(new File([png, new Uint8Array(40 * 1024 * 1024)], "a.png", { type: "image/png" }))).toBe("sourceTooLarge");
   });
 });
 

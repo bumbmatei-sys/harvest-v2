@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- the cover comes from the editor's own private cover route; not optimisable */
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ImagePlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
@@ -16,6 +16,7 @@ import { useUploadSentence } from "@/components/catalog/use-upload-sentence";
 import { uploadCatalogFile, type StoredUploadOutcome, type UploadStage } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { coverAccept, coverMaxMb } from "@/lib/event-cover";
+import { notify } from "@/lib/toast";
 import { editorCoverSrc, type CatalogFile } from "@/lib/catalog";
 
 export type CoverSaved = { coverFileId: string | null; version: number };
@@ -34,7 +35,8 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
   const sentence = useUploadSentence(true), common = useTranslations("Uploads");
   const [dragging, setDragging] = useState(false);
   const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [saving, setSaving] = useState(false), [failed, setFailed] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null), open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const busy = stage !== "" || saving, locked = disabled || !itemId || busy;
   const name = files.find((file) => file.id === coverFileId)?.name ?? t("current");
 
@@ -44,7 +46,8 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
     const result = await request<{ version: number; coverFileId: string | null }>(`/api/workspaces/${tenantId}/catalog/${itemId}/publication`,
       { method: "PUT", body: { version, coverFileId: next } });
     setSaving(false);
-    if (!result.ok) { setCoverError(result.error); return false; }
+    // Left meanwhile: a cover that could not be set is still said.
+    if (!result.ok) { if (open.current) setCoverError(result.error); else notify.error(result.error); return false; }
     setFailed(false); onSaved({ coverFileId: result.data.coverFileId, version: result.data.version });
     return true;
   }
@@ -53,7 +56,10 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
     const outcome = await work;
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);
-    if (!outcome.ok) { setCoverError(sentence(outcome)); setAgain(() => outcome.again ?? null); return; }
+    if (!outcome.ok) {
+      if (!open.current) { notify.error(sentence(outcome)); return; }
+      setCoverError(sentence(outcome)); setAgain(() => outcome.again ?? null); return;
+    }
     await save(outcome.id);
   }
   async function pickFile(file: File | undefined) {
