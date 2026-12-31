@@ -17,10 +17,10 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   images?: ReadonlyMap<string, string>;
   /** Editor preview only: lets uploaded images use this app's own (possibly http) origin. Never set on a send path. */
   preview?: boolean;
-  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths without enabling preview/http URLs. */
+  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths, and Harvest's own pictures `/email/<name>`, without enabling preview/http URLs. */
   allowBlogPaths?: boolean;
-  /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. */
-  assetOrigin?: string;
+  /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. Null: nowhere public, so they are left out. */
+  assetOrigin?: string | null;
   /** The day the email goes out, written beside the ministry's name. */
   sentOn?: Date;
   /** The campaign's or ministry's time zone, in which that day is written. */
@@ -93,8 +93,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     }
     return linked ? httpsUrl(linked) : null;
   }
-  /** A picture that comes with Harvest, served beside the unsubscribe page (this app's own address in the editor's preview). */
-  const asset = (name: string) => context.preview ? `/email/${name}` : httpsUrl(new URL(`/email/${name}`, context.assetOrigin ?? unsubscribe!).href);
+  /** A picture that comes with Harvest, served beside the unsubscribe page (this app's own address in the editor's preview and on its article page). */
+  const asset = (name: string) => context.preview || context.allowBlogPaths ? `/email/${name}` : context.assetOrigin === null ? null : httpsUrl(new URL(`/email/${name}`, context.assetOrigin ?? unsubscribe!).href);
   const pictureOf: EmailKit["pictureOf"] = (item) => source(item.fileId, item.imageUrl) ?? (item.fileId || item.imageUrl || !item.art ? null : asset(`${item.art}.jpg`));
   const alt: EmailKit["alt"] = (picture) => picture.decorative ? "" : esc(picture.alt);
   const image: EmailKit["image"] = (url, altHtml, width, attrs = "", style = "") => `<img${attrs ? ` ${attrs}` : ""} src="${url}" alt="${altHtml}" width="${width}" style="display:block;width:100%;max-width:100%;height:auto;aspect-ratio:auto;border:0;font-family:${font};font-size:14px;color:${bgMuted}${style ? `;${style}` : ""}">`;
