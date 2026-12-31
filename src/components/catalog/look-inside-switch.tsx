@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { pdfjs } from "@/lib/pdf-client";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -55,7 +55,7 @@ export function LookInsideSwitch({ tenantId, itemId, on, changed, disabled, onCh
     try {
       const ids: string[] = [];
       for (const [index, page] of seen.entries()) {
-        const outcome = await uploadCatalogFile(request, tenantId, new File([page.blob], `look-inside-${index + 1}.jpg`, { type: "image/jpeg" }), { onStage: () => undefined, onProgress: () => undefined });
+        const outcome = await uploadCatalogFile(request, tenantId, new File([page.blob], `look-inside-${index + 1}.jpg`, { type: "image/jpeg" }));
         if (!outcome.ok) throw new Error();
         // The server marks it as a "Look inside" picture: it is no file to pick elsewhere.
         const marked = await request(`/api/workspaces/${tenantId}/catalog/${itemId}/look-inside`, { method: "POST", body: { fileId: outcome.id } });

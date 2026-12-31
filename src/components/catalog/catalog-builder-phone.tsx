@@ -11,8 +11,8 @@ import { ImageSlot } from "@/components/image-slot";
 import { AuthorAvatar } from "@/components/catalog/author-panel";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { UploadAlert, useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { uploadCatalogFile, type StoredUploadOutcome } from "@/lib/stored-upload";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
-import { coverMimes } from "@/lib/forum";
 import { editorCoverSrc, fileSize, sizeSymbol, maxFiles, move, newLesson, publicPath, type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CourseStructure, type LessonForm } from "@/lib/catalog";
 import { addLesson, addSection, canMoveLesson, maxCourseLessons, maxSections, moveLesson, partKey, showsStructure } from "@/lib/course-structure";
 import type { PhoneTone } from "@/lib/phone-apps";
@@ -71,7 +70,7 @@ export type CatalogBuilderProps = {
 
 /** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
 export function useCatalogCover({ tenantId, item, settle, version, onCover, onCoverBusy, onFiles }: Pick<CatalogBuilderProps, "tenantId" | "settle" | "version" | "onCover" | "onCoverBusy" | "onFiles"> & { item: CatalogItem | null }) {
-  const shared = useTranslations("Catalog"), request = useRequest(), [gone, setGone] = useState(false), previous = useRef<string | null>(null);
+  const request = useRequest(), [gone, setGone] = useState(false), previous = useRef<string | null>(null);
   async function refresh() {
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);
@@ -85,12 +84,14 @@ export function useCatalogCover({ tenantId, item, settle, version, onCover, onCo
     onCover(result.data.coverFileId, result.data.version);
     return null;
   }
+  const held = useRef(new WeakMap<File, () => Promise<StoredUploadOutcome>>()), sentence = useUploadSentence(true);
   async function coverFile(file: File, onProgress: (percent: number) => void) {
     onCoverBusy(true);
     try {
-      const done = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress });
+      // "Try again" hands the same file back: what was already sent is not sent again.
+      const done = await (held.current.get(file)?.() ?? uploadCatalogFile(request, tenantId, file, { publicPicture: true, onProgress }));
       await refresh();
-      if (!done.ok) return "problem" in done ? shared(`cover.problems.${done.problem}`, { size: 25 }) : done.error;
+      if (!done.ok) { if (done.again) held.current.set(file, done.again); else held.current.delete(file); return sentence(done); }
       return await cover(done.id);
     } finally { onCoverBusy(false); }
   }
@@ -177,21 +178,24 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
 
 /** Uploading a file of a download (new, or in place of one), for both layouts. */
 export function useCatalogUpload({ tenantId, form, set }: Pick<CatalogBuilderProps, "tenantId" | "form" | "set">, refresh: () => Promise<void>) {
-  const shared = useTranslations("Catalog"), request = useRequest(), [uploadError, setUploadError] = useState("");
+  const request = useRequest(), [failed, setFailed] = useState<{ message: string; retry?: () => void } | null>(null), sentence = useUploadSentence(false);
   const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), chosen = useRef(form.fileIds);
   useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
-  async function upload(file: File) {
-    setUploadError("");
-    const done = await uploadCatalogFile(request, tenantId, file, { onStage: () => undefined, onProgress: () => undefined });
-    if (input.current) input.current.value = "";
+  async function settle(work: Promise<StoredUploadOutcome>, old: string | null) {
+    setFailed(null);
+    const done = await work;
     await refresh();
-    if (!done.ok) { setUploadError("problem" in done ? shared(`files.problems.${done.problem}`) : done.error); return; }
-    const old = replacing.current;
-    replacing.current = null;
+    if (!done.ok) { const again = done.again; setFailed({ message: sentence(done), ...(again ? { retry: () => void settle(again(), old) } : {}) }); return; }
     set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
   }
+  async function upload(file: File) {
+    if (input.current) input.current.value = "";
+    const old = replacing.current;
+    replacing.current = null;
+    await settle(uploadCatalogFile(request, tenantId, file), old);
+  }
   const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
-  return { input, upload, pick, uploadError };
+  return { input, upload, pick, uploadAlert: failed && <UploadAlert message={failed.message} onRetry={failed.retry} /> };
 }
 
 export function CatalogBuilderPhone(props: CatalogBuilderProps) {
@@ -207,7 +211,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
   const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
 
   const covers = useCatalogCover(props);
-  const { input, upload, pick, uploadError } = useCatalogUpload(props, covers.refresh);
+  const { input, upload, pick, uploadAlert } = useCatalogUpload(props, covers.refresh);
   const { lessonWord, rows: lessonRows, structureOf, addOne, moveBy, toggle, remove } = useCatalogLessons(props);
   const rows = course ? lessonRows : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
     id: file.id, label: form.fileTitles[file.id]?.trim() || file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...fileLooks(file.mime),
@@ -225,7 +229,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
 
   return <>
     <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
-      alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
+      alerts={<>{props.alerts}{uploadAlert}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
         {!item ? <button type="button" onClick={() => props.onCreate?.()} data-course-add-cover="" className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-sm font-semibold text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <ImagePlus aria-hidden="true" className="size-5" />{b("addCover")}</button> : <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} {...covers.slot}>

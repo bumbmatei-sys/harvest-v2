@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { File as FileIcon, ImageIcon, Upload } from "lucide-react";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { UploadAlert, useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { uploadCatalogFile, type StoredUploadOutcome } from "@/lib/stored-upload";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { coverMimes } from "@/lib/forum";
+import { coverAccept } from "@/lib/event-cover";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { hasHiddenData } from "@/lib/public-picture";
@@ -22,11 +23,11 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
   const t = useTranslations("FilePicker"), request = useRequest();
   const [rows, setRows] = useState<FileRow[] | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const phone = useMediaQuery("(max-width: 767px)"), app = useTranslations("ComponentsAppShell");
-  const input = useRef<HTMLInputElement>(null), problems = useTranslations("Catalog.files.problems");
+  const input = useRef<HTMLInputElement>(null), sentence = useUploadSentence(true), [retry, setRetry] = useState<(() => void) | null>(null);
   // One number per opening: an upload that finishes after the picker was closed or reopened is dropped, never chosen.
   const opening = useRef(0);
   useEffect(() => { opening.current += 1; }, [open]);
-  function change(next: boolean) { if (!next) { opening.current += 1; setBusy(false); setError(""); } onOpenChange(next); }
+  function change(next: boolean) { if (!next) { opening.current += 1; setBusy(false); setError(""); setRetry(null); } onOpenChange(next); }
   async function choose(file: FileRow) { const e = await onPick(file); if (typeof e === "string" && e) setError(e); else change(false); }
   /** A picture from Files is chosen for a public place: one that still carries notes is copied without them, and the copy is chosen. */
   async function chooseStored(file: FileRow) {
@@ -46,14 +47,17 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
     await upload(chosen);
   }
   async function upload(file: File) {
-    setError(""); setBusy(true);
-    const mine = opening.current;
-    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
-    if (mine !== opening.current) { setBusy(false); return; }
     if (input.current) input.current.value = "";
+    await settle(file, uploadCatalogFile(request, tenantId, file, { publicPicture: true }));
+  }
+  async function settle(file: File, work: Promise<StoredUploadOutcome>) {
+    setError(""); setRetry(null); setBusy(true);
+    const mine = opening.current, outcome = await work;
+    if (mine !== opening.current) { setBusy(false); return; }
     setBusy(false);
-    if (outcome.ok) await choose({ id: outcome.id, name: file.name, mime: file.type, size: file.size, status: outcome.status });
-    else setError("problem" in outcome ? outcome.problem === "type" ? t("wrongPicture") : problems(outcome.problem) : outcome.error);
+    if (outcome.ok) { await choose({ id: outcome.id, name: file.name, mime: file.type, size: file.size, status: outcome.status }); return; }
+    const again = outcome.again;
+    setError(sentence(outcome)); setRetry(again ? () => () => void settle(file, again()) : null);
   }
   useEffect(() => {
     if (!open) return;
@@ -62,11 +66,11 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
     return () => { live = false; setRows(null); };
   }, [open, request, tenantId, imagesOnly]);
   const body = <>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    {error && <UploadAlert message={error} disabled={busy} onRetry={retry} />}
     {imagesOnly && <>
       <Button type="button" variant="outline" className="h-12 w-full rounded-full" disabled={busy} onClick={() => input.current?.click()} data-picture-upload="">
         {busy ? <Spinner decorative size="sm" /> : <Upload aria-hidden="true" />}{t(busy ? "uploading" : "upload")}</Button>
-      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t("upload")} accept={coverMimes.join(",")} disabled={busy}
+      <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t("upload")} accept={coverAccept} disabled={busy}
         onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
     </>}
     {rows === null ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : rows.length === 0
