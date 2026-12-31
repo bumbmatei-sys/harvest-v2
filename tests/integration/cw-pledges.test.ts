@@ -1,3 +1,4 @@
+import { donorGivingHistory } from "../../src/server/giving-history";
 import { amountIn } from "../amount-pattern";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -120,8 +121,10 @@ describe("fundraising campaigns", () => {
     const pledges = await listPledges(f.db, "p-owner", tenantA, fund.id);
     expect(pledges.find((row) => row.id === pledge.id)?.giftedCents).toBe("20000");
     const gifts = await listGifts(f.db, "p-owner", tenantA, fund.id);
-    expect(gifts.map((row) => [row.amountCents, row.supporterName, row.kind])).toEqual([["1", null, "gift"], ["333", "Cash donor", "gift"], ["20000", "Synthetic Supporter", "gift"]]);
+    expect(gifts.map((row) => [row.amountCents, row.supporterName, row.kind])).toEqual([["1", "Synthetic Donor", "gift"], ["333", "Cash donor", "gift"], ["20000", "Synthetic Supporter", "gift"]]);
     expect(gifts[0].contactId).toBe(contact.id);
+    // A linked person is named as they are in People, on their pledge too.
+    expect(pledges.find((row) => row.contactId === contact.id)?.supporterName).toBe("Synthetic Donor");
     expect(gifts[2]).toMatchObject({ confirmedBy: "p-admin", confirmedByName: "p-admin", methodLabel: "Bank transfer", reversed: false });
 
     // Currency is fixed once anything is recorded.
@@ -131,6 +134,22 @@ describe("fundraising campaigns", () => {
     const { rows } = await f.admin.query("select action, metadata::text as m from audit_logs where tenant_id = $1 and (action like 'giving.%') order by created_at", [tenantA]);
     expect(rows.map((row) => row.action)).toEqual(expect.arrayContaining(["giving.pledge.record", "giving.pledge.accept", "giving.gift.confirm", "giving.donors.read"]));
     expect(rows.map((row) => row.m).join(" ")).not.toMatch(/Synthetic|Cash donor|20000|Bank/);
+  });
+
+  it("puts a gift and a pledge of a person made from the form on that person, once", async () => {
+    const fund = await createFundraising(f.db, "p-owner", tenantA, { title: "Linked", goalCents: "100000", currency: "USD" }, key());
+    const once = randomUUID(), made = await createContact(f.db, "p-owner", tenantA, { name: "Synthetic New Giver" }, once);
+    expect((await createContact(f.db, "p-owner", tenantA, { name: "Synthetic New Giver" }, once)).id).toBe(made.id);
+    expect((await f.admin.query("select count(*)::int as n from contacts where tenant_id = $1 and name = 'Synthetic New Giver'", [tenantA])).rows[0].n).toBe(1);
+    const pledge = await recordPledge(f.db, "p-owner", tenantA, fund.id, { amountCents: "900", contactId: made.id, supporterName: null }, key());
+    const direct = await recordGift(f.db, "p-owner", tenantA, fund.id, { amountCents: "700", giftDate: "2026-11-20", contactId: made.id, supporterName: null, confirmed: true }, key());
+    const kept = await recordGift(f.db, "p-owner", tenantA, fund.id, { amountCents: "200", giftDate: "2026-11-21", pledgeId: pledge.id, confirmed: true }, key());
+    const unnamed = await recordGift(f.db, "p-owner", tenantA, fund.id, { amountCents: "100", giftDate: "2026-11-22", confirmed: true }, key());
+    const names = new Map((await listGifts(f.db, "p-owner", tenantA, fund.id)).map((row) => [row.id, row.supporterName]));
+    expect([direct.id, kept.id, unnamed.id].map((id) => names.get(id))).toEqual(["Synthetic New Giver", "Synthetic New Giver", null]);
+    const history = JSON.stringify(await donorGivingHistory(f.db, "p-owner", tenantA, made.id));
+    for (const gift of [direct, kept]) expect(history).toContain(gift.id);
+    expect(history).not.toContain(unnamed.id);
   });
 
   it("corrects by appending an exact reversal and an optional replacement; never twice, never by editing", async () => {

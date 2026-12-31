@@ -80,12 +80,38 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await expect(pledges.locator('[data-pledge="James Turner"]')).toContainText("Cancelled");
   await pledges.locator("[data-pledge-new]:visible").click();
   const adding = page.locator("[data-pledge-new-drawer]");
-  await adding.getByLabel("Or type a name").fill("Paul Stone");
+  // Someone who is not in People yet is added from the search, and what is typed in the form stays.
   await adding.getByLabel("Amount").fill("75");
+  await adding.locator("[data-pledge-person]").click();
+  await page.getByPlaceholder("Search people").fill("Paul Stone");
+  await page.getByRole("option", { name: "Create person “Paul Stone”" }).click();
+  await expect(adding.locator("[data-pledge-person]")).toHaveText("Paul Stone");
+  await expect(adding.getByLabel("Or type a name")).toHaveCount(0);
+  await expect(adding.getByLabel("Amount")).toHaveValue("75");
   await adding.getByRole("button", { name: "Add", exact: true }).click();
   await expect(adding).toHaveCount(0);
   await pledges.getByRole("button", { name: "Open", exact: true }).click();
   await expect(pledges.locator('[data-pledge="Paul Stone"]')).toBeVisible();
+
+  // The fundraiser's own windows choose a person too, and a gift towards a pledge asks for nobody.
+  await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.getByRole("button", { name: "Record gift" }).click();
+  const direct = page.getByRole("dialog", { name: "Record a confirmed gift" });
+  await direct.getByLabel("Amount").fill("30");
+  await direct.getByRole("combobox", { name: "Pledge" }).click();
+  await page.getByRole("option", { name: /Paul Stone/ }).click();
+  await expect(direct.locator("[data-gift-person]")).toHaveCount(0);
+  await direct.getByRole("combobox", { name: "Pledge" }).click();
+  await page.getByRole("option", { name: "No pledge" }).click();
+  await direct.getByRole("button", { name: "Choose person" }).click();
+  await page.getByPlaceholder("Search people").fill("Nora Hill");
+  await page.getByRole("option", { name: "Create person “Nora Hill”" }).click();
+  await expect(direct.locator("[data-gift-person]")).toHaveText("Nora Hill");
+  await direct.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
+  await direct.getByRole("button", { name: "Record gift" }).click();
+  await expect(direct).toHaveCount(0);
+  await expect(page.getByText("Nora Hill").first()).toBeVisible();
 
   await page.goto(`/workspaces/${tenant}/giving/donors`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
