@@ -33,7 +33,7 @@ export function StaffSideFrame({ name, skip, items, children }: { name: string; 
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
     <StaffSideMenu name={name} items={items} active={active} />
     <SidebarInset className="min-w-0">
-      <main id="main-content" tabIndex={-1} className="min-w-0 space-y-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none lg:flex lg:h-[calc(100dvh-1.125rem)] lg:flex-col lg:space-y-3.5 lg:overflow-y-auto lg:px-7 lg:pt-4">
+      <main id="main-content" tabIndex={-1} className="relative min-w-0 space-y-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] outline-none lg:flex lg:h-[calc(100dvh-1.125rem)] lg:flex-col lg:space-y-3.5 lg:overflow-y-auto lg:px-7 lg:pt-4">
         {/* The phone's header. A computer needs no line here: the side menu names the place (founder, 26 December 2026). */}
         <PhoneHead title={items.find((item) => item.id === active)?.label ?? name} path={path} />
         <StaffShellContext.Provider value={true}>{children}</StaffShellContext.Provider>
