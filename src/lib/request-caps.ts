@@ -1,18 +1,19 @@
 import { message } from "../i18n/messages";
 
 /**
- * The most a request body may weigh, checked once at the front door (src/proxy.ts and the Worker entry, src/worker/app.ts) while it arrives, so no
- * route ever holds more than this. A route's own, smaller limit and its input checks still apply after it.
+ * The most a request body may weigh, checked once at the front door (src/proxy.ts and the Worker entry, src/worker/app.ts) while it arrives.
+ * A route's own, smaller limit and its input checks still apply after it.
  *
  * A new route gets `defaultBodyCap` without doing anything. Give it a line in `routeCaps` only when something our own screens can send is larger,
- * and in `ownReaders` only when it reads and limits the body itself (files, and callbacks from providers). tests/unit/request-caps.test.ts checks both.
+ * and in `ownReaders` when it reads and checks the body itself (files, and callbacks from providers): its cap there is a little above its own limit.
+ * tests/unit/request-caps.test.ts checks both.
  */
-const MB = 1024 * 1024;
+const KB = 1024, MB = 1024 * KB;
 export const defaultBodyCap = MB;
 const workspace = "^/api/workspaces/[^/]+";
 
 export const routeCaps: ReadonlyArray<readonly [RegExp, number]> = [
-  [new RegExp(`${workspace}/crm/imports$`), 12 * MB],
+  [new RegExp(`${workspace}/crm/imports$`), 14 * MB],
   [new RegExp(`${workspace}/newsletter/automations(/[^/]+)?$`), 5 * MB],
   [new RegExp(`${workspace}/catalog(/[^/]+)?$`), 4 * MB],
   [new RegExp(`${workspace}/docs(/[^/]+)?/import$`), 4 * MB],
@@ -20,49 +21,56 @@ export const routeCaps: ReadonlyArray<readonly [RegExp, number]> = [
   [new RegExp(`${workspace}/linked-drafts$`), 2 * MB],
 ];
 
-export const ownReaders: readonly RegExp[] = [
-  /^\/api\/account\/photo$/,
-  /^\/api\/help\/reports\/[^/]+\/pictures$/,
-  /^\/api\/trips\/[^/]+\/[^/]+\/photos$/,
-  new RegExp(`${workspace}/giving/statements$`),
-  /^\/api\/files\/scan-answer$/,
-  /^\/api\/integrations\/(social\/|ads\/)?webhook\/[^/]+$/,
-  /^\/api\/payments\/stripe\/connect-webhook$/,
-  /^\/api\/newsletter\/callback$/,
-  /^\/api\/communities\/email-feedback$/,
+export const ownReaders: ReadonlyArray<readonly [RegExp, number]> = [
+  [/^\/api\/account\/photo$/, 512 * KB],
+  [/^\/api\/help\/reports\/[^/]+\/pictures$/, MB],
+  [/^\/api\/trips\/[^/]+\/[^/]+\/photos$/, 2 * MB],
+  [new RegExp(`${workspace}/giving/statements$`), 6 * MB],
+  [/^\/api\/files\/scan-answer$/, 64 * KB],
+  [/^\/api\/integrations\/(social\/|ads\/)?webhook\/[^/]+$/, 128 * KB],
+  [/^\/api\/payments\/stripe\/connect-webhook$/, 128 * KB],
+  [/^\/api\/newsletter\/callback$/, 64 * KB],
+  [/^\/api\/communities\/email-feedback$/, 64 * KB],
 ];
-/** File bytes on their way to storage (FILE_TRANSFER_PATH): no route file, checked against the signed size. */
+/**
+ * File bytes on their way to storage (FILE_TRANSFER_PATH): streamed, and checked against the signed size. Exactly this address and no other,
+ * as the Worker's buffered API matches it (src/worker/buffered-api.ts).
+ */
 const transferPath = "/api/files/transfer";
 
-/** Null where the route reads the body itself. */
+/** Null only for the file transfer. */
 export function bodyCap(path: string): number | null {
+  if (path === transferPath) return null;
   const at = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  if (at === transferPath || ownReaders.some((pattern) => pattern.test(at))) return null;
-  return routeCaps.find(([pattern]) => pattern.test(at))?.[1] ?? defaultBodyCap;
+  return (ownReaders.find(([pattern]) => pattern.test(at)) ?? routeCaps.find(([pattern]) => pattern.test(at)))?.[1] ?? defaultBodyCap;
 }
 
-/** Whether `capRequestBody` has anything to read: a write with a body, to a route without a reader of its own. */
+/** Whether `capRequestBody` has anything to read: a write with a body, other than a file transfer. */
 export const hasCappedBody = (request: Request) => Boolean(request.body) && !["GET", "HEAD", "OPTIONS"].includes(request.method) && bodyCap(new URL(request.url).pathname) !== null;
 
 /** The same request with its body read in, or a 413 the moment more than the cap has arrived, whatever Content-Length claims. */
 export async function capRequestBody(request: Request): Promise<Request | Response> {
   if (!hasCappedBody(request)) return request;
   const cap = bodyCap(new URL(request.url).pathname)!;
-  const reader = request.body!.getReader(), chunks: Uint8Array[] = [];
-  let size = 0;
+  const reader = request.body!.getReader();
+  // One buffer that grows up to the cap; each piece is copied into it and let go.
+  let buffer = new Uint8Array(Math.min(64 * KB, cap)), size = 0;
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    size += value.byteLength;
-    if (size > cap) {
+    const end = size + value.byteLength;
+    if (end > cap) {
       // Not awaited: a copy of a stream only finishes cancelling when the other copy does.
       void reader.cancel().catch(() => {});
       return Response.json({ error: message("Errors.tooLargeToSave") }, { status: 413, headers: { "Cache-Control": "private, no-store" } });
     }
-    chunks.push(value);
+    if (end > buffer.byteLength) {
+      const larger = new Uint8Array(Math.min(cap, Math.max(buffer.byteLength * 2, end)));
+      larger.set(buffer.subarray(0, size));
+      buffer = larger;
+    }
+    buffer.set(value, size);
+    size = end;
   }
-  const body = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) { body.set(chunk, at); at += chunk.byteLength; }
-  return new Request(request, { body });
+  return new Request(request, { body: buffer.subarray(0, size) });
 }

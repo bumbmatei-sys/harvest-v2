@@ -7,6 +7,15 @@ import { emailDocumentSchema, defaultBrand, newBlock } from "../../src/lib/email
 import { automationPatch } from "../../src/lib/newsletter-automations";
 import { sanitizeDocContent, docLimits } from "../../src/lib/docs";
 import { proxy } from "../../src/proxy";
+import { helpLimits } from "../../src/lib/help";
+import { teamLimits } from "../../src/lib/blog-team";
+import { CSV_MAX_BYTES } from "../../src/lib/csv";
+import { photoMaxBytes } from "../../src/lib/webp";
+import { MAX_WEBHOOK_BYTES } from "../../src/server/webhooks/synthetic";
+import { MAX_SOCIAL_WEBHOOK_BYTES } from "../../src/server/social/webhook";
+import { MAX_ADS_WEBHOOK_BYTES } from "../../src/server/ads/webhook";
+vi.mock("server-only", () => ({}));
+const { isBufferedApiRequest } = await import("../../src/worker/buffered-api");
 
 const origin = "http://localhost:3000";
 const id = "00000000-0000-4000-8000-000000000000";
@@ -51,11 +60,35 @@ describe("request body cap", () => {
     expect(cancelled).toHaveBeenCalled();
     expect(sent).toBeLessThan(defaultBodyCap / (64 * 1024) + 4);
   });
-  it("leaves reads and routes with their own reader alone", async () => {
+  it("leaves reads and the file transfer alone, and nothing else", async () => {
     const read = new Request(`${origin}/api/anything`);
     expect(await capRequestBody(read)).toBe(read);
-    const upload = post("/api/account/photo", "x".repeat(defaultBodyCap + 1));
-    expect(await capRequestBody(upload)).toBe(upload);
+    const transfer = post("/api/files/transfer", "x".repeat(defaultBodyCap + 1), "PUT");
+    expect(await capRequestBody(transfer)).toBe(transfer);
+    for (const path of ["/api/files/transfer/", "/api/files/transfer//", "/api/files/transfer/x"]) {
+      expect(bodyCap(path), path).toBe(defaultBodyCap);
+      expect(isBufferedApiRequest(post(path, "x", "PUT")), path).toBe(false);
+    }
+    expect(isBufferedApiRequest(post("/api/files/transfer", "x", "PUT"))).toBe(true);
+  });
+  it("puts a body that arrives in many tiny pieces back together, and refuses it past the cap", async () => {
+    const pieces = (count: number) => {
+      let sent = 0;
+      return new ReadableStream<Uint8Array>({ pull(controller) { if (sent === count) controller.close(); else controller.enqueue(Uint8Array.of(sent++ % 251)); } });
+    };
+    const whole = await capRequestBody(post("/api/anything", pieces(200_000))) as Request;
+    expect(new Uint8Array(await whole.arrayBuffer())).toEqual(Uint8Array.from({ length: 200_000 }, (_, n) => n % 251));
+    expect((await capRequestBody(post("/api/newsletter/callback", pieces(70_000))) as Response).status).toBe(413);
+  }, 60_000);
+  it("hands a signed callback on with its bytes and headers as they came", async () => {
+    const bytes = Uint8Array.from({ length: 4096 }, (_, n) => n % 256);
+    const request = post("/api/integrations/social/webhook/synthetic", bytes);
+    request.headers.set("x-signature", "t=1,v1=abc");
+    const sent = [...request.headers];
+    const passed = await capRequestBody(request) as Request;
+    expect(new Uint8Array(await passed.arrayBuffer())).toEqual(bytes);
+    expect([...passed.headers]).toEqual(sent);
+    expect([passed.method, passed.url]).toEqual(["POST", request.url]);
   });
   it("passes the largest things the editors send", async () => {
     const automation = { version: 1, name: letters(100), trigger: { type: "list", listId: id },
@@ -95,7 +128,23 @@ describe("every route that reads a body", () => {
   it("that reads something else than JSON is listed as having its own reader", () => {
     const others = routes.filter((route) => /\.(formData|arrayBuffer|blob)\(\)|readBoundedBytes|request\.body/.test(route.source));
     expect(others.length).toBeGreaterThan(3);
-    for (const route of others) expect(bodyCap(route.path), route.file).toBeNull();
+    for (const route of others) expect(ownReaders.some(([pattern]) => pattern.test(route.path)), route.file).toBe(true);
+  });
+  it("gives each of those a cap, a little above its own reader's limit", () => {
+    for (const [path, own] of [
+      ["/api/account/photo", photoMaxBytes], [`/api/help/reports/${id}/pictures`, helpLimits.pictureBytes], [`/api/trips/${id}/${id}/photos`, teamLimits.bytes],
+      [`/api/workspaces/${id}/giving/statements`, CSV_MAX_BYTES + 16 * 1024], ["/api/files/scan-answer", 2048], ["/api/integrations/webhook/x", MAX_WEBHOOK_BYTES],
+      ["/api/integrations/social/webhook/x", MAX_SOCIAL_WEBHOOK_BYTES], ["/api/integrations/ads/webhook/x", MAX_ADS_WEBHOOK_BYTES],
+      ["/api/payments/stripe/connect-webhook", 64 * 1024], ["/api/newsletter/callback", 8192], ["/api/communities/email-feedback", 8192],
+    ] as const) {
+      expect(bodyCap(path), path).toBeGreaterThan(own);
+      expect(bodyCap(path), path).toBeLessThanOrEqual(Math.max(64 * 1024, own * 2));
+    }
+    // Every entry is a number: none is left without a cap.
+    for (const [pattern, cap] of ownReaders) expect(cap, String(pattern)).toBeGreaterThan(0);
+  });
+  it("leaves an import file full of quotes the same room as the others", () => {
+    expect(bodyCap(`/api/workspaces/${id}/crm/imports`)!).toBeGreaterThanOrEqual(1.4 * 2 * CSV_MAX_BYTES);
   });
   it("that states a larger limit of its own is given at least that much", () => {
     for (const route of routes) for (const [, value] of route.source.matchAll(/(?:maxJsonBytes: |readBoundedJson\([^\n]*?)([0-9]{1,3}(?:_[0-9]{3})+)/g)) {
@@ -104,7 +153,7 @@ describe("every route that reads a body", () => {
     }
   });
   it("has no entry here for an address that no longer exists", () => {
-    for (const pattern of [...ownReaders, ...routeCaps.map(([pattern]) => pattern)]) {
+    for (const [pattern] of [...ownReaders, ...routeCaps]) {
       expect(routes.some((route) => pattern.test(route.path)), String(pattern)).toBe(true);
     }
   });

@@ -65,7 +65,7 @@ export default function config(phase: string): NextConfig {
     // (navigation menu, toast, one-time password field and more, about 99 kB unpacked) on 35 ministry pages; this rewrites each import to the
     // single @radix-ui/react-* package it names. Same components, less code.
     // Above the largest cap in src/lib/request-caps.ts: past this the server would cut a body short before the proxy counts it.
-    experimental: { optimizePackageImports: ["radix-ui"], proxyClientMaxBodySize: "13mb" },
+    experimental: { optimizePackageImports: ["radix-ui"], proxyClientMaxBodySize: "15mb" },
     devIndicators: false,
     // The type check inside the build needs more memory than webpack and is a duplicate on the hosted machines: the required GitHub Actions
     // `typecheck` job runs the same tsc on every PR head. scripts/next-build.mjs skips it there (preview builds and Actions) and nowhere else.
