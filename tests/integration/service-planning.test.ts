@@ -340,3 +340,14 @@ it("attaches only a file the planner may open", async () => {
   await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 3, parts: [{ ...song("Sheet", 5), fileId: theirs }] });
   await save(4, theirs);
 });
+
+it("names the files it refuses, keeps nothing of that save, and takes no id that is not a file here", async () => {
+  await changeMemberAccess(f.db, people.owner, people.tenant, { userId: people.outsider, role: "collaborator", grants: { volunteers: "manage" } });
+  const planner = people.outsider, { id } = await createService(f.db, planner, people.tenant, { title: "Night", startsAt: "2027-04-04T17:00:00.000Z", from: null });
+  const theirs = randomUUID(), madeUp = randomUUID();
+  await f.admin.query(`insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,'workspaces/'||$2::uuid::text||'/files/'||$1::uuid::text,'owner.pdf','application/pdf',8,repeat('a',64),'ready')`, [theirs, people.tenant, people.owner]);
+  const parts = [{ ...song("First", 5), fileId: theirs }, { ...song("Second", 5), fileId: madeUp }];
+  await expect(saveService(f.db, planner, people.tenant, id, { title: "Night", startsAt: "2027-04-04T17:00:00.000Z", arriveMinutes: 45, version: 1, parts }))
+    .rejects.toMatchObject({ status: 404, details: { reason: "files", files: `${theirs},${madeUp}` } });
+  expect((await getService(f.db, people.owner, people.tenant, id)).service).toMatchObject({ version: 1, parts: [] });
+});

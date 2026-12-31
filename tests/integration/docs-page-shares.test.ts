@@ -35,6 +35,7 @@ describe("share this page", () => {
     await fixture.admin.query("update workspace_members set role_id='guest' where tenant_id=$1 and user_id=$2", [tenant, member2]);
     const cover = (version: number, coverFileId: string) => updatePage(db(), member2, tenant, d.id, page, { version, style: { coverFileId } });
     expect(await status(cover(1, await file(owner)))).toBe(404);
+    await expect(cover(1, randomUUID())).rejects.toMatchObject({ status: 404, details: { reason: "cover" } });
     // Their own file, and a cover already there that somebody else chose.
     await cover(1, await file(member2));
     const theirs = await file(owner);

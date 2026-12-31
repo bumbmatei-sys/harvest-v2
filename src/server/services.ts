@@ -133,7 +133,11 @@ async function checkFiles(tx: Transaction, tenantId: string, access: string, use
   const wanted = [...new Set(parts.map((part) => part.fileId).filter((id): id is string => id !== null && !had.has(id)))];
   if (!wanted.length) return;
   const found = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, wanted), eq(files.status, "ready"), eq(files.visibility, "private"), eq(files.socialUpload, false)));
-  if (found.length !== wanted.length || !await mayReadAll(tx, tenantId, access, user, wanted)) throw missing();
+  const ready = new Set(found.map((file) => file.id));
+  const refused: string[] = [];
+  for (const id of wanted) if (!ready.has(id.toLowerCase()) || !await mayReadAll(tx, tenantId, access, user, [id])) refused.push(id);
+  // Only ids the person sent, so the editor can leave those out and save the rest. Nothing is stored by this request.
+  if (refused.length) throw new AccessError(404, message("Errors.fileNotFound"), { reason: "files", files: refused.join(",") });
 }
 
 /** Saves the whole order at once, from the version the person was looking at. */

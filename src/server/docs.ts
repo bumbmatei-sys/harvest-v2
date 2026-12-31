@@ -368,7 +368,7 @@ export async function updatePage(db: Database, user: string, workspace: string, 
     if (page.protected && !onlyUnprotect) throw new AccessError(409, message("Errors.pageProtected"), { reason: "protected" });
     // A newly chosen cover follows the file's own reading rule; the one already on the page stays.
     const cover = input.style?.coverFileId;
-    if (cover && cover !== (page.style as PageStyle).coverFileId && !await mayReadAll(tx, tenantId, access, user, [cover])) throw new AccessError(404, message("Errors.fileNotFound"));
+    if (cover && cover !== (page.style as PageStyle).coverFileId && !await mayReadAll(tx, tenantId, access, user, [cover])) throw new AccessError(404, message("Errors.fileNotFound"), { reason: "cover" });
     const now = new Date();
     if (!rights.pageOnly && content && JSON.stringify(content) !== JSON.stringify(page.content)) await snapshotPage(tx, tenantId, row.id, page, user, "autosave");
     const [saved] = await tx.update(docPages).set({
