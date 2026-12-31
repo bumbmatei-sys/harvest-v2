@@ -26,7 +26,7 @@ export const pictureSourceMaxPixels = 64_000_000;
 export const publicPicturePolicy = { transform: "public-picture", kinds: ["image"], sourceMaxBytes: pictureSourceMaxBytes, outputMaxBytes: MAX_FILE_SIZE, edge: publicPictureEdge } as const satisfies MediaPolicy;
 export const storedFilePolicy = { transform: "keep-original", kinds: ["image", "pdf", "text"], sourceMaxBytes: MAX_FILE_SIZE, outputMaxBytes: MAX_FILE_SIZE } as const satisfies MediaPolicy;
 
-/** Why a chosen file cannot be sent, found on the device. Each has its own sentence under Uploads.problems, whatever the file is for. */
+/** Why a chosen file cannot be sent, found on the device. Each has its own sentence: Uploads.problems for a picture, Uploads.files for a stored file. */
 export const fileProblems = ["empty", "sourceTooLarge", "tooManyPixels", "outputTooLarge", "type", "heic", "unreadable"] as const;
 export type FileProblem = typeof fileProblems[number];
 export const uploadProblemKey = (problem: string | undefined) => fileProblems.find((one) => one === problem) ?? null;
