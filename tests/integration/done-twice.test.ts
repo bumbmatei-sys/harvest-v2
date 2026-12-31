@@ -89,3 +89,23 @@ it("makes a service, a saved order and a team once for one key, and takes a chan
   expect(await count("volunteer_roles")).toBe(1);
   await expect(changeVolunteerRoster(fixture.db, people.owner, people.tenant, { ...team, name: "Kids" }, teamKey)).rejects.toMatchObject({ status: 409 });
 });
+
+it("makes again what was deleted after the first press, and points the key to it", async () => {
+  const sql_ = (statement: string, id: string) => fixture.admin.query(statement, [id]);
+  const run = async (make: () => Promise<{ id: string }>, remove: (id: string) => Promise<unknown>) => {
+    const first = await make();
+    await remove(first.id);
+    const [again, repeated] = [await make(), await make()];
+    expect(again.id).not.toBe(first.id);
+    expect(repeated.id).toBe(again.id);
+  };
+  const serviceKey = randomUUID(), orderKey = randomUUID(), teamKey = randomUUID(), shiftKey = randomUUID();
+  const service = { title: "Evening service", startsAt: "2027-02-07T18:00:00.000Z", from: null };
+  await run(() => createService(fixture.db, people.owner, people.tenant, service, serviceKey), (id) => sql_("update services set archived_at = now() where id = $1", id));
+  const source = await createService(fixture.db, people.owner, people.tenant, { ...service, title: "Source" });
+  await run(() => saveServiceOrder(fixture.db, people.owner, people.tenant, { name: "Evening", serviceId: source.id }, orderKey), (id) => sql_("delete from service_orders where id = $1", id));
+  const change = (data: unknown, key: string) => changeVolunteerRoster(fixture.db, people.owner, people.tenant, data, key) as Promise<{ id: string }>;
+  await run(() => change({ action: "role", name: "Parking", people: [] }, teamKey), (id) => sql_("update volunteer_roles set archived = true where id = $1", id));
+  const role = await change({ action: "role", name: "Coffee", people: [] }, randomUUID());
+  await run(() => change({ action: "slot", roleId: role.id, title: "Set up", startsAt: "2027-02-07T17:00:00.000Z", endsAt: "2027-02-07T19:00:00.000Z", needed: 2 }, shiftKey), (id) => sql_("update volunteer_slots set cancelled_at = now() where id = $1", id));
+});

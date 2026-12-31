@@ -71,6 +71,63 @@ test("a gift corrected after a lost answer is refused, not recorded a second tim
   expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
 });
 
+test("the same gift entered again after a lost answer and a closed window is asked about first", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/gifts`);
+  await loseAnswer(page, /\/giving\/gifts$/);
+  const form = page.getByRole("dialog", { name: "Record gift" }), question = page.getByRole("alertdialog", { name: "This gift may already be recorded." });
+  const enter = async () => {
+    await page.getByRole("button", { name: "Record gift" }).first().click();
+    await form.locator("#qg-amount").fill("37");
+    await form.getByRole("checkbox").first().check();
+    await form.getByRole("button", { name: "Record gift" }).click();
+  };
+  await enter();
+  await expect(form).toContainText("No answer came back");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(form).toBeHidden();
+  await enter();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(form).toBeVisible();
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await question.getByRole("button", { name: "Record another" }).click();
+  await expect(form).toBeHidden();
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(2);
+});
+
+test("a pledge entered again after a lost answer is asked about, and a corrected one says an earlier try was saved", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, post } = await ministry(page);
+  await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" });
+  await ready(page, `/workspaces/${tenant}/giving/pledges`);
+  const drawer = page.locator("[data-pledge-new-drawer]"), add = drawer.getByRole("button", { name: "Add", exact: true });
+  const enter = async (name: string, amount: string) => {
+    await page.locator("[data-pledge-new]:visible").first().click();
+    await drawer.getByLabel("Or type a name").fill(name);
+    await drawer.getByLabel("Amount").fill(amount);
+    await add.click();
+  };
+  await loseAnswer(page, /\/pledges$/);
+  await enter("Paul Synthetic", "75");
+  await expect(drawer).toContainText(saidLost);
+  await drawer.getByLabel("Amount").fill("57");
+  await add.click();
+  await expect(drawer).toContainText("An earlier try was saved with other details. Check the list");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(drawer).toHaveCount(0);
+  await enter("Paul Synthetic", "75");
+  const question = page.getByRole("alertdialog", { name: "This pledge may already be recorded." });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('[data-pledge="Paul Synthetic"]')).toHaveCount(1);
+});
+
 test("an expense whose answer was lost is on the list when the sheet closes, and pressing again is safe", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, post } = await ministry(page);

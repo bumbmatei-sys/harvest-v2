@@ -141,12 +141,20 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   }
 
   const once = useOnce(), errors = useTranslations("SaveAnswer");
+  // The words of a send that got no answer: other words after it would be a second mail, so the person is asked.
+  const unansweredWords = useRef(""), [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
   async function send() {
     const lists = takeRecipients();
     if (!lists) return;
     if (!lists.to.length) return fail(c("needRecipient"), "to");
     if (!subject.trim()) return fail(c("needSubject"), "subject");
     if (!text.trim() && !files.length && link.mode !== "forward") return fail(c("needBody"), "body");
+    const words = JSON.stringify(content(lists));
+    if (unansweredWords.current && unansweredWords.current !== words) {
+      const again = await new Promise<boolean>((resolve) => setAsking(() => resolve));
+      setAsking(null);
+      if (!again) return;
+    }
     setStatus("sending"); setError(null);
     try {
       const outgoing = { ...content(lists), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
@@ -156,12 +164,12 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key(content(lists)));
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
-      once.answered({ ok: true });
+      once.answered({ ok: true }); unansweredWords.current = "";
       // The saved draft has become the message; taking the message back makes a draft again.
       if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
       setDirty(false); onSent(result.data);
     } catch (failure) {
-      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) { setStatus("idle"); setError(errors("maybeSavedSafe")); }
+      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) { unansweredWords.current = words; setStatus("idle"); setError(errors("maybeSavedSafe")); }
       else setStatus("sendFailed");
     }
   }
@@ -275,5 +283,6 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     </footer>
     {discardDialog}
     {leaveDialog}
+    <ConfirmDialog tone="neutral" centered open={asking !== null} onOpenChange={(next) => { if (!next) asking?.(false); }} title={c("maybeSent")} confirmLabel={c("sendAgain")} cancelLabel={t("account.cancel")} onConfirm={() => { asking?.(true); }} />
   </form>;
 }

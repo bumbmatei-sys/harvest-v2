@@ -545,6 +545,25 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await composer.getByTestId("send").click();
   await expect(composer).toHaveCount(0);
   expect(sent.at(-1)?.input).toMatchObject({ content: { to: ["lee@example.test"], cc: ["kim@example.test"] } });
+
+  // Other words after a lost answer would be a second mail: never without asking.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(composer).toBeVisible();
+  const body = composer.getByRole("textbox", { name: "Message" }), question = page.getByRole("alertdialog", { name: "This mail may already be sent. Send again?" });
+  const mails = () => sent.filter((entry) => entry.action === "sendMail").length, before = mails();
+  loseNext = true;
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error")).toContainText("No answer came back");
+  await body.fill("Other words");
+  await composer.getByTestId("send").click();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(composer).toBeVisible();
+  expect(mails()).toBe(before);
+  await composer.getByTestId("send").click();
+  await question.getByRole("button", { name: "Send again" }).click();
+  await expect(composer).toHaveCount(0);
+  expect(mails()).toBe(before + 1);
 });
 
 test("office mail: what the write screen misses is seen and focused, names are whole, round buttons are 46px, and every width has a way back (stubbed mailbox)", async ({ page }) => {

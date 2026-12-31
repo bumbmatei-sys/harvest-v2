@@ -87,6 +87,7 @@ const writeParts = (tx: Transaction, tenantId: string, serviceId: string, parts:
 export function createService(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newServiceInput.parse(raw);
+    const stands = async (made: string) => (await tx.select({ id: services.id }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, made), isNull(services.archivedAt)))).length > 0;
     return once(tx, { tenantId, userId: user, kind: "services.service", key, input }, async () => {
       let parts: ServicePart[] = [];
       if (input.from && "orderId" in input.from) {
@@ -105,7 +106,7 @@ export function createService(db: Database, user: string, tenant: string, raw: u
       await writeParts(tx, tenantId, made!.id, parts);
       await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
       return { id: made!.id };
-    });
+    }, stands);
   });
 }
 
@@ -184,7 +185,7 @@ export function saveServiceOrder(db: Database, user: string, tenant: string, raw
     return once(tx, { tenantId, userId: user, kind: "services.order", key, input: { ...input, parts } }, async () => {
       const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
       return { id: made!.id };
-    });
+    }, async (made) => (await tx.select({ id: serviceOrders.id }).from(serviceOrders).where(and(eq(serviceOrders.tenantId, tenantId), eq(serviceOrders.id, made)))).length > 0);
   });
 }
 
