@@ -25,6 +25,8 @@ export type SalesLanding = { version: number; subtitle: string; body: unknown; i
   faq: { question: string; answer: string }[]; ctaQuote: string; ctaLabel: string; price: { cents: number; currency: LandingCurrency } | null;
   sale: { cents: number; startsAt: string; endsAt: string } | null };
 export type SalesReview = { userId: string; name: string; rating: number; body: string; hidden: boolean; updatedAt: string };
+/** A question with no answer, or an answer with no question. */
+const halfRow = (row: { question: string; answer: string }) => Boolean(row.question.trim()) !== Boolean(row.answer.trim());
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc"];
 /** A datetime-local value (the owner's own time) as an instant, or null. */
 const iso = (local: string) => { const ms = local ? Date.parse(local) : NaN; return Number.isNaN(ms) ? null : new Date(ms).toISOString(); };
@@ -54,6 +56,8 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const edited = () => { setNotice(""); count.current += 1; setEdits(count.current); };
   // A use of the "Look inside" switch that is not saved yet. Nothing else sends the pictures, so other saves never depend on them.
   const picked = useRef<string[] | null>(null), kept = useRef({ ids: initial.sampleFileIds ?? [], source: initial.sampleSourceId ?? null });
+  // Saves run one after another, each on the version the one before it got: the last words are never refused as older than the earlier ones.
+  const version = useRef(initial.version), running = useRef<Promise<unknown>>(Promise.resolve());
   const set = <K extends keyof SalesLanding>(key: K, value: SalesLanding[K]) => { edited(); setLanding((current) => ({ ...current, [key]: value })); };
 
   function payload() {
@@ -68,12 +72,18 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     return { body: { ...rest, body: readBody.current ? readBody.current() : landing.body, price: priced, sale: saleValue,
       included: landing.included.map((item) => item.trim()).filter(Boolean), faq: landing.faq.filter((row) => row.question.trim() && row.answer.trim()) } };
   }
-  async function save(keepalive = false) {
+  function save(keepalive = false) {
     setError(""); setNotice(""); setProblem("");
+    // Read now: by the time an earlier save has answered, the drawer and its text box may be gone.
     const next = payload(), at = count.current, sample = picked.current;
-    if ("problem" in next && next.problem) { setProblem(next.problem); setFailed(true); return false; }
+    if ("problem" in next && next.problem) { setProblem(next.problem); setFailed(true); return Promise.resolve(false); }
     setBusy(true);
-    const result = await request<{ version: number }>(api, { method: "PUT", body: { ...next.body, ...(sample ? { sampleFileIds: sample } : {}) }, keepalive });
+    const done = running.current.then(() => store(next.body!, at, sample, keepalive));
+    running.current = done.catch(() => undefined);
+    return done;
+  }
+  async function store(body: SalesLanding, at: number, sample: string[] | null, keepalive: boolean) {
+    const result = await request<{ version: number }>(api, { method: "PUT", body: { ...body, version: version.current, ...(sample ? { sampleFileIds: sample } : {}) }, keepalive });
     setBusy(false);
     if (!result.ok) {
       setFailed(true);
@@ -84,12 +94,13 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       } else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
       return false;
     }
+    version.current = result.data.version;
     setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved")); setFailed(false);
     if (sample) {
       kept.current = { ids: sample, source: sample.length ? pdfIds[0] ?? null : null };
       if (picked.current === sample) picked.current = null;
     }
-    if (next.body) onSaved?.({ ...next.body, sampleFileIds: kept.current.ids, sampleSourceId: kept.current.source, version: result.data.version } as SalesLanding);
+    onSaved?.({ ...body, sampleFileIds: kept.current.ids, sampleSourceId: kept.current.source, version: result.data.version } as SalesLanding);
     return true;
   }
   const dirty = edits !== savedEdits;
@@ -98,8 +109,17 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const last = useRef({ dirty: false, save });
   useEffect(() => { last.current = { dirty: auto && !disabled && !failed && edits !== savedEdits, save }; });
   useEffect(() => () => { if (last.current.dirty) void last.current.save(true); }, []);
+  // A question and its answer are stored together: one without the other is only here.
+  const incomplete = landing.faq.some(halfRow);
+  // Closing the tab before the words are stored asks first.
+  const unsent = !disabled && (dirty || busy || incomplete);
+  useEffect(() => {
+    if (!unsent) return;
+    const ask = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", ask); return () => window.removeEventListener("beforeunload", ask);
+  }, [unsent]);
   // What could not be saved: the drawer asks before it closes over it, and the screen behind does not read "Saved".
-  const lost = failed && dirty;
+  const lost = (failed && dirty) || incomplete;
   useEffect(() => { onUnsaved?.(lost); }, [lost, onUnsaved]);
   useEffect(() => () => onUnsaved?.(false), [onUnsaved]);
   async function toggle(review: SalesReview) {
@@ -115,7 +135,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
 
   return <div className="space-y-6" data-slot="sales-page-editor">
     <SignInAgainLine>{error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}</SignInAgainLine>
-    {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+    {notice && !incomplete && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {/* The step's own heading already reads "Sales page". */}
     <FormSection title={<span className="sr-only">{t("title")}</span>}>
       <Field><FieldLabel htmlFor="sales-subtitle">{t("subtitle")}</FieldLabel>
@@ -163,6 +183,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
             onClick={() => set("faq", landing.faq.filter((_, i) => i !== index))}><Trash2 aria-hidden="true" /></Button>
         </div>
         <Textarea rows={3} aria-label={t("answer", { number: index + 1 })} maxLength={landingLimits.answer} value={row.answer} disabled={disabled} onChange={(e) => faq(index, { answer: e.target.value })} />
+        {halfRow(row) && <p role="status" className="text-sm text-muted-foreground">{t("faqHalf")}</p>}
       </li>)}</ol>
       <Button type="button" variant="outline" className="min-h-11" disabled={disabled || landing.faq.length >= landingLimits.faq} onClick={() => set("faq", [...landing.faq, { question: "", answer: "" }])}>
         <Plus aria-hidden="true" />{t("addQuestion")}</Button>

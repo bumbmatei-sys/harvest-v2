@@ -13086,7 +13086,8 @@
         "lessonTitle": "Give every lesson a title.",
         "videoLink": "Use a video link from a supported site.",
         "label": "Keep each name to 24 characters.",
-        "outline": "Keep each outline to 30 points of 200 characters."
+        "outline": "Keep each outline to 30 points of 200 characters.",
+        "lessonLength": "Not saved: “{lesson}” is too long. Move part of it to another lesson."
       },
       "saved": "Saved.",
       "done": {
@@ -13186,6 +13187,7 @@
         "photo": "Photo",
         "noPhoto": "No photo",
         "photoHint": "Ready images from Files.",
+        "faqHalf": "Not saved until it has both a question and an answer.",
         "faqTitle": "Questions",
         "question": "Question {number}",
         "answer": "Answer {number}",

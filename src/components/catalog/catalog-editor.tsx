@@ -44,13 +44,13 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProgressSummaryCard } from "@/components/catalog/progress-summary";
 import { SalesPageEditor, type SalesLanding, type SalesReview } from "@/components/catalog/sales-page-editor";
 import type { ProgressSummary } from "@/lib/course-progress";
+import { notify } from "@/lib/toast";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
-  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
-} from "@/lib/catalog";
+  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId, oversizedLesson } from "@/lib/catalog";
 
 type Shelf = { id: string; name: string };
 const never = () => () => {};
@@ -59,7 +59,7 @@ const refusedKey = (id: string) => `harvest-catalog-refused:${id}`;
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
-const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline"];
+const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline", "lessonLength"];
 type Saved = { id: string; version: number };
 type Moved = { id: string; version: number; state: CatalogState };
 
@@ -167,6 +167,14 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setSaved(kept); setError("");
     return true;
   } });
+  // A lesson too long to store stops every save of the course, so it is named wherever the person is in it.
+  const long = useMemo(() => (kind === "course" ? oversizedLesson(form.lessons) : undefined), [kind, form.lessons]);
+  const tooLong = long ? long.title.trim() || `${lessonName} ${form.lessons.indexOf(long) + 1}` : null;
+  useEffect(() => {
+    if (!tooLong || !editable) return;
+    notify.error(t("problems.lessonLength", { lesson: tooLong }), { id: "lesson-length", duration: Infinity });
+    return () => { notify.dismiss("lesson-length"); };
+  }, [tooLong, editable, t]);
   const found = problems(kind, titled(form)), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
   const origin = communities.find((row) => row.id === fromCommunity);
   const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
@@ -193,7 +201,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const target = asDraft ?? item;
     const now = revived(formRef.current), found = problems(kind, titled(now));
     if (unagreed(now)) return null;
-    if (found.length) { setStep(contentProblems.includes(found[0]) ? "content" : "details"); setError(t(`problems.${found[0]}`)); return null; }
+    if (found.length) { setStep(contentProblems.includes(found[0]) ? "content" : "details"); setError(t(`problems.${found[0]}`, { lesson: tooLong ?? "" })); return null; }
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, titled(now)) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
@@ -438,6 +446,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           ...(refusedLessonLink(lesson.body) === null ? [] : [{ key: `link-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.linkRefused", { link: refusedLessonLink(lesson.body)!.slice(0, 120) })}`, row: lesson.key }]),
           ...(validOutline(lesson.outline) ? [] : [{ key: `outline-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.outlineInvalid")}`, row: lesson.key }]),
         ]) : []),
+        ...(long ? [{ key: "length", text: t("problems.lessonLength", { lesson: tooLong! }), row: long.key }] : []),
         ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
       ],
       set,
