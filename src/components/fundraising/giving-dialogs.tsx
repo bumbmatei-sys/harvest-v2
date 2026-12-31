@@ -5,12 +5,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { UserRound, X } from "lucide-react";
 
 import { Slot } from "@radix-ui/react-slot";
 import { QuickSheet } from "@/components/quick-create/quick-form";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/date-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -38,9 +36,10 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useRequest } from "@/hooks/use-request";
-import { useOnce } from "@/hooks/use-once";
-import { RecordPicker } from "@/components/crm/record-picker";
+import { useRequest, type RequestResult } from "@/hooks/use-request";
+import { readAgainIfReachable } from "@/hooks/use-once";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PersonField } from "@/components/crm/person-field";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { recurrenceActive, recurrenceFrequencies, type RecurrenceList, type RecurrenceSchedule, type StatementChoice } from "@/lib/manual-giving";
 import { formatCents } from "@/lib/fundraising";
@@ -55,32 +54,66 @@ type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onO
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 const NONE = "none";
 
+/** Sends one entry from a sheet, under the sheet's key. */
+type Send = <T>(url: string, body: unknown, method?: "POST" | "PATCH") => Promise<RequestResult<T>>;
+
 /**
  * The fundraising forms, laid out as the kit's sectioned order form inside the shared quick sheet: create or edit a fundraising campaign, record a pledge,
  * record a confirmed gift and correct a gift. Each submit carries one retry key per open sheet, so a double click or a retried request is the same record.
+ * An entry whose answer was lost is remembered after the sheet closes: entering it again asks before it is recorded a second time.
  * `trigger` opens the sheet itself; `open` and `onOpenChange` let a row menu open it.
  */
-function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, title, description, submitLabel, busyLabel, onSubmit, children, attest, footnote }: {
-  /** Closed after a save that did not succeed: what it may have saved all the same is read again. */ onDropped?: () => void;
+function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, again, title, description, submitLabel, busyLabel, onSubmit, children, attest, footnote }: {
+  /** Closed after a save that got no answer: what it may have saved is read again. */ onDropped?: () => void;
+  /** Asked when an entry that may be saved already is entered again. */ again?: { title: string; confirm: string };
   /** A consequence that stays on the form, under its fields. */ footnote?: string;
   trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; title: string; /** A consequence the person has to know before saving. */ description?: string; submitLabel: string; busyLabel: string; attest?: string;
-  onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
+  onSubmit: (form: FormData, send: Send) => Promise<string | null>; children: React.ReactNode;
 }) {
-  const id = useId(), key = useRef(crypto.randomUUID()), failedOnce = useRef(false);
+  const id = useId(), request = useRequest(), errors = useTranslations("SaveAnswer"), t = useTranslations("Fundraising");
+  // One opening of the sheet, one key: a retry is the same record, and other words under it are refused.
+  const opening = useRef({ number: 0, key: crypto.randomUUID(), lost: false, held: false });
+  // What was sent without an answer, and in which opening.
+  const unanswered = useRef(new Map<string, number>());
+  const [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
   const [inner, setInner] = useState(false), [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [agreed, setAgreed] = useState(false);
   const open = controlled ?? inner;
   const setOpen = (value: boolean) => { setInner(value); onOpenChange?.(value); };
+  const renew = () => { opening.current = { number: opening.current.number + 1, key: crypto.randomUUID(), lost: false, held: false }; };
+  const send: Send = async <T,>(url: string, body: unknown, method: "POST" | "PATCH" = "POST") => {
+    const now = opening.current, content = method === "POST" ? JSON.stringify([url, body]) : "", sent = unanswered.current.get(content);
+    if (again && sent !== undefined && sent !== now.number) {
+      const yes = await new Promise<boolean>((resolve) => setAsking(() => resolve));
+      setAsking(null);
+      if (!yes) { now.held = true; return { ok: false, status: 0, error: "" }; }
+    }
+    const result = await request<T>(url, { method, body, ...(method === "POST" ? { headers: { "Idempotency-Key": now.key } } : {}) });
+    if (!result.ok && (result.status === 0 || result.status >= 500)) {
+      now.lost = true;
+      if (content) unanswered.current.set(content, now.number);
+      return content ? { ...result, error: errors("maybeSavedSafe") } : result;
+    }
+    // A success or a clear refusal: this entry is settled.
+    unanswered.current.delete(content);
+    return result;
+  };
   async function submit(form: FormData) {
     setSubmitting(true); setError("");
-    const failed = await onSubmit(form, key.current);
+    const now = opening.current;
+    now.held = false;
+    const failed = await onSubmit(form, send);
     setSubmitting(false);
-    if (failed) { failedOnce.current = true; setError(failed); return; }
-    failedOnce.current = false; key.current = crypto.randomUUID(); setAgreed(false); setOpen(false);
+    // Cancelled at the question: the sheet stays as it was.
+    if (now.held) return;
+    if (failed) { setError(failed); return; }
+    renew(); setAgreed(false); setOpen(false);
   }
   function close() {
     setError(""); setOpen(false);
-    // The next entry is another record: it never goes under the key of one that may be saved.
-    if (failedOnce.current) { failedOnce.current = false; key.current = crypto.randomUUID(); onDropped?.(); }
+    const { lost } = opening.current;
+    renew();
+    // Only when the server answers now: a re-read without a connection loads the page and loses it.
+    if (lost && onDropped) void readAgainIfReachable(onDropped);
   }
   return <>
     {trigger && <Slot onClick={() => { setError(""); setOpen(true); }}>{trigger}</Slot>}
@@ -103,6 +136,7 @@ function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, title,
         )}
       </FieldGroup>
     </QuickSheet>}
+    {again && <ConfirmDialog tone="neutral" centered open={asking !== null} onOpenChange={(next) => { if (!next) asking?.(false); }} title={again.title} confirmLabel={again.confirm} cancelLabel={t("cancel")} onConfirm={() => { asking?.(true); }} />}
   </>;
 }
 
@@ -162,7 +196,7 @@ function TextField({ name, label, max, defaultValue, hint, placeholder, required
   );
 }
 
-function OptionField({ name, label, defaultValue, options }: { name: string; label: string; defaultValue: string; options: { value: string; label: string }[] }) {
+function OptionField({ name, label, defaultValue, options, onChange }: { name: string; label: string; defaultValue: string; options: { value: string; label: string }[]; onChange?: (value: string) => void }) {
   const id = useId();
   const [value, setValue] = useState(defaultValue);
   return (
@@ -171,7 +205,7 @@ function OptionField({ name, label, defaultValue, options }: { name: string; lab
       <input type="hidden" name={name} value={value === NONE ? "" : value} />
       <Select
         value={value}
-        onValueChange={setValue}
+        onValueChange={(next) => { setValue(next); onChange?.(next); }}
       >
         <SelectTrigger id={id} className="min-h-11 w-full lg:min-h-9">
           <SelectValue />
@@ -192,18 +226,18 @@ function OptionField({ name, label, defaultValue, options }: { name: string; lab
 export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, row, campaigns, onSaved }: Common & {
   row?: FundraisingRow; campaigns?: { id: string; name: string }[]; onSaved: (row: FundraisingRow) => void;
 }) {
-  const t = useTranslations("Fundraising"), request = useRequest(), id = useId(), router = useRouter();
+  const t = useTranslations("Fundraising"), id = useId(), router = useRouter();
   const [currency, setCurrency] = useState<string>(row?.currency ?? "USD");
   const [note, setNote] = useState(row?.summary ?? "");
   const fromBudget = !row && Boolean(campaigns?.length);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={() => router.refresh()} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
-    onSubmit={async (form, key) => {
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={() => router.refresh()} again={{ title: t("already.fundraiser"), confirm: t("createAnother") }} title={t(row ? "editTitle" : "new")} submitLabel={t(row ? "save" : "create")} busyLabel={t(row ? "saving" : "creating")}
+    onSubmit={async (form, send) => {
       const goalText = String(form.get("goal") ?? "").trim(), goalCents = goalText ? parseCents(goalText) : null;
       if (goalText && !goalCents) return t("invalidAmount");
       const body = row
         ? { version: row.version, title: text(form, "title"), summary: text(form, "summary"), ...(goalCents ? { goalCents } : {}), currency }
         : { title: text(form, "title"), summary: text(form, "summary"), campaignId: text(form, "campaignId"), goalCents, currency: goalCents ? currency : null };
-      const result = await request<FundraisingRow>(row ? `${endpoint}/${row.id}` : endpoint, { method: row ? "PATCH" : "POST", body, headers: row ? undefined : { "Idempotency-Key": key } });
+      const result = await send<FundraisingRow>(row ? `${endpoint}/${row.id}` : endpoint, body, row ? "PATCH" : "POST");
       if (!result.ok) return result.error;
       onSaved(result.data); return null;
     }}>
@@ -291,14 +325,13 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
 }
 
 /** A pledge recorded by staff. An intention only; it never counts as raised. */
-export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & { currency: string; onSaved: () => void }) {
-  const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} onDropped={onSaved} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
-    onSubmit={async (form, key) => {
+export function PledgeDialog({ endpoint, tenantId, trigger, currency, onSaved }: Common & { tenantId: string; currency: string; onSaved: () => void }) {
+  const t = useTranslations("Fundraising"), [person, setPerson] = useState<Person>(null);
+  return <FormDialog trigger={trigger} onDropped={onSaved} again={{ title: t("already.pledge"), confirm: t("recordAnother") }} onOpenChange={(value) => { if (!value) setPerson(null); }} title={t("recordPledgeTitle")} footnote={t("recordPledgeDescription")} submitLabel={t("recordPledge")} busyLabel={t("saving")}
+    onSubmit={async (form, send) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
-      const result = await request(`${endpoint}/pledges`, { method: "POST", headers: { "Idempotency-Key": key },
-        body: { amountCents, supporterName: text(form, "supporterName"), supporterContact: text(form, "supporterContact"), expectedOn: text(form, "expectedOn") } });
+      const result = await send(`${endpoint}/pledges`, { amountCents, contactId: person?.id ?? null, supporterName: text(form, "supporterName"), supporterContact: text(form, "supporterContact"), expectedOn: text(form, "expectedOn") });
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
@@ -312,41 +345,47 @@ export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & 
 
     <FieldSeparator />
 
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.supporter")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
-        <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
-        <TextField name="supporterContact" label={t("fields.supporterContact")} max={200} hint={t("pledgePrivacy")} optional />
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
+        <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>
+        {/* A chosen person carries their own name and address. */}
+        {!person && <>
+          <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
+          <TextField name="supporterContact" label={t("fields.supporterContact")} max={200} hint={t("pledgePrivacy")} optional />
+        </>}
       </FieldGroup>
     </FieldSet>
   </FormDialog>;
 }
 
 /** A gift the ministry confirmed outside Harvest: amount, date, optional pledge or supporter, method as free text. Requires the confirmation statement. */
-export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Common & { currency: string; pledges: PledgeRow[]; onSaved: () => void }) {
+export function GiftDialog({ endpoint, tenantId, trigger, currency, pledges, onSaved }: Common & { tenantId: string; currency: string; pledges: PledgeRow[]; onSaved: () => void }) {
   const today = useMinistryToday();
-  const t = useTranslations("Fundraising"), request = useRequest();
+  const t = useTranslations("Fundraising"), [person, setPerson] = useState<Person>(null), [pledge, setPledge] = useState(NONE);
   const open = pledges.filter((pledge) => pledge.status !== "cancelled");
-  return <FormDialog trigger={trigger} onDropped={onSaved} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
-    onSubmit={async (form, key) => {
+  return <FormDialog trigger={trigger} onDropped={onSaved} again={{ title: t("already.gift"), confirm: t("recordAnother") }} onOpenChange={(value) => { if (!value) { setPerson(null); setPledge(NONE); } }} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
+    onSubmit={async (form, send) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
       if (!text(form, "giftDate")) return t("dateRequired");
       if (looksLikeAccountNumber(text(form, "methodLabel")) || looksLikeAccountNumber(text(form, "reference"))) return t("accountNumber");
       const pledgeId = text(form, "pledgeId");
-      const result = await request(`${endpoint}/gifts`, { method: "POST", headers: { "Idempotency-Key": key }, body: { amountCents, giftDate: text(form, "giftDate"), pledgeId,
-        supporterName: pledgeId ? null : text(form, "supporterName"), methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true } });
+      const result = await send(`${endpoint}/gifts`, { amountCents, giftDate: text(form, "giftDate"), pledgeId,
+        contactId: pledgeId ? null : person?.id ?? null, supporterName: pledgeId ? null : text(form, "supporterName"), methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true });
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.gift")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
         <AmountField name="amount" label={t("fields.amount")} currency={currency} />
         <DateField name="giftDate" label={t("fields.giftDate")} defaultValue={today} />
-        {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE}
+        {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE} onChange={setPledge}
           options={[{ value: NONE, label: t("fields.noPledge") }, ...open.map((pledge) => ({ value: pledge.id, label: t("pledgeOption", { name: pledge.supporterName ?? t("anonymous"), amount: `${centsText(pledge.amountCents)} ${pledge.currency}` }) }))]} />}
-        <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
+        {/* A gift towards a pledge is from the person who pledged. */}
+        {pledge === NONE && <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>}
+        {pledge === NONE && !person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />}
       </FieldGroup>
     </FieldSet>
 
@@ -365,15 +404,14 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
 /** Reverses a gift and, with a correct amount, records it again. The original stays in the history. */
 export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChange, currency, onSaved, path }: Common & { entryId: string; currency: string; onSaved: () => void; path?: string }) {
   const today = useMinistryToday();
-  const t = useTranslations("Fundraising"), request = useRequest();
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
-    onSubmit={async (form, key) => {
+  const t = useTranslations("Fundraising");
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} again={{ title: t("already.correction"), confirm: t("recordAnother") }} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
+    onSubmit={async (form, send) => {
       const replacementText = String(form.get("replacement") ?? "").trim(), replacementCents = replacementText ? parseCents(replacementText) : null;
       if (replacementText && !replacementCents) return t("invalidAmount");
       const replacementDate = text(form, "replacementDate");
       if (replacementCents && !replacementDate) return t("dateRequired");
-      const result = await request(path ?? `${endpoint}/gifts/${entryId}`, { method: "POST", headers: { "Idempotency-Key": key },
-        body: { reason: form.get("reason"), replacementCents, replacementDate: replacementCents ? replacementDate : null, confirmed: true } });
+      const result = await send(path ?? `${endpoint}/gifts/${entryId}`, { reason: form.get("reason"), replacementCents, replacementDate: replacementCents ? replacementDate : null, confirmed: true });
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
@@ -400,10 +438,10 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
   campaigns: { id: string; name: string }[]; defaultCurrency?: string; onSaved: () => void;
 }) {
   const today = useMinistryToday();
-  const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), request = useRequest(), id = useId();
+  const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), id = useId();
   const [currency, setCurrency] = useState<string>(entry?.currency ?? defaultCurrency);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
-    onSubmit={async (form, key) => {
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} again={{ title: f("already.expense"), confirm: f("recordAnother") }} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
+    onSubmit={async (form, send) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return f("invalidAmount");
       const date = text(form, "date"), category = text(form, "category"), note = text(form, "note");
@@ -413,8 +451,8 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
       // Without the campaign list (no campaigns access) an edit leaves the expense's campaign link as it is.
       const body = { amountCents, currency, date, category, note, ...(campaigns.length || !entry ? { campaignId: text(form, "campaignId") } : {}) };
       const result = entry
-        ? await request(`${endpoint}/${entry.id}`, { method: "PATCH", body: { action: "edit", version: entry.version, ...body } })
-        : await request(endpoint, { method: "POST", body, headers: { "Idempotency-Key": key } });
+        ? await send(`${endpoint}/${entry.id}`, { action: "edit", version: entry.version, ...body }, "PATCH")
+        : await send(endpoint, body);
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
@@ -453,29 +491,6 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
 
 type Person = { id: string; label: string } | null;
 
-/** An optional CRM person (the shared RecordPicker over the people list), submitted as `contactId`; without one, the name field takes a free-text donor. */
-function PersonField({ tenantId, value, onChange, optional = true }: { tenantId: string; value: Person; onChange: (person: Person) => void; optional?: boolean }) {
-  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), id = useId();
-  return (
-    <Field>
-      <FieldLabel id={id}>
-        {t("fields.person")}{optional && <>{" "}
-        <span className="text-muted-foreground font-normal">{f("optional")}</span></>}
-      </FieldLabel>
-      <input type="hidden" name="contactId" value={value?.id ?? ""} />
-      <div role="group" aria-labelledby={id} data-form-row="" className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
-        <UserRound className="text-muted-foreground size-4" aria-hidden="true" />
-        <span className={cn("min-w-0 flex-1 truncate text-sm", !value && "text-muted-foreground")} data-gift-person="">{value?.label ?? t("noPerson")}</span>
-        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
-          title={t("choosePerson")} placeholder={t("searchPeople")} emptyLabel={t("noPeople")} align="end"
-          trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changePerson") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>}
-          onSelect={(item) => { onChange({ id: item.id, label: item.label }); }} />
-        {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("clearPerson")} onClick={() => onChange(null)}><X aria-hidden="true" /></Button>}
-      </div>
-    </Field>
-  );
-}
-
 function CurrencyField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const f = useTranslations("Fundraising"), id = useId();
   return (
@@ -494,19 +509,18 @@ function CurrencyField({ value, onChange }: { value: string; onChange: (value: s
 /** Add a recurring gift: a CRM person or a name, the amount and currency, how often, and when it starts and (optionally) ends. */
 export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
   const today = useMinistryToday();
-  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
-  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null), once = useOnce(), errors = useTranslations("SaveAnswer");
-  return <FormDialog trigger={trigger} open={open} onOpenChange={(value) => { if (!value) once.closed(onSaved); onOpenChange?.(value); }} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
-    onSubmit={async (form) => {
+  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising");
+  const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null);
+  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} onDropped={onSaved} again={{ title: f("already.recurring"), confirm: f("recordAnother") }}  title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
+    onSubmit={async (form, send) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return f("invalidAmount");
       const supporterName = person ? null : text(form, "supporterName");
       if (!person && !supporterName) return t("personOrName");
       const startsOn = text(form, "startsOn");
       if (!startsOn) return f("dateRequired");
-      const result = await request(endpoint, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: { contactId: person?.id ?? null, supporterName, amountCents, currency,
-        frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") } });
-      if (once.answered(result)) return errors("maybeSavedSafe");
+      const result = await send(endpoint, { contactId: person?.id ?? null, supporterName, amountCents, currency,
+        frequency: form.get("frequency"), startsOn, endsOn: text(form, "endsOn") });
       if (!result.ok) return result.error;
       setPerson(null); onSaved(); return null;
     }}>

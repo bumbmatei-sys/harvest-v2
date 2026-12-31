@@ -169,4 +169,43 @@ test("after a lost answer and a closed window, the next order, team, shift and g
   await record("45");
   await expect(gift).toHaveCount(0);
   await expect(page.getByText("$75").first()).toBeVisible();
+
+  // The entry whose answer was lost, typed again: asked first, and nothing is recorded unless the person says so.
+  const question = page.getByRole("alertdialog").filter({ hasText: "This gift may already be recorded." });
+  const gifts = async () => (await get<unknown[]>(`/fundraising/${roof.id}/gifts`)).length;
+  await record("30");
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(gift.getByLabel("Amount")).toHaveValue("30");
+  expect(await gifts()).toBe(2);
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await question.getByRole("button", { name: "Record another" }).click();
+  await expect(gift).toHaveCount(0);
+  expect(await gifts()).toBe(3);
+
+  // The same for a pledge.
+  const pledge = page.getByRole("dialog", { name: "Record a pledge" });
+  const pledged = async () => {
+    await page.getByRole("button", { name: "Record pledge" }).click();
+    await pledge.getByLabel("Amount").fill("60");
+    await pledge.getByRole("button", { name: "Record pledge" }).click();
+  };
+  await loseAnswer(page, /\/pledges$/);
+  await pledged();
+  await expect(pledge.getByRole("alert")).toContainText(saidLost);
+  await close(pledge);
+  await pledged();
+  await expect(page.getByRole("alertdialog").filter({ hasText: "This pledge may already be recorded." })).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await close(pledge);
+
+  // Closing with no connection keeps the page.
+  await loseAnswer(page, /\/gifts$/);
+  await record("12");
+  await expect(gift.getByRole("alert")).toContainText(saidLost);
+  await page.context().setOffline(true);
+  await close(gift);
+  await page.waitForTimeout(2_000);
+  await expect(page.getByRole("button", { name: "Record gift" })).toBeVisible();
+  await page.context().setOffline(false);
 });

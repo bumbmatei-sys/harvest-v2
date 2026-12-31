@@ -37,22 +37,28 @@ export function sniffImageMime(bytes: Uint8Array): "image/jpeg" | "image/png" | 
   return null;
 }
 
+/** The same for a file of any accepted kind that has a mark of its own; text has none. */
+export function sniffFileMime(bytes: Uint8Array): Exclude<typeof FILE_MIME_TYPES[number], "text/plain"> | null {
+  return sniffImageMime(bytes) ?? (String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-" ? "application/pdf" : null);
+}
+
 export function filenameMatchesMime(name: string, mime: string) {
   const extension = name.includes(".") ? name.split(".").at(-1)?.toLowerCase() : undefined;
   return FILE_EXTENSIONS[mime as typeof FILE_MIME_TYPES[number]]?.includes(extension ?? "") ?? false;
 }
 
-/** Ensure an uploaded image filename is sanitized and has an extension matching its canonical MIME type. */
-export function normalizeImageFilename(name: string, mime: string): string {
+/** Ensure an uploaded filename is sanitized and has an extension matching its canonical MIME type. */
+export function normalizeFilename(name: string, mime: string): string {
   const base = name.split(/[/\\]/).pop() ?? "";
   const cleaned = base.replace(UNSAFE_NAME_CHARS, "").trim();
   const extensions = FILE_EXTENSIONS[mime as typeof FILE_MIME_TYPES[number]];
   if (!extensions?.length) return (cleaned || "file").slice(0, 200);
   if (cleaned && cleaned.length <= 200 && filenameMatchesMime(cleaned, mime)) return cleaned;
   const ext = extensions[0];
-  const stem = (cleaned.replace(/\.[^.]+$/, "").trim() || "image").slice(0, 200 - ext.length - 1);
+  const stem = (cleaned.replace(/\.[^.]+$/, "").trim() || (mime.startsWith("image/") ? "image" : "file")).slice(0, 200 - ext.length - 1);
   return `${stem}.${ext}`;
 }
+export const normalizeImageFilename = normalizeFilename;
 export const uploadInput = z.object({
   name: z.string().trim().min(1).max(200).refine((name) => !/[\x00-\x1f\x7f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069/\\]/.test(name), sharedMessage("Errors.useAFilenameWithoutPathsOrControlCharacters")),
   mime: z.enum(FILE_MIME_TYPES),
