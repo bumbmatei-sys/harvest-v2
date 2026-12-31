@@ -1,6 +1,6 @@
 /** Derived from Shadcn UI Kit item product-details1 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
-/* eslint-disable @next/next/no-img-element -- the cover is a short redirect to a one-minute signed address (or the owner's signed preview address); not optimisable */
 import { useTranslations } from "next-intl";
+import { CoverImage } from "@/components/cards/cover-image";
 import { GiveProgress } from "@/components/fundraising/give-progress";
 import { WaysToGive } from "@/components/giving/ways-to-give";
 import type { GivePublicView } from "@/lib/give-page";
@@ -29,8 +29,9 @@ export function GivePageView({ view, coverUrl, methods, reportUrl, layout = "res
     <article className="w-full space-y-6" data-give-page>
       <div className={cn("grid gap-4", wide && "lg:grid-cols-2 lg:gap-8")}>
         {cover && (
-        <figure className="mx-auto w-full shrink-0">
-          <img
+        <figure className="relative mx-auto aspect-[16/9] w-full shrink-0 self-start overflow-hidden rounded-lg">
+          <CoverImage
+            seed={view.slug}
             src={coverUrl}
             alt={t("coverAlt", { title: view.title })}
             className="aspect-[16/9] w-full rounded-lg object-cover"

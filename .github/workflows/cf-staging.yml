@@ -71,6 +71,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: cloudflare/tooling/node_modules/.bin/wrangler deploy -c cloudflare/wrangler.staging.json --message "main ${{ github.sha }}"
+      - name: Name the limit settings the Worker does not have
+        if: ${{ inputs.action == 'deploy' }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: cloudflare/tooling/node_modules/.bin/wrangler secret list -c cloudflare/wrangler.staging.json --format json | node scripts/check-worker-settings.mjs
       - name: Install the pinned tooling for rollback
         if: ${{ inputs.action == 'rollback' }}
         run: |

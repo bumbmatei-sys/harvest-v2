@@ -111,6 +111,8 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     {onLibrary && <FilePicker open={library} onOpenChange={setLibrary} tenantId={tenantId} imagesOnly title={title}
       onPick={async (file) => { setProblem(null); setProgress(100); const failed = await onLibrary(file.id); setProgress(null); return failed ?? undefined; }} />}
     {adjust && <AdjustPicture key={adjust.src} ratio={shape === "cover" ? ratio ?? aspects.cover : aspects[shape]} picture={adjust} shape={shape} phone={phone} onCancel={() => setAdjust(null)}
+      // A good start and broken content, or too large for this device: said, rather than an empty window with a button that stays off.
+      onError={async () => { const { blob } = adjust; setAdjust(null); setProblem({ message: uploads(await veryLargePicture(blob) ? "tooManyPixels" : "unreadable", { mb: coverMaxMb }) }); }}
       onUse={async (crop) => {
         const chosen = adjust; setAdjust(null);
         try { await send(await croppedFile(chosen.blob, chosen.name, shape === "cover" ? ratio ?? aspects.cover : aspects[shape], crop)); }
@@ -120,7 +122,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
 }
 
 /** Move and zoom inside the real shape: drag the picture, or use the three sliders (a keyboard and a screen reader get the same). */
-function AdjustPicture({ picture, shape, ratio, phone, onCancel, onUse }: { picture: { src: string }; ratio: number; shape: ImageShape; phone: boolean; onCancel: () => void; onUse: (crop: Crop) => void }) {
+function AdjustPicture({ picture, shape, ratio, phone, onCancel, onError, onUse }: { picture: { src: string }; ratio: number; shape: ImageShape; phone: boolean; onCancel: () => void; /** The browser cannot show the chosen picture. */ onError: () => void; onUse: (crop: Crop) => void }) {
   const t = useTranslations("ImageSlot");
   const [crop, setCrop] = useState<Crop>(startCrop), [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
@@ -154,7 +156,7 @@ function AdjustPicture({ picture, shape, ratio, phone, onCancel, onUse }: { pict
       onPointerDown={down}
       onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the chosen file, still on the device */}
-      <img src={picture.src} alt="" draggable={false} onLoad={(event) => setSize({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })}
+      <img src={picture.src} alt="" draggable={false} onLoad={(event) => setSize({ w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })} onError={onError}
         className="pointer-events-none absolute max-w-none" style={rect && size ? { width: `${size.w / rect.w * 100}%`, height: `${size.h / rect.h * 100}%`, left: `${-rect.x / rect.w * 100}%`, top: `${-rect.y / rect.h * 100}%` } : { opacity: 0 }} />
     </div>
     {slider("zoom", 1, maxZoom)}{slider("x", -1, 1)}{slider("y", -1, 1)}
