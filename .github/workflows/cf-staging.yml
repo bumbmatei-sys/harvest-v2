@@ -39,7 +39,7 @@ jobs:
       - name: Load the staging settings (IDs and names only; cloudflare/staging.json)
         # Only CF07_* keys with single-line values, so the file can never set other variables or inject lines.
         run: jq -r 'to_entries[] | select(.key | test("^CF07_[A-Z0-9_]+$")) | select((.value | tostring) | test("\n") | not) | "\(.key)=\(.value)"' cloudflare/staging.json >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
