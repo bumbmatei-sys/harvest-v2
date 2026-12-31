@@ -107,7 +107,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(editor.getByText("Set a price before a sale.")).toBeVisible({ timeout: 30_000 });
   await editor.getByLabel("Sale price", { exact: true }).fill("");
   await publishChanges.click();
-  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Published" })).toBeVisible({ timeout: 30_000 });
   // The editor shell around the step is shared and checked by its own specs; this checks the Sales page step.
   await shots(page, "editor", "[data-slot=sales-page-editor]");
 

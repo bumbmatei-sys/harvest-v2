@@ -7,6 +7,7 @@ import { forgetNotices } from "@/lib/notice-cache";
 import { forgetAllDrafts } from "@/lib/quick-drafts";
 import { forgetStored } from "@/lib/sign-out-keys";
 import { hasUnpublished } from "@/components/catalog/unpublished-sales";
+import { pagePerson } from "@/lib/session-held";
 
 /** Asks whether to sign out while `count` check-ins are still on this device (0: while changes are not published); true signs out. Registered by SignOutConfirmHost (root layout). */
 export type SignOutQuestion = (count: number) => Promise<boolean>;
@@ -33,7 +34,7 @@ export async function signOut<R extends { error: unknown } = Awaited<ReturnType<
   const ask = options.ask === undefined ? question : options.ask;
   if (waiting > 0 && ask && !(await ask(waiting))) return null;
   // Words not published yet live only on this device and go with the sign-out.
-  if ((options.unpublished ?? hasUnpublished)() && ask && !(await ask(0))) return null;
+  if ((options.unpublished ?? (() => hasUnpublished(pagePerson())))() && ask && !(await ask(0))) return null;
   let result: R;
   try { result = await end(); } catch (error) { if (options.force) await forgetThisDevice(); throw error; }
   if (!result.error || options.force) await forgetThisDevice();

@@ -21,6 +21,6 @@ export function SignOutConfirmHost() {
     return () => { registerSignOutQuestion(null); answer.current?.(false); answer.current = null; };
   }, []);
   const settle = (value: boolean) => { const resolve = answer.current; answer.current = null; setCount(null); resolve?.(value); };
-  return <ConfirmDialog open={count !== null} onOpenChange={(open) => { if (!open) settle(false); }} title={count === 0 ? t("unpublished") : t("title", { count: count ?? 0 })}
+  return <ConfirmDialog open={count !== null} onOpenChange={(open) => { if (!open) settle(false); }} title={count === 0 ? t("unpublished") : t("title", { count: count ?? 0 })} description={count === 0 ? t("unpublishedBody") : undefined}
     confirmLabel={t("confirm")} cancelLabel={count === 0 ? t("stay") : t("cancel")} onConfirm={() => { settle(true); }} />;
 }

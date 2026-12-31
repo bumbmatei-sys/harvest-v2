@@ -59,7 +59,7 @@ const never = () => () => {};
 /** A course or product with no sales page yet. */
 const noSales = { subscribe: never, state: () => null };
 /** Where a refused first publish waits for the draft it made to open. */
-const refusedKey = (id: string) => `harvest-catalog-refused:${id}`;
+const refusedKey = (id: string, person: string) => `harvest-catalog-refused:${id}:${person}`;
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
@@ -72,7 +72,8 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+export function CatalogEditor({ viewer, tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+  /** The person the page was drawn for: what this browser keeps is kept under their id. */ viewer: string;
   /** Opened from a community's Classroom and Products step: Back returns there. */
   fromCommunity?: string;
   /** The course was published at some time: learners may have progress in it. */ everPublished?: boolean;
@@ -89,7 +90,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [salesSaver] = useState(() => {
     if (!sales || !initial) return null;
     const url = `/api/workspaces/${tenantId}/catalog/${initial.id}/landing`;
-    return createSalesSaver(sales.landing, { tenant: tenantId, item: initial.id, live: initial.state === "published" }, { send: (body, keepalive) => request<{ version: number }>(url, { method: "PUT", body, keepalive }),
+    return createSalesSaver(sales.landing, { person: viewer, tenant: tenantId, item: initial.id, live: initial.state === "published" }, { send: (body, keepalive) => request<{ version: number }>(url, { method: "PUT", body, keepalive }),
       read: async () => { const read = await request<{ landing: SalesLanding }>(url, { method: "GET" }); return read.ok ? read.data.landing : null; } });
   });
   const [form, setForm] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
@@ -98,7 +99,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [step, setStep] = useState<EditorStepId>("details");
   const nextCourse = useNextCourse(tenantId, kind === "course" && writable && item ? item.id : null);
   const [follows, setFollows] = useState(() => (initial ? addressFollowsTitle(initial) : true));
-  const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id, viewer)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const salesState = useSyncExternalStore(salesSaver?.subscribe ?? noSales.subscribe, salesSaver?.state ?? noSales.state, salesSaver?.state ?? noSales.state);
@@ -120,7 +121,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   // A new course made with a first lesson opens on it.
   const asked = useSearchParams(), [openLesson, setOpenLesson] = useState<string | null>(() => (asked.get("lesson") ? form.lessons[0]?.key ?? null : null));
-  useEffect(() => { if (initial) window.sessionStorage.removeItem(refusedKey(initial.id)); }, [initial]);
+  // The line kept without a person in its name is dropped unread.
+  useEffect(() => { if (initial) for (const name of [refusedKey(initial.id, viewer), `harvest-catalog-refused:${initial.id}`]) window.sessionStorage.removeItem(name); }, [initial, viewer]);
   // The address forgets it once read, so a reload or a shared link shows the course.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -227,7 +229,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       // A new one published straight away: the draft first, then its state; a refusal leaves the draft, which opens and says why.
       if (publish) {
         const moved = await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
-        if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id), moved.error);
+        if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id, viewer), moved.error);
       }
       const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
       setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${query ? `?${query}` : ""}`);
@@ -425,7 +427,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
   // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
-  const saveNote = autosave.saving || busy || salesState?.saving ? t("saving") : dirty || salesDirty ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
+  const saveNote = autosave.saving || busy || salesState?.saving ? t("saving") : dirty || salesDirty ? shared("builder.notSaved") : salesLive && salesChanged ? t("sales.notPublished") : item && editable ? shared("builder.saved") : "";
   // A published item has no draft beside it: its changes are saved by the button.
   const saveChanges = state === "published" && dirty && editable ? () => void run("save") : null;
   const removedLesson = removing ? form.lessons.find((row) => row.key === removing.key) : null;

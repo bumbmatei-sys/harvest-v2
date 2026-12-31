@@ -13203,6 +13203,8 @@
         "older": "The page changed since you wrote your unpublished words.",
         "showMine": "Show my words",
         "notSaved": "The sales page is not saved.",
+        "published": "Published",
+        "notPublished": "Not published yet",
         "tryAgain": "Try again",
         "faqTitle": "Questions",
         "question": "Question {number}",
@@ -18045,6 +18047,7 @@
     "confirm": "Sign out",
     "cancel": "Cancel",
     "unpublished": "You have changes that are not published.",
+    "unpublishedBody": "Your unpublished changes to the sales page will be deleted from this device.",
     "stay": "Stay"
   },
   "ManualGiving": {

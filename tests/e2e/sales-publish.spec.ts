@@ -38,6 +38,8 @@ test("a live sales page changes for the public only on Publish changes, and keep
   const publish = drawer.getByRole("button", { name: "Publish changes" });
   await expect(publish).toBeDisabled();
   await subtitle.fill("Ten minutes a day");
+  // The header behind the drawer.
+  await expect(page.locator("[data-builder-screen]").getByText("Not published yet")).toBeVisible();
   await page.waitForTimeout(3_000);
   expect((await stored()).subtitle).toBe("");
   await look(page, "unpublished");
@@ -48,6 +50,7 @@ test("a live sales page changes for the public only on Publish changes, and keep
   await open();
   await expect(subtitle).toHaveValue("Ten minutes a day");
   await publish.click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText("Published");
   await expect.poll(async () => (await stored()).subtitle).toBe("Ten minutes a day");
   await expect(publish).toBeDisabled();
   await page.reload();
@@ -68,7 +71,7 @@ test("signing out with unpublished words asks first", async ({ page }) => {
   const signOut = page.locator('[data-settings-row="sign-out"]'), ask = page.getByRole("alertdialog");
   const kept = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("sales:")).length);
   // Settings asks whether to sign out at all; the unpublished words are asked about next.
-  const start = async () => { await signOut.click(); await ask.getByRole("button", { name: "Sign out" }).click(); await expect(ask).toContainText("You have changes that are not published."); };
+  const start = async () => { await signOut.click(); await ask.getByRole("button", { name: "Sign out" }).click(); await expect(ask).toContainText("You have changes that are not published."); await expect(ask).toContainText("will be deleted from this device."); };
   await start();
   await look(page, "sign-out");
   await ask.getByRole("button", { name: "Stay" }).click();
@@ -107,4 +110,58 @@ test("discarding goes back to what is public; words written on an older page are
   await drawer.getByRole("button", { name: "Show my words" }).click();
   await expect(subtitle).toHaveValue("Written before the other change");
   expect((await stored()).subtitle).toBe("Changed by a colleague");
+});
+
+/** Signs another admin in on the same browser, as after a session that ended by itself: nothing is signed out, so nothing is cleared by it. */
+async function colleagueSignsIn(page: Page, tenant: string) {
+  const email = `colleague-${randomUUID()}@example.invalid`;
+  // Signed in elsewhere (which also makes the account), then that session takes this browser's place.
+  const other = await page.context().browser()!.newContext({ baseURL: origin }), first = await other.newPage();
+  await signIn(first, email);
+  const added = await page.request.put(`/api/workspaces/${tenant}/members`, { headers, data: { email, role: "admin" } });
+  expect(added.status(), await added.text()).toBe(200);
+  const cookies = await other.cookies();
+  await other.close();
+  await page.context().clearCookies();
+  await page.context().addCookies(cookies);
+}
+
+test("a colleague on the same browser never sees unpublished words, not even ones an old tab writes afterwards", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, subtitle, stored } = await liveCourse(page);
+  const url = page.url(), tenant = url.split("/workspaces/")[1].split("/")[0];
+  const admin = await stored();
+  expect(admin.subtitle).toBe("");
+  await subtitle.fill("The first person's words");
+  const colleague = await page.context().newPage();
+  await colleagueSignsIn(colleague, tenant);
+  // The first person's tab is still open and goes on typing, before and after the colleague looks.
+  await subtitle.fill("The first person's words, typed on");
+  await colleague.goto(url);
+  const theirs = colleague.locator("#sales-subtitle");
+  const open = () => expect(async () => { await colleague.locator('[data-builder-screen] [data-builder-section="sales"]').click({ timeout: 2_000 }); await expect(theirs).toBeVisible({ timeout: 2_000 }); }).toPass({ timeout: 90_000 });
+  await open();
+  await expect(theirs).toHaveValue("");
+  await subtitle.fill("And after the colleague arrived");
+  await colleague.reload();
+  await open();
+  await expect(theirs).toHaveValue("");
+  await expect(colleague.getByText("The page changed since you wrote")).toHaveCount(0);
+  await expect(colleague.locator('[data-builder-panel="sales"]').getByRole("button", { name: "Publish changes" })).toBeDisabled();
+  await expect(drawer).toBeVisible();
+});
+
+test("with the keyboard up, the publish bar leaves the field being typed in in sight", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer } = await liveCourse(page);
+  // What is left of a phone's screen above its keyboard.
+  await page.setViewportSize({ width: 390, height: 440 });
+  for (const label of ["Bio", "Quote"]) {
+    const field = drawer.getByLabel(label, { exact: true });
+    await field.focus();
+    await page.keyboard.type("Typed with the keyboard up");
+    const box = (await field.boundingBox())!, bar = (await drawer.locator("[data-sales-publish]").boundingBox())!;
+    expect(box.y + Math.min(box.height, 44), label).toBeLessThanOrEqual(bar.y);
+  }
+  await look(page, "keyboard-up");
 });

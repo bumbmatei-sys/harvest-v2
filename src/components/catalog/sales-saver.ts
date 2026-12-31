@@ -8,7 +8,7 @@ import { centsToInput, landingBody, landingInput, saleProblem, toCents, type Lan
 import { sameJson } from "@/lib/same-json";
 import type { RequestResult } from "@/hooks/use-request";
 import type { SalesLanding } from "@/components/catalog/sales-page-editor";
-import { keepUnpublished, unpublished } from "@/components/catalog/unpublished-sales";
+import { keepUnpublished, unpublished, type Kept } from "@/components/catalog/unpublished-sales";
 
 /** Everything the screen holds, as typed. */
 export type SalesFields = { landing: SalesLanding; price: string; currency: LandingCurrency; sale: string; starts: string; ends: string };
@@ -56,11 +56,11 @@ function holds(stored: SalesLanding, text: string) {
  * `device` names where a live item's unpublished words are kept. While the item is live (`live`), nothing is sent but on "Publish changes"; its words wait
  * on the device. Words written on the page as it is now come straight back; older ones are offered.
  */
-export function createSalesSaver(initial: SalesLanding, device: { tenant: string; item: string; live: boolean }, server: {
+export function createSalesSaver(initial: SalesLanding, device: Kept & { live: boolean }, server: {
   send: (body: unknown, keepalive: boolean) => Promise<RequestResult<{ version: number }>>;
   read: () => Promise<SalesLanding | null>;
 }) {
-  const waitingHere = device.live && typeof window !== "undefined" ? unpublished<SalesFields>(device.tenant, device.item) : null;
+  const waitingHere = device.live && typeof window !== "undefined" ? unpublished<SalesFields>(device) : null;
   const restored = waitingHere && waitingHere.version === initial.version ? waitingHere.fields : null;
   let live = device.live;
   let state: SalesState = { fields: restored ?? salesFields(initial), edits: restored ? 1 : 0, saved: 0, saving: false, failure: null, open: false,
@@ -72,10 +72,10 @@ export function createSalesSaver(initial: SalesLanding, device: { tenant: string
   const dirty = () => state.edits !== state.saved;
   /** A live page's words are written down with every change; stored or discarded, they are forgotten. Words still on offer are never written over. */
   function keep() {
-    if (!live && !state.older) return keepUnpublished(device.tenant, device.item, null);
-    if (dirty()) return keepUnpublished<SalesFields>(device.tenant, device.item, { version: stored.version, fields: state.fields, ...(state.older ? { older: state.older } : {}) });
+    if (!live && !state.older) return keepUnpublished(device, null);
+    if (dirty()) return keepUnpublished<SalesFields>(device, { version: stored.version, fields: state.fields, ...(state.older ? { older: state.older } : {}) });
     // Alone, under no page's version.
-    return keepUnpublished<SalesFields>(device.tenant, device.item, state.older ? { version: -1, fields: state.older } : null);
+    return keepUnpublished<SalesFields>(device, state.older ? { version: -1, fields: state.older } : null);
   }
   const set = (next: Partial<SalesState>) => {
     state = { ...state, ...next };

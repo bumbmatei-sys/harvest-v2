@@ -17,6 +17,8 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { Stars } from "@/components/catalog/landing/landing-review-card";
 import { useRequest } from "@/hooks/use-request";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { LookInsideSwitch } from "@/components/catalog/look-inside-switch";
 import { halfRow, type SalesSaver } from "@/components/catalog/sales-saver";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -52,7 +54,10 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
   const dirty = edits !== saved;
   // A question and its answer are stored together: one without the other is only here.
   const incomplete = landing.faq.some(halfRow);
-  async function save() { if (await saver.save()) setDone(saver.state().saved); }
+  async function save() {
+    if (!await saver.save()) return;
+    if (live) notify.success(t("published")); else setDone(saver.state().saved);
+  }
   useAutosave({ value: edits, dirty, enabled: auto && !disabled && !busy, save: async () => { const stored = await saver.save(); if (stored) setDone(saver.state().saved); return stored; } });
   useEffect(() => saver.opened(), [saver]);
   // Closing the drawer before the pause has passed still saves.
@@ -71,7 +76,7 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
   const list = (key: "included", index: number, value: string) => set(key, landing[key].map((item, i) => (i === index ? value : item)));
   const faq = (index: number, patch: Partial<{ question: string; answer: string }>) => set("faq", landing.faq.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  return <div className="space-y-6" data-slot="sales-page-editor">
+  return <div className={cn("space-y-6", live && "[&_input]:scroll-mb-44 [&_textarea]:scroll-mb-44 [&_.ProseMirror]:scroll-mb-44")} data-slot="sales-page-editor">
     <SignInAgainLine>{(error || refused) && <Alert variant="destructive" role="alert"><AlertDescription>{error || refused}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {older && <Alert><AlertDescription className="flex flex-wrap items-center gap-3"><span>{t("older")}</span>
@@ -160,7 +165,8 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
 
     {/* A live page: in reach wherever the long drawer is scrolled to. */}
     {!disabled && live && <div className="sticky bottom-0 z-10 space-y-2 rounded-2xl bg-card p-3 shadow-soft" data-sales-publish="">
-      <p className="text-sm text-muted-foreground">{t("liveNote")}</p>
+      {/* With the keyboard up there is little room: the sentence gives way to what is being typed. */}
+      <p className="text-sm text-muted-foreground [@media(max-height:560px)]:hidden">{t("liveNote")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="min-h-11 flex-1" disabled={busy || !dirty || incomplete} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("publishChanges")}</Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={busy || !dirty} onClick={() => setDiscarding(true)}>{t("discard")}</Button>
