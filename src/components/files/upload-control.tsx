@@ -46,6 +46,8 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
     if (outcome.again) setAgain({ run: outcome.again, checkOnly: outcome.fileSent === true });
     void readAgainIfReachable(() => router.refresh());
   }
+  /** "Try again" repeats the file and the visibility it failed with, so it goes as soon as either is changed: the person sends the form afresh. */
+  function changed() { setAgain(null); setError(""); }
   function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -58,13 +60,13 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
     {!canUpload && <Alert><AlertDescription>{t("yourViewerRoleCanDownloadFilesAskA")}</AlertDescription></Alert>}
     <form ref={form} onSubmit={submit}><FieldGroup>
       <Field><FieldLabel htmlFor="upload-file">{t("chooseFile")}</FieldLabel><Input id="upload-file" name="file" type="file" accept={FILE_MIME_TYPES.join(",")} required disabled={busy || !canUpload} aria-describedby="upload-help" className="sr-only"
-          onChange={(event) => setChosen(event.currentTarget.files?.[0]?.name ?? "")} />
+          onChange={(event) => { setChosen(event.currentTarget.files?.[0]?.name ?? ""); changed(); }} />
         {/* Phones: the kit drop area (form-layout15) is the file field's label, so a tap opens the picker; it names the chosen file. */}
         <DropZone htmlFor="upload-file" title={chosen || t("chooseFile")} hint={t("jPEGJpgJpegPNGPngWebPWebpPDF")} />
         <FieldDescription id="upload-help" className="sr-only">{t("jPEGJpgJpegPNGPngWebPWebpPDF")}</FieldDescription>
       </Field>
       <Field><FieldLabel htmlFor="upload-visibility">{t("visibility")}</FieldLabel>
-        <NativeSelect id="upload-visibility" name="visibility" defaultValue={asked} disabled={busy || !canUpload} aria-describedby="visibility-help">
+        <NativeSelect id="upload-visibility" name="visibility" defaultValue={asked} onChange={changed} disabled={busy || !canUpload} aria-describedby="visibility-help">
           <NativeSelectOption value="private">{t("privateToWorkspace")}</NativeSelectOption><NativeSelectOption value="public">{t("public")}</NativeSelectOption>
         </NativeSelect>
         <FieldDescription id="visibility-help">{t("publicUploadsStayQuarantinedUntilAMalwareCheck")}</FieldDescription>
