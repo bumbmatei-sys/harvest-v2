@@ -16,26 +16,27 @@ import { workerSettings } from "./worker-settings";
  * - Answer: the neutral `{ error: "rate_limited" }` 429 with Retry-After that hosted forms and the giving reports use.
  */
 export const PUBLIC_READ_WINDOW_MS = 60_000;
-/** Requests per visitor per minute. Discover listing, search and the Discover page share one budget. */
+/** Requests per visitor per minute. A visitor is an address, so the pages people share links to leave room for a whole room opening one at once.
+ * Discover listing, search and the Discover page share one budget. */
 export const publicReadLimits = {
-  discover: 60,
+  discover: 600,
   bible: 120,
   "church-directory": 60,
   // The church map's marks have their own budget, so panning the map never uses up the list's.
   "church-map": 120,
-  "community-page": 60,
-  "community-beacon": 60,
+  "community-page": 600,
+  "community-beacon": 600,
   // Link in bio share dialog: the page's QR code (SVG to show, PNG to save).
   "bio-qr": 30,
   // Link in bio gallery pictures (a page shows up to 12 per gallery block, and the viewer loads them again).
   "bio-photo": 4000,
-  // A public event's picture, streamed through our own address. A whole church can share one address (its wifi), so it has the pictures' budget.
-  "event-cover": 4000,
+  // A public event's picture, streamed through our own address. The largest of these reads, so it has the public files' budget, not the small pictures'.
+  "event-cover": 1200,
   /** The public blog: index, article, feed and pictures share one budget (a page loads several pictures). */
-  blog: 120,
+  blog: 1200,
   /** Creator and author pages and "More from this creator" under a course or product share one budget. */
-  "creator-page": 60,
-  "ministry-profile": 60,
+  "creator-page": 600,
+  "ministry-profile": 600,
   /** A list of ministries or a map loads many pictures, and many people can share one address. */
   "ministry-picture": 4000,
   /** Also the pictures inside emails, which mail providers fetch for many readers from few addresses. */
