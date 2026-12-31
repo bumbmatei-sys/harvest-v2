@@ -32,8 +32,8 @@ import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawe
 import { SenderDrawer } from "@/components/newsletter/editor/sender-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
-import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { inboxCheck } from "@/lib/email/inbox-check";
+import { emailDocumentSchema, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { blockToFix, inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { notify } from "@/lib/toast";
@@ -363,8 +363,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     onReader: () => { fromSend.current = true; setPanel("reader"); }, onPlace: (place: Place) => {
       fromSend.current = place !== "content";
       if (place !== "links") return setPanel(place === "content" ? null : place);
-      const first = draft.doc.blocks.find((block) => block.type === "social" ? block.links.some((link) => link.label.trim() && !httpsUrl(link.url))
-        : (block.type === "hero" || block.type === "event" || block.type === "giving") && block.buttonLabel.trim() && !httpsUrl(block.buttonUrl));
+      const first = blockToFix(draft.doc.blocks);
       setPanel(first ? { part: first.id } : null);
     } };
 
