@@ -1,6 +1,6 @@
 "use client";
 import { withHttps } from "@/lib/link-paste";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { parseVideoLink, videoLink } from "@/lib/lesson-video";
 import { bioLimits, moveItem, newBlockId, type BioBlock } from "@/lib/link-in-bio";
 import { useCoverSentence } from "@/components/events/use-cover-sentence";
-import { confirmEventCover, coverAccept, uploadEventCover, uploadEventCovers, type CoverUploadResult } from "@/lib/event-cover";
+import { checkFile, publicPicturePolicy } from "@/lib/media-upload";
+import { notify } from "@/lib/toast";
+import { confirmEventCover, coverAccept, coverMaxMb, uploadEventCover } from "@/lib/event-cover";
 import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
@@ -139,34 +141,52 @@ type Waiting = { file: File; resume?: string; fileId?: string };
 function GalleryFields({ block, patch, onPhotos, endpoint, urls }: { block: Extract<BioBlock, { type: "gallery" }>; patch: (change: Record<string, unknown>) => void; onPhotos: (fileIds: string[]) => void; endpoint: string; urls: Record<string, string | null> }) {
   const t = useTranslations("LinkInBio.blocks"), uploads = useTranslations("Uploads"), sentence = useCoverSentence();
   const [busy, setBusy] = useState(false), [problems, setProblems] = useState<string[]>([]), [waiting, setWaiting] = useState<Waiting[]>([]);
-  const full = block.fileIds.length >= bioLimits.galleryPhotos;
-  /** Adds what arrived, names what did not and keeps what can be tried again. */
-  function finish(files: readonly File[], results: CoverUploadResult[]) {
-    const added: string[] = [], said: string[] = [], again: Waiting[] = [];
-    let over = false;
-    for (const [index, result] of results.entries()) {
-      if (result.ok) { added.push(result.fileId); continue; }
-      if (result.reason === "room") { over = true; continue; }
-      const file = files[index];
-      said.push(files.length > 1 ? t("galleryNotAdded", { name: file.name, reason: sentence(result) }) : sentence(result));
-      if (result.retry !== "none") again.push({ file, resume: result.resume, fileId: result.retry === "confirm" ? result.fileId : undefined });
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const free = bioLimits.galleryPhotos - block.fileIds.length, full = free <= 0;
+  const named = (file: File, reason: string, many: boolean) => many ? t("galleryNotAdded", { name: file.name, reason }) : reason;
+  /**
+   * Sends pictures until the free places are filled, two at a time, in the order chosen; one that fails leaves its place to the next. Then says which did
+   * not get in and why, and keeps what can be tried again.
+   */
+  async function send(items: Waiting[], said: string[], many: boolean) {
+    const queue = [...items], added: string[] = [], again: Waiting[] = [];
+    let limit = "";
+    while (queue.length && added.length < free && !limit) {
+      const batch = queue.splice(0, Math.min(2, free - added.length));
+      const results = await Promise.all(batch.map((one) => one.fileId ? confirmEventCover(`${endpoint}/gallery`, one.fileId) : uploadEventCover(`${endpoint}/gallery`, one.file, { resume: one.resume })));
+      for (const [index, result] of results.entries()) {
+        if (result.ok) { added.push(result.fileId); continue; }
+        const { file } = batch[index];
+        // A reached plan or storage limit holds for the rest as well: nothing more is sent.
+        if (result.reason === "quota") limit = sentence(result);
+        said.push(named(file, sentence(result), many));
+        if (result.retry !== "none") again.push({ file, resume: result.resume, fileId: result.retry === "confirm" ? result.fileId : undefined });
+      }
     }
-    if (over) said.push(t("maxItems", { max: bioLimits.galleryPhotos }));
+    if (queue.length) said.push(limit ? queue.map((one) => named(one.file, limit, true)).join("\n") : t("galleryLeftOut", { count: queue.length, max: bioLimits.galleryPhotos, names: queue.map((one) => one.file.name).join(", ") }));
     // Added to the gallery as it is now: this form may be closed by the time the last picture arrives.
     if (added.length) onPhotos(added);
+    if (!open.current) { if (said.length) notify.error(said.join("\n")); return; }
     setProblems(said); setWaiting(again); setBusy(false);
   }
   async function add(files: File[]) {
     if (!files.length || full) return;
     setBusy(true); setProblems([]); setWaiting([]);
-    finish(files, await uploadEventCovers(`${endpoint}/gallery`, files, bioLimits.galleryPhotos - block.fileIds.length));
+    // A file that cannot be used takes no place.
+    const usable: Waiting[] = [], said: string[] = [];
+    for (const file of files) {
+      const checked = await checkFile(file, publicPicturePolicy);
+      if (checked.ok) usable.push({ file });
+      else said.push(named(file, uploads(`problems.${checked.problem}`, { mb: coverMaxMb }), files.length > 1));
+    }
+    await send(usable, said, files.length > 1);
   }
   /** Only the missing part is repeated: a picture that arrived is only checked. */
   async function retry() {
-    const list = waiting, results: CoverUploadResult[] = [];
+    const list = waiting;
     setBusy(true); setProblems([]); setWaiting([]);
-    for (const one of list) results.push(one.fileId ? await confirmEventCover(`${endpoint}/gallery`, one.fileId) : await uploadEventCover(`${endpoint}/gallery`, one.file, { resume: one.resume }));
-    finish(list.map((one) => one.file), results);
+    await send(list, [], list.length > 1);
   }
   return <div className="space-y-3 sm:col-span-2" data-bio-gallery-editor>
     <Field><FieldLabel htmlFor={`gt-${block.id}`}>{t("sectionTitle")}</FieldLabel>
@@ -185,7 +205,7 @@ function GalleryFields({ block, patch, onPhotos, endpoint, urls }: { block: Extr
       <Label htmlFor={`gu-${block.id}`} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50", (full || busy) && "pointer-events-none opacity-60")}>
         <Upload className="size-4" aria-hidden="true" />{t("galleryAdd")}
         <input id={`gu-${block.id}`} type="file" accept={coverAccept} multiple className="sr-only" disabled={full || busy} data-testid="gallery-input" onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ""; void add(files); }} /></Label>
-      <span className="text-sm whitespace-pre-line text-muted-foreground" role="status">{busy ? t("galleryUploading") : problems.length ? problems.join("\n") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
+      <span className="w-full min-w-0 text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]" role="status">{busy ? t("galleryUploading") : problems.length ? problems.join("\n") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
       {waiting.length > 0 && !busy && <Button type="button" variant="outline" className="min-h-11" onClick={() => void retry()}>{uploads("tryAgain")}</Button>}
     </div>
   </div>;

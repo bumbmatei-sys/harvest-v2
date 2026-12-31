@@ -12374,6 +12374,7 @@
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
       "galleryNotAdded": "{name} could not be added. {reason}",
+      "galleryLeftOut": "{count, plural, one {# picture was} other {# pictures were}} not added: up to {max}. {names}",
       "locations": "Locations",
       "contacts": "Contact",
       "text": "Text",

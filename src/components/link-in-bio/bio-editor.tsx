@@ -203,7 +203,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
   const firstTab = definition.tabs[0]?.id ?? "home", secondTab = definition.tabs.find((x) => x.id === "partnership")?.id ?? definition.tabs[1]?.id ?? firstTab;
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
-  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => setDefinition({ blocks: change(definition.blocks) });
+  // From the state as it is then: an upload can end long after the screen it started on was drawn, and must not undo what was typed or moved meanwhile.
+  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: change(previous.definition.blocks) } })); };
   const patchBlock = (id: string, patch: Record<string, unknown>) => setBlocks((blocks) => blocks.map((b) => b.id === id ? { ...b, ...patch } as BioBlock : b));
   const addPhotos = (id: string, fileIds: string[]) => setBlocks((blocks) => blocks.map((b) => b.id === id && b.type === "gallery" ? { ...b, fileIds: [...new Set([...b.fileIds, ...fileIds])].slice(0, bioLimits.galleryPhotos) } : b));
   const path = `${base}${bioPath(fields.handle)}`;

@@ -1,6 +1,6 @@
 import { coverMimes } from "@/lib/forum";
 import { normalizeImageMime } from "@/lib/files";
-import { confirmMedia, pictureSourceMaxBytes, publicPicturePolicy, sha256Hex, uploadMany, uploadOne, type MediaHooks, type MediaProblem, type MediaResult, type MediaTarget } from "@/lib/media-upload";
+import { confirmMedia, pictureSourceMaxBytes, publicPicturePolicy, sha256Hex, uploadOne, type MediaHooks, type MediaProblem, type MediaResult, type MediaTarget } from "@/lib/media-upload";
 
 /** Why a cover could not be used, in the words the cover controls have always had. `reason` on the result says it more exactly. */
 export type CoverProblem = "type" | "size" | "rejected" | "interrupted" | "failed" | "scan" | "stale";
@@ -41,9 +41,6 @@ const target = (endpoint: string): MediaTarget => ({ visibility: "private", gran
 export const confirmEventCover = async (endpoint: string, fileId: string) => told(await confirmMedia(target(endpoint), fileId));
 /** Whole upload of one cover, through the shared upload (media-upload.ts). */
 export const uploadEventCover = async (endpoint: string, chosen: File, hooks: MediaHooks & { resume?: string }) => told(await uploadOne(target(endpoint), chosen, publicPicturePolicy, hooks));
-
-/** Several pictures for one place, at most `room` of them; one result each, in the order chosen. One that fails does not lose the others. */
-export const uploadEventCovers = async (endpoint: string, chosen: readonly File[], room: number) => (await uploadMany(target(endpoint), chosen, publicPicturePolicy, { room })).map(told);
 
 /** Message key under Events.cover.problems for a response status from the cover routes. */
 export const statusProblem = (status: number): CoverProblem => status === 409 ? "stale" : "failed";

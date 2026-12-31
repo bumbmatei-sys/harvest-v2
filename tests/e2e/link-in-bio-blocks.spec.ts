@@ -191,3 +191,50 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   await audit(pub, "extras-public");
   await visitor.close();
 });
+
+test("pictures that arrive late keep what was typed meanwhile, too many are named, and a closed block still says why one failed", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, `gallery-late-${Date.now()}@example.invalid`);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Light Chapel", audience: "church" })).json()).tenantId as string;
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await step(page, "Links and blocks").click();
+  await page.getByRole("radio", { name: "Single page" }).click();
+  const add = async (name: string) => { await page.getByRole("button", { name: "Add block" }).click(); await page.getByRole("menuitem", { name }).click(); };
+  await add("Photo gallery");
+  await add("Share and QR code");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  const picture = (name: string) => ({ name, mimeType: "image/png", buffer: png });
+  const gallery = page.locator("[data-bio-gallery-editor]"), photos = gallery.locator("li"), input = page.locator('[data-testid="gallery-input"]');
+
+  let release: () => void = () => {}, held = false;
+  const gate = new Promise<void>((done) => { release = done; });
+  const storage = (url: URL) => url.pathname.startsWith("/harvest-files-test/");
+  await page.route(storage, async (route) => { if (route.request().method() === "PUT" && !held) { held = true; await gate; } await route.fallback(); });
+  await input.setInputFiles(picture("first.png"));
+  await expect.poll(() => held, { timeout: 90_000 }).toBe(true);
+  await gallery.locator('[id^="gt-"]').fill("Our summer");
+  await page.getByRole("button", { name: /^Remove .*Share/ }).click();
+  release();
+  await expect(photos).toHaveCount(1, { timeout: 90_000 });
+  await expect(gallery.locator('[id^="gt-"]')).toHaveValue("Our summer");
+  await expect(page.getByRole("button", { name: /^Remove .*Share/ })).toHaveCount(0);
+
+  // Eleven places are left: the broken file takes none of them, and the one picture too many is named.
+  await input.setInputFiles([{ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, ...Array.from({ length: 12 }, (_, index) => picture(`p${index + 1}.png`))]);
+  await expect(photos).toHaveCount(12, { timeout: 180_000 });
+  await expect(gallery.getByRole("status")).toContainText("broken.png could not be added.");
+  await expect(gallery.getByRole("status")).toContainText("1 picture was not added: up to 12. p12.png");
+
+  // The block is removed while a picture is still on its way and fails: the reason is said all the same.
+  await gallery.getByRole("button", { name: "Remove photo 1", exact: true }).click();
+  let fail: () => void = () => {}, asked = false;
+  const failing = new Promise<void>((done) => { fail = done; });
+  await page.route("**/link-in-bio/gallery/cover/uploads", async (route) => { asked = true; await failing; await route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
+  await input.setInputFiles(picture("late.png"));
+  await expect.poll(() => asked).toBe(true);
+  await page.getByRole("button", { name: /^Remove .*[Gg]allery/ }).click();
+  fail();
+  await expect(page.getByText("The image could not be uploaded. Try again.")).toBeVisible();
+});
