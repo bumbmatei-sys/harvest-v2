@@ -543,7 +543,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phoneShell && !plainPhone && !headerPills && <span aria-hidden="true" className="-my-0.5 size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
       <ScrollMemory user={email} />
-      <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">
+      {/* relative: the scroll area holds its own absolutely placed elements (screen-reader text, hidden inputs). Without it they stretch the frame around
+          it, and bringing one into view slides the whole app up (the white space, founder 30 Dec). */}
+      <main id="main-content" className="relative min-h-0 flex-1 overflow-y-auto">
         {/* Workspace screens use the full width beside the sidebar with compact gutters
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
