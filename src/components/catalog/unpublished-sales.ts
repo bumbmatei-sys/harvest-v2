@@ -5,7 +5,8 @@
 import { unsavedPagePrefix } from "@/lib/sign-out-keys";
 
 export type Unpublished<T> = { version: number; fields: T; /** Words from an earlier page, still waiting for an answer. */ older?: T };
-const key = (tenant: string, item: string) => `${unsavedPagePrefix}sales:${tenant}:${item}`;
+const prefix = `${unsavedPagePrefix}sales:`;
+const key = (tenant: string, item: string) => `${prefix}${tenant}:${item}`;
 
 /** False when the device could not keep it: the screen then holds the only copy. */
 export function keepUnpublished<T>(tenant: string, item: string, kept: Unpublished<T> | null) {
@@ -19,4 +20,8 @@ export function unpublished<T>(tenant: string, item: string): Unpublished<T> | n
     const kept = JSON.parse(localStorage.getItem(key(tenant, item)) ?? "null") as Unpublished<T> | null;
     return kept && typeof kept.version === "number" && kept.fields ? kept : null;
   } catch { return null; }
+}
+/** Whether this device holds any: signing out would remove them, so it asks first (lib/sign-out). */
+export function hasUnpublished() {
+  try { return Array.from({ length: localStorage.length }, (_, at) => localStorage.key(at)).some((name) => name?.startsWith(prefix)); } catch { return false; }
 }

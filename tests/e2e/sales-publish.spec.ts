@@ -56,6 +56,30 @@ test("a live sales page changes for the public only on Publish changes, and keep
   await expect(publish).toBeDisabled();
 });
 
+test("signing out with unpublished words asks first", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { drawer, subtitle } = await liveCourse(page);
+  await subtitle.fill("Not published yet");
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  const tenant = page.url().split("/workspaces/")[1].split("/")[0];
+  await page.goto(`/workspaces/${tenant}/crm/people?settings=home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.getByRole("dialog").first().getByRole("tab", { name: "Personal" }).click();
+  const signOut = page.locator('[data-settings-row="sign-out"]'), ask = page.getByRole("alertdialog");
+  const kept = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes("sales:")).length);
+  // Settings asks whether to sign out at all; the unpublished words are asked about next.
+  const start = async () => { await signOut.click(); await ask.getByRole("button", { name: "Sign out" }).click(); await expect(ask).toContainText("You have changes that are not published."); };
+  await start();
+  await look(page, "sign-out");
+  await ask.getByRole("button", { name: "Stay" }).click();
+  await expect(ask).toHaveCount(0);
+  expect(await kept()).toBe(1);
+  await start();
+  await ask.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/sign-in/);
+  await expect(async () => expect(await kept()).toBe(0)).toPass();
+});
+
 test("discarding goes back to what is public; words written on an older page are only offered", async ({ page }) => {
   test.setTimeout(600_000);
   const { api, stored, open, drawer, subtitle } = await liveCourse(page);

@@ -11,7 +11,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCrmRequest } from "@/components/crm/request";
 import { notify } from "@/lib/toast";
-import { coverAccept, coverMaxMb, coverFileProblem, confirmEventCover, statusProblem, uploadEventCover, type CoverPhase, type CoverProblem, type CoverUploadResult } from "@/lib/event-cover";
+import { coverAccept, coverMaxMb, confirmEventCover, statusProblem, uploadEventCover, type CoverPhase, type CoverProblem, type CoverUploadResult } from "@/lib/event-cover";
+import { uploadProblemKey, type MediaProblem } from "@/lib/media-upload";
 import { cn } from "@/lib/utils";
 
 export type CoverChange = { coverFileId: string | null; version: number };
@@ -19,7 +20,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "busy"; phase: CoverPhase; progress: number }
   | { kind: "scanning"; fileId: string }
-  | { kind: "error"; problem: CoverProblem; retry: "upload" | "confirm" | "none"; fileId?: string; message?: string };
+  | { kind: "error"; problem: CoverProblem; reason?: MediaProblem; retry: "upload" | "confirm" | "none"; fileId?: string; resume?: string; message?: string };
 
 /**
  * The cover image control of the event form: choose or drop an image, upload it with progress, wait for the server's check, then make it
@@ -36,7 +37,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
   /** Message namespace of the labels (the same keys); Link in bio reuses this control for its profile photo, communities for their picture. */
   namespace?: "Events.cover" | "LinkInBio.cover" | "LinkInBio.banner" | "CampaignWizard.cover" | "GivePage.cover" | "CommunityEditor.picture" | "CommunityEditor.cover" | "ReadingPlanEditor.cover";
 }) {
-  const t = useTranslations(namespace), request = useCrmRequest(), inputId = useId();
+  const t = useTranslations(namespace), uploads = useTranslations("Uploads.problems"), request = useCrmRequest(), inputId = useId();
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [dragging, setDragging] = useState(false), [confirmRemove, setConfirmRemove] = useState(false);
   const input = useRef<HTMLInputElement>(null), file = useRef<File | null>(null), abort = useRef<AbortController | null>(null);
@@ -45,19 +46,18 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
   useEffect(() => () => abort.current?.abort(), []);
 
   async function choose(result: CoverUploadResult) {
-    if (!result.ok) { setStatus({ kind: "error", problem: result.problem, fileId: result.fileId, message: result.message, retry: !result.message && (result.problem === "interrupted" || result.problem === "failed") ? (result.fileId ? "confirm" : "upload") : "none" }); return; }
+    if (!result.ok) { const { problem, reason, retry, fileId, resume, message } = result; setStatus({ kind: "error", problem, reason, retry, fileId, resume, message }); return; }
     if (result.state === "scanning") { setStatus({ kind: "scanning", fileId: result.fileId }); return; }
     const set = await request<CoverChange>(`${endpoint}/cover`, { method: "PUT", body: { fileId: result.fileId, version } });
     if (!set.ok) { setStatus({ kind: "error", problem: statusProblem(set.status), retry: "none" }); return; }
     setStatus({ kind: "idle" }); onChange(set.data); notify.success(t("saved"));
   }
-  async function start(picked: File | undefined) {
+  /** `resume`: this same file may have arrived already, so the server is asked before it is sent again. */
+  async function start(picked: File | undefined, resume?: string) {
     if (!picked || locked) return;
-    const early = coverFileProblem(picked);
-    if (early) { setStatus({ kind: "error", problem: early, retry: "none" }); return; }
     file.current = picked; abort.current = new AbortController();
     setStatus({ kind: "busy", phase: "preparing", progress: 0 });
-    const result = await uploadEventCover(endpoint, picked, { signal: abort.current.signal,
+    const result = await uploadEventCover(endpoint, picked, { signal: abort.current.signal, resume,
       onPhase: (phase) => setStatus((previous) => previous.kind === "busy" ? { ...previous, phase } : previous),
       onProgress: (progress) => setStatus((previous) => previous.kind === "busy" ? { ...previous, progress } : previous) });
     if (abort.current.signal.aborted) { setStatus({ kind: "idle" }); return; }
@@ -73,6 +73,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
     setStatus({ kind: "idle" }); onChange(result.data); notify.success(t("removed"));
   }
   const pick = () => input.current?.click();
+  const own = status.kind === "error" ? uploadProblemKey(status.reason) : null;
   const active = status.kind === "busy" ? status : null;
 
   const square = variant === "square", has = Boolean(coverFileId && url);
@@ -129,11 +130,11 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
       </div>}
 
       {status.kind === "error" && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive" role="alert" data-testid="cover-error">
-        <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? t(`problems.${status.problem}`, { mb: coverMaxMb })}</span>
+        <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? (own ? uploads(own, { mb: coverMaxMb }) : t(`problems.${status.problem}`, { mb: coverMaxMb }))}</span>
         <span className="flex flex-wrap gap-2">
           {status.problem === "stale" && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}
           {status.retry !== "none" && <Button type="button" variant="outline" className="min-h-11"
-            onClick={() => status.retry === "confirm" && status.fileId ? void check(status.fileId) : file.current ? void start(file.current) : pick()}>{t("tryAgain")}</Button>}
+            onClick={() => status.retry === "confirm" && status.fileId ? void check(status.fileId) : file.current ? void start(file.current, status.resume) : pick()}>{t("tryAgain")}</Button>}
           {status.retry === "none" && status.problem !== "stale" && <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={pick}>{t("chooseAnother")}</Button>}
         </span>
       </div>}

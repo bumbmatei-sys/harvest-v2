@@ -220,6 +220,21 @@ export function checkSonnerBoundary(directories: string[] = ["src", "scripts"]):
     .flatMap((file) => inspectSonnerBoundary(file, readFileSync(file, "utf8")));
 }
 
+// ---- Harvest staff screens stay with Harvest staff. The build check (check-build-hygiene.mjs) sees the built pages; this sees an import that
+// the bundler would fold into an ordinary page's own file, where no build manifest names it.
+const STAFF_FILE = /^src\/(?:components\/platform\/|components\/(?:.*\/)?staff-[a-z0-9-]+\.tsx$|app\/platform\/|server\/)/;
+export function inspectStaffBoundary(file: string, source: string): BoundaryViolation[] {
+  const norm = file.replaceAll("\\", "/");
+  if (STAFF_FILE.test(norm)) return [];
+  const code = source.replace(/^\s*import type [^;]+;/gm, "");
+  const staff = specifiers(code).some((specifier) => /(?:^@\/|\/)components\/platform\//.test(specifier) || /(?:^@\/|\/)components\/(?:.*\/)?staff-[a-z0-9-]+$/.test(specifier)
+    || norm.startsWith("src/components/") && /^\.\.?\/(?:.*\/)?(?:platform\/|staff-[a-z0-9-]+$)/.test(specifier));
+  return staff ? [{ file, rule: "Harvest staff screens may only be imported by staff screens (src/app/platform, components/platform, staff-*.tsx)" }] : [];
+}
+export function checkStaffBoundary(): BoundaryViolation[] {
+  return sourceFiles("src").filter((file) => /\.tsx?$/.test(file)).flatMap((file) => inspectStaffBoundary(file, readFileSync(file, "utf8")));
+}
+
 /** Catalogue keys may name internal providers; displayed leaf values must remain neutral. */
 export function inspectProviderCopy(value: unknown): BoundaryViolation[] {
   if (typeof value === "string") return /\b(?:zernio|gmail|outlook|onedrive|google drive|microsoft)\b/i.test(value) ? [{ file: "messages/en.json", rule: "vendor name in user-facing copy" }] : [];
