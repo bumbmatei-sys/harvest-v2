@@ -17,9 +17,10 @@ import { workerSettings } from "./worker-settings";
  */
 export const PUBLIC_READ_WINDOW_MS = 60_000;
 /** Requests per visitor per minute. A visitor is an address, so the pages people share links to leave room for a whole room opening one at once.
- * Discover listing, search and the Discover page share one budget. */
+ * Opening Discover (its pages and listing APIs) has one budget; searching it, with words or filters, has its own (`discoverScope`). */
 export const publicReadLimits = {
   discover: 600,
+  "discover-search": 240,
   bible: 120,
   "church-directory": 60,
   // The church map's marks have their own budget, so panning the map never uses up the list's.
@@ -47,6 +48,13 @@ export type PublicReadScope = keyof typeof publicReadLimits;
 export type PublicReadCharge = RateLimitCharge;
 const PREFIX = "public-read:", SWEEP_EVERY = 50;
 let charges = 0;
+
+/** The address words and filters of Discover. Anything else in a link (a type, a sort, a page further on, a tracking tag) is still just opening it. */
+const searchParams = ["q", "category", "language", "free", "saved", "open", "when"];
+export function discoverScope(params: URLSearchParams | Record<string, string | string[] | undefined>): "discover" | "discover-search" {
+  const read = (name: string) => params instanceof URLSearchParams ? params.get(name) : [params[name]].flat()[0];
+  return searchParams.some((name) => read(name)?.trim()) ? "discover-search" : "discover";
+}
 
 /** Counts one request for this visitor and scope. */
 export function chargePublicRead(db: Database, scope: PublicReadScope, visitor: string, now = Date.now(), sweep = ++charges % SWEEP_EVERY === 0): Promise<PublicReadCharge> {
