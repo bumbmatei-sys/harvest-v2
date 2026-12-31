@@ -53,15 +53,17 @@ export function articleBlocksText(doc: EmailDocument, ministryName = ""): string
   }).bodyText;
 }
 
-/** Renders block-based article body content using the shared Newsletter renderer without the email unsubscribe footer. */
+/** Renders block-based article body content using the shared Newsletter renderer without the email unsubscribe footer. An article has no unsubscribe page, so
+ *  Harvest's own pictures come from this page (`allowBlogPaths`), from `assetOrigin`, or are left out: never from the stand-in address below. */
 export function renderArticleBlocks(
   doc: EmailDocument,
-  options: { ministryName?: string; images?: ReadonlyMap<string, string>; preview?: boolean; allowBlogPaths?: boolean; sentOn?: Date } = {},
+  options: { ministryName?: string; images?: ReadonlyMap<string, string>; preview?: boolean; allowBlogPaths?: boolean; assetOrigin?: string | null; sentOn?: Date } = {},
 ) {
   const rendered = renderEmail(doc, {
     unsubscribe: "https://preview.example.test/unsubscribe",
     preview: options.preview ?? false,
     allowBlogPaths: options.allowBlogPaths ?? false,
+    assetOrigin: options.assetOrigin ?? null,
     firstName: "",
     ministryName: options.ministryName ?? "",
     sentOn: options.sentOn ?? new Date(0),
