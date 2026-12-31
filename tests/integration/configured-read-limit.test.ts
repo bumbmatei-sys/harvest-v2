@@ -59,6 +59,15 @@ describe.each(feeds)("%s", (_name, route) => {
   });
 });
 
+describe.each(feeds)("%s, a name that is no link", (_name, route) => {
+  it("is refused as before and leaves nothing counted", async () => {
+    for (const name of ["a", `${"a".repeat(43)}.txt`, `${"a".repeat(5000)}.ics`]) {
+      for (let i = 0; i < 3; i++) expect((await get(route(), { file: name }, "192.0.2.5")).status).toBe(404);
+    }
+    expect((await f.admin.query("select count(*)::int n from rate_limits where key like 'set-read:%'")).rows[0].n).toBe(0);
+  });
+});
+
 describe("without the setting", () => {
   it.each(["", "0", "many"])("limits nothing and counts nothing (%j)", async (value) => {
     vi.stubEnv("HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE", value);

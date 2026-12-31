@@ -15,6 +15,9 @@ const settings = {
 const WINDOW_MS = 60_000, PREFIX = "set-read:", SWEEP_EVERY = 50;
 let charges = 0;
 
+/** The shape every calendar link has: a 43-character secret and ".ics". */
+export const isCalendarFeedFile = (file: string) => /^[A-Za-z0-9_-]{43}\.ics$/.test(file);
+
 /**
  * The 429 to return, or null to carry on. `address` counts each address of a feed on its own, so a calendar service that reads many
  * people's feeds from one place is not held back. A failure of the limiter itself never blocks the read.
