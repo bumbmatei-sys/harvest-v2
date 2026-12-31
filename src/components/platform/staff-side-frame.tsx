@@ -48,8 +48,8 @@ export function StaffSideFrame({ name, skip, items, children }: { name: string; 
   </AppFrame>;
 }
 /** The page's title, with its one action beside it. On a phone the header names the page, so only the action shows here. */
-export function StaffTitle({ title, action }: { title: string; action?: React.ReactNode }) {
-  return <div className={cn("flex items-center justify-end gap-3 lg:min-h-11", action ? "min-h-11" : "max-lg:contents")}>
+export function StaffTitle({ title, action, actionInHeader = false }: { title: string; action?: React.ReactNode; /** A phone shows this action in its header instead. */ actionInHeader?: boolean }) {
+  return <div className={cn("flex items-center justify-end gap-3 lg:min-h-11", action && !actionInHeader ? "min-h-11" : "max-lg:contents")}>
     <h1 className="min-w-0 flex-1 text-[27px] font-bold tracking-tight max-lg:sr-only">{title}</h1>{action}
   </div>;
 }

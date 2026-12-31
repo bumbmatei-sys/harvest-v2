@@ -95,7 +95,7 @@ export function StaffTeam({ me, origin, members, invitations }: { me: string; /*
   const content = <>{error && <p role="alert" className="text-center text-sm font-medium text-destructive">{error}</p>}{body}</>;
 
   return <>
-    <StaffTitle title={t("title")} action={<Button type="button" aria-label={t("add")} onClick={() => setOpen({ kind: "add" })}
+    <StaffTitle title={t("title")} actionInHeader action={<Button type="button" aria-label={t("add")} onClick={() => setOpen({ kind: "add" })}
       className="rounded-full max-lg:hidden lg:min-h-11 lg:bg-foreground lg:px-5 lg:text-[15px] lg:font-semibold lg:text-background lg:hover:bg-foreground/90">
       {t("add")}</Button>} />
     <StaffSection label={t("members")} className="lg:[&>h2]:hidden" data-staff-team=""><StaffCard>{members.map(memberRow)}</StaffCard></StaffSection>
