@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 17:25 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 18:25 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -14,7 +14,7 @@ The working memory of the build. If a conversation is lost, start here, then che
 | `main` | `a8eb35c8` (#1231) |
 | Test site | `ce6ad0c8`, deployed 30 Dec; #1225 and #1228 are on `main` but not there yet |
 | Test site database | up to date, last migration `0436` |
-| Next free migration | `0438`; `0437` is given to B5 for #1125. O gives out numbers, ask first |
+| Next free migration | `0439`; `0437` is given to B5 for #1125, `0438` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
@@ -50,17 +50,28 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | Wave | Task | Owner | PR | Commit | Checks | Independent review | Test site | Device | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
 | PB1 | New profile picture shows at once in the header | B2 | #1225, merged `8ee59a1c` | `695884b1` | green | R3: OK | no | no | author picture in the course builder can stay old for an hour: B2, next |
-| PB1 | Static files cached for a year; pages and private answers never | B5 | #1226 | `fb657846` (review at `b8ebbcd5`, then a clean update from `main`) | running | R1: OK | no | no | checks |
-| PB1 | One upload helper (first consumers: event cover, image slot) | B2 | #1227 | `c38db2ca` | red: course-author browser test, cause being traced | R3: changes (large photos under 10 MB must keep working); R1 running | no | no | both fixes |
+| PB1 | Static files cached for a year; pages and private answers never | B5 | #1226 | `fb657846` | red: browser 7/16, a test looked before the streamed page was in place; run stopped, repeat after #1237 | R1: OK (at `b8ebbcd5`, same change) | no | no | #1237, then update from `main` |
+| PB1 | One upload helper (first consumers: event cover, image slot) | B2 | #1227 | `26e0a054` | running | R1 and R3: changes (large photos up to 10 MB must keep working; still missing at this commit) | no | no | that fix, then both reviews of the new commit |
 | PB1 | Article pictures in feed and blogs | B3 | #1228, merged `d009a1c9` | `d40f3ee2` | green | R3: OK | no | no | – |
-| PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229 | `486de764` (review at `eb780db4`, then a clean update from `main`) | running | R2: OK | no | no | checks |
-| PB1 | One person field in giving | B4 | #1230 | `65baf062` | red: its own new test picks the wrong fundraiser | R2: changes (long name makes the window wider than the phone); R1 to do | no | no | both fixes; founder's look (pictures sent 31 Dec) |
+| PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229 | `486de764` | running, none failed | R2: OK | no | no | checks |
+| PB1 | One person field in giving | B4 | #1230 | `3fce52c8` | running, none failed | R1: OK, R2: OK; founder approved the look 31 Dec | no | no | checks |
 | PB1 | Tests: automatic-message race and ministry isolation no longer fail by chance | O | #1231, merged `a8eb35c8` | `58f5f152` | green | R1: OK | tests only | – | "revoked admin" test in the same file has the same race: B5 takes it along |
+| PB1 | Speed baseline (measurements only) | B5 | #1232 | `ef37ea4f` | stopped by O to free places | read by O | documents | – | run again when the fixes are through |
+| PB1 | Both text boxes of one part keep the same words; saving leaves the cursor | B3 | #1233 | `7fcef000` | running, none failed | R3: OK | no | no | checks; typing with a real phone keyboard |
+| PB1 | No empty bar at the bottom of sheets and full screens | B1 | #1234 | `e52b858a` | running, none failed | R2: OK; pictures sent to the founder 31 Dec | no | no | checks; device check that this is the bar the founder saw |
+| PB1 | Follow-up of #1234: end of Givers and community editor, tablet Save bar | B1 | – | in work | – | – | – | – | – |
+| PB1 | Shared picker: no early Create, focus after Clear, search errors with Try again | B4 | #1235, on top of #1230 | `6de7f1d1` | – | R1: changes (failed search says "No people found") | no | no | that fix; #1230 |
+| PB1 | Check what the production build sends to browsers | B5 | #1236 | `0279df74` | running, none failed | R1: OK | checks only | – | checks |
+| PB1 | Tests wait until a streamed page is in place | O | #1237 | `6b5b3502` | running | R3: running | tests only | – | review, checks |
+| PB1 | Restore drill on the current schema | B5 | #1238 | `0014a542` | stopped by O to free places | – | documents | – | read by O; run again when the fixes are through |
+| PB1 | A service, saved order or team is made once after a lost answer | B4 | #1239 | `aefaa323` | running | R3: next | no | no | review, checks |
+| PB1 | Project totals in the ministry's currency (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
+| PB1 | Services: attached files follow the file's own reading rule; task routes follow the board limits | B4 | – | after #1235 | – | two reviews for the first | – | – | – |
 | PB1 | Remaining uploads on the helper, in this order: course and product files, Files (PDF), galleries, newsletter picker and ministry logo, communities; social uploads that never finish; slow uploads cut at 30 s; account photo without WebP | B2 | – | – | – | – | – | – | #1227 |
 | PB1 | Shared shell contract; first the space kept for a hidden bottom bar on full-screen pages | B1 | – | in work | – | – | – | – | white strip not seen in a test browser: device check |
 | PB1 | One editor block schema and save/publish lifecycle: stale second editor, one save lifecycle, name the invalid block, lessons and sales page, caret and geometry, new articles open the block editor | B3 | – | in work | – | – | – | – | – |
 | PB1 | Services, volunteers and giving: safe retries and read contracts | B4 | – | – | – | – | – | – | – |
-| PB1 | API limits, build hygiene, map file on the test site, restore proof | B5 | – | – | – | – | – | – | – |
+| PB1 | Harvest staff screens (#1125), then API limits, map file on the test site | B5 | – | in work | – | two reviews | – | – | map file: founder's yes for the 3.8 GB upload to the test site |
 
 ## Older open pull requests, compared with `main` on 31 December
 | PR | What `main` still lacks | Decision |
@@ -68,7 +79,7 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | #1117 dock pins and unread | 1 commit, 7 files, conflicts | B1 ports what still reproduces, then O closes it |
 | #1152 accessibility | 1 commit, 46 files, conflicts in 2 | B1 brings it up to date |
 | #1125 Harvest staff screens | 1 commit with a migration that needs a new number | B5 ports it now, number `0437`; two reviews |
-| #1120 send once | ported in #1212; branch still differs | B4 checks for left-overs, then O closes it |
+| #1120 send once | ported in #1212 | closed 31 Dec: nothing left |
 | #1123 cleanup schedule | ported in #1214, stays off | closed 31 Dec: nothing left |
 | #1209 checks plan | one document; work merged in #1210 | closed 31 Dec |
 | #1215 beta preparation brief | one document | keep as draft |
