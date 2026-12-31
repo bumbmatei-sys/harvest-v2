@@ -1151,6 +1151,7 @@
     "requestOriginDenied": "Request origin denied.",
     "homePinsFull": "You can pin up to 20 items to Home. Unpin one first.",
     "checkTheSuppliedDetails": "Check the supplied details.",
+    "tooLargeToSave": "This is too large to save. Make it shorter or split it.",
     "workspaceAccessDenied": "Ministry access denied.",
     "somethingWentWrongPleaseTryAgain": "Something went wrong. Please try again.",
     "paymentsAreNotAvailableYet": "Payments are not available yet.",
