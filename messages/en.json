@@ -10604,6 +10604,13 @@
       "saveFailed": "Not saved",
       "conflict": "Changed elsewhere. Reload to continue.",
       "fixFields": "Fix the highlighted fields to save.",
+      "notSavedPart": "Not saved: check {part}",
+      "notSavedPicture": "Not saved: describe the picture in {part}",
+      "notSavedLink": "Not saved: check the link in {part}",
+      "notSavedTooMany": "Not saved: 50 parts at most",
+      "notSavedTooLong": "Not saved: the email is too long",
+      "coverName": "Cover",
+      "fix": "Fix",
       "undo": "Undo",
       "redo": "Redo",
       "addBlock": "Add block",
@@ -12380,7 +12387,7 @@
       "galleryRemove": "Remove photo {position}",
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
-      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image.",
       "locations": "Locations",
       "contacts": "Contact",
       "text": "Text",
@@ -15663,6 +15670,26 @@
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
     "pledges": "Pledges"
   },
+  "Uploads": {
+    "problems": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This picture could not be made small enough. Choose another.",
+      "type": "Use a JPG, PNG or WebP image.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This picture could not be opened. Choose another."
+    },
+    "files": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "type": "Choose a JPG, PNG, WebP, PDF or text (.txt) file.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This file could not be opened. Choose it again."
+    }
+  },
   "Volunteers": {
     "title": "Volunteers",
     "tabsLabel": "Volunteer views",
@@ -18124,6 +18151,8 @@
     "noPerson": "No person chosen",
     "searchPeople": "Search people",
     "noPeople": "No people found",
+    "createPersonNamed": "Create person “{name}”",
+    "personNameTooLong": "Use a name of up to 100 characters.",
     "change": "Change",
     "choose": "Choose",
     "campaignOrFund": "Choose a campaign or a fund, not both.",
@@ -20140,7 +20169,6 @@
     "vertical": "Up and down",
     "uploading": "Uploading {percent}%",
     "working": "Checking…",
-    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
     "unreadable": "This picture could not be opened here. Upload it again.",
     "failed": "The picture could not be uploaded."
   },

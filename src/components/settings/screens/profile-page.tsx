@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccountProfile } from "@/hooks/use-account-profile";
+import { refreshMyPhoto } from "@/hooks/use-my-photo";
 import { encodeProfilePhoto, PhotoEncodeError, photoFailure } from "@/lib/photo-encode";
 
 const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailure.unreadable]: "photoUnreadable", [photoFailure.tooLarge]: "photoTooLarge" } as const;
@@ -37,6 +38,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: blob });
       if (!response.ok) { setProblem(t("photoFailed")); return; }
       setUploaded(((await response.json()) as { image: string }).image);
+      refreshMyPhoto();
       router.refresh();
     } catch (error) { setProblem(t(error instanceof PhotoEncodeError ? failureKey[error.reason] : "photoFailed")); }
     finally { setBusy(false); if (input.current) input.current.value = ""; }
@@ -47,6 +49,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
       const response = await fetch("/api/account/photo", { method: "DELETE" });
       if (!response.ok) { setProblem(t("photoFailed")); return; }
       setUploaded(null);
+      refreshMyPhoto();
       router.refresh();
     } catch { setProblem(t("photoFailed")); }
     finally { setBusy(false); }
