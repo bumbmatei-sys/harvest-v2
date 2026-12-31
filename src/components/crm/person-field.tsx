@@ -1,6 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the shared RecordPicker over the ministry's people, the gift form's field row, Button. */
 "use client";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { UserRound, X } from "lucide-react";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
@@ -39,13 +39,13 @@ export function PersonRow({ tenantId, value, onChange, emptyLabel, className, la
   tenantId: string; value: PickerItem | null; onChange: (person: PickerItem | null) => void; /** Shown while nobody is chosen. */ emptyLabel: string; className?: string;
   /** For a label that names the row's value. */ labelId?: string;
 }) {
-  const t = useTranslations("ManualGiving");
+  const t = useTranslations("ManualGiving"), choose = useRef<HTMLButtonElement>(null);
   return <div data-form-row="" className={cn("flex items-center gap-2 border px-3", className)}>
     <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
     <span id={labelId} data-gift-person="" className={cn("min-w-0 flex-1 truncate text-sm", !value && "text-muted-foreground")}>{value?.label ?? emptyLabel}</span>
     <PersonPicker tenantId={tenantId} value={value} onChange={onChange} align="end"
-      trigger={<Button type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changePerson") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>} />
-    {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("clearPerson")} onClick={() => onChange(null)}><X aria-hidden="true" /></Button>}
+      trigger={<Button ref={choose} type="button" size="sm" variant="ghost" className="h-7 text-xs max-lg:h-11" aria-label={value ? t("changePerson") : t("choosePerson")}>{value ? t("change") : t("choose")}</Button>} />
+    {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("clearPerson")} onClick={() => { onChange(null); choose.current?.focus(); }}><X aria-hidden="true" /></Button>}
   </div>;
 }
 
