@@ -82,7 +82,9 @@ it("seeds every area through the services, twice with the same result, with audi
   expect(points.leaderboard).toContainEqual(expect.objectContaining({ userId: member, level: expect.any(Number), points: expect.any(Number) }));
   expect(points.leaderboard.find((row) => row.userId === member)?.points).toBeGreaterThan(0);
   expect(points.challenges).toEqual([expect.objectContaining({ title: "QA Preview: share a weekly reflection", joinedAt: expect.any(String) })]);
-  const roster = await getVolunteerRoster(f.db, owner, tenant, { from: "2026-01-01", to: "2099-12-31" });
+  const shiftDays = async () => (await f.admin.query("select min(service_date)::text as first, max(service_date)::text as last from volunteer_slots where tenant_id=$1 and title like 'QA Preview %'", [tenant])).rows[0] as { first: string; last: string };
+  const days = await shiftDays();
+  const roster = await getVolunteerRoster(f.db, owner, tenant, { from: days.first, to: days.last });
   // Campaign departments join the shared Volunteers roster next to the two manual roles.
   expect(roster.roles.filter((role) => !role.campaignId)).toHaveLength(2);
   expect(roster.roles.filter((role) => role.campaignId).map((role) => role.department).sort()).toEqual([
@@ -116,6 +118,10 @@ it("seeds every area through the services, twice with the same result, with audi
     }
   }
   expect(fetch).not.toHaveBeenCalled();
+  // More than a year later a run still finds the same shifts and makes no more.
+  await f.admin.query("update volunteer_slots set service_date = service_date - 500, starts_at = starts_at - interval '500 days', ends_at = ends_at - interval '500 days' where tenant_id=$1", [tenant]);
+  await seedQaPreview(f.db, { storage: storage.adapter, social });
+  expect((await f.admin.query("select count(*)::int as n from volunteer_slots where tenant_id=$1", [tenant])).rows[0].n).toBe(2);
   // Without social deps the social step is skipped and reported so.
   expect((await seedQaPreview(f.db)).social).toBe("skipped");
 }, 180_000);
