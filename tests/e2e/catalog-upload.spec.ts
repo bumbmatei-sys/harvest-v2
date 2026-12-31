@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -74,4 +75,80 @@ test("a slow upload that ends after its drawer was closed does not drop a file a
   release();
   await expect(page.locator("[data-builder-block]").filter({ hasText: "slow.pdf" })).toHaveCount(1, { timeout: 60_000 });
   await expect(page.locator("[data-builder-block]")).toHaveCount(2);
+});
+
+const phone = async (page: import("@playwright/test").Page, name: string) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `catalog-${name}-${Date.now()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  await page.context().setExtraHTTPHeaders({});
+  return tenant;
+};
+const pdfFile = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% ${name}\ntrailer<<>>\n%%EOF\n`) });
+/** Holds the first transfer to storage until released. */
+async function holdFirstUpload(page: import("@playwright/test").Page) {
+  let release: () => void = () => {}, held = false;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route((url) => url.pathname.startsWith("/harvest-files-test/"), async (route) => {
+    if (route.request().method() === "PUT" && !held) { held = true; await gate; }
+    await route.fallback();
+  });
+  return { held: () => held, release: () => release() };
+}
+const blocks = (page: import("@playwright/test").Page) => page.locator("[data-builder-block]");
+
+test("a file still uploading when a new download is saved lands in it, and Undo of a removal keeps what was added meanwhile", async ({ page }) => {
+  test.setTimeout(240_000);
+  const tenant = await phone(page, "carry");
+  await page.goto(`/workspaces/${tenant}/products/new/download`);
+  await page.locator("[data-builder-profile]").click();
+  await page.getByLabel("Title", { exact: true }).fill("Prayer pack");
+  await page.keyboard.press("Escape");
+  const gate = await holdFirstUpload(page);
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("carried.pdf"));
+  await expect.poll(gate.held, { timeout: 60_000 }).toBe(true);
+  await page.locator("[data-builder-screen] button[aria-haspopup='menu']").first().click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
+  await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  await expect(page.locator("[data-builder-screen]")).toBeVisible();
+  gate.release();
+  await expect(blocks(page).filter({ hasText: "carried.pdf" })).toHaveCount(1, { timeout: 60_000 });
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/catalog/${page.url().split("/").pop()}`)).json() as { fileIds: string[] }).fileIds.length, { timeout: 60_000 }).toBe(1);
+
+  // Remove it, add another, then undo: both are there.
+  await blocks(page).filter({ hasText: "carried.pdf" }).getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(blocks(page)).toHaveCount(0);
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("second.pdf"));
+  await expect(blocks(page).filter({ hasText: "second.pdf" })).toHaveCount(1, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(blocks(page)).toHaveCount(2);
+});
+
+test("a late upload that no longer fits, or whose screen was left, is said to be in Files", async ({ page }) => {
+  test.setTimeout(400_000);
+  const tenant = await phone(page, "full");
+  const api = `/api/workspaces/${tenant}`;
+  const ids: string[] = [];
+  for (let index = 0; index < 19; index += 1) {
+    const bytes = Buffer.from(`file ${index}`);
+    const upload = await (await page.request.post(`${api}/files`, { headers: { origin }, data: { name: `n${index}.txt`, mime: "text/plain", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex"), visibility: "private" } })).json() as { file: { id: string }; upload: { url: string; headers: Record<string, string> } };
+    expect((await page.request.put(upload.upload.url, { headers: upload.upload.headers, data: bytes })).ok()).toBe(true);
+    expect((await page.request.post(`${api}/files/${upload.file.id}/confirm`, { headers: { origin } })).ok()).toBe(true);
+    ids.push(upload.file.id);
+  }
+  const made = await (await page.request.post(`${api}/catalog`, { headers: { origin }, data: { kind: "download", slug: `full-${Date.now().toString(36)}`, title: "Full pack", visibility: "unlisted", fileIds: ids.slice(0, 18) } })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  await expect(blocks(page)).toHaveCount(18, { timeout: 60_000 });
+  const gate = await holdFirstUpload(page);
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("late.pdf"));
+  await expect.poll(gate.held, { timeout: 60_000 }).toBe(true);
+  // The two places left are taken while it is on its way.
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("nineteen.pdf"));
+  await expect(blocks(page)).toHaveCount(19, { timeout: 60_000 });
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("twenty.pdf"));
+  await expect(blocks(page)).toHaveCount(20, { timeout: 60_000 });
+  gate.release();
+  await expect(page.getByText("late.pdf is saved in Files.")).toBeVisible({ timeout: 60_000 });
+  await expect(blocks(page)).toHaveCount(20);
 });

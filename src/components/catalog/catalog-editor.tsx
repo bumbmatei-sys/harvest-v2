@@ -2,7 +2,7 @@
 import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Archive, Circle, CircleCheck, Ellipsis, ExternalLink, Undo2, Users } from "lucide-react";
@@ -51,7 +51,9 @@ import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
   type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId, maxFiles, maxLessonAttachments,
 } from "@/lib/catalog";
+import { notify } from "@/lib/toast";
 import { withFile } from "@/lib/stored-upload";
+import { handFile, takeFiles, type TakeFile } from "@/components/catalog/late-files";
 
 type Shelf = { id: string; name: string };
 const never = () => () => {};
@@ -173,8 +175,26 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
   const listHref = origin ? `/workspaces/${tenantId}/communities/${origin.id}/edit?step=products` : `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
   const set = <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => { setNotice(""); setForm((current) => ({ ...current, [key]: value })); };
-  // An upload can end after its window has closed or after another one: it is added to the list as it is then.
-  const addFile = (id: string, replacing: string | null = null) => { setNotice(""); setForm((current) => ({ ...current, fileIds: withFile(current.fileIds, id, maxFiles, replacing) })); };
+  // An upload can end after its window has closed, after another one, or after this screen has gone: it is added to the list as it is then, handed to the
+  // screen the new item opened on, or said to be in Files.
+  const open = useRef(true), movedTo = useRef<string | null>(null), files_ = useTranslations("Catalog.files");
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const kept = useCallback((name: string) => () => notify.success(files_("savedToFiles", { name })), [files_]);
+  const addFile = useCallback((id: string, name: string, replacing: string | null = null) => {
+    if (movedTo.current) { handFile(movedTo.current, id, name, replacing, kept(name)); return; }
+    const list = formRef.current.fileIds;
+    if (!open.current || (!list.includes(id) && !(replacing && list.includes(replacing)) && list.length >= maxFiles)) { kept(name)(); return; }
+    setNotice(""); setForm((current) => ({ ...current, fileIds: withFile(current.fileIds, id, maxFiles, replacing) }));
+  }, [kept]);
+  /** A removal is undone by putting that one file back at its place; what was added meanwhile stays. */
+  const putBackFile = (id: string, at: number) => setForm((current) => (current.fileIds.includes(id) ? current : { ...current, fileIds: [...current.fileIds.slice(0, at), id, ...current.fileIds.slice(at)].slice(0, maxFiles) }));
+  const taker = useRef<TakeFile>(() => {});
+  useEffect(() => { taker.current = (fileId, name, replacing) => {
+    addFile(fileId, name, replacing);
+    // The file may have arrived after this screen read the list of files.
+    void request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" }).then((result) => { if (result.ok) setFiles(result.data); });
+  }; });
+  useEffect(() => (item?.id ? takeFiles(item.id, (...late) => taker.current(...late)) : undefined), [item?.id]);
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
 
@@ -207,6 +227,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id), moved.error);
       }
       const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
+      movedTo.current = created.data.id;
       setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}${query ? `?${query}` : ""}`);
       return null;
     }
@@ -381,7 +402,12 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
-  const addLessonFile = (key: string, id: string) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, attachmentFileIds: withFile(lesson.attachmentFileIds, id, maxLessonAttachments) } : lesson)) })); };
+  const addLessonFile = useCallback((key: string, id: string, name: string) => {
+    const list = formRef.current.lessons.find((lesson) => lesson.key === key)?.attachmentFileIds;
+    // The lesson was removed or is full, or this screen has gone: the file is in Files.
+    if (!open.current || movedTo.current || !list || (!list.includes(id) && list.length >= maxLessonAttachments)) { kept(name)(); return; }
+    setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, attachmentFileIds: withFile(lesson.attachmentFileIds, id, maxLessonAttachments) } : lesson)) }));
+  }, [kept]);
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
   // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
   const saveNote = autosave.saving || busy ? t("saving") : dirty || salesLost ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
@@ -444,7 +470,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         ]) : []),
         ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
       ],
-      set, addFile,
+      set, addFile, putBackFile,
       onTitle: (value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); },
       onAddress: (value) => { setFollows(false); set("slug", value); },
       onFiles: setFiles,
@@ -467,7 +493,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
     const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || lesson.videoLesson === true}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
-        patch={(change) => patchLesson(lesson.key, change)} onAddFile={(id) => addLessonFile(lesson.key, id)} onBack={() => setOpenLesson(null)}
+        patch={(change) => patchLesson(lesson.key, change)} onAddFile={addLessonFile} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
         onDuplicate={() => {
           if (form.lessons.length >= maxCourseLessons) return;
