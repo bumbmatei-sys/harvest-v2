@@ -59,6 +59,9 @@ jobs:
       - name: Build for Workers (pinned tooling and cookie patch)
         if: ${{ inputs.action == 'deploy' }}
         run: scripts/cf-build.sh
+      - name: Check what the build sends to browsers
+        if: ${{ inputs.action == 'deploy' }}
+        run: node scripts/check-build-hygiene.mjs
       - name: Check the Worker startup budget (local profile; Cloudflare's limit is 1 s)
         if: ${{ inputs.action == 'deploy' }}
         run: node scripts/cf-check-startup.mjs
