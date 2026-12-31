@@ -1907,7 +1907,8 @@
     "changedToMeanwhile": "Someone else changed this to “{value}”.",
     "clearedMeanwhile": "Someone else cleared this.",
     "saveMine": "Save mine",
-    "keepTheirs": "Keep theirs"
+    "keepTheirs": "Keep theirs",
+    "alreadyChosen": "Already chosen"
   },
   "ListSelection": {
     "select": "Select",
