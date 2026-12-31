@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -27,4 +28,10 @@ test("a download's file: odd type and name are accepted, a failure says why and 
   await page.unroute(slot);
   await alert.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("study.pdf").first()).toBeVisible({ timeout: 60_000 });
+
+  // The large-photo rule holds here too: 108 million pixels in a file under 10 MB still becomes the cover.
+  const large = await sharp({ create: { width: 12_000, height: 9_000, channels: 3, background: "#6c8a7b" }, limitInputPixels: false }).jpeg().toBuffer();
+  await page.locator('[data-image-slot="cover"] input[type="file"]').first().setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: large });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect(page.locator('[data-image-slot="cover"]').first()).toHaveAttribute("data-filled", "true", { timeout: 120_000 });
 });
