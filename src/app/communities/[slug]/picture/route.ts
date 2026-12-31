@@ -1,3 +1,4 @@
+import { throttleConfiguredRead } from "@/server/configured-read-limit";
 import { getDb } from "@/db/client";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { publicCommunityPicture } from "@/server/community-pictures-public";
@@ -9,8 +10,10 @@ const missing = () => new Response(null, { status: 404, headers: { "Cache-Contro
  * A community's public picture (public page and Discover cards): a short redirect to a one-minute signed address. Unknown, private (hidden), not
  * published, paused, without a picture and unavailable all answer the same 404; the storage key never reaches the visitor.
  */
-export async function GET(_request: Request, context: { params: Promise<{ slug: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   if (!communitiesEnabled()) return missing();
+  const limited = await throttleConfiguredRead(request, "picture");
+  if (limited) return limited;
   const { slug } = await context.params;
   try {
     const file = await publicCommunityPicture(getDb(), slug);

@@ -160,3 +160,12 @@ Numbers, not switches. Set them as variables of the deployment (the values are n
 
 The limits for one email address are fixed in code (`otpPolicy`) and are not settings.
 
+## Read limits
+
+Numbers, not switches, set as variables of the deployment (the values are not written in this public repository). Left out, there is no limit. One internet address may be a whole congregation, so set them well above what that many people do in a minute.
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE` | Public community, giving-page and product pictures, from one internet address, in a minute |
+| `HARVEST_CALENDAR_FEED_READS_PER_MINUTE` | Reading one calendar link, from one internet address, in a minute |
+
