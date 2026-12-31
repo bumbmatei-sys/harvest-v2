@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { checkCapacity } from "./plans";
-import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDrafts, campaigns, contacts, fundraisingCampaigns, fundraisingPledges, givingContactLinks, givingLedgerEntries, users } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -217,12 +218,18 @@ type PledgeRecord = { id: string; amountCents: bigint; currency: string; status:
   contactId: string | null; expectedOn: string | null; version: number; createdAt: Date };
 const presentPledge = (row: PledgeRecord, gifted = "0"): PledgeRow => ({ ...row, amountCents: row.amountCents.toString(), createdAt: row.createdAt.toISOString(), giftedCents: gifted });
 
+/** The person a record is linked to, while they are in People. */
+const livePerson = (tenant: AnyPgColumn, person: AnyPgColumn | SQL) => and(eq(contacts.tenantId, tenant), eq(contacts.id, person), isNull(contacts.erasedAt));
+
 /** Supporter details: owners and admins only, and every read is audited (ids only). */
 export function listPledges(db: Database, userId: string, workspace: string, fundraising: string) {
   const id = uuidInput.parse(fundraising);
   return withTenant(db, userId, uuidInput.parse(workspace), "giving:read_donors", async (tx, tenantId) => {
     await campaignForRecords(tx, tenantId, id);
-    const rows = await tx.select(pledgeColumns).from(fundraisingPledges).where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id)))
+    // A person from People is named as they are there now; an erased one has no name left.
+    const rows = await tx.select({ ...pledgeColumns, supporterName: sql<string | null>`coalesce(${contacts.name}, ${fundraisingPledges.supporterName})` }).from(fundraisingPledges)
+      .leftJoin(contacts, livePerson(fundraisingPledges.tenantId, fundraisingPledges.contactId))
+      .where(and(eq(fundraisingPledges.tenantId, tenantId), eq(fundraisingPledges.fundraisingId, id)))
       .orderBy(desc(fundraisingPledges.createdAt), desc(fundraisingPledges.id)).limit(PAGE) as PledgeRecord[];
     const gifted = rows.length ? await tx.select({ id: givingLedgerEntries.pledgeId, total: sql<string>`sum(${givingLedgerEntries.amountCents})::text` }).from(givingLedgerEntries)
       .where(and(eq(givingLedgerEntries.tenantId, tenantId), inArray(givingLedgerEntries.pledgeId, rows.map((row) => row.id)))).groupBy(givingLedgerEntries.pledgeId) : [];
@@ -282,17 +289,18 @@ export function listGifts(db: Database, userId: string, workspace: string, fundr
       giftDate: givingLedgerEntries.giftDate, pledgeId: givingLedgerEntries.pledgeId, correctionOf: givingLedgerEntries.correctionOf, reason: givingLedgerEntries.reason,
       methodLabel: givingLedgerEntries.methodLabel, reference: givingLedgerEntries.reference, confirmedBy: givingLedgerEntries.confirmedBy, confirmedByName: users.name,
       confirmedAt: givingLedgerEntries.confirmedAt, linkName: givingContactLinks.supporterName, linkContact: givingContactLinks.contactId,
-      pledgeName: fundraisingPledges.supporterName, pledgeContact: fundraisingPledges.contactId, reversed: sql<boolean>`${reversal}`,
+      personName: contacts.name, pledgeName: fundraisingPledges.supporterName, pledgeContact: fundraisingPledges.contactId, reversed: sql<boolean>`${reversal}`,
     }).from(givingLedgerEntries).innerJoin(users, eq(users.id, givingLedgerEntries.confirmedBy))
       .leftJoin(givingContactLinks, and(eq(givingContactLinks.tenantId, givingLedgerEntries.tenantId), eq(givingContactLinks.entryId, givingLedgerEntries.id)))
       .leftJoin(fundraisingPledges, and(eq(fundraisingPledges.tenantId, givingLedgerEntries.tenantId), eq(fundraisingPledges.id, givingLedgerEntries.pledgeId)))
+      .leftJoin(contacts, livePerson(givingLedgerEntries.tenantId, sql`coalesce(${givingContactLinks.contactId}, ${fundraisingPledges.contactId})`))
       .where(and(eq(givingLedgerEntries.tenantId, tenantId), eq(givingLedgerEntries.fundraisingId, id)))
       .orderBy(desc(givingLedgerEntries.confirmedAt), desc(givingLedgerEntries.id)).limit(PAGE);
     await audit(tx, tenantId, userId, "giving.donors.read", id, { view: "gifts" });
     // The existing campaign screen uses the shared reason labels. Donor history retains the ledger reason.
-    return rows.map(({ linkName, linkContact, pledgeName, pledgeContact, ...row }): GiftRow => ({
+    return rows.map(({ personName, linkName, linkContact, pledgeName, pledgeContact, ...row }): GiftRow => ({
       ...row, reason: row.reason === "refunded" ? "other" : row.reason, amountCents: row.amountCents.toString(), confirmedAt: row.confirmedAt.toISOString(), reversed: Boolean(row.reversed),
-      supporterName: linkName ?? pledgeName ?? null, contactId: linkContact ?? pledgeContact ?? null,
+      supporterName: personName ?? linkName ?? pledgeName ?? null, contactId: linkContact ?? pledgeContact ?? null,
     }));
   });
 }

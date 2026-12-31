@@ -151,7 +151,7 @@ const Drawn = memo(function Drawn({ html, block, chosen, labels, names, onPatch,
       if (chosen) { text.setAttribute("contenteditable", "plaintext-only"); text.setAttribute("role", "textbox"); text.setAttribute("aria-label", labels(text.dataset.edit!)); }
       else { text.removeAttribute("contenteditable"); text.removeAttribute("role"); text.removeAttribute("aria-label"); }
     }
-    if (pictured.has(block.type)) for (const picture of element.querySelectorAll("img, [background]")) picture.setAttribute("data-canvas-picture", "");
+    if (pictured.has(block.type)) for (const picture of element.querySelectorAll("img, [background], [data-face]")) picture.setAttribute("data-canvas-picture", "");
     const again = held && chosen ? texts().find((text) => text.dataset.edit === held) : undefined;
     if (again) caretAt(again, Math.min(savedOffset ?? readText(again).length, readText(again).length));
   });

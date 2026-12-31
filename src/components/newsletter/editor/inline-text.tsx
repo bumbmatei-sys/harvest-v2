@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { EditorContent, Extension, useEditor, type Editor } from "@tiptap/react";
 import { Plugin, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { richTextExtensions } from "@/components/rich-text/rich-text-editor";
+import { richTextExtensions, useShownDoc } from "@/components/rich-text/rich-text-editor";
 import type { RichDoc } from "@/lib/rich-text";
 
 const tag = /\{\{(firstName|ministryName)\}\}/g;
@@ -137,14 +137,7 @@ export default function InlineText({
     onFocusRequestHandledRef.current?.(focusRequest.seq);
     editor.commands.focus(focusRequest.where);
   }, [editor, focusRequest]);
-  // Undo and templates change the text from outside: show it, without moving the cursor or composing text while the person types.
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || value === lastEmittedRef.current) return;
-    if (editor.view.composing) return;
-    if (JSON.stringify(editor.getJSON()) !== JSON.stringify(value)) {
-      lastEmittedRef.current = value;
-      editor.commands.setContent(value, { emitUpdate: false });
-    }
-  }, [editor, value]);
+  // Undo, templates and the box beside the email change the text from outside.
+  useShownDoc(editor, value, lastEmittedRef);
   return <EditorContent editor={editor} />;
 }

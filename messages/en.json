@@ -18144,6 +18144,8 @@
     "noPerson": "No person chosen",
     "searchPeople": "Search people",
     "noPeople": "No people found",
+    "createPersonNamed": "Create person “{name}”",
+    "personNameTooLong": "Use a name of up to 100 characters.",
     "change": "Change",
     "choose": "Choose",
     "campaignOrFund": "Choose a campaign or a fund, not both.",

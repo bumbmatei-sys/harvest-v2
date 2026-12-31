@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading2, Heading3, Italic, Link as LinkIcon, List, ListOrdered, Quote, Strikethrough, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,19 @@ export const richTextExtensions = () => [StarterKit.configure({
 })];
 
 /**
+ * Text that changes from outside an editor (Undo, a template, the same words edited in a second box) is shown in it, so that its next keystroke builds on
+ * the newest words. `shownRef` holds what the editor itself last gave, which is never written back. The value is read through the editor's own formats first:
+ * a stored copy that only spells out empty marks or lists is the same text, and the cursor stays where it is.
+ */
+export function useShownDoc(editor: Editor | null, value: RichDoc | null, shownRef: RefObject<RichDoc | null>) {
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !value || value === shownRef.current || editor.view.composing) return;
+    shownRef.current = value;
+    if (!editor.schema.nodeFromJSON(value).eq(editor.state.doc)) editor.commands.setContent(value, { emitUpdate: false });
+  }, [editor, value, shownRef]);
+}
+
+/**
  * Shared Harvest rich-text editor (Tiptap). Only the allow-listed formats are available: headings 2–3, bold, italic,
  * strike, lists, quotes and links. Output is JSON; the server sanitizes it again before saving.
  */
@@ -26,14 +39,16 @@ export function RichTextEditor({ value, onChange, label, disabled = false, autoF
   /** A bare writing area (email): the short toolbar (bold, italic, list) is drawn into this element with the screen's own `tools` after it. */
   toolbarSlot?: HTMLElement | null; tools?: React.ReactNode; /** Screen tools drawn before the formats. */ leadingTools?: React.ReactNode }) {
   const t = useTranslations("RichText");
+  const shownRef = useRef(value);
   const editor = useEditor({
     immediatelyRender: false, editable: !disabled, autofocus: autoFocus && "start",
     extensions: richTextExtensions(),
     content: value ?? undefined,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true",
       class: "min-h-40 max-h-[60dvh] overflow-y-auto rounded-b-md px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_a]:underline [&_p]:my-1" } },
-    onUpdate: ({ editor: current }) => onChange(current.getJSON() as RichDoc),
+    onUpdate: ({ editor: current }) => { const next = current.getJSON() as RichDoc; shownRef.current = next; onChange(next); },
   });
+  useShownDoc(editor, value, shownRef);
   const state = useEditorState({ editor, selector: ({ editor: e }) => e ? {
     h2: e.isActive("heading", { level: 2 }), h3: e.isActive("heading", { level: 3 }), bold: e.isActive("bold"), italic: e.isActive("italic"),
     strike: e.isActive("strike"), bullet: e.isActive("bulletList"), ordered: e.isActive("orderedList"), quote: e.isActive("blockquote"), link: e.isActive("link"),

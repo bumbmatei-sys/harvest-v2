@@ -42,9 +42,9 @@ export function FundraisingDetail({ tenantId, row, pledges, gifts, can, publicPa
     refresh();
   }
   const lifecycle = actionsFor(row.status).filter((action) => action === "open" ? can.publish : can.manage);
-  const recordGift = can.record && takesGifts && gifts ? <GiftDialog endpoint={endpoint} currency={row.currency} pledges={pledges ?? []} onSaved={refresh}
+  const recordGift = can.record && takesGifts && gifts ? <GiftDialog tenantId={tenantId} endpoint={endpoint} currency={row.currency} pledges={pledges ?? []} onSaved={refresh}
     trigger={<Button type="button" size="sm" className="max-lg:min-h-11"><Plus aria-hidden="true" />{t("recordGift")}</Button>} /> : null;
-  const recordPledge = can.record && takesPledges ? <PledgeDialog endpoint={endpoint} currency={row.currency} onSaved={refresh}
+  const recordPledge = can.record && takesPledges ? <PledgeDialog tenantId={tenantId} endpoint={endpoint} currency={row.currency} onSaved={refresh}
     trigger={<Button type="button" size="sm" variant="outline" className="max-lg:min-h-11"><Plus aria-hidden="true" />{t("recordPledge")}</Button>} /> : null;
 
   const editable = can.manage && row.status !== "archived";

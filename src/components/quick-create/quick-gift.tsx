@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronDown, ChevronUp, UserRound, X } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
+import { PersonRow } from "@/components/crm/person-field";
+import type { PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
 import { useOnce } from "@/hooks/use-once";
 import { centsText, fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
@@ -88,14 +89,7 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
     {/* Always in the same place, so nothing moves when the ministry's currency arrives. */}
     {currencyField}
     <QuickField id="qg-donor" label={t("donor")}>
-      <div data-form-row="" className="flex h-12 items-center gap-2 rounded-[12px] border px-3">
-        <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-        <span id="qg-donor" data-gift-person="" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("anonymous")}</span>
-        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={giving("choosePerson")}
-          placeholder={giving("searchPeople")} emptyLabel={giving("noPeople")} align="end"
-          trigger={<Button type="button" size="sm" variant="ghost" className="h-11 text-xs" aria-label={person ? giving("changePerson") : giving("choosePerson")}>{person ? giving("change") : giving("choose")}</Button>} onSelect={(item) => setPerson(item)} />
-        {person && <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={giving("clearPerson")} onClick={() => setPerson(null)}><X aria-hidden="true" /></Button>}
-      </div>
+      <PersonRow tenantId={tenantId} value={person} onChange={setPerson} emptyLabel={t("anonymous")} labelId="qg-donor" className="h-12 rounded-[12px]" />
     </QuickField>
     {/* Words already typed stay when the project list arrives later. */}
     {projectsOnTop
