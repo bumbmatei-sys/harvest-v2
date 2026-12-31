@@ -120,7 +120,11 @@ test("workspace upload → progress → verified file → private download; publ
   await openUpload();
   await page.getByLabel("Choose file").setInputFiles({ name: "unsafe.html", mimeType: "text/html", buffer: Buffer.from("<script>bad()</script>") });
   await page.getByRole("button", { name: "Upload file", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Choose a JPEG" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Choose a JPG, PNG, WebP, PDF or text" })).toBeVisible();
+  // A real PDF handed over with no usable type or name ending (as a phone can) is taken.
+  await page.getByLabel("Choose file").setInputFiles({ name: "scan", mimeType: "application/octet-stream", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await page.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /File uploaded/ })).toBeVisible();
   await capture("05-validation");
   await closeUpload();
   await page.setViewportSize({ width: 390, height: 844 });

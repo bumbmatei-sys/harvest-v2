@@ -615,18 +615,12 @@
     }
   },
   "ComponentsFilesUploadControl": {
-    "requestFailedPleaseTryAgain": "Request failed. Please try again.",
-    "uploadFailedChooseTheFileAndTryAgain": "Upload failed. Choose the file and try again.",
-    "uploadConnectionFailedPleaseTryAgain": "Upload connection failed. Please try again.",
     "fileQuarantinedItIsUnavailableForDownloadOr": "File quarantined. It is unavailable for download or sharing.",
     "fileUploadedAndReady": "File uploaded and ready.",
     "fileUploadedAndBeingChecked": "File uploaded. It is being checked.",
-    "chooseAJPEGPNGWebPPDFOrText": "Choose a JPEG, PNG, WebP, PDF or text file between 1 byte and 10 MiB.",
     "preparingUpload": "Preparing upload…",
     "uploading": "Uploading…",
     "verifyingFile": "Verifying file…",
-    "couldNotUploadPleaseTryAgain": "Could not upload. Please try again.",
-    "fileVerificationFailedPleaseTryAgain": "File verification failed. Please try again.",
     "yourViewerRoleCanDownloadFilesAskA": "Your viewer role can download files. Ask a ministry member to upload.",
     "chooseFile": "Choose file",
     "jPEGJpgJpegPNGPngWebPWebpPDF": "JPEG (.jpg, .jpeg), PNG (.png), WebP (.webp), PDF (.pdf) or text (.txt). Up to 10 MiB per file.",
