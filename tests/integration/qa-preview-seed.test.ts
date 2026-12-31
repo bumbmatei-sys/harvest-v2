@@ -120,7 +120,7 @@ it("seeds every area through the services, twice with the same result, with audi
   expect(fetch).not.toHaveBeenCalled();
   // More than a year later a run still finds the same shifts and makes no more.
   await f.admin.query("update volunteer_slots set service_date = service_date - 500, starts_at = starts_at - interval '500 days', ends_at = ends_at - interval '500 days' where tenant_id=$1", [tenant]);
-  await seedQaPreview(f.db, { storage: storage.adapter, social });
+  await seedQaPreview(f.db, { social });
   expect((await f.admin.query("select count(*)::int as n from volunteer_slots where tenant_id=$1", [tenant])).rows[0].n).toBe(2);
   // Without social deps the social step is skipped and reported so.
   expect((await seedQaPreview(f.db)).social).toBe("skipped");
