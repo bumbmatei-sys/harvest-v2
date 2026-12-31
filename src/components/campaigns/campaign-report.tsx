@@ -13,7 +13,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -62,13 +63,13 @@ function Evidence({ tenantId, files }: { tenantId: string; files: ReportFile[] }
 /** While a report is a draft: each file of the project as a row with a round check. With none yet, one row adds a file and picks it. */
 function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange, onAdded }: { tenantId: string; campaignId: string; files: ReportFile[]; chosen: string[]; disabled: boolean;
   onChange: (next: string[]) => void; onAdded: (id: string) => Promise<void> }) {
-  const t = useTranslations("ProjectReport"), request = useRequest(), input = useRef<HTMLInputElement>(null), [adding, setAdding] = useState(false);
+  const t = useTranslations("ProjectReport"), request = useRequest(), input = useRef<HTMLInputElement>(null), [adding, setAdding] = useState(false), sentence = useUploadSentence(false);
   async function add(file: File) {
     setAdding(true);
-    const stored = await uploadCatalogFile(request, tenantId, file, { onStage: () => {}, onProgress: () => {} });
+    const stored = await uploadCatalogFile(request, tenantId, file);
     const linked = stored.ok ? await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/links`, { method: "PUT", body: { kind: "file", targetId: stored.id, linked: true } }) : null;
     if (stored.ok && linked?.ok) await onAdded(stored.id);
-    else notify.error(!stored.ok && "error" in stored ? stored.error : linked && !linked.ok ? linked.error : t("fileFailed"));
+    else notify.error(!stored.ok ? sentence(stored) : linked && !linked.ok ? linked.error : t("fileFailed"));
     setAdding(false);
   }
   return <div className="space-y-2" data-report-evidence-pick=""><h3 id="report-files" className="text-sm font-medium">{t("evidence")}</h3>

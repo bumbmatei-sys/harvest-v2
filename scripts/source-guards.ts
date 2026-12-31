@@ -227,12 +227,22 @@ export function inspectStaffBoundary(file: string, source: string): BoundaryViol
   const norm = file.replaceAll("\\", "/");
   if (STAFF_FILE.test(norm)) return [];
   const code = source.replace(/^\s*import type [^;]+;/gm, "");
-  const staff = specifiers(code).some((specifier) => /(?:^@\/|\/)components\/platform\//.test(specifier) || /(?:^@\/|\/)components\/(?:.*\/)?staff-[a-z0-9-]+$/.test(specifier)
-    || norm.startsWith("src/components/") && /^\.\.?\/(?:.*\/)?(?:platform\/|staff-[a-z0-9-]+$)/.test(specifier));
+  const staff = specifiers(code).some((specifier) => /(?:^@\/|\/)components\/platform\//.test(specifier) || /(?:^@\/|\/)components\/(?:.*\/)?staff-[a-z0-9-]+(?:\.tsx?)?$/.test(specifier)
+    || norm.startsWith("src/components/") && /^\.\.?\/(?:.*\/)?(?:platform\/|staff-[a-z0-9-]+(?:\.tsx?)?$)/.test(specifier));
   return staff ? [{ file, rule: "Harvest staff screens may only be imported by staff screens (src/app/platform, components/platform, staff-*.tsx)" }] : [];
 }
 export function checkStaffBoundary(): BoundaryViolation[] {
   return sourceFiles("src").filter((file) => /\.tsx?$/.test(file)).flatMap((file) => inspectStaffBoundary(file, readFileSync(file, "utf8")));
+}
+
+// ---- Browser specs take `test` from tests/e2e/helpers/test.ts, which waits for streamed pages and fails on a missing message. ----
+export function inspectSpecImports(file: string, source: string): BoundaryViolation[] {
+  const taken = [...source.matchAll(/^import\s+(?!type\b)([^;]*?)\s+from\s+["']@playwright\/test["']/gm)].some(([, clause]) =>
+    !clause!.startsWith("{") || clause!.replace(/[{}]/g, "").split(",").some((name) => name.trim().split(/\s+/)[0] === "test"));
+  return taken ? [{ file, rule: "browser specs import `test` from ./helpers/test, not from @playwright/test (types may come from there)" }] : [];
+}
+export function checkSpecImports(): BoundaryViolation[] {
+  return sourceFiles("tests/e2e").filter((file) => file.endsWith(".spec.ts")).flatMap((file) => inspectSpecImports(file, readFileSync(file, "utf8")));
 }
 
 /** Catalogue keys may name internal providers; displayed leaf values must remain neutral. */

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
@@ -10,6 +11,17 @@ const expect = baseExpect.configure({ timeout: 90000 });
 // and the amount disappears when the owner switches it off. Synthetic data only; nothing is sent or paid.
 test.use({ actionTimeout: 20000, navigationTimeout: 120000, reducedMotion: "reduce" });
 const post = (page: Page, url: string, data: unknown, headers: Record<string, string> = {}) => page.request.post(url, { headers: { origin, ...headers }, data, timeout: 120000 }); // First use of a route compiles it.
+
+function png(width = 320, height = 180) {
+  const raw = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const at = y * (width * 3 + 1) + 1 + x * 3; raw[at] = x * 255 / width; raw[at + 1] = y * 255 / height; raw[at + 2] = 150; }
+  const chunk = (type: string, data: Buffer) => {
+    const out = Buffer.alloc(12 + data.length); out.writeUInt32BE(data.length, 0); out.write(type, 4, "ascii"); data.copy(out, 8);
+    out.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, "ascii"), data])), 8 + data.length); return out;
+  };
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 /** The dev server can abort the first navigation to a route while it compiles it; one more try then. */
 async function visit(page: Page, url: string) {
@@ -70,6 +82,9 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(section.getByText("Live", { exact: true })).toBeVisible();
   await expect(section.getByLabel("Address")).toHaveAttribute("readonly", "");
+  const covered = page.waitForResponse((response) => response.request().method() === "PUT" && /\/page\/cover$/.test(response.url()));
+  await section.getByTestId("cover-input").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+  expect((await covered).status()).toBe(200);
   await section.getByRole("button", { name: "Preview" }).click();
   await expect(page.locator("[data-give-preview]")).toContainText("Christmas outreach");
   await page.keyboard.press("Escape");
@@ -91,6 +106,14 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   await expect(guest.locator("[data-give-notice]")).toHaveText("Gifts go directly to Grace Community Church. Harvest doesn't process payments.");
   await expect(guest.locator("body")).not.toContainText("Synthetic Supporter");
   expect(await guest.locator('meta[property="og:title"]').getAttribute("content")).toBe("Christmas outreach");
+  // A cover that is refused or gone gives way to the calm landscape, not a broken-picture icon.
+  await expect.poll(() => guest.locator("[data-give-cover]").evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+  await guest.route("**/give/*/cover", (route) => route.fulfill({ status: 429 }));
+  await guest.reload();
+  await expect(guest.locator("[data-give-page] figure [data-calm-cover]")).toBeVisible();
+  await expect(guest.locator("[data-give-cover]")).toHaveCount(0);
+  await guest.unroute("**/give/*/cover");
+  await guest.reload();
   for (const [width, height] of [[1280, 900], [360, 800]] as const) { await guest.setViewportSize({ width, height }); await axe(guest, `${width}`); }
   // Report: a reason, sent.
   await guest.locator("[data-giving-report]").click();

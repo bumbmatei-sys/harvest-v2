@@ -1175,6 +1175,7 @@
     "invalidCode": "Check your code and try again.",
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
+    "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
@@ -10604,6 +10605,13 @@
       "saveFailed": "Not saved",
       "conflict": "Changed elsewhere. Reload to continue.",
       "fixFields": "Fix the highlighted fields to save.",
+      "notSavedPart": "Not saved: check {part}",
+      "notSavedPicture": "Not saved: describe the picture in {part}",
+      "notSavedLink": "Not saved: check the link in {part}",
+      "notSavedTooMany": "Not saved: 50 parts at most",
+      "notSavedTooLong": "Not saved: the email is too long",
+      "coverName": "Cover",
+      "fix": "Fix",
       "undo": "Undo",
       "redo": "Redo",
       "addBlock": "Add block",
@@ -12380,7 +12388,7 @@
       "galleryRemove": "Remove photo {position}",
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
-      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image.",
       "locations": "Locations",
       "contacts": "Contact",
       "text": "Text",
@@ -13305,7 +13313,6 @@
       "add": "Add {name}",
       "addShort": "Add",
       "problems": {
-        "type": "Choose a JPEG, PNG, WebP, PDF or text file up to the size limit.",
         "rejected": "The file was rejected and cannot be used.",
         "scanning": "The file is still being checked. Add it when it is ready.",
         "failed": "The upload failed. Choose the file and try again.",
@@ -13332,7 +13339,6 @@
       "replace": "Replace cover image",
       "remove": "Remove cover image",
       "problems": {
-        "type": "Choose a JPEG, PNG or WebP image up to {size} MB.",
         "rejected": "The image was rejected and cannot be used.",
         "scanning": "The image is still being checked. Try again in a moment.",
         "failed": "The upload failed. Choose the image and try again.",
@@ -15663,6 +15669,27 @@
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
     "pledges": "Pledges"
   },
+  "Uploads": {
+    "tryAgain": "Try again",
+    "problems": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This picture could not be made small enough. Choose another.",
+      "type": "Use a JPG, PNG or WebP image.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This picture could not be opened. Choose another."
+    },
+    "files": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "type": "Choose a JPG, PNG, WebP, PDF or text (.txt) file.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This file could not be opened. Choose it again."
+    }
+  },
   "Volunteers": {
     "title": "Volunteers",
     "tabsLabel": "Volunteer views",
@@ -16779,7 +16806,7 @@
       "done": "Done",
       "edit": "Edit album, {count, plural, one {# photo} other {# photos}}",
       "uploading": "Adding {position} of {count}",
-      "refused": "{name} could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "refused": "{name} could not be added. {reason}",
       "full": "An album holds up to {count} photos.",
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
@@ -20142,7 +20169,6 @@
     "vertical": "Up and down",
     "uploading": "Uploading {percent}%",
     "working": "Checking…",
-    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
     "unreadable": "This picture could not be opened here. Upload it again.",
     "failed": "The picture could not be uploaded."
   },
@@ -20192,8 +20218,7 @@
     "openStorage": "Open Harvest Files",
     "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
-    "uploading": "Uploading…",
-    "wrongPicture": "Use a JPEG, PNG or WebP picture."
+    "uploading": "Uploading…"
   },
   "MyServing": {
     "requestSent": "Request sent",

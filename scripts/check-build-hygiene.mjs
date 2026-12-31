@@ -4,7 +4,7 @@
 //   node scripts/check-build-hygiene.mjs
 //
 // 1. No source maps: no .map file and no sourceMappingURL comment among the files served as they are.
-// 2. No debug output: no `debugger`, and no console.log/debug/info/trace except the libraries' own, listed below. console.warn and
+// 2. No debug output: no `debugger`, and no console.log/debug/info/trace/table/dir except the libraries' own, listed below. console.warn and
 //    console.error stay: they are how a broken page is diagnosed.
 // 3. Harvest staff screens and development-only screens are not in the JavaScript any ordinary page downloads.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -39,7 +39,7 @@ export function sourceMapProblems(name, text) {
 
 export function debugProblems(name, text, allowed = LIBRARY_DEBUG_CALLS) {
   const problems = [];
-  for (const match of text.matchAll(/\bconsole\.(?:log|debug|info|trace)\(/g)) {
+  for (const match of text.matchAll(/\bconsole(?:\.(?:log|debug|info|trace|table|dir)|\[\s*["'`](?:log|debug|info|trace|table|dir)["'`]\s*\])\(/g)) {
     const call = text.slice(match.index, match.index + 80);
     if (!allowed.some((start) => call.startsWith(start))) problems.push(`${name}: debug output: ${call.slice(0, 60)}`);
   }
@@ -56,12 +56,14 @@ export function deliveryProblems(pages, read) {
   }
   // Which built files define one of the staff modules.
   const chunks = [...new Set(pages.flatMap((page) => page.modules.flatMap((item) => item.chunks)))];
-  const staffChunks = new Map();
+  const staffChunks = new Map(), seen = new Set();
   for (const chunk of chunks) {
     const text = read(chunk);
-    for (const [id, source] of restricted) if (new RegExp(`[{,]${id}:(?:function\\b|\\(|[\\w$]+=>)`).test(text)) staffChunks.set(chunk, source);
+    for (const [id, source] of restricted) if (new RegExp(`[{,]${id}:(?:function\\b|\\(|[\\w$]+=>)`).test(text)) { staffChunks.set(chunk, source); seen.add(source); }
   }
-  if (restricted.size && !staffChunks.size) problems.push("no built file holds the staff screens: the check no longer reads this build");
+  // Each staff screen the pages list must be found in a built file, and there is at least one: otherwise the check reads nothing.
+  if (!restricted.size) problems.push("no page lists a staff screen: the check no longer reads this build");
+  for (const source of new Set(restricted.values())) if (!seen.has(source)) problems.push(`no built file holds ${source}: the check no longer reads this build`);
   for (const page of pages.filter((item) => !/^\/platform(\/|$)/.test(item.route))) {
     for (const chunk of new Set(page.modules.flatMap((item) => item.chunks))) {
       if (staffChunks.has(chunk)) problems.push(`${page.route}: downloads staff-only code (${staffChunks.get(chunk)}) in ${chunk}`);
