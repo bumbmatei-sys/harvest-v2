@@ -437,6 +437,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* A toast keeps working over an open sheet or dialog, which switches pointer events off on the page behind it. */
 [data-sonner-toaster] { pointer-events: auto; }
+/* A phone message is only as wide as its words and buttons, in the middle (founder, 30 Dec 2026). */
+@media (max-width: 600px) { [data-sonner-toaster][data-sonner-toaster] { width: auto; }
+  [data-sonner-toaster] [data-sonner-toast][data-styled="true"] { width: fit-content; max-width: 100%; inset-inline: 0; margin-inline: auto; } }
 
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
 [data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }

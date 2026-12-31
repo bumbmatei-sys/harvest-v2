@@ -1,8 +1,9 @@
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
-// The shared toaster on a phone sits above the dock, so it never covers the header's search and ••• or the dock. Synthetic data only.
-test("a phone toast sits above the dock and keeps the header clear", async ({ page }) => {
+// The shared toaster on a phone (founder, 30 Dec 2026): one compact message at the bottom center, above the dock, the keyboard and the screen's bottom
+// actions, never over the header. It replaces the earlier rule that moved it to the top over sheets, the app grid and dockless screens. Synthetic data only.
+test("a phone toast is compact, at the bottom center, above the dock, the keyboard and the actions", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
@@ -18,6 +19,10 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await expect.poll(async () => { const a = await toast.boundingBox(), b = await dock.boundingBox(); return a!.y + a!.height <= b!.y && a!.y > 422; }).toBe(true);
   await page.waitForTimeout(600);
   await shot("above-dock");
+  // Compact and centred: a short message is only as wide as its words and buttons.
+  const compact = (await toast.boundingBox())!;
+  expect(compact.width).toBeLessThan(340);
+  expect(Math.abs(compact.x + compact.width / 2 - 195)).toBeLessThanOrEqual(2);
   // The close X is inside the message at its end, a 44px target, with nothing hanging outside and clear of the icon and words.
   const close = (await toast.locator("[data-close-button]").boundingBox())!, icon = (await toast.locator("[data-icon]").boundingBox())!;
   const own = (await toast.boundingBox())!, words = (await toast.locator("[data-content]").boundingBox())!;
@@ -27,20 +32,16 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   expect(close.x + close.width).toBeLessThanOrEqual(own.x + own.width + 0.5);
   expect(close.y).toBeGreaterThanOrEqual(own.y - 0.5);
   expect(close.y + close.height).toBeLessThanOrEqual(own.y + own.height + 0.5);
-  // With the keyboard up, or the dock's app grid open, the message moves to the top.
-  const atTop = () => expect.poll(async () => (await toast.boundingBox())!.y < 422);
-  await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 400 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
-  await atTop().toBe(true);
+  // With the keyboard up the message stays at the bottom of what is left of the screen.
+  const bottomOf = () => expect.poll(async () => { const box = await toast.boundingBox(); return box ? box.y + box.height : 0; });
+  await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 500 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
+  await bottomOf().toBeLessThanOrEqual(500);
+  await bottomOf().toBeGreaterThan(420);
   await page.evaluate(() => { delete (window.visualViewport as unknown as { height?: number }).height; window.visualViewport!.dispatchEvent(new Event("resize")); });
-  await atTop().toBe(false);
-  await page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).click();
-  await atTop().toBe(true);
-  await page.keyboard.press("Escape");
-  await page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).waitFor();
-  await atTop().toBe(false);
+  await bottomOf().toBeGreaterThan(500);
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(main.getByRole("checkbox").first()).not.toBeChecked();
-  // With a sheet open its buttons hold the bottom: the messages are at the top, each one wholly on screen, a refusal as long as any included.
+  // With a sheet open the message stays at the bottom, above the sheet's bottom buttons, clear of its title.
   await page.route("**/undo-completion", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The next task in this series has changed, so this was not undone." }) }));
   await main.getByRole("checkbox").first().click();
   await expect(toast).toContainText("Task completed");
@@ -50,7 +51,17 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await page.getByRole("navigation", { name: "Show tasks" }).waitFor();
   await page.locator("main [data-phone-more]").click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect.poll(async () => { const box = await refusal.boundingBox(); return !!box && box.y >= 0 && box.y + box.height <= 422 && box.x >= 0 && box.x + box.width <= 390; }).toBe(true);
+  const overlaps = (message: typeof refusal) => message.evaluate((element) => {
+    const own = element.getBoundingClientRect(), panel = [...document.querySelectorAll('[role="dialog"][data-state="open"]')].at(-1)!;
+    const covered = [...panel.querySelectorAll("h1, h2, button, a[href], input, textarea, select")].filter((control) => {
+      const box = control.getBoundingClientRect();
+      // Only what stands at the panel's foot or is its title: the message may lie over the middle of a long form for its few seconds.
+      const foot = box.bottom > window.innerHeight - 90, title = /^H[12]$/.test(control.tagName);
+      return box.width > 0 && box.height > 0 && (foot || title) && box.left < own.right && box.right > own.left && box.top < own.bottom && box.bottom > own.top;
+    });
+    return { covered: covered.map((control) => control.textContent?.trim() ?? control.tagName), bottomHalf: own.top > window.innerHeight / 2, inside: own.left >= 0 && own.right <= window.innerWidth && own.bottom <= window.innerHeight };
+  });
+  await expect.poll(() => overlaps(refusal)).toEqual({ covered: [], bottomHalf: true, inside: true });
   await page.waitForTimeout(600);
   await shot("sheet-open");
   // A tall panel: the message starts under its title and close button, never over them.
@@ -60,16 +71,13 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await expect(toast).toContainText("Task completed");
   await page.locator("main [data-phone-more]").click();
   await page.getByRole("dialog").getByRole("button", { name: /^(New|Add) task$/ }).click();
-  // A short screen, so the form reaches the top as the tall panels do. Shortened only now: on the short screen the message, which takes presses, would lie over the button.
+  // A short screen, so the form reaches the top as the tall panels do: the message never lies over its title or its bottom buttons.
   await page.setViewportSize({ width: 390, height: 520 });
   const panel = page.getByRole("dialog").last(), message = page.locator("[data-sonner-toast]").filter({ hasText: "Task completed" }).first();
   const title = panel.getByRole("heading", { name: /^(New|Add) task$/ });
   await expect(title).toBeVisible();
   await expect.poll(async () => (await title.boundingBox())!.y, "the panel reaches the top").toBeLessThan(140);
-  await expect.poll(async () => {
-    const box = await message.boundingBox(), head = await title.boundingBox();
-    return !!box && !!head && box.y >= head.y + head.height;
-  }).toBe(true);
+  await expect.poll(async () => (await overlaps(message)).covered).toEqual([]);
   await page.waitForTimeout(600);
   await shot("tall-panel");
 });
@@ -89,9 +97,10 @@ test("a phone editor without a dock keeps its save bar uncovered", async ({ page
   await title.fill("Sunday notes, again");
   await expect(save).toBeVisible();
   const back = page.locator('[data-phone-back], [data-testid="phone-detail-back"]').first();
+  // Above the screen's own Save bar, never over it or the header's back button.
   await expect.poll(async () => {
     const a = await toast.boundingBox(), b = await save.boundingBox(), c = await back.boundingBox();
-    return !!a && !!b && !!c && a.y + a.height <= b.y && a.y < 200 && a.y >= c.y + c.height;
+    return !!a && !!b && !!c && a.y + a.height <= b.y && a.y > 422 && a.y >= c.y + c.height;
   }).toBe(true);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-editor.png` });

@@ -483,3 +483,7 @@ On phones the whole app uses the system font stack (`-apple-system, BlinkMacSyst
 ## Phone header actions (founder decision, 22 Dec 2026)
 
 Two or more action buttons standing together in a phone header are one joined group (`PhoneHeaderActions`, on shadcn `ButtonGroup`): filled segments 2px apart, fully round outer ends, 8px inner corners, no border, one shade off the header. A single button, the back arrow included, is a circle in the same fill. Each segment is at least 44px. A search field with its ••• is a field, not a group. Desktop is unchanged.
+
+## Phone messages (founder decision, 30 December 2026)
+
+One compact message at the bottom center, above the keyboard, the dock, any pinned save or action bar and the buttons at the foot of a screen or sheet, so it never covers the header. It goes to the top only when an open panel leaves no room below its title. The one global toaster does this; a screen never positions its own message.
