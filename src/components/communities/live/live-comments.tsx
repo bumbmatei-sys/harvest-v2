@@ -79,7 +79,7 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
   const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function send() {
     setBusy(true); setError("");
-    const result = await request<{ comment: LiveCommentItem }>(endpoint, { method: "POST", body: { clientId: once.key(), body: draft.text.trim() } });
+    const result = await request<{ comment: LiveCommentItem }>(endpoint, { method: "POST", body: { clientId: once.key(draft.text.trim()), body: draft.text.trim() } });
     setBusy(false);
     if (!result.ok) { const lost = once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.status === 429 ? t("slowDown") : result.error); if (lost) refresh(); return; }
     once.answered(result); setItems((current) => new Map(current).set(result.data.comment.id, result.data.comment));

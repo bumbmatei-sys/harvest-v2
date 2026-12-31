@@ -7,6 +7,7 @@ import { auditLogs, files, serviceOrders, serviceParts, services, volunteerAssig
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
 import { eventsEnabled, getEvent, listComingEvents } from "./events";
+import { once } from "./once";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -83,26 +84,28 @@ async function checkRoles(tx: Transaction, tenantId: string, parts: readonly Ser
 const writeParts = (tx: Transaction, tenantId: string, serviceId: string, parts: readonly ServicePart[]) => parts.length
   ? tx.insert(serviceParts).values(parts.map((part, position) => ({ ...part, tenantId, serviceId, position }))) : Promise.resolve();
 
-export function createService(db: Database, user: string, tenant: string, raw: unknown) {
+export function createService(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newServiceInput.parse(raw);
-    let parts: ServicePart[] = [];
-    if (input.from && "orderId" in input.from) {
-      const [order] = await tx.select({ parts: serviceOrders.parts }).from(serviceOrders).where(and(eq(serviceOrders.tenantId, tenantId), eq(serviceOrders.id, input.from.orderId)));
-      if (!order) throw missing();
-      parts = z.array(partInput).parse(order.parts);
-    } else if (input.from) parts = (await read(tx, tenantId, input.from.serviceId)).parts;
-    // A role archived or removed since the order was saved is left off, not refused.
-    const roles = new Set((await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(eq(volunteerRoles.tenantId, tenantId))).map((role) => role.id));
-    parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
-    // The same for a file that has left Files since.
-    const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
-    const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept), ne(files.status, "deleted")))).map((file) => file.id) : []);
-    parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
-    const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
-    await writeParts(tx, tenantId, made!.id, parts);
-    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
-    return { id: made!.id };
+    return once(tx, { tenantId, userId: user, kind: "services.service", key, input }, async () => {
+      let parts: ServicePart[] = [];
+      if (input.from && "orderId" in input.from) {
+        const [order] = await tx.select({ parts: serviceOrders.parts }).from(serviceOrders).where(and(eq(serviceOrders.tenantId, tenantId), eq(serviceOrders.id, input.from.orderId)));
+        if (!order) throw missing();
+        parts = z.array(partInput).parse(order.parts);
+      } else if (input.from) parts = (await read(tx, tenantId, input.from.serviceId)).parts;
+      // A role archived or removed since the order was saved is left off, not refused.
+      const roles = new Set((await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(eq(volunteerRoles.tenantId, tenantId))).map((role) => role.id));
+      parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
+      // The same for a file that has left Files since.
+      const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
+      const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept), ne(files.status, "deleted")))).map((file) => file.id) : []);
+      parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
+      const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
+      await writeParts(tx, tenantId, made!.id, parts);
+      await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
+      return { id: made!.id };
+    });
   });
 }
 
@@ -173,12 +176,15 @@ export function deleteService(db: Database, user: string, tenant: string, id: st
   });
 }
 
-export function saveServiceOrder(db: Database, user: string, tenant: string, raw: unknown) {
+export function saveServiceOrder(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newOrderInput.parse(raw);
+    // The parts are part of what is compared: a changed order is never answered with the one saved before.
     const { parts } = await read(tx, tenantId, input.serviceId);
-    const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
-    return { id: made!.id };
+    return once(tx, { tenantId, userId: user, kind: "services.order", key, input: { ...input, parts } }, async () => {
+      const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
+      return { id: made!.id };
+    });
   });
 }
 

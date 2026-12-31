@@ -15663,7 +15663,17 @@
     "moreActions": "More actions",
     "phoneAll": "All",
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
-    "pledges": "Pledges"
+    "pledges": "Pledges",
+    "already": {
+      "gift": "This gift may already be recorded.",
+      "pledge": "This pledge may already be recorded.",
+      "expense": "This expense may already be recorded.",
+      "fundraiser": "This fundraiser may already be created.",
+      "recurring": "This recurring gift may already be recorded.",
+      "correction": "This correction may already be recorded."
+    },
+    "recordAnother": "Record another",
+    "createAnother": "Create another"
   },
   "Uploads": {
     "tryAgain": "Try again",
