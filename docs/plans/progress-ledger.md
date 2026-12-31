@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 15:10 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 17:25 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,10 +11,10 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `defddf18` (#1224), checks green |
-| Test site | `ce6ad0c8`, deployed 30 Dec; everything after it on `main` is a test-only change |
+| `main` | `a8eb35c8` (#1231) |
+| Test site | `ce6ad0c8`, deployed 30 Dec; #1225 and #1228 are on `main` but not there yet |
 | Test site database | up to date, last migration `0436` |
-| Next free migration | `0437`; O gives out numbers, ask first |
+| Next free migration | `0438`; `0437` is given to B5 for #1125. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
@@ -49,16 +49,16 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 
 | Wave | Task | Owner | PR | Commit | Checks | Independent review | Test site | Device | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
-| PB1 | New profile picture shows at once everywhere | B2 | #1225 | `695884b1` | running | to do: R3 | no | no | – |
-| PB1 | Static files cached, stale page after deploy fixed | B5 | #1226 | `b8ebbcd5` | running | to do: R1 | no | no | – |
-| PB1 | One upload helper (first consumers: event cover, image slot) | B2 | #1227 | `c38db2ca` | running; earlier red was two code words read as screen text | to do: R1, R3 | no | no | – |
-| PB1 | Article pictures in feed and blogs | B3 | #1228 | `d40f3ee2` | running | to do: R3 | no | no | – |
-| PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229 | `eb780db4` | red: unrelated test failed by chance, cause fixed in #1231 | to do: R2 | no | no | #1231 first |
-| PB1 | One person field in giving | B4 | #1230 | `65baf062` | running | to do: R1, R2 | no | no | founder looks at pictures before merge |
-| PB1 | Test: automatic-message race check (21 jobs waiting, 20 claimed) | O | #1231 | `aa53e8fe` | running | to do: R1 | tests only | – | – |
-| PB1 | Remaining uploads on the helper: courses, Files (PDF), gallery, newsletter, communities | B2 | – | – | – | – | – | – | #1227 |
-| PB1 | Shared shell contract and bottom white bar | B1 | – | – | – | – | – | – | – |
-| PB1 | One editor block schema and save/publish lifecycle | B3 | – | – | – | – | – | – | – |
+| PB1 | New profile picture shows at once in the header | B2 | #1225, merged `8ee59a1c` | `695884b1` | green | R3: OK | no | no | author picture in the course builder can stay old for an hour: B2, next |
+| PB1 | Static files cached for a year; pages and private answers never | B5 | #1226 | `fb657846` (review at `b8ebbcd5`, then a clean update from `main`) | running | R1: OK | no | no | checks |
+| PB1 | One upload helper (first consumers: event cover, image slot) | B2 | #1227 | `c38db2ca` | red: course-author browser test, cause being traced | R3: changes (large photos under 10 MB must keep working); R1 running | no | no | both fixes |
+| PB1 | Article pictures in feed and blogs | B3 | #1228, merged `d009a1c9` | `d40f3ee2` | green | R3: OK | no | no | – |
+| PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229 | `486de764` (review at `eb780db4`, then a clean update from `main`) | running | R2: OK | no | no | checks |
+| PB1 | One person field in giving | B4 | #1230 | `65baf062` | red: its own new test picks the wrong fundraiser | R2: changes (long name makes the window wider than the phone); R1 to do | no | no | both fixes; founder's look (pictures sent 31 Dec) |
+| PB1 | Tests: automatic-message race and ministry isolation no longer fail by chance | O | #1231, merged `a8eb35c8` | `58f5f152` | green | R1: OK | tests only | – | "revoked admin" test in the same file has the same race: B5 takes it along |
+| PB1 | Remaining uploads on the helper, in this order: course and product files, Files (PDF), galleries, newsletter picker and ministry logo, communities; social uploads that never finish; slow uploads cut at 30 s; account photo without WebP | B2 | – | – | – | – | – | – | #1227 |
+| PB1 | Shared shell contract; first the space kept for a hidden bottom bar on full-screen pages | B1 | – | in work | – | – | – | – | white strip not seen in a test browser: device check |
+| PB1 | One editor block schema and save/publish lifecycle: stale second editor, one save lifecycle, name the invalid block, lessons and sales page, caret and geometry, new articles open the block editor | B3 | – | in work | – | – | – | – | – |
 | PB1 | Services, volunteers and giving: safe retries and read contracts | B4 | – | – | – | – | – | – | – |
 | PB1 | API limits, build hygiene, map file on the test site, restore proof | B5 | – | – | – | – | – | – | – |
 
@@ -67,10 +67,10 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 |---|---|---|
 | #1117 dock pins and unread | 1 commit, 7 files, conflicts | B1 ports what still reproduces, then O closes it |
 | #1152 accessibility | 1 commit, 46 files, conflicts in 2 | B1 brings it up to date |
-| #1125 Harvest staff screens | 1 commit with a migration that needs a new number | B5, PB1 end or PB3; two reviews |
+| #1125 Harvest staff screens | 1 commit with a migration that needs a new number | B5 ports it now, number `0437`; two reviews |
 | #1120 send once | ported in #1212; branch still differs | B4 checks for left-overs, then O closes it |
-| #1123 cleanup schedule | ported in #1214, stays off | B5 checks, then O closes it |
-| #1209 checks plan | one document; work merged in #1210 | B5 checks, then O closes it |
+| #1123 cleanup schedule | ported in #1214, stays off | closed 31 Dec: nothing left |
+| #1209 checks plan | one document; work merged in #1210 | closed 31 Dec |
 | #1215 beta preparation brief | one document | keep as draft |
 | #1223 production sender preparation | 5 commits | stays draft: production |
 | #1189, #169, #61 | separate subjects | not part of this |
