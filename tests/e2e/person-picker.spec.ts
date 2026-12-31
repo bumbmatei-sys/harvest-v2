@@ -106,3 +106,44 @@ test("a search that fails or hangs says so and can be tried again; a chosen pers
   await expect(page.locator("[cmdk-list]")).toHaveAttribute("aria-busy", "false");
   await expect(create).toHaveCount(0);
 });
+
+test("already chosen is said; while a new search runs the old rows cannot be taken; rows are 44px on a phone", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page, `picker-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const post = async (path: string, data: unknown) => {
+    const response = await page.request.post(`/api/workspaces/${tenant}${path}`, { headers: { origin, "idempotency-key": randomUUID() }, data });
+    expect(response.ok(), `${path} ${await response.text()}`).toBe(true);
+    return (await response.json()) as { id: string };
+  };
+  await post("/contacts", { name: "Ruth Cole" });
+  await post("/contacts", { name: "Daniel Park" });
+  const roof = (await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" })).id;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/contacts\?q=Dan/, async (route) => { await held; await route.continue(); });
+
+  await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.getByRole("button", { name: "Record gift" }).click();
+  const form = page.getByRole("dialog", { name: "Record a confirmed gift" });
+  await form.getByRole("button", { name: "Choose person" }).click();
+  const search = page.getByPlaceholder("Search people"), list = page.locator("[data-slot=popover-content]"), ruth = page.getByRole("option", { name: "Ruth Cole" });
+  await expect(ruth).toBeVisible();
+  expect((await ruth.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // The new search has not answered: the old rows stay in sight, and a tap on one takes nothing.
+  await search.fill("Dan");
+  await expect(list.getByText("Searching…")).toBeVisible();
+  const box = (await ruth.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(list).toBeVisible();
+  await expect(form.locator("[data-gift-person]")).toHaveText("No person chosen");
+  release();
+  await page.getByRole("option", { name: "Daniel Park" }).click();
+  await expect(form.locator("[data-gift-person]")).toHaveText("Daniel Park");
+
+  await form.getByRole("button", { name: "Change person" }).click();
+  await search.fill("Daniel Park");
+  await expect(list.getByRole("status")).toHaveText("Already chosen");
+});

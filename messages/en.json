@@ -1911,7 +1911,8 @@
     "changedToMeanwhile": "Someone else changed this to “{value}”.",
     "clearedMeanwhile": "Someone else cleared this.",
     "saveMine": "Save mine",
-    "keepTheirs": "Keep theirs"
+    "keepTheirs": "Keep theirs",
+    "alreadyChosen": "Already chosen"
   },
   "ListSelection": {
     "select": "Select",
@@ -10604,6 +10605,13 @@
       "saveFailed": "Not saved",
       "conflict": "Changed elsewhere. Reload to continue.",
       "fixFields": "Fix the highlighted fields to save.",
+      "notSavedPart": "Not saved: check {part}",
+      "notSavedPicture": "Not saved: describe the picture in {part}",
+      "notSavedLink": "Not saved: check the link in {part}",
+      "notSavedTooMany": "Not saved: 50 parts at most",
+      "notSavedTooLong": "Not saved: the email is too long",
+      "coverName": "Cover",
+      "fix": "Fix",
       "undo": "Undo",
       "redo": "Redo",
       "addBlock": "Add block",
