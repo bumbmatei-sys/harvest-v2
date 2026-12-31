@@ -79,13 +79,47 @@ test("phone list header: search, filter, then a primary +", async ({ page }) => 
     await expect.poll(async () => (await row.boundingBox())!.y - (await sheet.locator("[data-phone-more-group]").boundingBox())!.y).toBeGreaterThan(0);
   }
   await page.waitForTimeout(600);
+  // One icon size, one left edge for icons and one for words, one kind of heading, one divider.
+  const look = await sheet.evaluate((dialog) => {
+    const left = (element: Element) => Math.round(element.getBoundingClientRect().left);
+    const rows = [...dialog.querySelectorAll("button, a[href]")].filter((row) => row.querySelector("svg") && !row.getAttribute("aria-label") && row.textContent!.trim());
+    const words = (row: Element) => { const range = document.createRange(); const text = [...row.childNodes].filter((node) => node.nodeType === 3 && node.textContent!.trim()).at(0)!; range.selectNodeContents(text); return Math.round(range.getBoundingClientRect().left); };
+    const headings = [...dialog.querySelectorAll("[data-phone-more-group], [role=group] > p")];
+    return { sizes: [...new Set(rows.map((row) => Math.round(row.querySelector("svg")!.getBoundingClientRect().width)))], icons: [...new Set(rows.map((row) => left(row.querySelector("svg")!)))],
+      words: [...new Set(rows.map(words))], headings: [...new Set(headings.map((heading) => `${left(heading) + Math.round(parseFloat(getComputedStyle(heading).paddingLeft))} ${getComputedStyle(heading).fontSize} ${getComputedStyle(heading).fontWeight}`))],
+      dividers: [...new Set(rows.slice(0, -1).map((row) => getComputedStyle(row).borderBottomWidth))] };
+  });
+  expect(look.sizes).toEqual([21]);
+  expect(look.icons).toHaveLength(1);
+  expect(look.words).toHaveLength(1);
+  expect(look.headings).toHaveLength(1);
+  expect(look.dividers).toEqual(["1px"]);
   await page.screenshot({ caret: "initial", path: `${process.env.B1_SHOTS ?? "audit-shots"}/list-people-sheet-390.png` });
   await page.keyboard.press("Escape");
+  await expect(page.locator('main [data-phone-list-head] input[type="search"]')).toHaveAttribute("placeholder", "Search");
+
+  // Filter and + are both 44px, with the same gap on each side of the filter.
+  const row = page.locator("main [data-phone-list-head]").first();
+  const [field, filter, plus] = await Promise.all([row.locator('[data-phone-slot="lead"]').first(), head.locator("[data-phone-more]"), head.locator("[data-list-add]")].map(async (part) => (await part.first().boundingBox())!));
+  for (const button of [filter, plus]) expect([Math.round(button.width), Math.round(button.height)]).toEqual([44, 44]);
+  expect(Math.abs((filter.x - field.x - field.width) - (plus.x - filter.x - filter.width))).toBeLessThanOrEqual(1);
   await expect(page.locator('main [data-phone-list-head] input[type="search"]')).toHaveAttribute("placeholder", "Search");
 
   // A set filter, or a changed order, shows on the button and in its name.
   await page.goto(`/workspaces/${tenant}/crm/people?f=name~contains~a`);
   await expect(head.getByRole("button", { name: "Filters, on", exact: true })).toHaveAttribute("data-active", "true");
+  // In the brand's color, not only a faint fill.
+  expect(await head.locator("[data-phone-more]").evaluate((button) => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--primary)";
+    const primary = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(button).color === primary;
+  })).toBe(true);
+  for (const [path, name] of [["crm/companies", "Organizations"], ["newsletter/campaigns", "Newsletter"], ["crm/forms", "Forms"]]) {
+    await page.goto(`/workspaces/${tenant}/${path}`);
+    await expect(page.locator('main [data-phone-list-head] input[type="search"]').first(), name).toHaveAttribute("placeholder", "Search");
+  }
   await page.goto(`/workspaces/${tenant}/crm/forms`);
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
   await head.getByRole("button", { name: "Filters", exact: true }).click();

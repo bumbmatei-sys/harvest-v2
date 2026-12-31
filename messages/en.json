@@ -8860,6 +8860,7 @@
       },
       "count": "{count, plural, one {# form} other {# forms}}",
       "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
+      "placeholder": "Search",
       "search": "Search forms…",
       "favorite": "Favorite"
     },
@@ -11173,6 +11174,7 @@
         "drafts": "Drafts"
       },
       "count": "{count, plural, one {# newsletter} other {# newsletters}}",
+      "placeholder": "Search",
       "search": "Search newsletters"
     },
     "one": {
