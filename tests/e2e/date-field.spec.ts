@@ -111,10 +111,13 @@ for (const [width, height] of [[390, 844], [320, 640], [1440, 900]] as const) {
 }
 
 // A calendar day has no time zone: what is chosen is what is shown, saved and shown again, east and west of Greenwich.
-for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland"]) {
-  test.describe(`in ${zone}`, () => {
+// Today's own date runs in every zone; the last day of February is always covered too, because the next day is then in another month.
+const monthEnd = "2027-02-28T20:00:00Z";
+for (const [zone, now] of [["Europe/Bucharest"], ["America/Los_Angeles"], ["Pacific/Auckland"], ["America/Los_Angeles", monthEnd]] as [zone: string, now?: string][]) {
+  test.describe(now ? `in ${zone}, at ${now}` : `in ${zone}`, () => {
     test.use({ timezoneId: zone, viewport: { width: 1440, height: 900 } });
     test("a day reads the same everywhere it is shown", async ({ page }) => {
+      if (now) await page.clock.setFixedTime(new Date(now));
       await signIn(page, `zone-${randomUUID()}@example.invalid`);
       const post = async (path: string, data: unknown) => (await page.request.post(path, { headers: { origin, "idempotency-key": randomUUID() }, data })).json();
       const tenant = (await post("/api/workspaces", { name: "Synthetic Date Church", audience: "church" })).tenantId as string;
@@ -131,10 +134,9 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland
       const next = new Date(`${before}T12:00:00Z`);
       next.setUTCDate(next.getUTCDate() + 1);
       const chosen = next.toISOString().slice(0, 10), words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(next);
-      await date.click();
       const calendar = page.locator('[data-slot="popover-content"]');
-      // The number on a day is the day it chooses.
-      await calendar.locator("tbody td:not([data-outside])").getByRole("button").filter({ hasText: new RegExp(`^${next.getUTCDate()}$`) }).click();
+      // The number on a day is the day it chooses. The helper pages on first when the next day is in another month.
+      await pickDay(date, chosen);
       await expect(date).toHaveAttribute("data-date-field", chosen);
       await expect(date).toHaveText(words);
       await date.click();
