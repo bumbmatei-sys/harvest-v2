@@ -50,7 +50,19 @@ test("a half-typed link names its part, leads there, and saving goes on once it 
       await page.screenshot({ path: `${shots}/blocked-${width}-${scheme}.png` });
     }
   }
-  await blocked.getByRole("button", { name: "Fix" }).click();
+  // Closed, the reason stays in the header and still leads there; the part is brought into view.
+  await blocked.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  const reason = page.locator("[data-save-reason]");
+  await expect(reason).toHaveText("Not saved: check the link in Picture card");
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.screenshot({ path: `${shots}/closed-1440.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(reason).toBeInViewport();
+  await page.screenshot({ path: `${shots}/closed-390.png` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await reason.click();
+  await expect(page.locator('[data-email-canvas] li[data-block-type="hero"]')).toBeInViewport();
   await expect(link).toHaveValue("htt");
   await link.fill(good);
   await expect(page.locator('[data-save-status="saved"]')).toBeAttached();

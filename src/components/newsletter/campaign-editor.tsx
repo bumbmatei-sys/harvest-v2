@@ -34,8 +34,8 @@ import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
 import { useProblemWords } from "@/components/newsletter/use-problem-words";
 import { documentProblem } from "@/lib/email/document-problem";
-import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { inboxCheck } from "@/lib/email/inbox-check";
+import { emailDocumentSchema, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { blockToFix, inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { notify } from "@/lib/toast";
@@ -224,6 +224,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const open = !problem || (problem.at === "part" ? typeof panel === "object" && panel !== null && "part" in panel && panel.part === problem.id : problem.at === "design" ? panel === "design"
     : problem.at === "cover" ? typeof panel === "object" && panel !== null && "picture" in panel && panel.picture === COVER : false);
   function fix() {
+    const shownPart = problem?.at === "part" ? `[data-email-canvas] [data-block="${problem.id}"]` : problem?.at === "cover" ? "[data-email-canvas]" : null;
+    if (shownPart) document.querySelector<HTMLElement>(shownPart)?.scrollIntoView({ block: problem?.at === "cover" ? "start" : "center" });
     if (problem?.at === "part") { setSelected(problem.id); setPanel({ part: problem.id }); }
     else if (problem?.at === "cover") setPanel({ picture: COVER });
     else if (problem?.at === "design") setPanel("design");
@@ -235,10 +237,12 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const reachable = problem?.at === "part" || problem?.at === "cover" || problem?.at === "design";
   useEffect(() => {
     if (!blocked) return;
-    notify.error(blocked, { id: "save-blocked", duration: Infinity, ...(reachable ? { action: { label: e("fix"), onClick: () => fixRef.current() } } : {}) });
+    notify.error(blocked, { id: "save-blocked", duration: Infinity, action: reachable ? { label: e("fix"), onClick: () => fixRef.current() } : undefined });
     return () => { notify.dismiss("save-blocked"); };
   }, [blocked, reachable, e]);
-  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? (!problem ? e("fixFields") : open ? problemWords(problem) : e("saveFailed")) : e("saveFailed");
+  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? (problem ? problemWords(problem) : e("fixFields")) : e("saveFailed");
+  // The reason stays in the header after the toast is closed, and leads to the part itself.
+  const leads = shown === "invalid" && !locked && !open && (problem?.at === "part" || problem?.at === "cover" || problem?.at === "design");
   /** Saves pending edits before the server review, which reads the stored revision, and says which revision that is. */
   async function beforeReview() {
     return valid && await storeAll() ? version.current : null;
@@ -355,7 +359,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const blank = campaign.version === 1 && draft.doc.blocks.length <= 3 && draft.doc.blocks.every((block) => block.type === "header" || block.type === "text" || block.type === "footer");
   const statusLine = locked ? <span data-save-status="locked" className={missed ? "font-semibold text-destructive" : undefined}>{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
     // A new newsletter says nothing about saving until the first change.
-    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
+    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null
+      : leads ? <button type="button" onClick={fix} data-save-reason="" className="relative text-start font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{status}</button> : status}</span>;
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
@@ -363,8 +368,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     onReader: () => { fromSend.current = true; setPanel("reader"); }, onPlace: (place: Place) => {
       fromSend.current = place !== "content";
       if (place !== "links") return setPanel(place === "content" ? null : place);
-      const first = draft.doc.blocks.find((block) => block.type === "social" ? block.links.some((link) => link.label.trim() && !httpsUrl(link.url))
-        : (block.type === "hero" || block.type === "event" || block.type === "giving") && block.buttonLabel.trim() && !httpsUrl(block.buttonUrl));
+      const first = blockToFix(draft.doc.blocks);
       setPanel(first ? { part: first.id } : null);
     } };
 
@@ -418,7 +422,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     {phone ? <BuilderHeader title={draft.name || d("name")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="sticky top-0 z-30 -mx-1 flex items-center gap-3 bg-background px-1 py-2">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
         <div role="group" aria-label={e("previewTitle")} data-density="comfortable" className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-3xl bg-muted p-1">
