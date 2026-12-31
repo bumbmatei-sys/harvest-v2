@@ -19,6 +19,7 @@ const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 export function ServiceTeamSection({ tenantId, serviceId, title, team, times, onBeforeChange, newTeam, onNewTeam }: {
   tenantId: string; serviceId: string; title: string; team: ServiceTeam; /** The team form is open (the share drawer opens it too). */ newTeam: boolean; onNewTeam: (open: boolean) => void; /** When a team is asked to be there and until when. */ times: { startsAt: string; endsAt: string };
   /** Waits for the order to be saved, so a new shift takes the saved name and time. */ onBeforeChange: () => Promise<boolean> }) {
+  const answers = useTranslations("SaveAnswer");
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), request = useRequest(), router = useRouter();
   const [adding, setAdding] = useState(false), [asking, setAsking] = useState<string | null>(null), [person, setPerson] = useState<{ slotId: string; id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -39,10 +40,10 @@ export function ServiceTeamSection({ tenantId, serviceId, title, team, times, on
   const candidates = slot ? (team.teams.find((role) => role.id === slot.roleId)?.people ?? []).filter((who) => !slot.people.some((on) => on.key === who.key)) : [];
   const addSlot = (roleId: string, people: number) => change({ action: "slot", roleId, serviceId, title, ...times, needed: Math.min(500, Math.max(1, people)), open: false, eventId: null });
   /** The team is made, then put on this service. */
-  async function makeTeam(body: object) {
+  async function makeTeam(body: object, _done?: string, _onClash?: (theirs: unknown) => void, key?: string) {
     setError("");
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/volunteers`, { method: "POST", body });
-    if (!result.ok) { notify.error(result.error); return false; }
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/volunteers`, { method: "POST", body, ...(key ? { headers: { "Idempotency-Key": key } } : {}) });
+    if (!result.ok) { notify.error(result.status === 0 || result.status >= 500 ? answers("maybeSavedSafe") : result.error); return false; }
     if (!(await addSlot(result.data.id, 1))) router.refresh();
     return true;
   }

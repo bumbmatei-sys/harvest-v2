@@ -199,25 +199,29 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     if (action === "role") {
       const { id, name, description, department, archived } = input;
       let data = { name, description, department, archived };
-      const key = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
-      const [previous] = id ? await tx.select().from(volunteerRoles).where(key) : [];
+      const row = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
+      const [previous] = id ? await tx.select().from(volunteerRoles).where(row) : [];
       if (previous?.campaignId) throw notFound();
       if (previous) data = mergeSave<typeof data>(input.was as Partial<typeof data> | undefined, data, { name: previous.name, description: previous.description, department: previous.department as typeof department, archived: previous.archived });
-      const [saved] = id ? await tx.update(volunteerRoles).set(data).where(key).returning() :
-        await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
-      if (!saved) throw notFound();
-      await record(saved.id, changedFields(data, previous));
-      // One transaction with the team: a refused person leaves no half-made team. Each person once.
-      const people = new Map((input.people ?? []).map(who => ["userId" in who ? `u:${who.userId}` : `c:${who.contactId}`, who]));
-      if (people.size) {
-        const startDate = dayIn(await zoneOf(tx, scope), new Date());
-        for (const who of people.values()) {
-          await checkPerson(tx, scope, who);
-          const [added] = await tx.insert(volunteers).values({ tenantId: scope, roleId: saved.id, ...who, startDate }).returning();
-          await audit(tx, scope, actor, "volunteers.volunteer", added.id, { fields: changedFields({ roleId: saved.id, ...who, startDate }) });
+      const write = async () => {
+        const [saved] = id ? await tx.update(volunteerRoles).set(data).where(row).returning() :
+          await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
+        if (!saved) throw notFound();
+        await record(saved.id, changedFields(data, previous));
+        // One transaction with the team: a refused person leaves no half-made team. Each person once.
+        const people = new Map((input.people ?? []).map(who => ["userId" in who ? `u:${who.userId}` : `c:${who.contactId}`, who]));
+        if (people.size) {
+          const startDate = dayIn(await zoneOf(tx, scope), new Date());
+          for (const who of people.values()) {
+            await checkPerson(tx, scope, who);
+            const [added] = await tx.insert(volunteers).values({ tenantId: scope, roleId: saved.id, ...who, startDate }).returning();
+            await audit(tx, scope, actor, "volunteers.volunteer", added.id, { fields: changedFields({ roleId: saved.id, ...who, startDate }) });
+          }
         }
-      }
-      return saved;
+        return saved;
+      };
+      // A new team is made once per filled-in form; a change names the team it changes.
+      return id ? write() : once(tx, { tenantId: scope, userId: actor, kind: "volunteers.role", key, input: { ...data, people: input.people } }, write);
     }
     if (action === "volunteer") {
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;

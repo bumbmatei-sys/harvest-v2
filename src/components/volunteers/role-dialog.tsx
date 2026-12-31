@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item form-layout18 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the shift form's field order, for a team, in the shared quick sheet. Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
+import { useOnce } from "@/hooks/use-once";
 import { useTranslations } from "next-intl";
 import { SaveClash } from "@/components/save-clash";
 import { settle, threeWay } from "@/lib/three-way";
@@ -26,16 +27,17 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
   // What the form started from: a save names it, so another leader's newer words are not written over.
   const [draft, setDraft] = useState(fresh), [was, setWas] = useState(fresh), [theirs, setTheirs] = useState<Words | null>(null), [invalid, setInvalid] = useState(false), [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<{ person: NewPerson; name: string }[]>([]);
-  const close = (next: boolean) => { if (!next) { setDraft(fresh()); setWas(fresh()); setTheirs(null); setInvalid(false); setPeople([]); } onOpenChange(next); };
+  const once = useOnce();
+  const close = (next: boolean) => { if (!next) { once.closed(() => {}); setDraft(fresh()); setWas(fresh()); setTheirs(null); setInvalid(false); setPeople([]); } onOpenChange(next); };
 
   async function save(from: Words = was, words = draft) {
     const name = words.name.trim();
     if (!name || name.length > 120) { setInvalid(true); return; }
     setBusy(true);
     const ok = await context.act({ action: "role", ...(role ? { id: role.id, archived: words.archived, was: { name: from.name, department: from.department || null, description: from.description, archived: from.archived } } : { people: people.map((item) => item.person) }), name, department: words.department || null, description: words.description.trim() }, undefined,
-      (stored) => { const saved = stored as { name: string; department: string | null; description: string; archived: boolean }; setTheirs({ name: saved.name, department: saved.department ?? "", description: saved.description, archived: saved.archived }); });
+      (stored) => { const saved = stored as { name: string; department: string | null; description: string; archived: boolean }; setTheirs({ name: saved.name, department: saved.department ?? "", description: saved.description, archived: saved.archived }); }, role ? undefined : once.key());
     setBusy(false);
-    if (ok) close(false);
+    if (ok) { once.answered({ ok: true }); close(false); }
   }
 
   if (!open) return null;

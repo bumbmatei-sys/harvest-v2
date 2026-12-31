@@ -27,13 +27,14 @@ export function ShiftDialog({ open, onOpenChange, slot, copy, roles, day, timeZo
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
   // What the form started from: a save names it, so another leader's newer times or places are not written over.
   const [was, setWas] = useState(() => slot ? shiftDraft(slot, timeZone) : null), [theirs, setTheirs] = useState<ShiftDraft | null>(null);
-  const once = useOnce();
+  const once = useOnce(), team = useOnce();
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   // A team made from the picker is chosen once the roster has read it back (it is found by the name it was given).
   const [naming, setNaming] = useState<string | null>(null), [made, setMade] = useState("");
   const roleId = draft.roleId || roles.find((role) => role.name === made)?.id || "";
   async function createTeam(name: string) {
-    if (!await act({ action: "role", people: [], name, department: null, description: "" })) return t("errors.failed");
+    if (!await act({ action: "role", people: [], name, department: null, description: "" }, undefined, undefined, team.key(name))) return t("errors.failed");
+    team.answered({ ok: true });
     set({ roleId: "" }); setMade(name);
   }
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));

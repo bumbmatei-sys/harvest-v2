@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useOnce } from "@/hooks/use-once";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { partKinds, partTimes, type PartKind, type ServicePart } from "@/lib/service-order";
@@ -75,6 +76,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   // The linked event and the ones to choose from (none where events are off).
   const [link, setLink] = useState(initialLink);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
+  const orderOnce = useOnce(), answers = useTranslations("SaveAnswer");
   const [reaching, setReaching] = useState(false), [newTeam, setNewTeam] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
 
@@ -169,8 +171,9 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   async function saveOrder() {
     setError("");
     if (!(await saveNow())) return;
-    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", body: { name: orderName.trim(), serviceId: service.id } });
-    if (!result.ok) { setError(result.error); return; }
+    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", headers: { "Idempotency-Key": orderOnce.key(orderName.trim()) }, body: { name: orderName.trim(), serviceId: service.id } });
+    if (!result.ok) { setError(orderOnce.answered(result) ? answers("maybeSavedSafe") : result.error); return; }
+    orderOnce.answered(result);
     setPanel(null); notify.success(t("orderSaved"));
   }
   async function share() {
