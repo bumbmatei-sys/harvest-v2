@@ -26,8 +26,9 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   };
   const cover = await sharp({ create: { width: 1200, height: 675, channels: 3, background: "#6c8a7b" } }).jpeg().toBuffer();
   await screen.locator('[data-builder-header] input[type="file"]').setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: cover });
-  const use = page.getByRole("button", { name: "Use picture" });
-  if (await use.isVisible({ timeout: 5_000 }).catch(() => false)) await use.click();
+  // The crop step opens once the file's bytes have been read, so it is waited for (isVisible does not wait), and the cover is stored before going on.
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect(screen.locator("[data-builder-header] [data-image-slot]")).toHaveAttribute("data-filled", "true", { timeout: 60_000 });
 
   const lesson = page.locator("[data-lesson-screen]");
   const addLesson = async (tile: string) => { await page.locator("[data-builder-add]").click(); await page.locator(`[data-builder-tile="${tile}"]`).click(); await expect(lesson).toBeVisible(); };
