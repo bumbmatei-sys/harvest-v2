@@ -14,7 +14,7 @@ The working memory of the build. If a conversation is lost, start here, then che
 | `main` | `bb7ebcbb` (#1227) |
 | Test site | `ce6ad0c8`, deployed 30 Dec; everything merged on 31 Dec is on `main` but not there yet |
 | Test site database | up to date, last migration `0436` |
-| Next free migration | `0439`; `0437` is given to B5 for #1125, `0438` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
+| Next free migration | `0440`; `0437` is in #1241 (B5), `0438` is given to B2 for the account photo, `0439` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
@@ -75,11 +75,10 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | Files screen on the upload helper | B2 | #1250 | `c621b5e3` | stopped by O | R1: OK, R3: changes ("Try again" keeps the first file and the first visibility) | no | no | new version |
 | PB1 | A late upload no longer drops another file | B2 | #1251, on top of #1250 | `c51a5de7` | stopped by O | not started | no | no | after #1250 |
 | PB1 | Account photo: JPEG accepted (iPhone), migration `0438` | B2 | not open | – | – | – | no | no | after `0437` is in `main` |
-| PB1 | Project totals in the ministry's currency, migration `0439` | B4 | not open | – | – | – | no | – | after `0438` is in `main` |
 | PB1 | List header: Search, Filters, + (phone; desktop in its own change after it) | B1 | #1243 | `bdeaeccc` | browser 5/16 red: a test and "Select" still use the old menu name | R2: changes | no | no | those; then pictures to the founder |
 | PB1 | Read limits for public pictures and calendar links | B5 | #1242 | `9e586f26` | was green; required checks run again (restarted at merge) | R1: OK, R3: second look at two later commits | no | – | merge; values as Worker secrets, set later |
 | PB1 | Course, product and attached files on the upload helper | B2 | #1245 | `deb69884` (same code as reviewed `c8cd0c53`) | running | R1: OK, R3: OK | no | no | checks |
-| PB1 | Project totals in the ministry's currency (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
+| PB1 | Project totals in the ministry's currency, migration `0439` (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
 | PB1 | Services: attached files follow the file's own reading rule; task routes follow the board limits | B4 | – | after #1235 | – | two reviews for the first | – | – | – |
 | PB1 | Remaining uploads on the helper, in this order: course and product files, Files (PDF), galleries, newsletter picker and ministry logo, communities; social uploads that never finish; slow uploads cut at 30 s; account photo without WebP | B2 | – | – | – | – | – | – | #1227 |
 | PB1 | White space on long editors (fundraiser, forms, reading plan) | B1 | #1252 | `5fb727cf` | running | R2: OK | no | no | founder confirms on the installed app |
