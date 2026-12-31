@@ -13,7 +13,10 @@
 @custom-variant phone-page { @media (width < 64rem) { [data-phone-shell="page"] & { @slot; } } }
 /* The phone's bottom bar is really under this element: it is on the page, the screen is not a full screen that hides it, and no sheet or dialog
    covers it. A bottom control lifts itself over the bar only here; anywhere else the lift and its fill show as an empty white bar. */
-@custom-variant over-dock { @media (width < 64rem) { :root:has([data-phone-dock]):not(:has([data-builder-screen])) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } } }
+@custom-variant over-dock {
+  @media (width < 48rem) { :root:has([data-phone-dock]):not(:has([data-builder-screen])) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+  @media (48rem <= width < 64rem) { :root:has([data-phone-dock]):not(:has([data-tablet-screen]:not([data-tablet-screen="list"]))) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+}
 
 :root, .theme-preview {
   --background: var(--surface); --foreground: var(--text-strong);
