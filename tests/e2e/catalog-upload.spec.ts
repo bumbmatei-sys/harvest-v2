@@ -41,3 +41,37 @@ test("a download's file: odd type and name are accepted, a failure says why and 
   await page.getByRole("button", { name: "Use picture" }).click();
   await expect(page.locator('[data-image-slot="cover"]').first()).toHaveAttribute("data-filled", "true", { timeout: 120_000 });
 });
+
+test("a slow upload that ends after its drawer was closed does not drop a file added meanwhile", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `catalog-late-${Date.now()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const made = await (await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "download", slug: `late-${Date.now().toString(36)}`, title: "Prayer guide", visibility: "unlisted" } })).json() as { id: string };
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  const pdf = (text: string) => Buffer.from(`%PDF-1.4\n% ${text}\ntrailer<<>>\n%%EOF\n`);
+  let release: () => void = () => {}, held = false;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route((url) => url.pathname.startsWith("/harvest-files-test/"), async (route) => {
+    if (route.request().method() === "PUT" && !held) { held = true; await gate; }
+    await route.fallback();
+  });
+  const openLibrary = async () => {
+    await page.locator("[data-builder-add]").click();
+    await page.locator('[data-builder-tile="link"]').click();
+    return page.getByRole("dialog");
+  };
+  const first = await openLibrary();
+  await first.getByLabel("Choose a file to upload").setInputFiles({ name: "slow.pdf", mimeType: "application/pdf", buffer: pdf("slow") });
+  await expect.poll(() => held, { timeout: 60_000 }).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const second = await openLibrary();
+  await second.getByLabel("Choose a file to upload").setInputFiles({ name: "quick.pdf", mimeType: "application/pdf", buffer: pdf("quick") });
+  await expect(page.locator("[data-builder-block]").filter({ hasText: "quick.pdf" })).toHaveCount(1, { timeout: 60_000 });
+  release();
+  await expect(page.locator("[data-builder-block]").filter({ hasText: "slow.pdf" })).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.locator("[data-builder-block]")).toHaveCount(2);
+});

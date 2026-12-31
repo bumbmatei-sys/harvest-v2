@@ -47,3 +47,10 @@ export function uploadCatalogFile(request: Requester, tenantId: string, chosen: 
   const upload = (resume?: string) => uploadOne(target, chosen, policy, { onPhase: onStage, onProgress, send, resume });
   return run(() => { onProgress?.(0); return upload(); });
 }
+
+/** A chosen list of files with one upload added: in place of `replacing` where that is still there, else at the end. Applied to the list as it is now, not as it was when the upload started. */
+export function withFile(list: readonly string[], id: string, limit: number, replacing: string | null = null): string[] {
+  if (list.includes(id)) return [...list];
+  if (replacing && list.includes(replacing)) return list.map((one) => (one === replacing ? id : one));
+  return list.length < limit ? [...list, id] : [...list];
+}

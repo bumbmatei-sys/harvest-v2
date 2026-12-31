@@ -49,8 +49,9 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
-  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
+  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId, maxFiles, maxLessonAttachments,
 } from "@/lib/catalog";
+import { withFile } from "@/lib/stored-upload";
 
 type Shelf = { id: string; name: string };
 const never = () => () => {};
@@ -172,6 +173,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
   const listHref = origin ? `/workspaces/${tenantId}/communities/${origin.id}/edit?step=products` : `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
   const set = <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => { setNotice(""); setForm((current) => ({ ...current, [key]: value })); };
+  // An upload can end after its window has closed or after another one: it is added to the list as it is then.
+  const addFile = (id: string, replacing: string | null = null) => { setNotice(""); setForm((current) => ({ ...current, fileIds: withFile(current.fileIds, id, maxFiles, replacing) })); };
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
 
@@ -378,6 +381,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
+  const addLessonFile = (key: string, id: string) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, attachmentFileIds: withFile(lesson.attachmentFileIds, id, maxLessonAttachments) } : lesson)) })); };
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
   // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
   const saveNote = autosave.saving || busy ? t("saving") : dirty || salesLost ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
@@ -414,7 +418,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       })(),
       setStructure,
       onOpenLesson: setOpenLesson,
-      structure: kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
+      structure: kind === "course" ? <LessonListEditor onAddFile={addLessonFile} structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
       nextCourse: item && nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined,
       linked: kind === "course" && item ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} holdSpace /> : undefined,
       progress: kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined,
@@ -440,7 +444,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         ]) : []),
         ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
       ],
-      set,
+      set, addFile,
       onTitle: (value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); },
       onAddress: (value) => { setFollows(false); set("slug", value); },
       onFiles: setFiles,
@@ -463,7 +467,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
     const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || lesson.videoLesson === true}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
-        patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
+        patch={(change) => patchLesson(lesson.key, change)} onAddFile={(id) => addLessonFile(lesson.key, id)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
         onDuplicate={() => {
           if (form.lessons.length >= maxCourseLessons) return;
@@ -483,7 +487,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   if (desktop) return <>
     {removeDialog}
     <CatalogBuilderDesktop {...builderProps}
-      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />} />
+      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { await run("archived"); setArchiving(false); }} />
     <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
@@ -492,7 +496,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   if (builder) return <>
     {removeDialog}
     <CatalogBuilderPhone {...builderProps}
-      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
+      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />}
       preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} by={previewBy} coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { await run("archived"); setArchiving(false); }} />
@@ -517,9 +521,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       {step === "details" && kind === "course" && item && writable && <NextCourseCard next={nextCourse} />}
       {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
-        ? <LessonListEditor askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
+        ? <LessonListEditor onAddFile={addLessonFile} askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
-        : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
+        : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />)}
       {step === "access" && accessPanel}
       {step === "sales" && salesPanel}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>

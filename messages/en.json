@@ -13281,6 +13281,8 @@
       "addTextLesson": "Add text {label}"
     },
     "files": {
+      "savedToFiles": "{name} is saved in Files.",
+      "notAdded": "{name} could not be added. {reason}",
       "chosen": "Files in this download",
       "noneChosen": "No files chosen",
       "library": "Your files",
