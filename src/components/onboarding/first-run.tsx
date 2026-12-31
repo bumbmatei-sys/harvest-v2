@@ -84,6 +84,8 @@ const Main = ({ children, ...props }: React.ComponentProps<typeof Button>) => <B
 const Problem = ({ error }: { error: string }) => error ? <p role="alert" className="ob-alert">{error}</p> : null;
 /** Storage can be full or blocked: the first run then simply starts over after a reload. */
 const keepInTab = (value: object | null) => { try { if (value) sessionStorage.setItem(firstRunKey, JSON.stringify(value)); else sessionStorage.removeItem(firstRunKey); } catch { /* blocked storage */ } };
+/** What is kept while nobody is signed in: the place in the screens, never what was typed, which the next visitor in this tab would be offered. */
+const withoutTyped = <T extends { email?: string; name?: string }>(value: T): T => { const rest = { ...value }; delete rest.email; delete rest.name; return rest; };
 const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
 const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
 /** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
@@ -125,6 +127,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined, interval: resume.wishInterval ?? undefined };
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
+    if (!saved.owner) saved = withoutTyped(saved);
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
@@ -132,7 +135,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     setKept((current) => ({ ...current, ...saved, step: (resume && saved.work && saved.step === resume.step ? resume.step : step) ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
     setReady(true);
   }, [start, userId, home, resume]);
-  useEffect(() => { if (ready) keepInTab({ ...kept, owner: owner.current }); }, [ready, kept]);
+  useEffect(() => { if (ready) keepInTab({ ...(owner.current ? kept : withoutTyped(kept)), owner: owner.current }); }, [ready, kept]);
 
   // The browser's or phone's Back is the round arrow: each step is one history entry.
   const fromHistory = useRef(false), shown = useRef<string | null>(null);

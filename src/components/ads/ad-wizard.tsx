@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { adDraftName, dropNameWithoutPerson } from "@/lib/device-names";
 import { composeHref } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Rocket } from "lucide-react";
@@ -27,16 +28,18 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 type Save = "idle" | "saving" | "saved" | "local" | "error";
 type Phase = "editing" | "checking" | "checked" | "launching" | "launched" | "ambiguous" | "failed";
-const storageKey = (tenant: string) => `ads-create-draft:${tenant}`;
-const readLocal = (tenant: string): Draft | null => { try { const raw = localStorage.getItem(storageKey(tenant)); return raw ? JSON.parse(raw) as Draft : null; } catch { return null; } };
-const writeLocal = (tenant: string, draft: Draft | null) => { try { if (draft) localStorage.setItem(storageKey(tenant), JSON.stringify(draft)); else localStorage.removeItem(storageKey(tenant)); } catch { /* storage unavailable: the draft stays in memory and on the server */ } };
+const readLocal = (tenant: string, person: string): Draft | null => {
+  dropNameWithoutPerson(() => localStorage, `ads-create-draft:${tenant}`);
+  try { const raw = localStorage.getItem(adDraftName(tenant, person)); return raw ? JSON.parse(raw) as Draft : null; } catch { return null; }
+};
+const writeLocal = (tenant: string, person: string, draft: Draft | null) => { try { if (draft) localStorage.setItem(adDraftName(tenant, person), JSON.stringify(draft)); else localStorage.removeItem(adDraftName(tenant, person)); } catch { /* storage unavailable: the draft stays in memory and on the server */ } };
 
 /**
  * Guided create and Boost a post, in the shared editor: goal, ad set, ad, review and launch, with a live preview beside the form. The draft is saved as you go (to the server once the
  * form is complete enough for the server to accept it, and on this device before that). Launch goes through the server's check, review and launch gate; a campaign starts paused unless you
  * choose otherwise, and a retried launch after an unclear outcome reuses its key, so a second campaign is never created.
  */
-export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest }: { tenantId: string; initialAccount: string | null; initialMode: Mode; initialRequest: string | null }) {
+export function AdWizard({ tenantId, userId, initialAccount, initialMode, initialRequest }: { tenantId: string; userId: string; initialAccount: string | null; initialMode: Mode; initialRequest: string | null }) {
   const t = useTranslations("Ads.wizard"), l = useTranslations("Ads"), explain = useAdsError(), hosted = useEditorHosted();
   const api = useMemo(() => adsApi(tenantId), [tenantId]);
   const [raw, setDraft] = useState<Draft>(() => emptyDraft(initialMode, initialAccount ?? ""));
@@ -56,15 +59,15 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
     (async () => {
       if (initialRequest) {
         try { const { request: saved } = await api.getRequest(initialRequest); if (!cancelled && ["draft", "reviewed", "failed"].includes(saved.status)) { setDraft(fromPayload(saved.kind, saved.payload)); keepStep(fromPayload(saved.kind, saved.payload).mode); requestRef.current = saved; savedSig.current = JSON.stringify(fromPayload(saved.kind, saved.payload)); setSave("saved"); } } catch { /* start fresh */ }
-      } else { const local = readLocal(tenantId); if (local && !cancelled) { setDraft(local); keepStep(local.mode); setNotice(t("restored")); } }
+      } else { const local = readLocal(tenantId, userId); if (local && !cancelled) { setDraft(local); keepStep(local.mode); setNotice(t("restored")); } }
       if (!cancelled) setReady(true);
     })();
     return () => { cancelled = true; };
-  }, [api, initialRequest, tenantId, t]);
+  }, [api, initialRequest, tenantId, userId, t]);
 
   const set = useCallback(<K extends keyof Draft>(field: K, value: Draft[K]) => { setNotice(""); setStage((p) => p === "checked" || p === "failed" ? "editing" : p); setServerProblems([]); setDraft((d) => ({ ...d, [field]: value })); }, []);
   // The draft stays on this device while the post is written, and is restored on the way back.
-  const router = useRouter(), writePost = () => { writeLocal(tenantId, draft); router.push(composeHref(tenantId, { kind: "ad" })); };
+  const router = useRouter(), writePost = () => { writeLocal(tenantId, userId, draft); router.push(composeHref(tenantId, { kind: "ad" })); };
   const changeMode = (mode: Mode) => { setNotice(""); setStep("create"); setDraft((d) => ({ ...emptyDraft(mode, d.adAccountId), name: mode === "add_ad" ? "" : d.name, goal: d.goal === "messages" && mode === "boost" ? "" : d.goal })); };
   const issues = useMemo(() => problems(draft), [draft]);
   const bad = (field: string) => touched && issues.some((p) => p.field === field || p.field.startsWith(`${field}.`));
@@ -74,7 +77,7 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
   async function persist(): Promise<AutosaveResult> {
     const sig = JSON.stringify(draft);
     if (sig === savedSig.current && requestRef.current) return true;
-    writeLocal(tenantId, draft);
+    writeLocal(tenantId, userId, draft);
     if (issues.length) { if (dirty) setSave("local"); return false; }
     setSave("saving");
     try {
@@ -135,12 +138,12 @@ export function AdWizard({ tenantId, initialAccount, initialMode, initialRequest
       key.current ??= newKey();
       const result = await api.launch(current.id, key.current);
       requestRef.current = result.request;
-      if (result.request.status === "launched") { writeLocal(tenantId, null); setStage("launched"); }
+      if (result.request.status === "launched") { writeLocal(tenantId, userId, null); setStage("launched"); }
       else if (result.request.status === "ambiguous") setStage("ambiguous");
       else { setError(t("errors.launchFailed")); setStage("failed"); }
     } catch (cause) { setError(explain(cause)); setStage("failed"); }
   }
-  const startOver = () => { cancel(); writeLocal(tenantId, null); void serialize(async () => { const current = requestRef.current; requestRef.current = null; savedSig.current = ""; if (current) await api.cancelRequest(current.id).catch(() => undefined); }); setDraft(emptyDraft(draft.mode, draft.adAccountId)); setStep("create"); setVisited(new Set()); setTouched(false); setSave("idle"); setNotice(""); };
+  const startOver = () => { cancel(); writeLocal(tenantId, userId, null); void serialize(async () => { const current = requestRef.current; requestRef.current = null; savedSig.current = ""; if (current) await api.cancelRequest(current.id).catch(() => undefined); }); setDraft(emptyDraft(draft.mode, draft.adAccountId)); setStep("create"); setVisited(new Set()); setTouched(false); setSave("idle"); setNotice(""); };
 
   const base = `/workspaces/${tenantId}/social/ads`;
   const title = draft.name.trim() || t(draft.mode === "boost" ? "titleBoost" : "title");
