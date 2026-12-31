@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { expect as check, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -44,6 +45,26 @@ test("the stored picture holds none of the camera's notes", async ({ page }) => 
   expect(stored.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
   expect(stored.includes(note)).toBe(false);
   expect(stored.includes("Exif")).toBe(false);
+});
+
+test("a very large-pixel photo of 10 MB or less still becomes the cover", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Large Church", audience: "church" } })).json()).tenantId as string;
+  const id = crypto.randomUUID(), api = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
+  expect((await page.request.put(api, { headers, data: { version: 0, title: "Harvest day", description: "", timeZone: "UTC", startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString(), capacity: null, reminderMinutes: null, joinUrl: null } })).ok()).toBe(true);
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/events/${id}`);
+  await expect(async () => {
+    if (!(await page.getByTestId("cover-zone").isVisible())) await page.locator("[data-event-cover]").click({ timeout: 2_000 });
+    await expect(page.getByTestId("cover-zone")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  // 108 million pixels in a small file: one flat colour.
+  const buffer = await sharp({ create: { width: 12_000, height: 9_000, channels: 3, background: "#6c8a7b" }, limitInputPixels: false }).jpeg().toBuffer();
+  expect(buffer.length).toBeLessThan(10 * 1024 * 1024);
+  await page.getByTestId("cover-input").setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer });
+  await expect(page.getByText("Cover updated.")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("cover-error")).toHaveCount(0);
 });
 
 test("a phone's photo with no type or extension, over 10 MB, becomes the cover: made smaller and without its place", async ({ page }) => {

@@ -35,9 +35,8 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const screen = page.locator("[data-builder-screen]");
   await expect(screen.locator("[data-builder-author]")).toContainText("Grace Community Church");
   await screen.locator('[data-builder-header] input[type="file"]').setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: cover });
-  const use = page.getByRole("button", { name: "Use picture" });
   // The crop step opens once the file's bytes have been read, so it is waited for (isVisible does not wait), and the cover is stored before the page is reloaded.
-  await use.click();
+  await page.getByRole("button", { name: "Use picture" }).click();
   await expect(screen.locator("[data-builder-header] [data-image-slot]")).toHaveAttribute("data-filled", "true", { timeout: 60_000 });
   // A failed load says so and offers another try; no name is guessed meanwhile.
   await page.route("**/author", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));

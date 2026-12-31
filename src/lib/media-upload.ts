@@ -19,9 +19,12 @@ export type MediaPolicy = { transform: MediaTransform; kinds: readonly MediaKind
 /**
  * Provisional, until measured on a real phone. An open picture takes about four bytes a pixel whatever its file weighs, and a browser that runs out closes
  * the page with everything unsaved on it: 64 million is about 256 MB. A usual phone photo has 12 to 50 million pixels, a high-resolution one 108.
+ * The pixel limit holds only for files over the stored limit, which used to be refused anyway: a picture of that size or less was always taken, whatever its
+ * pixels, and still is.
  */
 export const pictureSourceMaxBytes = 40 * 1024 * 1024;
 export const pictureSourceMaxPixels = 64_000_000;
+const pixelLimit = (fileBytes: number) => fileBytes > MAX_FILE_SIZE ? pictureSourceMaxPixels : Infinity;
 
 export const publicPicturePolicy = { transform: "public-picture", kinds: ["image"], sourceMaxBytes: pictureSourceMaxBytes, outputMaxBytes: MAX_FILE_SIZE, edge: publicPictureEdge } as const satisfies MediaPolicy;
 export const storedFilePolicy = { transform: "keep-original", kinds: ["image", "pdf", "text"], sourceMaxBytes: MAX_FILE_SIZE, outputMaxBytes: MAX_FILE_SIZE } as const satisfies MediaPolicy;
@@ -65,6 +68,15 @@ function typeOf(file: File, head: Uint8Array) {
   return (said === "text/plain" || said === "") && filenameMatchesMime(file.name, "text/plain") ? "text/plain" as const : null;
 }
 
+/** How many pixels a picture's header says it has; 0 where the front of the file does not say. */
+async function headerPixels(file: Blob) {
+  const front = new Uint8Array(await file.slice(0, 1024 * 1024).arrayBuffer().catch(() => new ArrayBuffer(0)));
+  const size = sniffFileMime(front) === "image/webp" ? webpSize(front) : pictureKind(front);
+  return size ? size.width * size.height : 0;
+}
+/** Whether a picture is so large that failing to open it most likely means the device ran out of memory. */
+export const veryLargePicture = async (file: Blob) => await headerPixels(file) > pictureSourceMaxPixels;
+
 export type CheckedFile = { ok: true; file: File } | { ok: false; problem: FileProblem };
 /** Looks at a chosen file without changing its bytes: its size, what it really is, and how large a picture it is. The answer carries the right type and name. */
 export async function checkFile(chosen: File, policy: MediaPolicy): Promise<CheckedFile> {
@@ -75,11 +87,8 @@ export async function checkFile(chosen: File, policy: MediaPolicy): Promise<Chec
   try { head = new Uint8Array(await chosen.slice(0, 64).arrayBuffer()); } catch { return { ok: false, problem: "unreadable" }; }
   const mime = typeOf(chosen, head), kind: MediaKind | null = mime === null ? null : mime === "application/pdf" ? "pdf" : mime === "text/plain" ? "text" : "image";
   if (!mime || !kind || !policy.kinds.includes(kind)) return { ok: false, problem: isHeic(head) && policy.kinds.includes("image") ? "heic" : "type" };
-  if (kind === "image" && policy.transform === "public-picture") {
-    // The size stands near the front. Where it does not, it is known only once the picture is open (public-picture.ts looks again).
-    const size = mime === "image/webp" ? webpSize(head) : pictureKind(new Uint8Array(await chosen.slice(0, 1024 * 1024).arrayBuffer().catch(() => new ArrayBuffer(0))));
-    if (size && size.width * size.height > pictureSourceMaxPixels) return { ok: false, problem: "tooManyPixels" };
-  }
+  // The size stands near the front. Where it does not, it is known only once the picture is open (public-picture.ts looks again).
+  if (kind === "image" && policy.transform === "public-picture" && await headerPixels(chosen) > pixelLimit(chosen.size)) return { ok: false, problem: "tooManyPixels" };
   const name = normalizeFilename(chosen.name, mime);
   return { ok: true, file: chosen.type === mime && chosen.name === name ? chosen : new File([chosen], name, { type: mime, lastModified: chosen.lastModified }) };
 }
@@ -91,10 +100,11 @@ export async function prepareMedia(chosen: File, policy: MediaPolicy, onPhase?: 
   onPhase?.("preparing");
   let file = checked.file;
   if (policy.transform === "public-picture") {
-    try { file = await withoutHiddenData(file, policy.edge, { maxBytes: policy.outputMaxBytes, maxPixels: pictureSourceMaxPixels }); }
+    try { file = await withoutHiddenData(file, policy.edge, { maxBytes: policy.outputMaxBytes, maxPixels: pixelLimit(checked.file.size) }); }
     catch (error) {
       if (error instanceof PictureLimitError) return { ok: false, problem: error.limit === "PIXELS" ? "tooManyPixels" : "outputTooLarge" };
-      return { ok: false, problem: "unreadable" };
+      // The browser does not say why a picture would not open or be drawn; for a very large one, a smaller copy is what helps.
+      return { ok: false, problem: await veryLargePicture(checked.file) ? "tooManyPixels" : "unreadable" };
     }
     // Only a picture that was really made anew goes on.
     if (file === checked.file) return { ok: false, problem: "unreadable" };
@@ -113,7 +123,8 @@ const json = async <T>(response: Response) => (await response.json().catch(() =>
 const post = (url: string, body?: unknown) => fetch(url, { method: "POST", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 /** An address on this site only; anything else is a fault in our code. */
 function ours(url: string) {
-  if (!/^\/(?![/\\])/.test(url)) throw new Error("UPLOAD_ADDRESS_NOT_OURS");
+  // A browser drops tabs and line breaks from an address, so "/<tab>/host" would be another site.
+  if (!/^\/(?![/\\])[^\u0000-\u001f\u007f]*$/.test(url)) throw new Error("UPLOAD_ADDRESS_NOT_OURS");
   return url;
 }
 

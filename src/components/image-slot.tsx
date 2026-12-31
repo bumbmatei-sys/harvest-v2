@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { coverAccept, coverMaxMb } from "@/lib/event-cover";
 import { cropRect, croppedFile, maxZoom, startCrop, type Crop } from "@/lib/image-crop";
-import { checkFile, publicPicturePolicy } from "@/lib/media-upload";
+import { checkFile, publicPicturePolicy, veryLargePicture } from "@/lib/media-upload";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +113,8 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     {adjust && <AdjustPicture key={adjust.src} ratio={shape === "cover" ? ratio ?? aspects.cover : aspects[shape]} picture={adjust} shape={shape} phone={phone} onCancel={() => setAdjust(null)}
       onUse={async (crop) => {
         const chosen = adjust; setAdjust(null);
-        try { await send(await croppedFile(chosen.blob, chosen.name, shape === "cover" ? ratio ?? aspects.cover : aspects[shape], crop)); } catch { setProblem({ message: t("unreadable") }); }
+        try { await send(await croppedFile(chosen.blob, chosen.name, shape === "cover" ? ratio ?? aspects.cover : aspects[shape], crop)); }
+        catch { setProblem({ message: await veryLargePicture(chosen.blob) ? uploads("tooManyPixels", { mb: coverMaxMb }) : t("unreadable") }); }
       }} />}
   </div>;
 }
