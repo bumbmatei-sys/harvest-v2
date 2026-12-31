@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { expect, test, type Page } from "./helpers/test";
+import { expect, test, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -9,6 +9,15 @@ import { settleForAxe } from "./helpers/settle";
 test.use({ actionTimeout: 30000, reducedMotion: "reduce", deviceScaleFactor: 2 });
 const evidence = "audit-shots/money";
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+const longName = "Bartholomew-Alexander Featherstonehaugh of the Northern Valley Fellowship Outreach Team";
+
+/** A long name stays inside a phone window: nothing is wider than it, and Close stays on screen. */
+async function fits(window: Locator, name: string) {
+  await expect.poll(() => window.evaluate((node) => Math.max(node.scrollWidth - node.clientWidth,
+    ...[...node.querySelectorAll("*")].filter((item) => item.getClientRects().length && !item.closest(".sr-only, .truncate"))
+      .map((item) => Math.round(item.getBoundingClientRect().right - node.getBoundingClientRect().right)))), { message: name }).toBeLessThanOrEqual(0);
+}
 
 async function look(page: Page, name: string, scope: string, widths: readonly (readonly [number, number])[] = [[390, 844], [820, 1180], [1440, 900]]) {
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of widths) {
@@ -57,6 +66,7 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await gift(`/fundraising/${roof}/gifts`, { amountCents: "20000", pledgeId: ruth, methodLabel: "Bank transfer" });
   await gift("/giving/gifts", { amountCents: "8000", currency: "USD", contactId: people["Esther Nkem"], methodLabel: "Cash" });
   await gift("/giving/gifts", { amountCents: "5000", currency: "EUR", contactId: people["Esther Nkem"], methodLabel: "Card" });
+  await post("/contacts", { name: longName });
   await post("/giving/recurrences", { contactId: people["Ruth Cole"], amountCents: "15000", currency: "USD", frequency: "monthly", startsOn: day(-40) });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -80,8 +90,15 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await expect(pledges.locator('[data-pledge="James Turner"]')).toContainText("Cancelled");
   await pledges.locator("[data-pledge-new]:visible").click();
   const adding = page.locator("[data-pledge-new-drawer]");
+  // The drawer starts on the newest fundraiser; this pledge is for the roof.
+  await adding.locator("#pledge-fundraising").selectOption(roof);
   // Someone who is not in People yet is added from the search, and what is typed in the form stays.
   await adding.getByLabel("Amount").fill("75");
+  await adding.locator("[data-pledge-person]").click();
+  await page.getByPlaceholder("Search people").fill("Bartholomew");
+  await page.getByRole("option", { name: longName, exact: true }).click();
+  await fits(adding, "new pledge");
+  await adding.getByRole("button", { name: "Clear person" }).click();
   await adding.locator("[data-pledge-person]").click();
   await page.getByPlaceholder("Search people").fill("Paul Stone");
   await page.getByRole("option", { name: "Create person “Paul Stone”" }).click();
@@ -96,6 +113,20 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   // The fundraiser's own windows choose a person too, and a gift towards a pledge asks for nobody.
   await page.goto(`/workspaces/${tenant}/giving/fundraising/${roof}`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  // A long name keeps both of the fundraiser's windows the width of the phone.
+  for (const [open, title] of [["Record pledge", "Record a pledge"], ["Record gift", "Record a confirmed gift"]] as const) {
+    await page.getByRole("button", { name: open }).click();
+    const window = page.getByRole("dialog", { name: title });
+    await window.getByRole("button", { name: "Choose person" }).click();
+    await page.getByPlaceholder("Search people").fill("Bartholomew");
+    await page.getByRole("option", { name: longName, exact: true }).click();
+    await expect(window.locator("[data-gift-person]")).toHaveText(longName);
+    await fits(window, open);
+    await page.keyboard.press("Escape");
+    const discard = page.getByRole("alertdialog").getByRole("button", { name: "Discard" });
+    if (await discard.isVisible()) await discard.click();
+    await expect(window).toHaveCount(0);
+  }
   await page.getByRole("button", { name: "Record gift" }).click();
   const direct = page.getByRole("dialog", { name: "Record a confirmed gift" });
   await direct.getByLabel("Amount").fill("30");
@@ -131,7 +162,8 @@ test("pledges, givers and the gift totals: owners see them, members do not", asy
   await page.goto(`/workspaces/${tenant}/giving/gifts`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const totals = page.locator("[data-gift-totals]");
-  await expect(totals).toContainText("$280");
+  // $200 to the roof, $80 from Esther and the $30 just recorded for Nora.
+  await expect(totals).toContainText("$310");
   await expect(totals).toContainText("€50");
   await expect(totals).toContainText("$150");
   await expect(page.getByText("Bank transfer").filter({ visible: true }).first()).toBeVisible();

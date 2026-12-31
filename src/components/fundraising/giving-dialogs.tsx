@@ -304,10 +304,10 @@ export function PledgeDialog({ endpoint, tenantId, trigger, currency, onSaved }:
 
     <FieldSeparator />
 
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.supporter")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
-        <div className="sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
+        <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>
         {/* A chosen person carries their own name and address. */}
         {!person && <>
           <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
@@ -335,15 +335,15 @@ export function GiftDialog({ endpoint, tenantId, trigger, currency, pledges, onS
       if (!result.ok) return result.error;
       onSaved(); return null;
     }}>
-    <FieldSet>
+    <FieldSet className="min-w-0">
       <FieldLegend>{t("sections.gift")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup className="grid grid-cols-1 sm:grid-cols-2">
         <AmountField name="amount" label={t("fields.amount")} currency={currency} />
         <DateField name="giftDate" label={t("fields.giftDate")} defaultValue={today} />
         {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE} onChange={setPledge}
           options={[{ value: NONE, label: t("fields.noPledge") }, ...open.map((pledge) => ({ value: pledge.id, label: t("pledgeOption", { name: pledge.supporterName ?? t("anonymous"), amount: `${centsText(pledge.amountCents)} ${pledge.currency}` }) }))]} />}
         {/* A gift towards a pledge is from the person who pledged. */}
-        {pledge === NONE && <div className="sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>}
+        {pledge === NONE && <div className="min-w-0 sm:col-span-2"><PersonField tenantId={tenantId} value={person} onChange={setPerson} /></div>}
         {pledge === NONE && !person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />}
       </FieldGroup>
     </FieldSet>
