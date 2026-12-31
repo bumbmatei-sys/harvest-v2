@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
+import { throttleFeedRead } from "../../src/server/configured-read-limit";
 
 // Public pictures and calendar links: a per-visitor read limit whose number the deployment sets, and no limit without it.
 vi.mock("server-only", () => ({}));
@@ -51,21 +52,52 @@ describe.each(pictures)("%s", (_name, route, params) => {
 });
 
 describe.each(feeds)("%s", (_name, route) => {
-  it("counts each link on its own, so one service reading many people's links is not held back", async () => {
-    for (let i = 0; i < 2; i++) expect((await get(route(), file("a"), "192.0.2.3")).status).not.toBe(429);
-    await expectWait(await get(route(), file("a"), "192.0.2.3"));
-    expect((await get(route(), file("b"), "192.0.2.3")).status).not.toBe(429);
-    expect((await f.admin.query("select count(*)::int n from rate_limits where key like $1", [`%${"a".repeat(43)}%`])).rows[0].n).toBe(0);
-  });
-});
+  const rows = async () => (await f.admin.query("select key from rate_limits where key like 'set-read:%'")).rows.map((row) => String(row.key));
 
-describe.each(feeds)("%s, a name that is no link", (_name, route) => {
-  it("is refused as before and leaves nothing counted", async () => {
+  it("counts all names it does not find together: one row however many are made up, ending in a refusal", async () => {
+    vi.stubEnv("HARVEST_CALENDAR_FEED_READS_PER_MINUTE", "3");
+    for (const letter of "abc") expect((await get(route(), file(letter), "192.0.2.3")).status).toBe(404);
+    for (const letter of "defghij") await expectWait(await get(route(), file(letter), "192.0.2.3"));
+    expect(await rows()).toHaveLength(1);
+    expect((await get(route(), file("k"), "192.0.2.6")).status).toBe(404);
+  });
+
+  it("does not count a name that could not be a link", async () => {
     for (const name of ["a", `${"a".repeat(43)}.txt`, `${"a".repeat(5000)}.ics`]) {
       for (let i = 0; i < 3; i++) expect((await get(route(), { file: name }, "192.0.2.5")).status).toBe(404);
     }
-    expect((await f.admin.query("select count(*)::int n from rate_limits where key like 'set-read:%'")).rows[0].n).toBe(0);
+    expect(await rows()).toEqual([]);
   });
+});
+
+describe("a calendar link that is found", () => {
+  const read = async (ip: string, name: string, status = 200) => {
+    const answer = vi.fn(async () => new Response("calendar", { status }));
+    const response = await throttleFeedRead(request(ip), name, answer);
+    return { response, read: answer.mock.calls.length };
+  };
+
+  it("is counted on its own, and is not read again once refused", async () => {
+    for (let i = 0; i < 2; i++) expect((await read("192.0.2.7", file("a").file)).response.status).toBe(200);
+    await expectWait((await read("192.0.2.7", file("a").file)).response);
+    expect((await read("192.0.2.7", file("a").file)).read).toBe(0);
+    expect((await read("192.0.2.7", file("b").file)).response.status).toBe(200);
+    expect((await read("192.0.2.8", file("a").file)).response.status).toBe(200);
+    expect((await f.admin.query("select count(*)::int n from rate_limits where key like $1", [`%${"a".repeat(43)}%`])).rows[0].n).toBe(0);
+  });
+
+  it("is not counted when the answer is a failure", async () => {
+    for (let i = 0; i < 4; i++) expect((await read("192.0.2.9", file("c").file, 503)).response.status).toBe(503);
+  });
+});
+
+it("says in the log which setting it could not read, never its value", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  vi.stubEnv("HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE", "lots");
+  expect((await get(pictures[0][1](), { slug: "nobody" }, "192.0.2.10")).status).toBe(404);
+  expect(warn).toHaveBeenCalledWith("configured_read_limit_unreadable", { setting: "HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE" });
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("lots");
+  warn.mockRestore();
 });
 
 describe("without the setting", () => {

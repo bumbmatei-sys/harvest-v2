@@ -1,4 +1,4 @@
-import { throttleConfiguredRead } from "@/server/configured-read-limit";
+import { throttlePictureRead } from "@/server/configured-read-limit";
 import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { landingSample } from "@/server/catalog-landing";
@@ -11,7 +11,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   if (!freeCatalogEnabled()) return gone();
   const { slug, page } = await context.params;
   if (!/^[1-3]$/.test(page)) return gone();
-  const limited = await throttleConfiguredRead(request, "picture");
+  const limited = await throttlePictureRead(request);
   if (limited) return limited;
   try {
     const file = (await landingSample(getDb(), slug))[Number(page) - 1];

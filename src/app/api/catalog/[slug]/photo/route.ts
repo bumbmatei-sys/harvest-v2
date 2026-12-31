@@ -1,4 +1,4 @@
-import { throttleConfiguredRead } from "@/server/configured-read-limit";
+import { throttlePictureRead } from "@/server/configured-read-limit";
 import { getDb } from "@/db/client";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { landingPhoto } from "@/server/catalog-landing";
@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   const gone = () => new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   if (!freeCatalogEnabled()) return gone();
-  const limited = await throttleConfiguredRead(request, "picture");
+  const limited = await throttlePictureRead(request);
   if (limited) return limited;
   const { slug } = await context.params;
   try {
