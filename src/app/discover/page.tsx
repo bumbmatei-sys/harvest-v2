@@ -6,7 +6,7 @@ import { loadDiscoverBrowse } from "@/server/discover/browse";
 import { optionalSession } from "@/server/page-session";
 import { getDb } from "@/db/client";
 import { freeCreateOptions } from "@/server/free-create";
-import { publicReadCharge } from "@/server/public-read-limit";
+import { discoverScope, publicReadCharge } from "@/server/public-read-limit";
 import { activeFilterCount, filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { DiscoverBrowser } from "@/components/discover/discover-browser";
@@ -37,8 +37,8 @@ export async function generateMetadata() {
 
 export default async function DiscoverPage(props: Props) {
   if (!communitiesEnabled()) notFound();
-  // Shares the per-visitor Discover budget with the listing and search APIs; over it nothing is read.
-  const limited = (await publicReadCharge(await headers(), "discover")).limited;
+  // Shares the per-visitor Discover budgets with the listing and search APIs; over one nothing is read.
+  const limited = (await publicReadCharge(await headers(), discoverScope(await props.searchParams))).limited;
   if (!discoverGateOpen()) return <LegacyDiscover {...props} limited={limited} />;
   const query = await props.searchParams as Record<string, string | string[] | undefined>, filters = parseFilters(query), t = await getTranslations("DiscoverScreens");
   const session = await optionalSession().catch(() => null), user = session?.user.id ?? null;
