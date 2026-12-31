@@ -29,6 +29,12 @@ test("a download's file: odd type and name are accepted, a failure says why and 
   await alert.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("study.pdf").first()).toBeVisible({ timeout: 60_000 });
 
+  // A good beginning and broken content: the crop window closes and says so.
+  const broken = Buffer.concat([(await sharp({ create: { width: 800, height: 600, channels: 3, background: "#6c8a7b" } }).png().toBuffer()).subarray(0, 33), Buffer.from("not a picture from here on")]);
+  await page.locator('[data-image-slot="cover"] input[type="file"]').first().setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: broken });
+  await expect(page.getByRole("alert").filter({ hasText: "This picture could not be opened. Choose another." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use picture" })).toHaveCount(0);
+
   // The large-photo rule holds here too: 108 million pixels in a file under 10 MB still becomes the cover.
   const large = await sharp({ create: { width: 12_000, height: 9_000, channels: 3, background: "#6c8a7b" }, limitInputPixels: false }).jpeg().toBuffer();
   await page.locator('[data-image-slot="cover"] input[type="file"]').first().setInputFiles({ name: "large.jpg", mimeType: "image/jpeg", buffer: large });
