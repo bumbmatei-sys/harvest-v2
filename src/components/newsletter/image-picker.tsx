@@ -25,9 +25,11 @@ type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: nu
  * pick a ministry image, or use a secure link; alt text is required unless the image is marked decorative. Uploaded images are used
  * only once the server's safety check has passed. Modelled on the event cover picker; no kit code.
  */
-export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, row = false, art, artOptions, onArt }: {
+export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, needsAlt, described = true, row = false, art, artOptions, onArt }: {
   tenantId: string; id: string; label: string; fileId?: string; url: string; urlKey?: string; alt: string; decorative?: boolean;
   onChange: (patch: Record<string, unknown>, key?: string) => void; videoUrl?: string; suggestions?: boolean; requireAlt?: boolean;
+  /** The document's own answer to "does this picture still need a description", where the caller knows it (a team member's name can stand for one). */ needsAlt?: boolean;
+  /** False where the picture is always sent without a description, so none is asked for. */ described?: boolean;
   /** One row in a block's options: the picture, its name and "Change", which opens the choices. */
   row?: boolean;
   /** The ready picture that shows while none of one's own is chosen, allowed options, and how to choose another. */
@@ -41,7 +43,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
   const busy = status.kind === "busy";
   const src = fileId ? `/api/files/public/${tenantId}/${fileId}` : httpsUrl(url);
   const chosen = Boolean(fileId || url);
-  const altMissing = chosen && !decorative && !alt.trim() && (requireAlt || Boolean(fileId));
+  const altMissing = needsAlt ?? (chosen && !decorative && !alt.trim() && (requireAlt || Boolean(fileId)));
   const youtube = suggestions && !fileId && videoUrl ? parseVideoLink(videoUrl)?.kind === "youtube" : false;
 
   const choose = (next: string) => { setStatus({ kind: "idle" }); onChange({ fileId: next, [urlKey]: "" }); };
@@ -146,7 +148,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       <Button type="button" variant="outline" className="min-h-11" onClick={() => status.fileId && (status.problem === "interrupted" || status.problem === "failed") ? void check(status.fileId) : pick()}>
         {status.problem === "interrupted" || status.problem === "failed" ? t("tryAgain") : t("chooseAnother")}</Button></div>}
 
-    {chosen && <div className="space-y-2">
+    {chosen && described && <div className="space-y-2">
       <Label htmlFor={`${id}-alt`}>{t("altLabel")}</Label>
       <Input id={`${id}-alt`} className="min-h-11" maxLength={200} disabled={decorative} aria-invalid={altMissing || undefined} aria-describedby={altMissing ? `${id}-alt-error` : undefined}
         value={decorative ? "" : alt} onChange={(ev) => onChange({ alt: ev.target.value }, `${id}-alt`)} />
