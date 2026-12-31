@@ -121,6 +121,22 @@ describe("Discover", () => {
     expect((await get("?q=throttle", "198.51.100.4")).status).toBe(200);
   }, 120_000);
 
+  it("counts a church search apart from opening the directory", async () => {
+    const list = await import("../../src/app/api/public/churches/route");
+    const nearby = await import("../../src/app/api/public/churches/nearby/route");
+    const ask = (body: string, ip: string) => nearby.POST(new Request(`${site}/api/public/churches/nearby`, { method: "POST", headers: { ...from(ip), "content-type": "application/json" }, body }));
+    const area = { west: -10, south: 40, east: 10, north: 50 };
+    for (let i = 0; i < publicReadLimits["church-directory-search"]; i++) expect((await ask(JSON.stringify({ area, name: "hope" }), "198.51.100.5")).status).toBe(200);
+    await expectLimited(await ask(JSON.stringify({ area, serviceDay: 7 }), "198.51.100.5"));
+    await expectLimited(await list.GET(new Request(`${site}/api/public/churches?name=hope`, { headers: from("198.51.100.5") })));
+    expect((await ask(JSON.stringify({ area }), "198.51.100.5")).status).toBe(200);
+    expect((await list.GET(new Request(`${site}/api/public/churches`, { headers: from("198.51.100.5") }))).status).toBe(200);
+    // A body that cannot be read still counts as a visit.
+    const before = (await f.admin.query("select count from rate_limits where key like 'public-read:church-directory:%' order by count desc limit 1")).rows[0].count;
+    expect((await ask("{", "198.51.100.5")).status).toBeGreaterThanOrEqual(400);
+    expect((await f.admin.query("select count from rate_limits where key like 'public-read:church-directory:%' order by count desc limit 1")).rows[0].count).toBe(before + 1);
+  }, 120_000);
+
   it("does not count requests without a usable address", async () => {
     const listing = await import("../../src/app/api/discover/route");
     for (let i = 0; i <= publicReadLimits.discover; i++) expect((await listing.GET(new Request(`${site}/api/discover`))).status).toBe(200);

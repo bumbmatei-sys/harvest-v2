@@ -22,9 +22,11 @@ export const publicReadLimits = {
   discover: 600,
   "discover-search": 240,
   bible: 120,
-  "church-directory": 60,
+  // Opening the church directory and searching it (`churchScope`) are counted apart, like Discover.
+  "church-directory": 600,
+  "church-directory-search": 240,
   // The church map's marks have their own budget, so panning the map never uses up the list's.
-  "church-map": 120,
+  "church-map": 600,
   "community-page": 600,
   "community-beacon": 600,
   // Link in bio share dialog: the page's QR code (SVG to show, PNG to save).
@@ -50,10 +52,19 @@ const PREFIX = "public-read:", SWEEP_EVERY = 50;
 let charges = 0;
 
 /** The address words and filters of Discover. Anything else in a link (a type, a sort, a page further on, a tracking tag) is still just opening it. */
-const searchParams = ["q", "category", "language", "free", "saved", "open", "when"];
+const searchParams = ["q", "category", "language", "audience", "free", "saved", "open", "when"];
+/** Whether any of `names` carries something: from an address, or from the body of a read sent as POST. */
+function asks(params: unknown, names: string[]) {
+  const read = (name: string) => params instanceof URLSearchParams ? params.get(name) : [(params as Record<string, unknown> | null)?.[name]].flat()[0];
+  return names.some((name) => String(read(name) ?? "").trim() !== "");
+}
 export function discoverScope(params: URLSearchParams | Record<string, string | string[] | undefined>): "discover" | "discover-search" {
-  const read = (name: string) => params instanceof URLSearchParams ? params.get(name) : [params[name]].flat()[0];
-  return searchParams.some((name) => read(name)?.trim()) ? "discover-search" : "discover";
+  return asks(params, searchParams) ? "discover-search" : "discover";
+}
+/** The same for the church directory: words or a narrowing are a search; a position or a map area is just opening it. */
+const churchSearchParams = ["name", "cityRegion", "denomination", "serviceDay", "language", "accessibility"];
+export function churchScope(params: unknown): "church-directory" | "church-directory-search" {
+  return asks(params, churchSearchParams) ? "church-directory-search" : "church-directory";
 }
 
 /** Counts one request for this visitor and scope. */
