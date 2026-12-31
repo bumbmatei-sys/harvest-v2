@@ -81,7 +81,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
               {peopleTags && <ListViewOptions views={views} current={current} />}<ListSortOptions sorts={parts.sorts} /><SelectRow variant="menu" />{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
           {phoneActions && <div className="contents lg:hidden">{phoneActions}</div>}
-          <PhoneMoreSheet title={title} label={t("moreListActions")}>
+          <PhoneMoreSheet title={title} filter>
               <PhoneFilterRow />
               <SelectRow variant="sheet" />
               <PhoneViewRows modified={modified} writable={writable} ownedEditable={writable && current.kind !== "system"} />
