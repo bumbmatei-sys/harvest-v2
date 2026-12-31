@@ -9,6 +9,6 @@ export type Failure = "reply" | "signOut" | "pins" | "reading" | "like" | "allRe
 export function useFailure() {
   const t = useTranslations("Failures");
   return useCallback((what: Failure, retry: () => void) => {
-    notify.error(t(what), { id: `failure-${what}`, duration: 10_000, action: { label: t("tryAgain"), onClick: retry } });
+    notify.error(t(what), { id: `failure-${what}`, action: { label: t("tryAgain"), onClick: retry } });
   }, [t]);
 }

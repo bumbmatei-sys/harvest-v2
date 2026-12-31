@@ -105,3 +105,42 @@ test("a phone editor without a dock keeps its save bar uncovered", async ({ page
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-editor.png` });
 });
+
+test("a phone toast stays still while the page scrolls, keeps off the field being typed in, and clears a tablet's keyboard", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const me = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (let at = 1; at <= 24; at++) expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title: `Call family ${at}`, assigneeUserId: me } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  const toast = page.locator("[data-sonner-toast]").first();
+  await page.locator("main").getByRole("checkbox").first().click();
+  await expect(toast).toContainText("Task completed");
+  await page.waitForTimeout(700);
+  // Forty steps of scrolling: the message (and its Undo) never moves from under the finger.
+  const places = new Set<number>();
+  for (let step = 0; step < 40; step++) {
+    await page.evaluate(() => { document.querySelector("#main-content")!.scrollTop += 17; });
+    await page.waitForTimeout(30);
+    places.add(Math.round((await toast.boundingBox())!.y));
+  }
+  expect([...places]).toHaveLength(1);
+  // A field in the lower half, where the message would stand, is being typed in: the message keeps clear of it.
+  await page.evaluate(() => {
+    const field = document.body.appendChild(document.createElement("textarea"));
+    field.setAttribute("data-typed", "");
+    field.style.cssText = "position:absolute;left:20px;right:20px;top:660px;height:80px;z-index:10";
+    field.focus();
+  });
+  const field = page.locator("[data-typed]");
+  await expect.poll(async () => { const a = (await toast.boundingBox())!, b = (await field.boundingBox())!; return a.y + a.height <= b.y || a.y >= b.y + b.height; }).toBe(true);
+  await field.evaluate((element) => element.remove());
+  // A tablet with its keyboard up: the message stands above the keyboard too.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.reload();
+  await page.locator("main").getByRole("checkbox").first().click();
+  await expect(toast).toContainText("Task completed");
+  await page.evaluate(() => { Object.defineProperty(window.visualViewport!, "height", { configurable: true, get: () => 700 }); window.visualViewport!.dispatchEvent(new Event("resize")); });
+  await expect.poll(async () => { const box = (await toast.boundingBox())!; return box.y + box.height; }).toBeLessThanOrEqual(700);
+});

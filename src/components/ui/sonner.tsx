@@ -40,23 +40,35 @@ const keyboardHeight = () => {
   return view && isKeyboardOpen(window.innerHeight, view.height) ? Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)) : 0
 }
 const openPanels = ':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]'
-/** The pinned bar a control stands in (the dock, a save or action bar), or nothing when it scrolls with its page. */
-function pinnedBar(control: Element, screen: number, panel: Element | undefined) {
-  for (let element: Element | null = control; element && element !== document.body && element !== panel; element = element.parentElement) {
-    const position = getComputedStyle(element).position
-    if (position !== "fixed" && position !== "sticky") continue
-    const box = element.getBoundingClientRect()
-    // A whole-screen layer is not a bar.
-    return box.height < screen / 2 ? box : null
-  }
-  return null
-}
+const scrolls = (element: Element, style: CSSStyleDeclaration) => /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1
 /**
- * Phones: how much of the bottom of the screen, above the keyboard, is taken by the dock, a save or action bar, or the buttons at the foot.
- * The message starts above all of it. Measured only while a message is shown.
+ * What a control holds of the bottom of the screen: the pinned bar it stands in, or itself when it is in the footer of a screen or sheet. Nothing
+ * when it scrolls with its page: a message must not move under the finger as rows pass.
+ */
+function heldBy(control: Element, screen: number, panel: Element | undefined) {
+  const box = control.getBoundingClientRect(), foot = box.bottom >= screen - 80 ? box : null
+  for (let element: Element | null = control; element && element !== document.body; element = element.parentElement) {
+    const style = getComputedStyle(element), pinned = style.position === "fixed" || style.position === "sticky"
+    if (pinned && element !== panel) {
+      const bar = element.getBoundingClientRect()
+      // A whole-screen layer is not a bar.
+      if (bar.height < screen / 2) return bar
+    }
+    if (element !== control && scrolls(element, style)) return null
+    if (style.position === "fixed") return foot
+  }
+  const page = document.scrollingElement
+  return page && page.scrollHeight > page.clientHeight + 1 ? null : foot
+}
+/** The field being typed in, if any. */
+const typedIn = () => document.activeElement?.matches('input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"], [type="file"]), textarea, [contenteditable="true"]') ? document.activeElement : null
+/**
+ * Phones: how much of the bottom of the screen, above the keyboard, is taken by the dock, a save or action bar, a footer's buttons or the field being
+ * typed in. The message starts above all of it. Measured only while a message is shown.
  */
 const bottomTaken = () => {
-  if (!document.querySelector("[data-sonner-toast]")) return 0
+  const message = document.querySelector<HTMLElement>("[data-sonner-toast]")
+  if (!message) return 0
   const screen = window.innerHeight - keyboardHeight()
   const panel = [...document.querySelectorAll(openPanels)].at(-1)
   // The dock's open app grid is one block: a message goes above all of it.
@@ -66,14 +78,14 @@ const bottomTaken = () => {
     if (control.closest("[data-sonner-toaster]")) continue
     const box = control.getBoundingClientRect()
     if (!box.width || !box.height || box.top >= screen || box.bottom < screen / 2 || getComputedStyle(control).visibility === "hidden") continue
-    const bar = pinnedBar(control, screen, panel)
+    const bar = heldBy(control, screen, panel)
     if (bar) bars.push(bar)
-    // A button at the foot of the screen holds it too, pinned or not (a sheet's buttons, a full screen's footer).
-    else if (box.bottom >= screen - 80) bars.push(box)
   }
   // From the bottom up: a bar counts while it stands on the screen's edge or on the bar below it.
   let taken = 0
   for (const bar of bars.sort((a, b) => b.bottom - a.bottom)) if (bar.bottom >= screen - taken - 60) taken = Math.max(taken, Math.ceil(screen - bar.top))
+  const field = typedIn()?.getBoundingClientRect()
+  if (field && field.top < screen - taken - 8 && field.bottom > screen - taken - 8 - message.offsetHeight) taken = Math.ceil(screen - field.top)
   return taken
 }
 function watchPage(changed: () => void) {
@@ -82,10 +94,13 @@ function watchPage(changed: () => void) {
   window.visualViewport?.addEventListener("resize", changed)
   // A sticky bar moves with the page.
   document.addEventListener("scroll", changed, { capture: true, passive: true })
+  // Typing begins and ends.
+  const focus = ["focusin", "focusout"] as const
+  focus.forEach((name) => document.addEventListener(name, changed))
   // A panel sliding in is measured again where it stops.
   const moved = ["animationend", "transitionend"] as const
   moved.forEach((name) => document.addEventListener(name, changed, true))
-  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed); document.removeEventListener("scroll", changed, true); moved.forEach((name) => document.removeEventListener(name, changed, true)) }
+  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed); document.removeEventListener("scroll", changed, true); focus.forEach((name) => document.removeEventListener(name, changed)); moved.forEach((name) => document.removeEventListener(name, changed, true)) }
 }
 
 /**
@@ -107,7 +122,7 @@ function Toaster({ ...props }: ToasterProps) {
   return (
     <Sonner
       position={phone ? (room ? "bottom-center" : "top-center") : "bottom-right"}
-      offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
+      offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: dock && keyboard ? `${keyboard + Math.max(taken, 16) + 8}px` : edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
       mobileOffset={{ top: clear ? `${clear}px` : edge(16, "top"), right: edge(16, "right"), bottom: taken ? `${keyboard + taken + 8}px` : `calc(${keyboard + 12}px + env(safe-area-inset-bottom, 0px))`, left: edge(16, "left") }}
       duration={5000}
       visibleToasts={3}

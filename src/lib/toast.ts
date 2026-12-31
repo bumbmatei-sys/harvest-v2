@@ -13,7 +13,7 @@ export type ToastOptions = {
   action?: ToastAction;
   /** Reusing an id replaces the toast instead of stacking a duplicate. */
   id?: string | number;
-  /** Milliseconds; defaults to the outlet's duration. Errors with an action should not auto-close too quickly. */
+  /** Milliseconds; defaults to the outlet's duration. A failure with an action ignores it and stays until used or closed. */
   duration?: number;
 };
 export type ToastKind = "success" | "error" | "info";
@@ -31,7 +31,9 @@ function show(kind: ToastKind, title: string, options: ToastOptions = {}) {
   if (id !== undefined && showing) showings.set(id, showing);
   const closed = () => { if (showing) showing.closed = true; };
   return toast[kind](title, {
-    ...rest, ...(id !== undefined && showing ? { id: inside(id, showing), onDismiss: closed, onAutoClose: closed } : {}),
+    ...rest,
+    // A failure that offers a way out (Try again, Undo, Fix) stays until it is used or closed.
+    ...(kind === "error" && action ? { duration: Infinity } : {}), ...(id !== undefined && showing ? { id: inside(id, showing), onDismiss: closed, onAutoClose: closed } : {}),
     // Closed before the action runs: the toast leaves on this press, whatever the action shows.
     ...(action ? { action: { label: action.label, onClick: () => { closed(); action.onClick(); } } } : {}),
   });
