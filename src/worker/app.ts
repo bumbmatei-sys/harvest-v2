@@ -80,7 +80,11 @@ function appHandler(pages: PageHandler) {
         console.error("worker_runtime_unavailable");
         return new Response(null, { status: 503, headers: { "cache-control": "private, no-store" } });
       }
-      const { fetchBufferedApi, isBufferedApiRequest, legacyRedirect, readWorkerSettings, servesRequestOrigin, websiteOrigin, workerSettings } = runtime;
+      const { capRequestBody, fetchBufferedApi, isBufferedApiRequest, legacyRedirect, readWorkerSettings, servesRequestOrigin, websiteOrigin, workerSettings } = runtime;
+      // Counted here as it arrives, before anything else holds it (lib/request-caps.ts).
+      const capped = await capRequestBody(request);
+      if (capped instanceof Response) return capped;
+      request = capped;
       if (isBufferedApiRequest(request)) return fetchBufferedApi(request, env);
       let settings: WorkerSettings;
       try { settings = readWorkerSettings(env); } catch {
