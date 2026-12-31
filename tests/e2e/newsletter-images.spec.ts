@@ -84,8 +84,12 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await expect(cover.getByTestId("image-zone")).toBeVisible();
   await cover.getByTestId("image-input").setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
   await expect(cover.getByTestId("image-error")).toContainText("Use a JPG, PNG or WebP image.");
-  await cover.getByTestId("image-input").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
-  await expect(cover.getByTestId("image-error")).toContainText("at most 5 MB");
+  // A photo over the server's 5 MB is shrunk on the device; only a far too large file is refused. Made in the page: it is slow to hand over.
+  await cover.getByTestId("image-input").evaluate((element: HTMLInputElement) => {
+    const transfer = new DataTransfer(); transfer.items.add(new File([new Uint8Array(40 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }));
+    element.files = transfer.files; element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(cover.getByTestId("image-error")).toContainText("larger than 40 MB");
   expect(requests).toEqual([]);
 
   // Upload a cover: signed slot, direct PUT, server verification and scan, then it is the cover and shows in the preview.

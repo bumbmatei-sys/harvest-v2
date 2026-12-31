@@ -271,6 +271,9 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByLabel("Your address").fill(handle);
     await expect(page.getByText("This name is free")).toBeVisible();
+    // A picture that cannot be used is said at once, not after the ministry is made.
+    await page.getByLabel("Add your logo").setInputFiles({ name: "logo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+    await expect(page.getByRole("alert").filter({ hasText: "Use a JPG, PNG or WebP image." })).toBeVisible();
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer() });
     await expect(page.locator(".ob-logo img")).toBeVisible();
     await shot(page, "name");

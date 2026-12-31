@@ -10964,7 +10964,7 @@
     "images": {
       "label": "Image",
       "drop": "Drop an image here",
-      "limits": "JPG, PNG or WebP, up to {mb} MB, at most {px} px",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
       "upload": "Upload",
       "library": "Library",
       "link": "Link",
@@ -10987,7 +10987,6 @@
       },
       "problems": {
         "type": "Use a JPG, PNG or WebP image.",
-        "size": "The image must be at most {mb} MB.",
         "dimensions": "The image is larger than {px} px on a side.",
         "rejected": "This image was not accepted. Choose another.",
         "decode": "Could not read this image in your browser. Try a JPG, PNG, or WebP file.",

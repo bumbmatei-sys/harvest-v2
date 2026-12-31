@@ -24,7 +24,7 @@ export type MediaPolicy = { transform: MediaTransform; kinds: readonly MediaKind
  */
 export const pictureSourceMaxBytes = 40 * 1024 * 1024;
 export const pictureSourceMaxPixels = 64_000_000;
-const pixelLimit = (fileBytes: number) => fileBytes > MAX_FILE_SIZE ? pictureSourceMaxPixels : Infinity;
+export const pixelLimit = (fileBytes: number) => fileBytes > MAX_FILE_SIZE ? pictureSourceMaxPixels : Infinity;
 
 export const publicPicturePolicy = { transform: "public-picture", kinds: ["image"], sourceMaxBytes: pictureSourceMaxBytes, outputMaxBytes: MAX_FILE_SIZE, edge: publicPictureEdge } as const satisfies MediaPolicy;
 export const storedFilePolicy = { transform: "keep-original", kinds: ["image", "pdf", "text"], sourceMaxBytes: MAX_FILE_SIZE, outputMaxBytes: MAX_FILE_SIZE } as const satisfies MediaPolicy;
