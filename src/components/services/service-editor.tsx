@@ -208,6 +208,14 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   const [opened, setOpened] = useState(details);
   function openDetails() { const now = { title: draft.title, arriveMinutes: draft.arriveMinutes, starts: toZonedInput(draft.startsAt, time.zone) }; setOpened(now); setDetails(now); setPanel("details"); }
   const detailsDirty = panel === "details" && JSON.stringify(details) !== JSON.stringify(opened);
+  // Words typed in an open drawer are not on the order yet, so nothing saves them: a reload or a closed tab asks first. Back stays the drawer's own.
+  const unkept = detailsDirty || Boolean(editing && JSON.stringify(editing.part) !== JSON.stringify(editing.was));
+  useEffect(() => {
+    if (!unkept) return;
+    const ask = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unkept]);
   function keepDetails() {
     // Only what was changed here: a newer name or time read since the drawer opened stays.
     const was = opened, starts = details.starts !== was.starts ? fromZonedInput(details.starts, time.zone) : null;
