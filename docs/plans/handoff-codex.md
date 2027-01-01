@@ -20,6 +20,16 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 
 The founder checked the rest of the list on the test site and said the other fixes are correct. The third round (`b0f32961`) is on the test site since 1 January, 02:45 UTC; the founder has not tried it yet.
 
+### The founder's points on the new phone top row (1 January, #1302, before its merge)
+
+- **No profile picture: the circle with initials is brown; it must take the theme's main color** (blue in today's theme), and follow when the theme changes. The founder calls the brown horrible.
+  Source: `--hv-avatar-grad` in `src/lib/theme-registry.ts` (light `#8a5f50` to `#5c4650`, dark `#a57666` to `#503f48`), used in `phone-nav/phone-header.tsx:49`, `settings/screens/members-screens.tsx:61` and other places (search for the name). Use the theme's `--primary` with its own text color, light and dark, letters readable (4.5:1). Change the shared value, not each screen.
+  Also brown: `--hv-avatar-1`, one of the four colors other people get in lists. Replace that brown too; the other three may stay so that people can be told apart.
+- **Title size:** "People" and "Directory" are larger than the title on Home and on the personal Home. Make all titles in this row the same size.
+- **Bottom bar at 360 px:** the blue mark sits beside its icon, and on Directory in dark a square patch shows. Find out first whether it is real or only the moment of the picture.
+- **Long ministry names** end in "…" on Home. That stays: the full name does not fit between the picture and the bell.
+- The founder has the pictures; the look is not yet confirmed in words.
+
 ### Bugs found by the reviewers on 1 January (main `705b4069`), not started
 
 4. Community post page: two back arrows, one in the community header and one beside "Discussion". Keep one.
@@ -39,7 +49,7 @@ Already fixed and waiting for a review or the next joint check, so do not build 
 
 ### The founder's choices for the headers (31 December and 1 January)
 
-**Top row on phones (approved 31 December, built: #1302, `7d2f4cc7`, not reviewed, full check not run; the founder has the pictures). To check in the review: in the 360 px pictures the blue mark in the bottom bar sits beside its icon, and on Directory in dark a square patch shows; title sizes differ between Home and the lists:**
+**Top row on phones (approved 31 December, built: #1302, `7d2f4cc7`, not reviewed, full check not run; the founder has the pictures). Open points: see the founder's points above:**
 
 - Profile picture on the left, the title or its dropdown in the middle, the bell on the right.
 - **Nothing around the picture or the bell**: no circle, no box, no shared pill.
