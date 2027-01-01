@@ -62,7 +62,7 @@ const never = () => () => {};
 /** A course or product with no sales page yet. */
 const noSales = { subscribe: never, state: () => null };
 /** Where a refused first publish waits for the draft it made to open. */
-const refusedKey = (id: string) => `harvest-catalog-refused:${id}`;
+const refusedKey = (id: string, person: string) => `harvest-catalog-refused:${id}:${person}`;
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
@@ -75,7 +75,8 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+export function CatalogEditor({ viewer, tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "", fromCommunity }: {
+  /** The person the page was drawn for: what this browser keeps is kept under their id. */ viewer: string;
   /** Opened from a community's Classroom and Products step: Back returns there. */
   fromCommunity?: string;
   /** The course was published at some time: learners may have progress in it. */ everPublished?: boolean;
@@ -92,7 +93,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [salesSaver] = useState(() => {
     if (!sales || !initial) return null;
     const url = `/api/workspaces/${tenantId}/catalog/${initial.id}/landing`;
-    return createSalesSaver(sales.landing, { send: (body, keepalive) => request<{ version: number }>(url, { method: "PUT", body, keepalive }),
+    return createSalesSaver(sales.landing, { person: viewer, tenant: tenantId, item: initial.id, live: initial.state === "published" }, { send: (body, keepalive) => request<{ version: number }>(url, { method: "PUT", body, keepalive }),
       read: async () => { const read = await request<{ landing: SalesLanding }>(url, { method: "GET" }); return read.ok ? read.data.landing : null; } });
   });
   const [form, setForm] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
@@ -101,13 +102,22 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [step, setStep] = useState<EditorStepId>("details");
   const nextCourse = useNextCourse(tenantId, kind === "course" && writable && item ? item.id : null);
   const [follows, setFollows] = useState(() => (initial ? addressFollowsTitle(initial) : true));
-  const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id, viewer)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const salesState = useSyncExternalStore(salesSaver?.subscribe ?? noSales.subscribe, salesSaver?.state ?? noSales.state, salesSaver?.state ?? noSales.state);
-  const salesHalf = salesState?.fields.landing.faq.some(halfRow) ?? false, salesDirty = salesHalf || (salesState !== null && salesState.edits !== salesState.saved);
+  const salesLive = item?.state === "published";
+  useEffect(() => { salesSaver?.setLive(salesLive); }, [salesSaver, salesLive]);
+  // Another tab of the same person shares the place unpublished words are kept.
+  useEffect(() => {
+    if (!salesSaver) return;
+    window.addEventListener("storage", salesSaver.check); return () => window.removeEventListener("storage", salesSaver.check);
+  }, [salesSaver]);
+  const salesHalf = salesState?.fields.landing.faq.some(halfRow) ?? false, salesChanged = salesHalf || (salesState !== null && salesState.edits !== salesState.saved);
+  // A live page's unpublished words wait on the device, so nothing is lost by leaving; only words it could not keep count as at risk.
+  const salesDirty = salesChanged && (!salesLive || Boolean(salesState?.onlyHere));
   // Words that did not get through (or cannot be sent as they are) are only on this screen.
-  const salesLost = salesHalf || Boolean(salesState?.failure && salesDirty);
+  const salesLost = salesLive ? salesDirty : salesHalf || Boolean(salesState?.failure && salesDirty);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || salesDirty);
   useUnsavedWords(dirty || salesDirty);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
@@ -119,7 +129,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   // A new course made with a first lesson opens on it.
   const asked = useSearchParams(), [openLesson, setOpenLesson] = useState<string | null>(() => (asked.get("lesson") ? form.lessons[0]?.key ?? null : null));
-  useEffect(() => { if (initial) window.sessionStorage.removeItem(refusedKey(initial.id)); }, [initial]);
+  // The line kept without a person in its name is dropped unread.
+  useEffect(() => { if (initial) for (const name of [refusedKey(initial.id, viewer), `harvest-catalog-refused:${initial.id}`]) window.sessionStorage.removeItem(name); }, [initial, viewer]);
   // The address forgets it once read, so a reload or a shared link shows the course.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -251,7 +262,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       // A new one published straight away: the draft first, then its state; a refusal leaves the draft, which opens and says why.
       if (publish) {
         const moved = await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
-        if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id), moved.error);
+        if (!moved.ok) sessionStorage.setItem(refusedKey(created.data.id, viewer), moved.error);
       }
       const query = new URLSearchParams({ ...(origin ? { community: origin.id } : {}), ...then }).toString();
       movedTo.current = created.data.id;
@@ -289,14 +300,15 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   // Leaving saves first, like the other editors, and asks only when that cannot be done. A published course's changes go out by "Save changes" alone.
   const leaving = useRef<{ flush: () => Promise<boolean>; unsaved: () => boolean }>({ flush: async () => true, unsaved: () => false });
   async function flush() {
-    if (salesSaver?.dirty() && !(await salesSaver.save())) return false;
-    if (salesSaver?.state().fields.landing.faq.some(halfRow)) return false;
+    // A live page goes out by "Publish changes" alone.
+    if (salesSaver && !salesSaver.live() && salesSaver.dirty() && !(await salesSaver.save())) return false;
+    if (salesSaver && (salesSaver.live() ? salesSaver.state().onlyHere : salesSaver.state().fields.landing.faq.some(halfRow))) return false;
     if (sameForm(formRef.current, savedRef.current)) return true;
     if (!item || item.state !== "draft" || !editable || conflict || removing !== null) return false;
     await autosave.settle();
     return (await save()) !== null;
   }
-  useLayoutEffect(() => { leaving.current = { flush, unsaved: () => !sameForm(formRef.current, savedRef.current) || Boolean(salesSaver?.dirty()) }; });
+  useLayoutEffect(() => { leaving.current = { flush, unsaved: () => !sameForm(formRef.current, savedRef.current) || Boolean(salesSaver && !salesSaver.live() && salesSaver.dirty()) }; });
   const askLeave = useSaveThenLeave(destination, () => leaving.current.flush(), () => leaving.current.unsaved(), leave);
   // With the drawer closed, words that did not get through still say so, with a way to send them again.
   const salesAdrift = salesState !== null && !salesState.open && !salesState.saving && salesState.failure !== null && salesState.edits !== salesState.saved;
@@ -441,7 +453,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           onToggle={(community, on) => void toggleShelf(community, on)}
           onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
   </>;
-  const salesPanel = item && sales && salesSaver ? <SalesPageEditor tenantId={tenantId} itemId={item.id} saver={salesSaver} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
+  const salesPanel = item && sales && salesSaver ? <SalesPageEditor tenantId={tenantId} itemId={item.id} saver={salesSaver} auto={builder && !salesLive} live={salesLive} reviews={sales.reviews} images={sales.images} disabled={!editable}
     pdfIds={kind === "download" ? saved.fileIds.filter((id) => files.find((file) => file.id === id)?.mime === "application/pdf") : []} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 
@@ -455,7 +467,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   }, [kept]);
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
   // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
-  const saveNote = autosave.saving || busy || salesState?.saving ? t("saving") : dirty || salesDirty ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
+  const saveNote = autosave.saving || busy || salesState?.saving ? t("saving") : dirty || salesDirty ? shared("builder.notSaved") : salesLive && salesChanged ? t("sales.notPublished") : item && editable ? shared("builder.saved") : "";
   // A published item has no draft beside it: its changes are saved by the button.
   const saveChanges = state === "published" && dirty && editable ? () => void run("save") : null;
   const removedLesson = removing ? form.lessons.find((row) => row.key === removing.key) : null;

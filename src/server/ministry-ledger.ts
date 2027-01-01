@@ -1,3 +1,4 @@
+import { campaignArchiveLock } from "../lib/campaign-wizard";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
@@ -95,18 +96,26 @@ function conflict() {
 }
 
 async function checkCampaign(tx: Transaction, tenantId: string, campaignId: string | null | undefined) {
-  if (!campaignId) return;
-  const [campaign] = await tx.select({ id: campaigns.id }).from(campaigns)
+  if (!campaignId) return false;
+  // The shared lock makes an archive wait for this write, as for a project's tasks.
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${campaignArchiveLock(campaignId)}, 0))`);
+  const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns)
     .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId))).for("key share");
   if (!campaign) throw new AccessError(404, message("Campaigns.notFound"));
+  return campaign.archivedAt !== null;
 }
+/** An archived project is read only: nothing new is recorded on it, and what is there can still be corrected. */
+const archived = () => new AccessError(409, message("Errors.thisProjectIsArchived"));
 
 export function createMinistryExpense(db: Database, userId: string, workspace: string, raw: unknown, key: unknown) {
   return asFinance(db, userId, workspace, async (tx, tenantId) => {
     const { amountCents, date, category, currency, campaignId = null, note = null } = expenseInput.parse(raw);
     const idempotencyKey = idempotencyKeyInput.parse(key);
     const fingerprint = workFingerprint("giving.expense.create", { amountCents, date, category, currency, campaignId, note });
-    await checkCampaign(tx, tenantId, campaignId);
+    const closed = await checkCampaign(tx, tenantId, campaignId);
+    const sameKey = and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey));
+    // A retry of what was saved while the project was open is answered below; nothing new is.
+    if (closed && !(await tx.select({ id: ministryExpenses.id }).from(ministryExpenses).where(sameKey)).length) throw archived();
     const [inserted] = await tx.insert(ministryExpenses).values({
       tenantId, recordedBy: userId, campaignId, spentOn: date, category, currency, note, amountCents: BigInt(amountCents), idempotencyKey, fingerprint,
     }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] })
@@ -119,7 +128,7 @@ export function createMinistryExpense(db: Database, userId: string, workspace: s
     }
 
     const [existing] = await tx.select({ id: ministryExpenses.id, version: ministryExpenses.version, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
-      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
+      .where(sameKey);
     if (existing?.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
     return { id: existing.id, version: existing.version };
   });
@@ -141,7 +150,7 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
       spentOn: input.date, campaignId: input.campaignId, category: input.category, note: input.note, currency: input.currency,
     } : undefined;
     const changes = edits ?? { voidedAt: sql`now()` };
-    if (input.action === "edit") await checkCampaign(tx, tenantId, input.campaignId);
+    if (input.action === "edit" && await checkCampaign(tx, tenantId, input.campaignId) && input.campaignId !== current.campaignId) throw archived();
     const [row] = await tx.update(ministryExpenses).set({ ...changes, version: nextVersion })
       .where(and(expenseScope, eq(ministryExpenses.version, input.version), isNull(ministryExpenses.voidedAt)))
       .returning({ id: ministryExpenses.id, version: ministryExpenses.version });

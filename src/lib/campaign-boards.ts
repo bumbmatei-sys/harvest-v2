@@ -17,7 +17,8 @@ const title = z.string().trim().min(1).max(200);
 const notes = z.string().trim().max(5000);
 const date = z.iso.date();
 const uuid = z.uuid();
-const position = z.number().int().min(0).max(MAX_TASKS_PER_COLUMN);
+// Done can hold more than a column's limit, so a place in it can be as far down as the project is long.
+const position = z.number().int().min(0).max(MAX_TASKS_PER_CAMPAIGN);
 
 export const taskCreateInput = z.object({
   board: z.enum(boardKeys), title, notes: notes.optional().default(""),
