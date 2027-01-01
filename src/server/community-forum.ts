@@ -221,6 +221,13 @@ export async function savePost(db: Database, userId: string, slug: string, raw: 
     ${plainText(body).slice(0, 20000)}, ${video}, ${input.coverFileId ?? null}::uuid, ${attachments}::uuid[], ${input.commentsOff}, ${input.likesOff},
     ${input.postDetails ? JSON.stringify(input.postDetails) : null}::jsonb) as v`;
   // A new post pressed again after a lost answer is the first one (done-twice).
+  // Two windows on one post: the second save must not take the first one's words or photos away without a word.
+  if (id && input.editedAt !== undefined) return withUser(db, userId, async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`community_post_edit:${id}`}, 0))`);
+    const [now] = await tx.select({ editedAt: communityPosts.editedAt }).from(communityPosts).where(eq(communityPosts.id, id));
+    if (now && (now.editedAt?.toISOString() ?? null) !== input.editedAt) throw new AccessError(409, message("Errors.forumPostChanged"));
+    return forumDefinerIn(tx, save, ["ok", "held"]);
+  });
   const member = id || !key ? null : await forumContext(db, userId, parsed);
   if (!member) return forumDefiner(db, userId, save, ["ok", "held"]);
   return onceAsMember(db, { tenantId: member.tenantId, userId, kind: "community.post", key, input: { slug: parsed, ...input } }, async (tx) => forumDefinerIn(tx, save, ["ok", "held"]) as Promise<Outcome & { id: string }>);

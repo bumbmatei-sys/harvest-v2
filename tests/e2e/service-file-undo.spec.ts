@@ -38,7 +38,18 @@ test("Undo after removing a part with a file the planner may not open keeps the 
     await planner.locator("[data-service-part]").first().getByRole("button").first().click();
     await planner.locator("[data-service-part-drawer]").getByRole("button", { name: "Remove", exact: true }).click();
     await expect.poll(stored).toEqual([]);
+    // The part's window is opened while the save that brings it back is on its way.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await planner.route(/\/services\/[^/]+$/, async (route) => { if (route.request().method() === "PUT") await held; await route.continue(); });
     await planner.getByRole("button", { name: "Undo" }).click();
+    await planner.locator("[data-service-part]").first().getByRole("button").first().click();
+    const open = planner.locator("[data-service-part-drawer]");
+    await expect(open).toContainText("sheet.pdf");
+    release();
+    await expect(open).not.toContainText("sheet.pdf");
+    await planner.keyboard.press("Escape");
+    await expect(open).toHaveCount(0);
     await expect(planner.getByText("sheet.pdf could not be put back. Ask someone who can open it to attach it again.")).toBeVisible();
     await expect.poll(stored).toEqual([["Amazing grace", null]]);
 

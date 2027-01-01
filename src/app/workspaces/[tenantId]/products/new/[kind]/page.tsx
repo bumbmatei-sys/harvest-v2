@@ -27,6 +27,6 @@ export default async function NewCatalogItemPage({ params, searchParams }: { par
   const [communities, files] = await Promise.all([listCommunities(db, session.user.id, tenantId).catch(denied),
     listFiles(db, session.user.id, tenantId, { catalog: true }).catch(denied)]);
   const { community } = await searchParams;
-  return <CatalogEditor fromCommunity={typeof community === "string" ? community : undefined} tenantId={tenantId} kind={kind as CatalogKind} initial={null} host={workspace.name} writable
+  return <CatalogEditor viewer={session.user.id} fromCommunity={typeof community === "string" ? community : undefined} tenantId={tenantId} kind={kind as CatalogKind} initial={null} host={workspace.name} writable
     communities={(communities ?? []).map(({ id, name }) => ({ id, name }))} files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} />;
 }

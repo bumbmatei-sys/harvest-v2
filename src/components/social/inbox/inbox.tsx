@@ -48,12 +48,15 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
   const [harvestRows, setHarvestRows] = useState<HarvestRow[] | null>(harvest), [harvestOnly, setHarvestOnly] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false), [threadRefresh, setThreadRefresh] = useState(0);
   const run = useRef(0), abort = useRef<AbortController | null>(null), etag = useRef<string | null>(null), revision = useRef<string | null>(null);
+  // List requests still on their way: what they answer may be from before a change made on this screen.
+  const listing = useRef(0);
 
   // A list load never sets state before its request answers; the handlers that change filters or retry show the skeleton first.
   const loadFirst = useCallback(async () => {
     const mine = ++run.current;
     abort.current?.abort();
     const controller = abort.current = new AbortController();
+    listing.current += 1;
     try {
       if (search) {
         const result = await api.metadata({ ...filters, note: search }, undefined, controller.signal);
@@ -66,7 +69,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
       if (controller.signal.aborted || mine !== run.current) return;
       if (error instanceof SocialApiError && error.unavailable) setList({ ...emptyList, status: "unavailable" });
       else setList((current) => current.status === "ready" ? { ...current, refreshFailed: true } : { ...emptyList, status: "error" });
-    }
+    } finally { listing.current -= 1; }
   }, [api, filters, search]);
   const loadFirstRef = useRef(loadFirst);
   useEffect(() => { loadFirstRef.current = loadFirst; });
@@ -77,6 +80,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
     if (!list.nextCursor || list.more === "loading") return;
     const cursor = list.nextCursor, controller = new AbortController(), mine = run.current;
     setList((current) => ({ ...current, more: "loading" }));
+    listing.current += 1;
     try {
       if (list.local) {
         const result = await api.metadata({ ...filters, note: search }, cursor, controller.signal);
@@ -90,7 +94,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
       // A stale or expired scan starts again from the first page.
       if (error instanceof SocialApiError && error.conflict) void loadFirst();
       else setList((current) => ({ ...current, more: "error" }));
-    }
+    } finally { listing.current -= 1; }
   }
 
   const loadSidebar = useCallback(async () => {
@@ -127,10 +131,13 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
   const setRead = (ids: ReadonlySet<string>, value: boolean) => setList((current) => ({ ...current, items: current.items.map((item) => ids.has(item.id) ? { ...item, readInHarvest: value } : item) }));
+  // Asked again after a change, so that an answer from before it cannot put the old read marks back.
+  const askAgainIfListing = () => { if (listing.current) void loadFirstRef.current(); };
   const unmarkRead = async (ids: string[]) => {
     try {
       await api.unread(ids);
       setRead(new Set(ids), false);
+      askAgainIfListing();
       void loadSidebar();
     } catch { notify.error(t("phone.undoSome")); }
   };
@@ -145,6 +152,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
         marked = (await api.readAll()).ids;
         // Every loaded row is read now, whether this press marked it or an earlier one did.
         setRead(new Set(list.items.map((item) => item.id)), true);
+        askAgainIfListing();
         void loadSidebar();
       } catch { failed = true; }
     }

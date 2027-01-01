@@ -29,12 +29,13 @@ const keepCaret = (page: Page) => {
 
 // The server streams parts of a page into hidden pieces (<div hidden id="S:0">), and React moves each into place shortly after it arrived, which can be
 // after the load event. Until then the screen can be blank or hold a hidden second copy of a text, which no person sees but a locator finds. So a plain
-// goto or reload also waits until the pieces are in place. A piece that never moves is not hidden from a spec: the wait ends and the spec judges the page.
+// goto, reload or waitForURL (a page reached by a redirect or a move inside the app) also waits until the pieces are in place. A piece that never moves is not hidden from a spec: the wait ends and the spec judges the page.
 const settled = (page: Page) => page.waitForFunction(() => !document.querySelector('[hidden][id^="S:"]'), undefined, { timeout: 5_000 }).then(() => undefined, () => undefined);
 const waitForPieces = (page: Page) => {
-  const goto = page.goto.bind(page), reload = page.reload.bind(page);
+  const goto = page.goto.bind(page), reload = page.reload.bind(page), waitForURL = page.waitForURL.bind(page);
   page.goto = async (url, options) => { const response = await goto(url, options); if (!options?.waitUntil) await settled(page); return response; };
   page.reload = async (options) => { const response = await reload(options); if (!options?.waitUntil) await settled(page); return response; };
+  page.waitForURL = async (url, options) => { await waitForURL(url, options); if (!options?.waitUntil) await settled(page); };
 };
 // The test's own page is announced twice (by the patched browser and by the context fixture): wrap it once, or the wait doubles.
 const prepared = new WeakSet<Page>();

@@ -37,3 +37,18 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect(page.getByText("Synthetic helper").filter({ visible: true }).first()).toBeVisible();
   });
 }
+
+test.describe("in Berlin, in the last hour of a year by UTC", () => {
+  test.use({ timezoneId: "Europe/Berlin" });
+  // The browser is already in January there: the date field opens on the browser's month, whatever the UTC date says.
+  test("the date field is paged from the month it shows", async ({ page }) => {
+    test.setTimeout(300_000);
+    await signIn(page);
+    const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Task Church", audience: "church" } })).json()).tenantId as string;
+    await page.clock.setFixedTime(new Date("2030-12-31T23:30:00Z"));
+    await page.goto(`/workspaces/${tenant}/crm/tasks?create=task`);
+    const due = page.locator('[data-quick-create="task"]').getByLabel("Due date", { exact: true });
+    await pickDay(due, "2031-02-14");
+    await expect(due).toHaveAttribute("data-date-field", "2031-02-14");
+  });
+});
