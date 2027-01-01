@@ -5,6 +5,38 @@
 Written 26 December 2026, updated after each merge. Check GitHub first: a merged PR wins over a line here.
 The founder reads on a phone: short, plain answers, only merges, screenshots, blockers and decisions.
 
+## 0. Start here: state on 1 January 2027 and open bugs
+
+**Work is paused by the founder since 1 January 2027, 02:21 UTC. Start nothing until the founder says so.** What is merged, reviewed or waiting, with every commit: [`progress-ledger.md`](progress-ledger.md). That file wins over the older lists below. `main` is `b0f32961` (#1288).
+
+### Bugs the founder found on a phone (first when work starts again)
+
+1. **Directory shows no map.** Personal app, Directory (`/account/churches`), when no church is listed yet.
+   Cause: `src/components/churches/churches-screen.tsx:145`, `const map = initial.length > 0 && streetsConfigured && …`.
+   Wanted: the map always shows; "No churches listed yet" stands small on the map. Keep the list and "Add my church" reachable. Phone and computer, light and dark.
+2. **Form editor on a phone: too many buttons in the top row.** `src/components/crm/forms/form-editor.tsx:209-210` and the row around it.
+   Wanted: Back, "Saved", Publish, then the three-dot menu on the far right, with clear space between Publish and the menu. Undo and Redo leave the row and go into that menu, as in the newsletter editor (`campaign-editor.tsx:427-428`), so nothing is lost. Same order in the other editors on phones.
+3. **Same screen: the Build / Settings / Preview bar has square corners over the rounded panel** when scrolled (`form-editor.tsx:233`, the sticky bar). Seen in the founder's picture.
+
+The founder checked the rest of the list on the test site and said the other fixes are correct.
+
+### Bugs found by the reviewers on 1 January (main `705b4069`), not started
+
+4. Community post page: two back arrows, one in the community header and one beside "Discussion". Keep one.
+5. Event editor: the header with Back scrolls away with the page; the page ends 81 px above its bar.
+6. New reading plan: 52 px empty under the Save/Send buttons at the end of the page, should be 12.
+7. Form editor, "Add question" sheet at 360 px: the search icon sits outside its field.
+8. Profile page for a person without a name: the red warning shows before anything is typed; the page scrolls 60 px too far at 360 px.
+9. Organizations opened by a direct link while that tool is switched off: the old table, without the bottom bar.
+10. Booking: the same request arriving twice at once can make the emailed code stop working (`holdBooking`, `src/server/booking/public.ts`).
+11. Two admins inviting the same address at once: one gets a server error; one invitation exists, as it should (`inviteMember`, `src/server/access.ts`).
+12. Double tap on a free course or download: one of the two answers "not found"; the enrolment is right.
+13. Two ministries with the same name opening link in bio for the first time at once: one gets "address already taken" (`getBioPage`, `src/server/link-in-bio.ts`).
+14. Task board: clearing the due date of a repeating task gives a server error (`campaign-boards.ts:210`, rule `crm_task_repeat`).
+15. `glisse-switch.spec.ts:79` is unstable on the development server; once a switch in a disabled group changed its state. Find out whether that is the app or the test.
+
+Already fixed and waiting for a review or the next joint check, so do not build again: fundraiser "unsaved changes" (#1300), slow typing in long lessons (#1299), download limit (#1301), task board follow-ups (#1298), messages at the bottom (#1247), chosen public name (#1292), old broken uploads (#1297), iPhone profile photo (#1284).
+
 ## 1. Where things stand
 
 - **The rebuilt app is in `main`** since 26 December 2026 (#1159), packages 1 to 17. `ui-rework` is finished: start new work from `main`.
