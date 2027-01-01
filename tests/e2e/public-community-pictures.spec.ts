@@ -129,14 +129,19 @@ test("public community picture: the public page and the Discover card, a letter 
   });
 
   await test.step("Discover: the card shows the picture; a card without one keeps the initials band", async () => {
+    // On a computer, with enough listings left by other tests, the shelves above show the same card again: the full list is what counts. A phone has one list.
+    const all = guest.locator("section[aria-labelledby=discover-all], [data-discover-phone]").filter({ visible: true });
     for (const width of [390, 1440]) await shots(guest, "discover", width, async () => {
       await guest.goto("/discover?type=community");
-      await expect(shown(guest, "Harvest Youth")).toBeVisible();
-      await expect(shown(guest, "Prayer Circle")).toBeVisible();
-      if (!before) await decoded(guest, "main [data-community-picture], main [data-listing-cover]");
+      await expect(all.getByText("Harvest Youth", { exact: true }).filter({ visible: true })).toBeVisible();
+      await expect(all.getByText("Prayer Circle", { exact: true }).filter({ visible: true })).toBeVisible();
+      // Pictures load when they come near the screen; with many listings this one starts further down.
+      await all.getByText("Harvest Youth", { exact: true }).filter({ visible: true }).scrollIntoViewIfNeeded();
+      if (!before) await decoded(guest, ["section[aria-labelledby=discover-all]", "[data-discover-phone]"].flatMap((list) => [`${list} [data-community-picture]`, `${list} [data-listing-cover]`]).join(", "));
     });
     if (!before) {
-      await expect(guest.locator("main").locator("[data-community-picture], [data-listing-cover]").filter({ visible: true })).toHaveCount(1);
+      await expect(all.getByText("Harvest Youth", { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(all.locator("[data-community-picture], [data-listing-cover]").filter({ visible: true })).toHaveCount(1);
       await guest.setViewportSize({ width: 390, height: 844 });
       await tapTargets(guest);
     }
