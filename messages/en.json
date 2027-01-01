@@ -10611,7 +10611,7 @@
       "saving": "Saving",
       "saved": "Saved",
       "saveFailed": "Not saved",
-      "conflict": "Changed elsewhere. Reload to continue.",
+      "conflict": "Changed elsewhere.",
       "fixFields": "Fix the highlighted fields to save.",
       "notSavedPart": "Not saved: check {part}",
       "notSavedPicture": "Not saved: describe the picture in {part}",
@@ -10657,8 +10657,7 @@
       "coverTitle": "Cover image",
       "review": "Review",
       "lockedScheduled": "This email is scheduled. Cancel the schedule to make changes.",
-      "lockedFinished": "This email can no longer be edited. Duplicate it to send it again.",
-      "loadTheirs": "Load their version"
+      "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
       "number": "Number",
@@ -16521,7 +16520,6 @@
       "cover": "Cover",
       "unsaved": "You have unsaved changes.",
       "allSaved": "Everything is saved.",
-      "loadTheirs": "Load their version",
       "changedElsewhere": "Someone else changed this page."
     },
     "public": {
@@ -22455,5 +22453,11 @@
       },
       "someone": "someone"
     }
+  },
+  "TheirVersion": {
+    "load": "Load their version",
+    "title": "Load their version?",
+    "body": "What you changed here will be lost.",
+    "keep": "Keep mine"
   }
 }

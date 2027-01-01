@@ -27,12 +27,20 @@ test("the public page offers their version after a clash", async ({ page }) => {
   await words.fill("My words");
   await section.getByRole("button", { name: "Save page" }).click();
   await expect(section.getByRole("alert")).toContainText("Someone else changed this page.");
+  // Said by the button that was pressed, not at the top of the card.
+  await expect(section.getByRole("alert")).toBeInViewport();
+  const question = page.getByRole("alertdialog", { name: "Load their version?" });
   await section.getByRole("button", { name: "Load their version" }).click();
+  await expect(question).toContainText("What you changed here will be lost.");
+  await question.getByRole("button", { name: "Keep mine" }).click();
+  await expect(question).toBeHidden();
+  await expect(words).toHaveValue("My words");
+  await section.getByRole("button", { name: "Load their version" }).click();
+  await question.getByRole("button", { name: "Load their version" }).click();
   await expect(words).toHaveValue("Their words");
 });
 
-test("the newsletter editor offers their version after a clash", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("the newsletter editor offers their version after a clash, also over an open drawer, and asks first", async ({ page }) => {
   test.setTimeout(600_000);
   const tenant = await ministry(page);
   const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
@@ -44,18 +52,24 @@ test("the newsletter editor offers their version after a clash", async ({ page }
   });
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
   await expect(page.locator("[data-hydrated=true]")).toBeAttached();
-  const subject = page.locator("#nl-subject");
+  const subject = page.locator("#nl-subject"), drawer = page.locator('[data-editor-drawer="mail"]');
   await page.locator('[data-editor-row="mail"]').click();
   await subject.fill("My subject");
-  const clash = page.locator("[data-save-conflict]").first();
-  await expect(clash).toBeVisible();
+  const button = drawer.getByRole("button", { name: "Load their version" });
+  await expect(button).toBeVisible();
+  await expect(page.getByText("Reload to continue")).toHaveCount(0);
+  let browserAsked = 0;
+  page.on("dialog", (dialog) => { browserAsked += 1; void dialog.accept(); });
+  const question = page.getByRole("alertdialog", { name: "Load their version?" });
+  await button.click();
+  await question.getByRole("button", { name: "Keep mine" }).click();
+  await expect(subject).toHaveValue("My subject");
   await page.evaluate(() => { (window as unknown as { before: boolean }).before = true; });
-  page.on("dialog", (dialog) => void dialog.accept());
-  // The subject sits in a drawer over the page: closed, the notice is there to be pressed.
-  await page.keyboard.press("Escape");
-  await clash.getByRole("button", { name: "Load their version" }).click();
+  await button.click();
+  await question.getByRole("button", { name: "Load their version" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { before?: boolean }).before ?? null).catch(() => "loading")).toBeNull();
   await expect(page.locator("[data-hydrated=true]")).toBeAttached();
   await page.locator('[data-editor-row="mail"]').click();
   await expect(subject).toHaveValue("Youth night");
+  expect(browserAsked, "the question was asked once, by the page itself").toBe(0);
 });

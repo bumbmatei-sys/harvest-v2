@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { CopyButton } from "@/components/copy-button";
+import { LoadTheirVersion } from "@/components/load-their-version";
 import { StatusBadge } from "@/components/status-badge";
 import { EventCoverPicker } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
@@ -169,15 +170,6 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
         </div>
 
         <CardContent className="pt-6">
-          {error && (
-            <Alert variant="destructive" role="alert" className="mb-6">
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 break-words">
-                <span>{stale ? t("changedElsewhere") : error}</span>
-                {stale && <Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full px-5 text-foreground" onClick={() => window.location.reload()}>{t("loadTheirs")}</Button>}
-              </AlertDescription>
-            </Alert>
-          )}
-
           <div className="divide-y">
             <ProfileRow
               title={t("address")}
@@ -285,6 +277,15 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
         </CardContent>
 
         <CardFooter className="mt-6 flex-wrap gap-3">
+          {/* By the button that was pressed: at the top of a long card it would go unseen. */}
+          {error && (
+            <Alert variant="destructive" role="alert" className="w-full">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 break-words">
+                <span>{stale ? t("changedElsewhere") : error}</span>
+                {stale && <LoadTheirVersion />}
+              </AlertDescription>
+            </Alert>
+          )}
           <p className="text-muted-foreground mr-auto text-sm">
             {edited ? t("unsaved") : page ? t("allSaved") : null}
           </p>

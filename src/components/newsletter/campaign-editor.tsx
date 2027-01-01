@@ -11,6 +11,7 @@ import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LoadTheirVersion } from "@/components/load-their-version";
 import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -94,7 +95,9 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   // What was filled in on screen (brand details, the mailing address) is stored with the first change, or before a test or a review reads it.
   const filledIn = useRef(!sameJson(initial.doc, campaign.content));
   const dirty = JSON.stringify(draft) !== savedJson;
-  useUnsavedWords(dirty);
+  // "Load their version" has been agreed to: nothing else asks about leaving.
+  const [loadingTheirs, setLoadingTheirs] = useState(false);
+  useUnsavedWords(dirty && !loadingTheirs);
   const deferredDraft = useDeferredValue(draft);
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
@@ -274,7 +277,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   }
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
-  const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked && !loadingTheirs);
   const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(draftRef.current) !== saved.current, leave);
 
   /** Closing a drawer: back to where it was opened from. */
@@ -403,8 +406,10 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       setPanel(first ? { part: first.id } : null);
     } };
 
+  // Said on the page, and again in whichever drawer is over it.
+  const clash = save === "conflict" && <Alert variant="destructive" data-save-conflict=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("conflict")}</span><LoadTheirVersion beforeLoad={() => setLoadingTheirs(true)} /></AlertDescription></Alert>;
   const notices = <>
-    {save === "conflict" && <Alert variant="destructive" data-save-conflict=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("conflict")}</span><Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full px-5 text-foreground" onClick={() => window.location.reload()}>{e("loadTheirs")}</Button></AlertDescription></Alert>}
+    {clash}
     {save === "error" && <Alert variant="destructive" role="alert" data-save-error=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("saveFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={() => void retrySave()} data-save-retry="">{addText("retry")}</Button></AlertDescription></Alert>}
     {locked && <>{!missed && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}<SendPanel mode="status" {...panelProps} /></>}
   </>;
@@ -490,6 +495,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     <PhoneSheet open={simple !== null} onOpenChange={(open) => { if (!open) closePanel(); }}>
       {simple && <PhoneSheetContent fit title={titles[simple]} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer={simple} onCloseAutoFocus={(event) => { if (taking.current) event.preventDefault(); }}>
         <div className={cn("flex flex-col gap-4 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
+          {clash}
           {simple === "audience" && <AudienceFields tenantId={tenantId} lists={lists} groups={groups} listIds={draft.listIds} segmentIds={draft.segmentIds} onSelection={(listIds, segmentIds) => change((x) => ({ ...x, listIds, segmentIds }), "selection")} />}
           {simple === "mail" && <>
             <div className="space-y-2"><Label htmlFor="nl-subject">{e("subject")}</Label><Input id="nl-subject" maxLength={150} placeholder={r("noSubject")} value={draft.subject} onChange={(ev) => change((x) => ({ ...x, subject: ev.target.value,
@@ -508,7 +514,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
     <PhoneSheet open={Boolean(part) && !beside} onOpenChange={(open) => { if (!open) closePanel(); }}>
       {part && <PhoneSheetContent fit title={rowBack ? r("rowTitle") : types(part.type)} closeLabel={app("phoneBack")} back={rowBack ? { label: r("allRows"), onBack: rowBack.back } : undefined} className="overflow-y-auto" data-editor-drawer="part">
-        {options}</PhoneSheetContent>}
+        {clash}{options}</PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(panel && typeof panel === "object" && "picture" in panel)} onOpenChange={(open) => { if (!open) setPanel(null); }}>
