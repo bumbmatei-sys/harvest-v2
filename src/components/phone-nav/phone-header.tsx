@@ -19,7 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMyPhoto } from "@/hooks/use-my-photo";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
-import { PhoneHeaderActions } from "./header-actions";
 import { useHeaderMore } from "./header-more";
 import { PhoneMoreSheet } from "./phone-more-sheet";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
@@ -43,7 +42,7 @@ export function MinistryMark({ name, logoUrl }: { name: string; logoUrl?: string
     ? <img src={logoUrl} alt="" className="size-full object-cover" onError={() => setFailed(logoUrl)} ref={(image) => { if (image?.complete && image.naturalWidth === 0) setFailed(logoUrl); }} />
     : ministryInitials(name)}</span>;
 }
-/** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
+/** The profile avatar: the theme's primary colour with its matching foreground, with its online dot where asked (the header button). */
 export function ProfileAvatar({ name, size, online = false, image }: { name: string; size: "header" | "large" | "row"; online?: boolean; /** Drawn for something other than the signed-in person: its picture, or null for its initials. */ image?: string | null }) {
   const mine = useMyPhoto(), photo = image === undefined ? mine : image;
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : size === "row" ? "size-10 text-sm" : "size-[34px] text-[13px]")}>
@@ -70,7 +69,7 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
   const more = useHeaderMore();
   const identity = "relative col-start-2 row-start-1 flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 justify-self-center";
   const body = <>
-    <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
+    <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
     {menu === "pages" || menu === "action" ? <><ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></> : null}
   </>;
   // The founder's top row (31 Dec 2026): picture left, title in the middle of the screen, bell right, nothing around either (globals.css, [data-top-row]).

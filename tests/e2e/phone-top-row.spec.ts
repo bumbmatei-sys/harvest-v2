@@ -33,6 +33,23 @@ async function row(page: Page, label: string, options: { bell?: boolean } = {}) 
       .map((style) => `${style.backgroundColor} ${style.boxShadow} ${style.backgroundImage}`).filter((look) => look !== "rgba(0, 0, 0, 0) none none")), `${label}: nothing around`).toEqual([]);
   }
   await expect(top.locator("[data-ministry-mark]"), `${label}: no ministry square`).toHaveCount(0);
+  // Every screen's top-row title shares one size (founder, 1 January 2027).
+  expect(await top.locator("[data-phone-destination]").evaluate((el) => getComputedStyle(el).fontSize), `${label}: title size`).toBe("17px");
+}
+
+/** Waits until the bottom bar's sliding selection marker settles on its active item after a resize. */
+async function settleDock(page: Page, label: string) {
+  const bar = page.locator("[data-phone-tabs]");
+  if ((await bar.count()) === 0) return;
+  const chosen = bar.locator("[data-dock-chosen]");
+  if ((await chosen.count()) !== 1) return;
+  await expect.poll(async () => bar.evaluate((row) => {
+    const item = row.querySelector<HTMLElement>("[data-dock-chosen]");
+    const pill = row.querySelector<HTMLElement>("[data-glass-selection]");
+    if (!item || !pill) return 0;
+    const a = item.getBoundingClientRect(), b = pill.getBoundingClientRect();
+    return Math.abs((a.x + a.width / 2) - (b.x + b.width / 2));
+  }), { message: `${label}: dock marker centered` }).toBeLessThan(1.5);
 }
 
 test("phone top row: picture, title in the middle, bell, in both apps; a community keeps its header", async ({ page }) => {
@@ -66,6 +83,8 @@ test("phone top row: picture, title in the middle, bell, in both apps; a communi
       await row(page, `${name} 390 ${mode}`);
       for (const width of [390, 360]) {
         await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(250);
+        await settleDock(page, `${name} ${width} ${mode}`);
         await page.screenshot({ caret: "initial", path: `${folder}/top-${name}-${width}-${mode}.png` });
       }
       await page.setViewportSize({ width: 390, height: 844 });

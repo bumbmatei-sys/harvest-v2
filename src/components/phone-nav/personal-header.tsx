@@ -33,7 +33,7 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
   const account = <FreeAccountMenu signedIn={signedIn} name={name} returnTo={returnTo} notes={notes} home={home} button open={open} onOpenChange={(next) => setSheet(next ? "account" : null)} />;
   const label = home ? t("phoneSwitcherPersonal") : title;
   const body = <>
-    <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{label}</span>
+    <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{label}</span>
     {menu === "pages" && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></>}
   </>;
   const identity = "relative col-start-2 row-start-1 flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 justify-self-center";

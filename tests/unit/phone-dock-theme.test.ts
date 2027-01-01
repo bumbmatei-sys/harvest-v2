@@ -53,4 +53,15 @@ describe("the dock accent follows every theme's primary colour", () => {
     for (const mode of ["light", "dark"] as const) for (const name of ["--hv-dock-active", "--hv-dock-active-fg", "--hv-dock-glow", "--hv-dock-icon-glow", "--hv-accent-text", "--hv-dot", "--hv-blue", "--hv-fab-shadow"] as const)
       expect(phoneChrome[mode][name].replace("0 5px 16px", ""), `${mode} ${name}`).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
+  it("keeps profile initials on the theme primary with readable contrast (4.5:1) and avoids brown avatar-1", () => {
+    for (const mode of ["light", "dark"] as const) {
+      expect(phoneChrome[mode]["--hv-avatar-grad"], `${mode} avatar grad`).toBe("linear-gradient(140deg, var(--primary), var(--primary))");
+      expect(phoneChrome[mode]["--hv-avatar-fg"], `${mode} avatar fg`).toBe("var(--primary-foreground)");
+      expect(phoneChrome[mode]["--hv-avatar-1"], `${mode} avatar 1`).not.toMatch(/906e59|816250|8a5f50|a57666|593d43/i);
+    }
+    for (const brand of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {
+      const tokens: Record<string, string> = themeRegistry[brand][mode];
+      expect(contrast(color(tokens["--primary-foreground"], tokens), color(tokens["--primary"], tokens)), `${brand} ${mode} initials contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });
