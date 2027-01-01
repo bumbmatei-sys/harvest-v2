@@ -15,9 +15,11 @@ export function horizonOf(today: string) {
   const [year, month, day] = parts(today);
   return iso(year + 1, month, Math.min(day, Number(monthEnd(year + 1, month).slice(8))));
 }
+// Built once: a formatter is slow to make, and the unit test asks for some hundred thousand days.
+const offsetNames = new Intl.DateTimeFormat("en-US", { timeZone: seriesZone, timeZoneName: "longOffset" });
 /** "-05:00" or "-04:00": what the zone's clocks are set to at noon UTC on that day. */
 export function offsetOn(day: string) {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone: seriesZone, timeZoneName: "longOffset" })
+  const name = offsetNames
     .formatToParts(new Date(`${day}T12:00:00Z`)).find((part) => part.type === "timeZoneName")!.value;
   return name.replace("GMT", "");
 }
