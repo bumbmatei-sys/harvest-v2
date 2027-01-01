@@ -1,3 +1,4 @@
+import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
@@ -10,7 +11,7 @@ let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;
 const owner = "grace-owner", LIMIT = 100;
 
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true, connections: 8 });
+  f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values({ id: owner, name: "Owner", email: `${owner}@example.invalid`, emailVerified: true });
   tenant = (await createWorkspace(f.db, owner, "Grace ministry", "church")).tenantId;
   // A link-in-bio page gives the ministry a public address to ask about.
@@ -20,8 +21,8 @@ afterAll(async () => { await f?.close(); });
 beforeEach(async () => { await f.admin.query("delete from ministry_intake_notices; delete from ministry_intake_grace; delete from contacts"); });
 
 /** People added the way a public form adds them (the server set its switch), or by hand. */
-async function add(count: number, publicly = true) {
-  const client = await f.admin.connect();
+async function add(count: number, publicly = true, pool: Pool = f.admin) {
+  const client = await pool.connect();
   try {
     await client.query("begin");
     if (publicly) await client.query("select set_config('app.plan_intake', $1, true)", [String(LIMIT)]);
@@ -78,7 +79,9 @@ it("warns seven days before the end and ends after 30 days", async () => {
 
 it("keeps both of two answers sent at once on the last place and makes one period, one notice", async () => {
   await add(100);
-  await Promise.all([add(1), add(1)]);
+  // The fixture's admin pool holds one connection; two answers at the same moment need one each.
+  const pool = new Pool({ connectionString: f.admin.options.connectionString, max: 2 });
+  try { await Promise.all([add(1, true, pool), add(1, true, pool)]); } finally { await pool.end(); }
   expect((await f.admin.query("select count(*)::int n from contacts")).rows[0].n).toBe(102);
   expect(await notices()).toEqual(["started"]);
 });
