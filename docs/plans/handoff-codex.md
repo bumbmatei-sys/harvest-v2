@@ -39,7 +39,7 @@ Already fixed and waiting for a review or the next joint check, so do not build 
 
 ### The founder's choices for the headers (31 December and 1 January)
 
-**Top row on phones (approved 31 December, built, not finished: branch `claude/pb1-top-row`, `96f13950`; older header tests still fail and the pictures are missing; no PR or review yet):**
+**Top row on phones (approved 31 December, built: #1302, `7d2f4cc7`, not reviewed, full check not run; the founder has the pictures). To check in the review: in the 360 px pictures the blue mark in the bottom bar sits beside its icon, and on Directory in dark a square patch shows; title sizes differ between Home and the lists:**
 
 - Profile picture on the left, the title or its dropdown in the middle, the bell on the right.
 - **Nothing around the picture or the bell**: no circle, no box, no shared pill.
