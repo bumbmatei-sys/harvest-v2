@@ -56,7 +56,9 @@ const searchParams = ["q", "category", "language", "audience", "free", "saved", 
 /** Whether any of `names` carries something: from an address, or from the body of a read sent as POST. */
 function asks(params: unknown, names: string[]) {
   const read = (name: string) => params instanceof URLSearchParams ? params.get(name) : [(params as Record<string, unknown> | null)?.[name]].flat()[0];
-  return names.some((name) => String(read(name) ?? "").trim() !== "");
+  // Only words, numbers and lists of them count: a body of any other shape is refused later, and is counted as a visit first.
+  const said = (value: unknown) => (typeof value === "string" && value.trim() !== "") || typeof value === "number";
+  return names.some((name) => said(read(name)));
 }
 export function discoverScope(params: URLSearchParams | Record<string, string | string[] | undefined>): "discover" | "discover-search" {
   return asks(params, searchParams) ? "discover-search" : "discover";
