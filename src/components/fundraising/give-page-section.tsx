@@ -90,7 +90,10 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
   const archived = status === "archived", locked = Boolean(page) && status !== "draft", live = Boolean(page) && status === "published";
   const problem = giveSlugProblem(slug.trim().toLowerCase());
   const url = `${origin}${givePath(page?.slug ?? slug)}`;
-  const changed = !page || slug !== page.slug || (description.trim() || null) !== page.description || showAmount !== page.showAmount;
+  // Compared with what the form opened with: before the first save that is the suggested address, no words, and the amount shown.
+  const edited = slug !== (page?.slug ?? suggestGiveSlug(title)) || (description.trim() || null) !== (page?.description ?? null) || showAmount !== (page?.showAmount ?? true);
+  /** A page that was never saved can be saved as it stands. */
+  const changed = !page || edited;
   const left = giveLimits.description - description.length;
 
   async function onSubmit(event: React.FormEvent) {
@@ -111,7 +114,8 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 flex-1 sm:flex-none lg:min-h-9"
+        data-round=""
+        className="min-h-11 flex-1 rounded-full px-5 sm:flex-none"
         onClick={() => setPreviewOpen(true)}
       >
         <Eye />
@@ -121,7 +125,8 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
       {!archived && (
       <Button
         type="submit"
-        className="min-h-11 flex-1 sm:flex-none lg:min-h-9"
+        data-round=""
+        className="min-h-11 flex-1 rounded-full px-5 sm:flex-none"
         disabled={!changed || isSubmitting || coverBusy}
       >
         {isSubmitting && <Spinner />}
@@ -280,7 +285,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
 
         <CardFooter className="mt-6 flex-wrap gap-3">
           <p className="text-muted-foreground mr-auto text-sm">
-            {changed ? t("unsaved") : t("allSaved")}
+            {edited ? t("unsaved") : page ? t("allSaved") : null}
           </p>
           <div className="flex w-full gap-2 sm:w-auto">{actions}</div>
         </CardFooter>
