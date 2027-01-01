@@ -15,7 +15,7 @@ import {
   createBudgetLine, createExpense, deleteBudgetLine, deleteExpense, getCampaignBudget, updateBudgetLine, updateExpense,
 } from "../../src/server/campaign-budget";
 import { getMoneyTransactions, saveBudgetPlan } from "../../src/server/campaign-money";
-import { createMinistryExpense } from "../../src/server/ministry-ledger";
+import { createMinistryExpense, listMinistryLedger } from "../../src/server/ministry-ledger";
 
 // Campaign budgets (PRD "What Happens After Clicking Finish?", item 4): budget lines and expenses, planned vs spent, and the dashboard's budget and
 // funding figures. Runs under a restricted (non-superuser) migration owner, so the policies are exercised as production applies them.
@@ -385,6 +385,13 @@ describe("a project with no draft and no budget line", () => {
     expect((await f.admin.query("select currency from campaign_budget_lines where campaign_id = $1", [fresh])).rows).toEqual([{ currency: "EUR" }]);
     // A later expense on the project joins the currency it is already kept in.
     expect((await spend(early, "100")).totals.spentCents).toBe("800");
-    expect(await status(getCampaignBudget(f.db, "gbp-owner", tenant, early))).toBe(404);
+    // Finance compares each project in the same currency as its own screen.
+    const compared = (await listMinistryLedger(f.db, "late-owner", tenant, {})).campaignBudgets;
+    for (const [campaign, currency, actualCents] of [[early, "USD", "800"], [mixed, "EUR", "900"], [fresh, "EUR", "0"]]) {
+      expect(compared.find((row) => row.campaignId === campaign)).toMatchObject({ currency, actualCents });
+    }
+    // Another ministry's person is no member here, and this ministry's project is not found in theirs.
+    expect(await status(getCampaignBudget(f.db, "gbp-owner", tenant, early))).toBe(403);
+    expect(await status(getCampaignBudget(f.db, "gbp-owner", other, early))).toBe(404);
   });
 });
