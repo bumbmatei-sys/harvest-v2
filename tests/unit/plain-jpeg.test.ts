@@ -32,3 +32,14 @@ describe("a profile photo sent as JPEG", () => {
     expect(parse(await sharp(plain).png().toBuffer())).toBeNull();
   });
 });
+
+describe("a JPEG with very many scans", () => {
+  it("is refused past twenty", async () => {
+    const plain = Buffer.from(stripJpegMetadata(new Uint8Array(await picture()))!);
+    // The scan, from its header to the end mark, repeated.
+    const at = plain.indexOf(Buffer.from([0xff, 0xda]));
+    const repeated = (times: number) => Buffer.concat([plain.subarray(0, at), ...Array.from({ length: times }, () => plain.subarray(at, plain.length - 2)), plain.subarray(plain.length - 2)]);
+    expect(parse(repeated(20))).not.toBeNull();
+    expect(parse(repeated(21))).toBeNull();
+  });
+});
