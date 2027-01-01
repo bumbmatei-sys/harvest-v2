@@ -56,7 +56,7 @@ export type ComposerFile = { id: string; name: string };
 export type ComposerPerson = { id: string; name: string };
 type Feeling = NonNullable<ForumPostDetailsInput["feeling"]>;
 export type ComposerDetails = { photos: ComposerFile[]; location: string | null; feeling: Feeling | null; mentions: ComposerPerson[]; linkedItems: PickedItem[] };
-export type ComposerInitial = { id: string; categoryId: string; title: string; body: RichDoc; videoUrl: string | null; cover: ComposerFile | null; attachments: ComposerFile[];
+export type ComposerInitial = { id: string; /** When the post was last edited, as read with these words. */ editedAt: string | null; categoryId: string; title: string; body: RichDoc; videoUrl: string | null; cover: ComposerFile | null; attachments: ComposerFile[];
   commentsOff: boolean; likesOff: boolean; details?: ComposerDetails };
 
 const photoLimit = 10, mentionLimit = 10, itemLimit = 5;
@@ -80,7 +80,9 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? seed?.title ?? "", body: initial?.body ?? seed?.body ?? null,
     videoUrl: initial?.videoUrl ?? "", cover: initial?.cover ?? null, attachments: initial?.attachments ?? [], commentsOff: initial?.commentsOff ?? false, likesOff: initial?.likesOff ?? false,
     photos: initial?.details?.photos ?? [], location: initial?.details?.location ?? "", feeling: initial?.details?.feeling ?? null as Feeling | null,
-    mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [] });
+    mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [],
+    // Kept with the form, not read from the page at save time: a refreshed page must not let an older window save over a newer edit.
+    seen: initial?.editedAt ?? null });
   const [open, setOpen] = useState(defaultOpen && !openOn), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
   // What can be tried again, and which opening of the window an upload belongs to: one that ends after its post was closed is not put into another.
   const [waiting, setWaiting] = useState<Waiting[]>([]), session = useRef(0);
@@ -172,10 +174,12 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     const postDetails: ForumPostDetailsInput = { photoIds: form.photos.map((p) => p.id), location: form.location.trim() || null, feeling: form.feeling,
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
     const payload = { categoryId: form.categoryId, title: form.title.trim(), body: form.body ?? { type: "doc", content: [{ type: "paragraph" }] }, videoUrl: form.videoUrl.trim() || null,
-      coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails };
+      coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails, ...(initial ? { editedAt: form.seen } : {}) };
     const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload, ...(initial ? {} : { headers: { "Idempotency-Key": once.key() } }) });
     setBusy(false);
-    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }
+    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error);
+      // Someone else's words are behind this window now; they are there when it is closed and opened again.
+      if (lost || (initial && result.status === 409)) router.refresh(); return; }
     once.answered(result); close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
