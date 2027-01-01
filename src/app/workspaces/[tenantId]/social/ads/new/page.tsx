@@ -17,5 +17,5 @@ export default async function NewAdPage({ params, searchParams }: Props) {
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "ads:manage")) return <AccessState />;
   const id = (value: string | undefined) => value && uuidInput.safeParse(value).success ? value : null;
-  return <AdWizard tenantId={tenantId} initialAccount={id(query.account)} initialMode={query.mode === "boost" ? "boost" : "campaign"} initialRequest={id(query.request)} />;
+  return <AdWizard tenantId={tenantId} userId={session.user.id} initialAccount={id(query.account)} initialMode={query.mode === "boost" ? "boost" : "campaign"} initialRequest={id(query.request)} />;
 }

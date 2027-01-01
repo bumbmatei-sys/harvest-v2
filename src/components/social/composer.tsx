@@ -43,11 +43,11 @@ import { goUp } from "@/lib/go-up";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
-export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
+export function Composer({ tenantId, userId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; userId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const locale = useLocale(), leave = useTranslations("ComponentsStickySaveBar"), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
-    const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, from)?.connectionId : null;
+    const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, userId, from)?.connectionId : null;
     return { ...emptyComposer(), content: initialText, ...(account ? { connectionIds: [account] } : {}) };
   }), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
@@ -66,7 +66,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const [schedule, setSchedule] = useState(params.get("schedule") ?? ""), [autoDm, setAutoDm] = useState<ComposerAutoDm>(emptyComposerAutoDm);
   // Opened to fill a gap (an Auto-DM rule or a boost with no post): say so, start on the rule's account, and go back once the post is in.
   const back = parseBack(params.get("back"));
-  const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, back)?.connectionId ?? null : null;
+  const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, userId, back)?.connectionId ?? null : null;
   // "Write for this day" in the planner: the day is already chosen when the time is asked for.
   const on = params.get("on"), onDay = on && /^\d{4}-\d{2}-\d{2}$/.test(on) && !Number.isNaN(Date.parse(`${on}T09:00`)) ? on : null;
   // The computer's When row: a chosen time, or (null) the next free slot of the chosen schedule.
