@@ -38,7 +38,7 @@ test("a reopened draft shows its pictures; one whose file is not sent back keeps
   const id = await draft();
   const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#2f6f8f"/></svg>')}`;
   await page.route(`**/social/drafts/${id}/files`, async (route) => {
-    const real = await route.fetch();
+    const real = await route.fetch({ maxRetries: 1 });
     expect(real.status()).toBe(200);
     const body = await real.json() as { files: { id: string; url: string }[] };
     expect(body.files).toHaveLength(2);

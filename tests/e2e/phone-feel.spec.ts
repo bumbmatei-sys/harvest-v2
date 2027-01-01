@@ -82,7 +82,7 @@ test.describe("desktop", () => {
         const headers = route.request().headers();
         if (headers.rsc !== "1" || headers["next-router-prefetch"]) return route.continue();
         if (!captured) {
-          const response = await route.fetch();
+          const response = await route.fetch({ maxRetries: 1 });
           const { "content-encoding": _encoding, "content-length": _length, ...kept } = response.headers();
           void _encoding; void _length;
           captured = { status: response.status(), headers: kept, body: await response.body() };

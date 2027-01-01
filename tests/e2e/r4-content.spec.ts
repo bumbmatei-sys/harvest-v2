@@ -93,7 +93,7 @@ test("Publish content: one list of posts, newsletters and articles, narrowed and
 
   // A source that cannot be read is named, and the others stay.
   await page.route("**/content?**", async (route) => {
-    const response = await route.fetch(), body = await response.json();
+    const response = await route.fetch({ maxRetries: 1 }), body = await response.json();
     await route.fulfill({ response, json: { ...body, items: body.items.filter((item: { source: string }) => item.source !== "email"), failed: ["email"] } });
   });
   await page.goto(`${root}/content`);
