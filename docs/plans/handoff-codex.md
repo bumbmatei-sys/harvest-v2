@@ -18,7 +18,7 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
    Wanted: Back, "Saved", Publish, then the three-dot menu on the far right, with clear space between Publish and the menu. Undo and Redo leave the row and go into that menu, as in the newsletter editor (`campaign-editor.tsx:427-428`), so nothing is lost. Same order in the other editors on phones.
 3. **Same screen: the Build / Settings / Preview bar has square corners over the rounded panel** when scrolled (`form-editor.tsx:233`, the sticky bar). Seen in the founder's picture.
 
-The founder checked the rest of the list on the test site and said the other fixes are correct.
+The founder checked the rest of the list on the test site and said the other fixes are correct. The third round (`b0f32961`) is on the test site since 1 January, 02:45 UTC; the founder has not tried it yet.
 
 ### Bugs found by the reviewers on 1 January (main `705b4069`), not started
 
@@ -36,6 +36,26 @@ The founder checked the rest of the list on the test site and said the other fix
 15. `glisse-switch.spec.ts:79` is unstable on the development server; once a switch in a disabled group changed its state. Find out whether that is the app or the test.
 
 Already fixed and waiting for a review or the next joint check, so do not build again: fundraiser "unsaved changes" (#1300), slow typing in long lessons (#1299), download limit (#1301), task board follow-ups (#1298), messages at the bottom (#1247), chosen public name (#1292), old broken uploads (#1297), iPhone profile photo (#1284).
+
+### The founder's choices for the headers (31 December and 1 January)
+
+**Top row on phones (approved 31 December, being built by builder 1, no PR yet; the branch and commit will be in the ledger):**
+
+- Profile picture on the left, the title or its dropdown in the middle, the bell on the right.
+- **Nothing around the picture or the bell**: no circle, no box, no shared pill.
+- On all phone screens of the ministry app and of the personal app. The ministry's own list of Communities gets it too.
+- Home: without the small square with initials.
+- Inside a community everything stays as it is now.
+- Editors and the Bible reader keep their own tools.
+- The founder sees pictures (360 and 390 px, light and dark) before it is merged.
+
+**List header on phones (approved and on the test site):** People, Organizations and Forms: Search, then the filter icon, then Plus. The same order on every list.
+
+**List header on computers (approved 1 January, #1287):** People, Organizations, Forms and Audience in one row, with three small fixes before the merge: one Filters icon, the short word "Search" (the long name stays for screen readers), one look for the search box. Then the same header for Projects, Communities and the other newsletter lists, with pictures first.
+
+**Editors on phones (1 January):** Back, "Saved", Publish, then the three-dot menu on the far right, with space between them. Undo and Redo are in the menu, not in the row (bug 2 above).
+
+**Also decided:** one back or close button per screen; main buttons in the brand color, not black, delete buttons stay red; the map in the Directory always shows; the current map file (3.8 GB) is good enough, the 70 GB one is not approved.
 
 ## 1. Where things stand
 
