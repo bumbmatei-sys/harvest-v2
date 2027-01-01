@@ -10476,7 +10476,8 @@
     "sharedDone": "Done",
     "sharedNotDone": "Not done",
     "coverNotUsed": "{name} could not be used as the cover. Ask someone who can open it to choose it again.",
-    "chosenFile": "That file"
+    "chosenFile": "That file",
+    "renamedMeanwhile": "Somebody else renamed this to “{name}”. Save again to use yours."
   },
   "NewsletterCampaigns": {
     "pageTitle": "Newsletter",
