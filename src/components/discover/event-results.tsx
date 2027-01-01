@@ -43,7 +43,7 @@ export function DiscoverEventRows({ events, now, clocks }: { events: readonly Di
     const date = ahead >= 0 && ahead <= 6 ? new Intl.DateTimeFormat(locale, { ...zone, weekday: "long" }).format(at)
       : year(event.startsAt) !== year(now) ? formatDay(event.startsAt, event.timeZone, locale, now)
       : new Intl.DateTimeFormat(locale, { ...zone, day: "numeric", month: "short" }).format(at);
-    return t("phone.when", { day: date, time: formatTime(event.startsAt, event.timeZone, clocks ?? locale) });
+    return t("phone.when", { day: date, time: formatTime(event.startsAt, event.timeZone, clocks ?? locale, true) });
   };
   return <div data-discover-events=""><PhoneItemList flat label={t("events.shelf")} className={discoverRows} items={events.map((event): PhoneItem => ({ id: event.id, bareIcon: true,
     icon: <AppTile app={phoneAppPresentation("events")} />, title: event.title, meta: `${when(event)} · ${event.host}`, href: discoverEventHref(event),

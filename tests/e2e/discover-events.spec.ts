@@ -58,7 +58,7 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     const view = page.locator("[data-discover-phone]"), cards = view.locator('[data-discover-row="events"]');
     await expect(cards).toHaveCount(8);
     await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church");
-    await expect(cards.filter({ hasText: "Church picnic" })).toContainText("· 10:00 AM · Grace Community Church");
+    await expect(cards.filter({ hasText: "Church picnic" })).toContainText(/· 10:00 AM (UTC|GMT[+-]?[\d:]*|[A-Z]{3,5}) · Grace Community Church/);
     // The first row sits 12 to 16px under the date chips.
     const gap = async () => Math.round((await cards.first().boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.height);
     expect(await gap()).toBeGreaterThanOrEqual(12);
