@@ -2,6 +2,9 @@
 import { sniffImageMime } from "@/lib/files";
 import { confirmMedia, publicPicturePolicy, storedFilePolicy, uploadOne, type MediaResult, type MediaSend, type MediaTarget } from "@/lib/media-upload";
 
+/** Sent as it is, so never a picture: one could carry where it was taken. */
+const documentPolicy = { ...storedFilePolicy, kinds: ["pdf", "text"] } as const;
+
 /**
  * A member's upload to a community, through the shared upload. Every picture is re-made on the device, so where it was taken is not passed on to other
  * members; a PDF or text file is sent as it is. The server checks and scans, and only a ready file is added to a post.
@@ -17,7 +20,7 @@ export async function uploadCommunityFile(slug: string, chosen: File, kind: "pho
     if (response.status === 403 || response.status === 404) refusal = ((await response.clone().json().catch(() => null)) as { error?: string } | null)?.error;
     return response;
   };
-  const result = await uploadOne(target(slug), chosen, picture ? publicPicturePolicy : storedFilePolicy, { resume, send }).catch((): MediaResult => ({ ok: false, problem: "failed", retry: "upload" }));
+  const result = await uploadOne(target(slug), chosen, picture ? publicPicturePolicy : documentPolicy, { resume, send }).catch((): MediaResult => ({ ok: false, problem: "failed", retry: "upload" }));
   return !result.ok && result.problem === "failed" && refusal ? { ...result, message: refusal } : result;
 }
 /** Asks again about a file that arrived and was still being checked. */

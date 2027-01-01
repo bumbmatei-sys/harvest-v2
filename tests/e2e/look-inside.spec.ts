@@ -79,7 +79,15 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   await preview.getByRole("button", { name: "Show these 3 pages" }).click();
   await expect(preview).toHaveCount(0, { timeout: 90_000 });
   await expect(toggle).toBeChecked();
-  // A yes is saved at once.
+  // The product is published, so its page is public: a yes waits for "Publish changes", and until then a visitor sees no pictures.
+  const publish = page.getByRole("button", { name: "Publish changes" });
+  await expect(publish).toBeEnabled();
+  expect((await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds).toEqual([]);
+  await pub.reload();
+  await expect(pub.getByRole("heading", { name: "Family prayer guide" }).first()).toBeVisible();
+  await expect(pub.locator("[data-look-inside]")).toHaveCount(0);
+  expect((await pub.request.get(`/api/catalog/${slug}/sample/1`)).status()).toBe(404);
+  await publish.click();
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds.length, { timeout: 60_000 }).toBe(3);
 
   await pub.reload();
@@ -95,8 +103,12 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   await expect(pub.locator("[data-look-inside]:visible img")).toHaveCount(0);
   await pub.unroute("**/sample/*");
 
-  // A no is saved at once too.
+  // A no waits the same way: the pictures stay public until it is published.
   await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await pub.reload();
+  await expect(pub.locator("[data-look-inside]:visible img")).toHaveCount(3);
+  await publish.click();
   await expect.poll(async () => (await (await page.request.get(`${api}/catalog/${product.id}/landing`)).json()).landing.sampleFileIds.length, { timeout: 60_000 }).toBe(0);
   await pub.reload();
   await expect(pub.locator("[data-look-inside]")).toHaveCount(0);

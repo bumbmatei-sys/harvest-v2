@@ -22,7 +22,7 @@ test("a map that cannot be downloaded leaves the Churches screen in place and ca
   let fail = true;
   // Only the map's own parts: a file whose address or own code names the pins' layer.
   await page.route("**/_next/static/**/*.js*", async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     if (fail && (/maplibre/.test(route.request().url()) || (await response.text()).includes("data-church-cluster"))) return route.abort();
     await route.fulfill({ response });
   });

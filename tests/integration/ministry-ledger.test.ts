@@ -428,3 +428,17 @@ it("takes the givers' year from the ministry's clock and its currency from a fun
     vi.useRealTimers();
   }
 });
+
+it("takes no new expense for an archived project, and still corrects the ones already there", async () => {
+  const db = fixture.db;
+  const closed = (await createCampaign(db, owner, tenant, { name: "Closed outreach", type: "conference" }, randomUUID())).id;
+  const key = randomUUID(), body = { campaignId: closed };
+  const before = await expense(body, owner, tenant, key);
+  const outside = await expense();
+  await fixture.admin.query("update campaigns set archived_at = now() where id = $1", [closed]);
+  await expect(expense(body)).rejects.toMatchObject({ status: 409 });
+  // A retry of what was saved while the project was open answers with it.
+  expect((await expense(body, owner, tenant, key)).id).toBe(before.id);
+  await expect(changeMinistryExpense(db, owner, tenant, outside.id, { action: "edit", version: outside.version, campaignId: closed })).rejects.toMatchObject({ status: 409 });
+  await expect(changeMinistryExpense(db, owner, tenant, before.id, { action: "edit", version: before.version, campaignId: closed, amountCents: "190" })).resolves.toBeDefined();
+});

@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { RecordPicker } from "../record-picker";
+import { notify } from "@/lib/toast";
 import { useTaskUndo } from "@/components/crm/tasks/use-task-undo";
 import { useCrmRequest } from "../request";
 import { SubtaskFields, SubtaskTicks, useTaskDetail, type Subtask } from "@/components/crm/tasks/task-subtasks";
@@ -109,6 +110,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     const result = await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: (picked || edited) && detail ? Math.min(task.version, detail.version) : task.version } });
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
+    if ((result.data as { noNext?: boolean }).noNext) notify.info(t("completedNoNext"));
     setSaved({ id: task.id, version: (result.data as { version: number }).version, title: body.title, body: body.body, priority: body.priority as TaskPriority,
       dueAt: body.dueAt ? zonedToInstant(body.dueAt, timeZone) : null, assigneeUserId: body.assigneeUserId || null, projectId: list ?? task.projectId, contact: links.contact, company: links.company, deal: links.deal });
     setOpen(false); router.refresh();

@@ -10,10 +10,12 @@ import { withTenant, withUser } from "./tenancy";
 
 /** The roles whose yes the ministry can use: a person with another role keeps their choice, but is not shown or chosen. */
 const authorRoles = ["owner", "admin"];
+/** The address of a picture Harvest holds (it carries the picture's version); anything else is not shown. */
+const ownPhoto = (image: string | null | undefined) => image?.startsWith("/api/account/photo/") ? image : null;
 const isAuthor = and(eq(workspaceMembers.tenantId, workspaceAuthors.tenantId), eq(workspaceMembers.userId, workspaceAuthors.userId), inArray(workspaceMembers.roleId, authorRoles));
 
 /** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
-export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string; /** Their role can be shown; others are not offered the switch. */ eligible: boolean }; authors: { userId: string; name: string; line: string }[] };
+export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; /** Their picture's own address, which changes with the picture. */ image: string | null; shown: boolean; line: string; /** Their role can be shown; others are not offered the switch. */ eligible: boolean }; authors: { userId: string; name: string; image: string | null; line: string }[] };
 export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null };
 
 /** Either part alone: saving the line never carries an older answer to "Show me" along. */
@@ -29,14 +31,14 @@ export async function getItemAuthor(db: Database, user: string, tenant: string, 
   return withTenant(db, user, tenant, "catalog:manage", async (tx, scope) => {
     const [found] = await tx.select({ chosen: catalogItems.authorUserId }).from(catalogItems).where(and(eq(catalogItems.tenantId, scope), eq(catalogItems.id, item)));
     if (!found) throw notFound();
-    const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, user));
-    const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
+    const [me] = await tx.select({ name: users.name, image: users.image }).from(users).where(eq(users.id, user));
+    const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, image: users.image, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
       .innerJoin(users, eq(users.id, workspaceAuthors.userId)).innerJoin(workspaceMembers, isAuthor).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
     const mine = rows.find((row) => row.userId === user);
     const [role] = await tx.select({ id: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, scope), eq(workspaceMembers.userId, user)));
-    const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
+    const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, image: ownPhoto(row.image), line: row.line ?? "" }));
     return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
-      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "", eligible: authorRoles.includes(role?.id ?? "") }, authors };
+      own: { userId: user, name: me?.name ?? "", image: ownPhoto(me?.image), shown: mine?.shown ?? false, line: mine?.line ?? "", eligible: authorRoles.includes(role?.id ?? "") }, authors };
   });
 }
 
