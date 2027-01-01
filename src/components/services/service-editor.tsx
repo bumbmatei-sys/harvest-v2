@@ -97,6 +97,8 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
       if (next.parts.some((part) => part.fileId && refused.has(part.fileId))) {
         const without = <T extends { fileId: string | null }>(parts: T[]) => parts.map((part) => part.fileId && refused.has(part.fileId) ? { ...part, fileId: null } : part);
         setDraft((current) => ({ ...current, parts: without(current.parts) }));
+        // A part's open window loses it too: it must not go on showing a file the part no longer has.
+        setEditing((current) => current && { ...current, part: without([current.part])[0]!, was: without([current.was])[0]! });
         for (const id of refused) notify.error(t("fileNotPutBack", { name: fileNames[id] ?? t("fileUnnamed") }));
         return put({ ...next, parts: without(next.parts) });
       }
