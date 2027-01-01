@@ -1,10 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { fileKey } from "../../src/lib/files";
 import { socialUploadLimits } from "../../src/lib/social/upload-limits";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
-import { createSocialUpload, getSocialUploadUsage } from "../../src/server/files/social-upload";
+import { inspectSocialMedia, inspectsSocialMedia } from "../../src/server/files/social-inspect";
+import { confirmSocialUpload, createSocialUpload, getSocialUploadUsage, signSocialUpload } from "../../src/server/files/social-upload";
+import { R2FileStorage } from "../../src/server/storage/r2";
 import { changeDraft, saveDraft } from "../../src/server/social/drafts";
 import { FakeProvider } from "../../src/server/social/fake-provider";
 import { postingMediaLifetime, POSTING_MEDIA_LINK_SECONDS, readPostingMedia } from "../../src/server/social/posting-media";
@@ -24,6 +26,7 @@ const fake = new FakeProvider({ validSecret: CANARY, accounts: [
 ] });
 const deps = depsFor(fake);
 const checksum = "a".repeat(64);
+const production = { NODE_ENV: "production", HARVEST_ENV: "production" };
 const image = { name: "image.jpg", mime: "image/jpeg", size: 1_024, checksum };
 const storage = { deleteObject: vi.fn<(key: string) => Promise<void>>(async () => {}), abortMultipart: vi.fn<(key: string, uploadId: string) => Promise<void>>(async () => {}) };
 
@@ -79,6 +82,123 @@ it("bounds new files by the smaller of the default and selected destination and 
   expect(destinations).toEqual([expect.objectContaining({ accepted: true, maxBytes: 4_000_000_000 })]);
   expect(upload).toMatchObject({ kind: "multipart", partSize: 32 * 1024 * 1024 });
   await f.admin.query("delete from files where id=$1", [file.id]);
+});
+
+it("checks a picture through single-request storage, and says so when a file needs more than one request", async () => {
+  // The test site's storage (R2): one request per file, and grants signed for the signed-in person.
+  const r2 = new R2FileStorage({} as never, "https://fixture.invalid", "fixture-grant-secret-of-enough-length", people.owner);
+  const gif = Buffer.from("4749463839610200030080000000000000ffffff2c000000000200030000020344440500" + "3b", "hex");
+  const input = { name: "wave.gif", mime: "image/gif", size: gif.length, checksum: createHash("sha256").update(gif).digest("hex") };
+  await expect(createSocialUpload(f.db, people.owner, people.tenant, { ...input, size: 10 * 1024 * 1024 + 1 }, deps, r2))
+    .rejects.toMatchObject({ details: { code: "MEDIA_TOO_LARGE", maxBytes: 10 * 1024 * 1024 } });
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, input, deps, r2);
+  expect((await signSocialUpload(f.db, people.owner, people.tenant, file.id, {}, r2, deps)).upload).toMatchObject({ method: "PUT", headers: { "Content-Type": "image/gif" } });
+  const open = async () => new Blob([gif]).stream() as ReadableStream<Uint8Array>;
+  const checked = await confirmSocialUpload(f.db, people.owner, people.tenant, file.id, {},
+    { storage: r2, inspects: inspectsSocialMedia, inspectMedia: (stored) => inspectSocialMedia(open, stored), env: production }, deps);
+  // Checked, and still waiting for a virus verdict: production releases nothing a scanner has not passed.
+  expect(checked.file).toMatchObject({ status: "uploaded", mediaMetadata: { width: 2, height: 3 } });
+  await f.admin.query("delete from files where id=$1", [file.id]);
+});
+
+const picture = Buffer.from("47494638396102000300800000000000" + "00ffffff2c000000000200030000020344440500" + "3b", "hex");
+const testSite = { NODE_ENV: "production", HARVEST_ENV: "staging" };
+/** A stored GIF of ours, confirmed under an environment and a scanner. */
+async function upload(env: Record<string, string>, options: { bytes?: Buffer; verdict?: unknown; stored?: boolean } = {}) {
+  const bytes = options.bytes ?? picture;
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant,
+    { name: "wave.gif", mime: "image/gif", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex") }, deps);
+  const state = { stored: options.stored ?? true };
+  const inspect = vi.fn((stored: { key: string; mime: string; size: number }) => inspectSocialMedia(
+    async () => state.stored ? new Blob([new Uint8Array(bytes)]).stream() as ReadableStream<Uint8Array> : null, stored));
+  const scan = vi.fn(async () => ("verdict" in options ? options.verdict : "skipped") as "skipped");
+  const confirm = () => confirmSocialUpload(f.db, people.owner, people.tenant, file.id, {},
+    { storage: {} as never, inspects: inspectsSocialMedia, inspectMedia: inspect, scanner: { scan }, env }, deps);
+  const status = async () => (await f.admin.query("select status from files where id=$1", [file.id])).rows[0].status as string;
+  return { confirm, inspect, scan, status, state, remove: () => f.admin.query("delete from files where id=$1", [file.id]) };
+}
+
+it("releases a skipped scan on the test site only, and blocks a bad or missing verdict everywhere", async () => {
+  for (const [env, options, expected] of [
+    [production, {}, "uploaded"],
+    [testSite, {}, "ready"],
+    [testSite, { verdict: "infected" }, "quarantined"],
+    [testSite, { verdict: undefined }, "quarantined"],
+    [production, { verdict: "infected" }, "quarantined"],
+    [production, { verdict: "clean" }, "ready"],
+  ] as const) {
+    const one = await upload(env, options);
+    expect((await one.confirm()).file.status, JSON.stringify([env.HARVEST_ENV, options])).toBe(expected);
+    await one.remove();
+  }
+  // A scanner that cannot answer releases nothing.
+  const failing = await upload(testSite);
+  failing.scan.mockRejectedValueOnce(new Error("scanner down"));
+  await expect(failing.confirm()).rejects.toMatchObject({ details: { code: "MEDIA_UPLOAD_NOT_AVAILABLE" } });
+  expect(await failing.status()).toBe("pending");
+  await failing.remove();
+  // The content check comes first: what is not the picture it claims to be never reaches the scanner.
+  const wrong = await upload(testSite, { bytes: Buffer.from("not a picture at all") });
+  expect((await wrong.confirm()).file.status).toBe("quarantined");
+  expect(wrong.scan).not.toHaveBeenCalled();
+  await wrong.remove();
+});
+
+it("keeps an unfinished upload to try again, and answers a second confirm without reading the file again", async () => {
+  const one = await upload(testSite, { stored: false });
+  await expect(one.confirm()).rejects.toMatchObject({ details: { code: "MEDIA_UPLOAD_NOT_AVAILABLE" } });
+  expect(await one.status()).toBe("pending");
+  one.state.stored = true;
+  const first = await one.confirm();
+  expect(first.file.status).toBe("ready");
+  one.inspect.mockClear(); one.scan.mockClear();
+  expect(await one.confirm()).toEqual(first);
+  expect(one.inspect).not.toHaveBeenCalled();
+  expect(one.scan).not.toHaveBeenCalled();
+  await one.remove();
+});
+
+it("removes abandoned uploads when a new one starts, so dropped connections never use up the five", async () => {
+  const age = (ids: string[], minutes: number) => f.admin.query("update files set updated_at = now() - make_interval(mins => $2) where id = any($1)", [ids, minutes]);
+  const left = async (ids: string[]) => (await f.admin.query("select id from files where id = any($1)", [ids])).rows.map((row) => row.id as string).sort();
+  const abandoned = [await seedFile({ status: "pending" }), await seedFile({ status: "pending", multipart: "parts" }), await seedFile({ status: "pending" })];
+  // Kept: still within its permission (and the hour after), sent and waiting for its check, held by a confirm, and named by a post.
+  const recent = await seedFile({ status: "pending" }), sent = await seedFile({ status: "uploaded" });
+  await age(abandoned.map((file) => file.id), 70);
+  await age([recent.id], 50);
+  await age([sent.id], 70);
+  const remove = vi.fn<(key: string, multipartId: string | null) => Promise<void>>(async () => {});
+  // One object cannot be removed: the upload still starts.
+  remove.mockRejectedValueOnce(new Error("storage down"));
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(await left(abandoned.map((one) => one.id))).toEqual([]);
+  expect(remove.mock.calls.sort()).toEqual(abandoned.map((one, at) => [one.key, at === 1 ? "parts" : null]).sort());
+  expect(await left([recent.id, sent.id])).toEqual([recent.id, sent.id].sort());
+  await f.admin.query("delete from files where id = any($1)", [[recent.id, sent.id, file.id]]);
+
+  // The draft is saved while its file is usable; the row is then put back to pending, which nothing should delete from under a post.
+  const held = await seedFile({ status: "pending" }), drafted = await seedFile({ status: "ready" });
+  const { id: draftId } = await makeDraft(drafted.id);
+  await f.admin.query("update files set status = 'pending', media_metadata = null where id = $1", [drafted.id]);
+  await age([held.id, drafted.id], 70);
+  await f.admin.query("update files set social_confirm_until = now() + interval '5 minutes' where id = $1", [held.id]);
+  await age([held.id], 70);
+  const next = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(await left([held.id, drafted.id])).toEqual([held.id, drafted.id].sort());
+  await f.admin.query("delete from social_posts where draft_id = $1", [draftId]);
+  await f.admin.query("delete from social_drafts where id = $1", [draftId]);
+  await f.admin.query("delete from files where id = any($1)", [[held.id, drafted.id, next.file.id]]);
+});
+
+it("starts the wait again with each permission to send", async () => {
+  const pending = await seedFile({ status: "pending" });
+  await f.admin.query("update files set updated_at = now() - interval '2 hours' where id = $1", [pending.id]);
+  const grants = { presignUpload: async () => ({ url: "https://fixture.invalid", method: "PUT" as const, headers: {}, expiresIn: 300 }) };
+  await signSocialUpload(f.db, people.owner, people.tenant, pending.id, {}, grants as never, deps);
+  const remove = vi.fn<(key: string, multipartId: string | null) => Promise<void>>(async () => {});
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(remove).not.toHaveBeenCalled();
+  await f.admin.query("delete from files where id = any($1)", [[pending.id, file.id]]);
 });
 
 it("serializes simultaneous upload starts and frees a slot", async () => {

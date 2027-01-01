@@ -487,7 +487,17 @@ export async function getPublicCatalogItem(db: Database, slug: string, user?: st
   const { price, priceLabel, ...item } = await access<Metadata>(db, slug, "metadata", user);
   return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
-export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
+/**
+ * A double tap: the press that loses the insert may have started before the winner's grant, which its own clock then reads as not yet valid and
+ * answers "not found". A second transaction starts after that grant. Enrolling twice changes nothing; a real "not found" is answered twice.
+ */
+export const enrolInCatalogItem = (db: Database, user: string, slug: string) => {
+  const enrol = () => access<{ enrolled: true }>(db, slug, "enrol", user);
+  return enrol().catch((error) => {
+    if (error instanceof AccessError && error.status === 404) return enrol();
+    throw error;
+  });
+};
 /** The person ends their own enrolment (0389). Progress and notes stay; joining again works while the course is open to them. 404 if never joined. */
 export async function leaveCourse(db: Database, user: string, slug: string) {
   ensureEnabled();

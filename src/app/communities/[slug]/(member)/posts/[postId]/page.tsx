@@ -60,7 +60,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     : <ReplyForm slug={context.slug} postId={post.id} me={myName} />;
   const tp = await getTranslations("CommunityPhone.forum"), tpp = await getTranslations("CommunityPhone.post"), now = serverNow();
   const postMenu = <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} saved={saved}
-    edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
+    edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, editedAt: post.editedAt?.toISOString() ?? null, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
       cover: post.coverFileId ? { id: post.coverFileId, name: t("currentCover") } : null, attachments: attachments.map((a) => ({ id: a.id, name: a.name })),
       commentsOff: post.commentsOff, likesOff: post.likesOff, details: { photos: details.photos.map((p) => ({ id: p.id, name: p.name })), location: details.location, feeling: details.feeling,
         mentions: details.mentions.map((m) => ({ id: m.userId, name: m.name })),
@@ -117,7 +117,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
         {context.canModerate && <EditHistory slug={context.slug} targetType="post" targetId={post.id} name={post.title} compact />}
       </>}
       menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} detail saved={saved}
-        edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
+        edit={canEdit ? { categories: context.categories, author: myName, people, initial: { id: post.id, editedAt: post.editedAt?.toISOString() ?? null, categoryId: post.categoryId, title: post.title, body: post.body, videoUrl: post.videoUrl,
           cover: post.coverFileId ? { id: post.coverFileId, name: t("currentCover") } : null, attachments: attachments.map((a) => ({ id: a.id, name: a.name })),
           commentsOff: post.commentsOff, likesOff: post.likesOff, details: { photos: details.photos.map((p) => ({ id: p.id, name: p.name })), location: details.location, feeling: details.feeling,
             mentions: details.mentions.map((m) => ({ id: m.userId, name: m.name })),

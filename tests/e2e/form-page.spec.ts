@@ -68,7 +68,7 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   expect((await (await page.request.get(`${api}/${id}`)).json()).responseCount).toBe(2);
 
   // With a published page, the thank-you screen leads there.
-  await visitor.route(`**/api/f/${slug}`, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), ministry: { handle: "synthetic-door", kind: "church", city: "Valletta", logo: false } } }); });
+  await visitor.route(`**/api/f/${slug}`, async (route) => { const response = await route.fetch({ maxRetries: 1 }); await route.fulfill({ response, json: { ...await response.json(), ministry: { handle: "synthetic-door", kind: "church", city: "Valletta", logo: false } } }); });
   await visitor.reload();
   await send("Third Guest");
   await expect(visitor.getByRole("link", { name: "Visit our page" })).toHaveAttribute("href", "/@synthetic-door");

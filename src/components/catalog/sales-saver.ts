@@ -8,11 +8,13 @@ import { centsToInput, landingBody, landingInput, saleProblem, toCents, type Lan
 import { sameJson } from "@/lib/same-json";
 import type { RequestResult } from "@/hooks/use-request";
 import type { SalesLanding } from "@/components/catalog/sales-page-editor";
+import { keepUnpublished, unpublished, type Kept, type Words } from "@/components/catalog/unpublished-sales";
 
 /** Everything the screen holds, as typed. */
 export type SalesFields = { landing: SalesLanding; price: string; currency: LandingCurrency; sale: string; starts: string; ends: string };
 export type SalesFailure = { problem?: string; error?: string; reason?: string };
-export type SalesState = { fields: SalesFields; /** Each change counts; `saved` is the last one the server holds. */ edits: number; saved: number; saving: boolean; failure: SalesFailure | null; /** The editor is on screen. */ open: boolean };
+export type SalesState = { fields: SalesFields; /** Each change counts; `saved` is the last one the server holds. */ edits: number; saved: number; saving: boolean; failure: SalesFailure | null; /** The editor is on screen. */ open: boolean;
+  /** Unpublished words from an earlier version of a live page, offered and never put back by themselves. */ older: Words<SalesFields> | null; /** The device could not keep a live page's words: the screen holds the only copy. */ onlyHere: boolean };
 
 const localInput = (value: string | null | undefined) => {
   if (!value) return "";
@@ -50,17 +52,54 @@ function holds(stored: SalesLanding, text: string) {
   return a !== null && b !== null && sameJson(a, b) && (!sent.sampleFileIds || sameJson(stored.sampleFileIds ?? [], sent.sampleFileIds));
 }
 
-export function createSalesSaver(initial: SalesLanding, server: {
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** The public page already holds exactly these words. A half-written question is never held. */
+function published(page: SalesLanding, { fields, sample }: Words<SalesFields>) {
+  const next = fields.landing.faq.some(halfRow) ? null : asked(fields);
+  return Boolean(next?.body) && holds(page, JSON.stringify({ ...next!.body, ...(sample ? { sampleFileIds: sample } : {}) }));
+}
+
+/**
+ * `device` names where a live item's unpublished words are kept. While the item is live (`live`), nothing is sent but on "Publish changes"; its words wait
+ * on the device. Words written on the page as it is now come straight back; older ones are offered.
+ */
+export function createSalesSaver(initial: SalesLanding, device: Kept & { live: boolean }, server: {
   send: (body: unknown, keepalive: boolean) => Promise<RequestResult<{ version: number }>>;
   read: () => Promise<SalesLanding | null>;
 }) {
-  let state: SalesState = { fields: salesFields(initial), edits: 0, saved: 0, saving: false, failure: null, open: false };
+  // What the device holds and the public page does not: written on this version of the page it comes straight back, otherwise it is offered.
+  const waitingHere = device.live && typeof window !== "undefined" ? unpublished<SalesFields>(device) : null;
+  const differs = (words: Words<SalesFields> | undefined) => words && !published(initial, words) ? words : null;
+  const here = waitingHere ? differs({ fields: waitingHere.fields, sample: waitingHere.sample }) : null;
+  const restored = here && waitingHere!.version === initial.version ? here : null;
+  const offered = restored ? differs(waitingHere!.older) : here ?? differs(waitingHere?.older);
+  if (waitingHere && !restored && !offered) keepUnpublished(device, null);
+  let live = device.live;
+  let state: SalesState = { fields: restored?.fields ?? salesFields(initial), edits: restored ? 1 : 0, saved: 0, saving: false, failure: null, open: false, older: offered, onlyHere: false };
   let stored = initial, running: Promise<unknown> = Promise.resolve(), waiting = 0;
   // A use of the "Look inside" switch that is not saved yet. Nothing else sends the pictures, so other saves never depend on them.
-  let picked: string[] | null = null, sent: string[] = [];
+  let picked: string[] | null = restored?.sample ?? null, sent: string[] = [];
   const listeners = new Set<() => void>();
-  const set = (next: Partial<SalesState>) => { state = { ...state, ...next }; listeners.forEach((listener) => listener()); };
   const dirty = () => state.edits !== state.saved;
+  /**
+   * A live page's words are written down with every change; published or discarded, they are forgotten. Another tab of the same person shares the one place:
+   * what is there is removed only when it is this tab's own (`mine`), and words still on offer are never written over.
+   */
+  function keep(mine: SalesFields) {
+    const entry = unpublished<SalesFields>(device), own = !entry || same(entry.fields, mine);
+    const words = { fields: state.fields, ...(picked ? { sample: picked } : {}) };
+    if (live && dirty()) return keepUnpublished(device, { ...words, version: stored.version, ...(state.older ? { older: state.older } : {}) });
+    if (!own) return true;
+    // Alone, under no page's version.
+    return keepUnpublished(device, state.older ? { ...state.older, version: -1 } : null);
+  }
+  /** Whether this tab's words are anywhere but on its screen: another tab may have written over them or removed them since. */
+  const onScreenOnly = () => live && dirty() && !same(unpublished<SalesFields>(device)?.fields, state.fields);
+  const set = (next: Partial<SalesState>, /** What was this tab's own before the change. */ before = state.fields) => {
+    state = { ...state, ...next };
+    if ("fields" in next || "saved" in next || "older" in next) { keep("fields" in next ? before : state.fields); state.onlyHere = onScreenOnly(); }
+    listeners.forEach((listener) => listener());
+  };
 
   async function store(keepalive: boolean): Promise<boolean> {
     if (!dirty()) return true;
@@ -104,12 +143,26 @@ export function createSalesSaver(initial: SalesLanding, server: {
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     state: () => state,
     dirty,
+    /** The device's storage changed in another tab. */
+    check() { const onlyHere = onScreenOnly(); if (onlyHere !== state.onlyHere) set({ onlyHere }); },
+    /** Published or taken back to draft while the editor is open. */
+    setLive(next: boolean) { if (next !== live) { live = next; set({ fields: state.fields }); } },
+    /** Puts the offered words on the screen; what was typed meanwhile is offered in their place. */
+    showOlder() {
+      const older = state.older;
+      if (!older) return;
+      const meanwhile = dirty() ? { fields: state.fields, ...(picked ? { sample: picked } : {}) } : null;
+      picked = older.sample ?? null;
+      set({ fields: { ...older.fields, landing: { ...older.fields.landing, version: stored.version } }, older: meanwhile, edits: state.edits + 1, failure: null });
+    },
+    forgetOlder() { const older = state.older; if (older) set({ older: null }, older.fields); },
     /** The page as the server last gave it. */
     stored: () => stored,
     edit(change: (fields: SalesFields) => SalesFields, sample?: string[]) {
       if (sample) picked = sample;
       set({ fields: change(state.fields), edits: state.edits + 1 });
     },
+    live: () => live,
     /**
      * The person was asked and let the unsaved words go: the screen is the stored page again. A save already on its way cannot be called back and will store
      * them, so the old page is then a change of its own, sent after it, and only its success is "Saved".

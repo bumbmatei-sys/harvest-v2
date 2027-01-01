@@ -395,3 +395,17 @@ it("marks someone as going only inside the check-in window, so their own answer 
   expect(await answer()).toEqual([]);
 });
 
+
+it("keeps a pass valid when Going is pressed again, and answers a repeated mark at the door as done", async () => {
+  const id = await create();
+  const version = async () => (await fixture.admin.query("select version from event_rsvps where event_id=$1 and user_id=$2", [id, member])).rows[0].version as number;
+  const { token } = (await getPass(id, member)).body;
+  const before = await version();
+  await rsvpEvent(fixture.db, member, tenantId, id, { state: "going", expectedVersion: before });
+  expect(await version()).toBe(before);
+  expect(await call(apply, id, owner, { body: qr(token) })).toMatchObject({ status: 200, body: { record: { checkedIn: true } } });
+
+  const mark = () => call(going, id, owner, { path: "check-ins/going", body: { userId: visitor } });
+  expect(await mark()).toMatchObject({ status: 200, body: { record: { rsvp: "going" } } });
+  expect(await mark()).toMatchObject({ status: 200, body: { record: { rsvp: "going" } } });
+});

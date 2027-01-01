@@ -2,7 +2,7 @@ import "server-only";
 import { workerSettings } from "../worker-settings";
 import { R2FileStorage } from "./r2";
 import { S3Storage } from "./s3";
-import { storageConfig } from "./s3-connection";
+import { createSocialUploadDeleter, storageConfig } from "./s3-connection";
 let storage: S3Storage | undefined;
 export function getStorage() {
   return storage ??= new S3Storage(storageConfig());
@@ -19,6 +19,15 @@ export function getFileStorage(subject: string | null) {
  * Worker, the S3 singleton on Node. `subject` is the signed-in user an R2 upload grant is bound to; reads and checks pass none.
  */
 export const imageStorage = (subject: string | null = null) => () => getFileStorage(subject);
+
+/** Removes an object nobody points to any more, and any unfinished parts of it. */
+export async function removePrivateFile(key: string, multipartId: string | null = null) {
+  const scope = workerSettings.getStore();
+  if (scope) return void await scope.bucket.delete(key);
+  const store = createSocialUploadDeleter();
+  if (multipartId) await store.abortMultipart(key, multipartId);
+  await store.deleteObject(key);
+}
 
 /** Streams a private object after the caller authorizes the exact key. */
 export async function openPrivateFile(key: string) {

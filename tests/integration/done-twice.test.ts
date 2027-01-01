@@ -13,7 +13,7 @@ import { seedPeople } from "./social-layer-fixture";
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
 beforeAll(async () => {
-  fixture = await testDatabase({ migrationOwner: true });
+  fixture = await testDatabase({ migrationOwner: true, connections: 8 });
   people = await seedPeople(fixture, "twice", "example.invalid");
 }, 120_000);
 afterAll(async () => { await fixture?.close(); });

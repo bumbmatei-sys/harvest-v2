@@ -14,6 +14,7 @@ const fakeBucket: FileBucket = {
     return { body: new Response(bytes).body!, size: bytes.length, httpMetadata: { contentType: "text/plain" } };
   },
   put: async () => { throw new Error("Unexpected test write"); },
+  delete: async () => { throw new Error("Unexpected test delete"); },
 };
 
 const secret = () => randomBytes(40).toString("hex");
