@@ -47,6 +47,40 @@ async function audit(page: Page, name: string, ready: (width: number) => Promise
 // Releases this spec's fake accounts when it ends (see helpers/social-accounts.ts).
 const releaseAfter = releaseSocialConnectionsAfterEach();
 
+/**
+ * Makes the screen reload its list (the counts say something changed) and holds the answer, already read from the server. Returns what lets the
+ * answer through and waits until the screen has had it.
+ */
+async function holdNextReload(page: Page, api: string) {
+  let release!: () => void, asked!: () => void, delivered!: () => void, held = false;
+  const letGo = new Promise<void>((resolve) => { release = resolve; }), waiting = new Promise<void>((resolve) => { asked = resolve; });
+  const done = new Promise<void>((resolve) => { delivered = resolve; });
+  await page.route(`**${api}/inbox`, async (route) => {
+    if (held || route.request().method() !== "POST") return route.fallback();
+    held = true;
+    const response = await route.fetch();
+    asked();
+    await letGo;
+    // A screen that gave up on this request has no use for the answer.
+    await route.fulfill({ response }).catch(() => undefined);
+    delivered();
+  });
+  // The counts stay changed afterwards, as after a real arrival: a second "change" would start a second reload.
+  await page.route(`**${api}/inbox/sidebar`, async (route) => {
+    const response = await route.fetch({ headers: { ...route.request().headers(), "if-none-match": "" } });
+    const sidebar = await response.json() as { activityRevision: string };
+    await route.fulfill({ response, json: { ...sidebar, activityRevision: `${sidebar.activityRevision}-changed` } });
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waiting;
+  return async () => {
+    release();
+    await done;
+    // Two frames: long enough for the screen to draw an answer it took.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(resolve)), 250)));
+  };
+}
+
 test("social inbox: list, filters, thread, comments, reply states, empty, errors, settings and phone", async ({ page, browser }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
@@ -371,9 +405,14 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await page.getByTestId("status-chips").getByRole("button", { name: "All", exact: true }).click();
     // Mark all read marks the unread conversations on screen through the bulk route.
     await expect(page.getByTestId("mark-all-read")).toBeEnabled();
+    // A reload of the list is still on its way when the button is pressed, with an answer from before the press: it must not bring the dots back.
+    const arrives = await holdNextReload(page, api);
     await page.getByTestId("mark-all-read").click();
     await expect(page.getByTestId("unread-dot")).toHaveCount(0);
+    await arrives();
+    await expect(page.getByTestId("unread-dot")).toHaveCount(0);
     await expect(page.getByTestId("mark-all-read")).toBeDisabled();
+    await page.unroute(`**${api}/inbox/sidebar`);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(base); await listReady();
     await expect(page.getByTestId("mark-all-read")).toBeVisible();
