@@ -13,28 +13,25 @@ import { testDatabase } from "../database";
 import { closeMinistry, keepMinistry, restoreEventAfterClosing } from "../../src/server/ministry-closing";
 import { eventFeed } from "../../src/server/event-notices";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
+import { addDays, offsetOn, seriesCalendar, seriesZone, todayIn } from "./event-series-calendar";
 
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
 const db = () => fixture.db;
-const zone = "America/New_York", handle = "series-fields-test";
+const zone = seriesZone, handle = "series-fields-test";
 const status = (promise: Promise<unknown>) => promise.then(() => 200, (e: { status?: number; name?: string }) => e.status ?? (e.name === "ZodError" ? 400 : 500));
-/** The spring these tests use: the next one. A series makes its dates up to 12 months ahead, so next year's would be too far in January and February. */
-const year = new Date().getUTCFullYear() + (new Date().getUTCMonth() < 2 ? 0 : 1);
 /** The wall clock in the ministry's zone, so each expectation reads like a church calendar. */
 const local = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
-/** The second Sunday of March: the night the clocks go forward in this zone. */
-function springForward() {
-  const first = new Date(Date.UTC(year, 2, 1)).getUTCDay();
-  return 1 + ((7 - first) % 7) + 7;
-}
-const march = (day: number) => `${year}-03-${String(day).padStart(2, "0")}`;
-const body = (title: string, day: string, over: Record<string, unknown> = {}) => ({ title, description: "Worship.", timeZone: zone,
-  startsAt: `${day}T10:00:00-05:00`, endsAt: `${day}T11:30:00-05:00`, capacity: 40, joinUrl: null, location: "12 Main Street", ...over });
-async function single(title: string, day: string, over: Record<string, unknown> = {}, publish = false) {
+const cal = seriesCalendar(todayIn(new Date()));
+/** A day of the ordinary month, its "MM-DD", and a wall-clock time on any day in the ministry's zone. */
+const day = cal.date, md = (n: number) => day(n).slice(5);
+const at = (date: string, time: string) => `${date}T${time}:00${offsetOn(date)}`;
+const body = (title: string, date: string, over: Record<string, unknown> = {}) => ({ title, description: "Worship.", timeZone: zone,
+  startsAt: at(date, "10:00"), endsAt: at(date, "11:30"), capacity: 40, joinUrl: null, location: "12 Main Street", ...over });
+async function single(title: string, date: string, over: Record<string, unknown> = {}, publish = false) {
   const id = randomUUID();
-  await saveEvent(db(), people.owner, people.tenant, id, { version: 0, ...body(title, day, over) });
+  await saveEvent(db(), people.owner, people.tenant, id, { version: 0, ...body(title, date, over) });
   if (publish) await transitionEvent(db(), people.owner, people.tenant, id, { action: "publish", version: 1 });
   return id;
 }
@@ -44,8 +41,8 @@ async function dates(id: string) {
   return info.series!.dates;
 }
 const starts = async (id: string) => (await dates(id)).map((date) => local(date.startsAt));
-async function series(title: string, day: string, frequency: string, until: string, publish = false) {
-  const id = await single(title, day, {}, publish);
+async function series(title: string, date: string, frequency: string, until: string, publish = false) {
+  const id = await single(title, date, {}, publish);
   await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency, until });
   return id;
 }
@@ -67,21 +64,28 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await fixture?.close(); });
 
 describe("making an event repeat", () => {
-  it("keeps the same wall clock time across the change to summer time", async () => {
-    const start = springForward() - 7;
-    const id = await series("Clock change", march(start), "weekly", march(start + 21));
-    expect(await starts(id)).toEqual([0, 7, 14, 21].map((add) => `${march(start + add)} 10:00`));
-    const list = await dates(id);
-    expect(new Date(list[0].startsAt).getUTCHours()).toBe(15);
-    expect(new Date(list[1].startsAt).getUTCHours()).toBe(14);
-    const last = await getEvent(db(), people.owner, people.tenant, list[3].id);
-    expect(local(last.endsAt)).toBe(`${march(start + 21)} 11:30`);
+  it("keeps the same wall clock time across a change of the clocks", async () => {
+    for (const night of cal.clockChanges) {
+      const days = [-7, 0, 7, 14].map((add) => addDays(night, add));
+      const id = await series(`Clock change ${night}`, days[0], "weekly", days[3]);
+      expect(await starts(id)).toEqual(days.map((date) => `${date} 10:00`));
+      const list = await dates(id);
+      const hours = [days[0], night].map((date) => 10 - Number(offsetOn(date).slice(0, 3)));
+      expect(list.slice(0, 2).map((date) => new Date(date.startsAt).getUTCHours())).toEqual(hours);
+      expect(hours[0]).not.toBe(hours[1]);
+      const last = await getEvent(db(), people.owner, people.tenant, list[3].id);
+      expect(local(last.endsAt)).toBe(`${days[3]} 11:30`);
+    }
   });
 
   it("makes monthly dates by day of month, using the last day of a shorter month, and by weekday", async () => {
-    const byDate = await series("Month end", `${year}-01-31`, "monthly_date", `${year}-05-31`);
-    expect((await starts(byDate)).map((at) => at.slice(5, 10))).toEqual(["01-31", new Date(Date.UTC(year, 2, 0)).getUTCDate() === 29 ? "02-29" : "02-28", "03-31", "04-30", "05-31"]);
-    const second = await series("Second Sunday", march(springForward()), "monthly_weekday", `${year}-06-30`);
+    // Across February, and across a month of 30 days. Each rule starts on a 31st.
+    for (const [title, expected] of [["Month end", cal.februaryDates], ["Thirty days", cal.thirtyDates]] as const) {
+      if (!expected.length) continue; // 28 February before a leap year: see event-series-calendar.ts
+      const byDate = await series(title, expected[0], "monthly_date", expected[expected.length - 1]);
+      expect((await starts(byDate)).map((start) => start.slice(0, 10))).toEqual(expected);
+    }
+    const second = await series("Second Sunday", day(cal.secondSunday), "monthly_weekday", cal.endOfMonth(3));
     for (const date of await dates(second)) {
       const at = new Date(date.startsAt);
       expect(at.getUTCDay()).toBe(0);
@@ -89,50 +93,49 @@ describe("making an event repeat", () => {
       expect(at.getUTCDate()).toBeLessThanOrEqual(14);
     }
     expect(await dates(second)).toHaveLength(4);
-    const fortnight = await series("Fortnight", march(1), "biweekly", march(31));
-    expect((await starts(fortnight)).map((at) => at.slice(5, 10))).toEqual(["03-01", "03-15", "03-29"]);
+    const fortnight = await series("Fortnight", day(1), "biweekly", day(31));
+    expect((await starts(fortnight)).map((start) => start.slice(5, 10))).toEqual([md(1), md(15), md(29)]);
   });
 
   it("makes nothing twice when the request is repeated, and refuses bad rules and other people", async () => {
-    const id = await single("Retry", march(2));
-    const input = { version: await version(id), frequency: "weekly", until: march(23) };
+    const id = await single("Retry", day(2));
+    const input = { version: await version(id), frequency: "weekly", until: day(23) };
     expect((await repeatEvent(db(), people.owner, people.tenant, id, input)).created).toHaveLength(3);
     expect((await repeatEvent(db(), people.owner, people.tenant, id, input)).created).toHaveLength(0);
     expect(await dates(id)).toHaveLength(4);
-    expect(await status(repeatEvent(db(), people.owner, people.tenant, id, { ...input, until: march(30) }))).toBe(409);
-    const other = await single("Bad rule", march(2));
+    expect(await status(repeatEvent(db(), people.owner, people.tenant, id, { ...input, until: day(30) }))).toBe(409);
+    const other = await single("Bad rule", day(2));
     const rule = { version: await version(other), frequency: "weekly" };
-    expect(await status(repeatEvent(db(), people.owner, people.tenant, other, { ...rule, until: march(1) }))).toBe(400);
-    expect(await status(repeatEvent(db(), people.owner, people.tenant, other, { ...rule, until: `${year + 12}-03-01` }))).toBe(400);
-    expect(await status(repeatEvent(db(), people.member, people.tenant, other, { ...rule, until: march(30) }))).toBe(404);
-    expect(await status(repeatEvent(db(), people.outsider, people.tenant, other, { ...rule, until: march(30) }))).toBe(404);
-    expect(await status(repeatEvent(db(), people.outsider, people.other, other, { ...rule, until: march(30) }))).toBe(404);
+    expect(await status(repeatEvent(db(), people.owner, people.tenant, other, { ...rule, until: day(1) }))).toBe(400);
+    expect(await status(repeatEvent(db(), people.owner, people.tenant, other, { ...rule, until: addDays(day(1), 12 * 366) }))).toBe(400);
+    expect(await status(repeatEvent(db(), people.member, people.tenant, other, { ...rule, until: day(30) }))).toBe(404);
+    expect(await status(repeatEvent(db(), people.outsider, people.tenant, other, { ...rule, until: day(30) }))).toBe(404);
+    expect(await status(repeatEvent(db(), people.outsider, people.other, other, { ...rule, until: day(30) }))).toBe(404);
     expect(await status(eventSeries(db(), people.member, people.tenant, id))).toBe(404);
   });
 
   it("copies serving times to each date with nobody assigned", async () => {
-    const id = await single("Served", march(3));
+    const id = await single("Served", day(3));
     const role = await changeVolunteerRoster(db(), people.owner, people.tenant, { action: "role", name: "Welcome team" }) as { id: string };
     await changeVolunteerRoster(db(), people.owner, people.tenant, { action: "slot", eventId: id, roleId: role.id, title: "Door", needed: 2,
-      startsAt: `${march(3)}T09:30:00-05:00`, endsAt: `${march(3)}T11:30:00-05:00` });
-    await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly", until: march(24) });
+      startsAt: at(day(3), "09:30"), endsAt: at(day(3), "11:30") });
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly", until: day(24) });
     const { rows } = await fixture.admin.query("select s.starts_at, s.event_id from volunteer_slots s where s.tenant_id=$1 and s.title='Door' order by s.starts_at", [people.tenant]);
-    expect(rows.map((row) => local(row.starts_at.toISOString()))).toEqual([3, 10, 17, 24].map((day) => `${march(day)} 09:30`));
+    expect(rows.map((row) => local(row.starts_at.toISOString()))).toEqual([3, 10, 17, 24].map((n) => `${day(n)} 09:30`));
     expect(rows.map((row) => row.event_id)).toEqual((await dates(id)).map((date) => date.id));
   });
 });
 
 describe("changing and cancelling", () => {
   it("carries only what changed to the following dates, says so first, and never overwrites a date changed on its own", async () => {
-    const id = await series("Study night", march(1), "weekly", march(29));
+    const id = await series("Study night", day(1), "weekly", day(29));
     const list = await dates(id);
     // One date on its own: a different place.
-    await saveEvent(db(), people.owner, people.tenant, list[3].id, { version: await version(list[3].id), ...body("Study night", march(22), { location: "The hall",
-      startsAt: `${march(22)}T10:00:00-04:00`, endsAt: `${march(22)}T11:30:00-04:00` }) });
+    await saveEvent(db(), people.owner, people.tenant, list[3].id, { version: await version(list[3].id), ...body("Study night", day(22), { location: "The hall" }) });
     const pivot = await getEvent(db(), people.owner, people.tenant, list[2].id);
     // From the third date: an hour later, new title. Asking first writes nothing.
     const change = { version: pivot.version, scope: "following",
-      ...body("Study evening", march(15), { startsAt: `${march(15)}T11:00:00-04:00`, endsAt: `${march(15)}T12:30:00-04:00` }) };
+      ...body("Study evening", day(15), { startsAt: at(day(15), "11:00"), endsAt: at(day(15), "12:30") }) };
     const asked = await saveEventSeries(db(), people.owner, people.tenant, pivot.id, { ...change, preview: true });
     expect(asked).toMatchObject({ outcome: "preview", impact: { keeps: 1, answered: 0, serving: 0, cancels: [] } });
     expect(asked.outcome === "preview" && asked.impact.changes).toEqual([list[4].id]);
@@ -144,31 +147,31 @@ describe("changing and cancelling", () => {
     expect(rows[0]).toEqual({ series: "2", roots: "1" });
     const after = await Promise.all((await dates(id)).map((date) => getEvent(db(), people.owner, people.tenant, date.id)));
     expect(after.map((event) => `${local(event.startsAt).slice(5)} ${event.title} ${event.location}`)).toEqual([
-      "03-01 10:00 Study night 12 Main Street", "03-08 10:00 Study night 12 Main Street", "03-15 11:00 Study evening 12 Main Street",
-      "03-22 10:00 Study night The hall", "03-29 11:00 Study evening 12 Main Street",
+      `${md(1)} 10:00 Study night 12 Main Street`, `${md(8)} 10:00 Study night 12 Main Street`, `${md(15)} 11:00 Study evening 12 Main Street`,
+      `${md(22)} 10:00 Study night The hall`, `${md(29)} 11:00 Study evening 12 Main Street`,
     ]);
     // A stale version changes nothing.
-    expect(await status(saveEventSeries(db(), people.owner, people.tenant, pivot.id, { version: pivot.version, scope: "all", ...body("Late", march(15)) }))).toBe(409);
+    expect(await status(saveEventSeries(db(), people.owner, people.tenant, pivot.id, { version: pivot.version, scope: "all", ...body("Late", day(15)) }))).toBe(409);
   });
 
   it("applies to all dates, moves the day, and shortens or lengthens the end date", async () => {
-    const id = await series("Youth", march(1), "weekly", march(22));
+    const id = await series("Youth", day(1), "weekly", day(22));
     let pivot = await getEvent(db(), people.owner, people.tenant, id);
-    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", ...body("Youth", march(2)) });
-    expect((await starts(id)).map((at) => at.slice(5))).toEqual(["03-02 10:00", "03-09 10:00", "03-16 10:00", "03-23 10:00"]);
+    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", ...body("Youth", day(2)) });
+    expect((await starts(id)).map((at) => at.slice(5))).toEqual([2, 9, 16, 23].map((n) => `${md(n)} 10:00`));
     pivot = await getEvent(db(), people.owner, people.tenant, id);
-    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", until: march(10), ...body("Youth", march(2)) });
+    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", until: day(10), ...body("Youth", day(2)) });
     expect((await dates(id)).map((date) => date.status)).toEqual(["draft", "draft", "cancelled", "cancelled"]);
     pivot = await getEvent(db(), people.owner, people.tenant, id);
-    const longer = await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", until: march(30), ...body("Youth", march(2)) });
+    const longer = await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", until: day(30), ...body("Youth", day(2)) });
     // Cancelled dates stay cancelled; only the new one is made.
     expect(longer.outcome === "ok" && longer.created).toHaveLength(1);
     expect((await dates(id)).map((date) => `${local(date.startsAt).slice(5, 10)} ${date.status}`)).toEqual([
-      "03-02 draft", "03-09 draft", "03-16 cancelled", "03-23 cancelled", "03-30 draft"]);
+      `${md(2)} draft`, `${md(9)} draft`, `${md(16)} cancelled`, `${md(23)} cancelled`, `${md(30)} draft`]);
   });
 
   it("cancels one date, this and the following, or all", async () => {
-    const id = await series("Choir", march(1), "weekly", march(29), true);
+    const id = await series("Choir", day(1), "weekly", day(29), true);
     const list = await dates(id);
     await transitionEvent(db(), people.owner, people.tenant, list[1].id, { action: "cancel", version: await version(list[1].id) });
     await transitionEventSeries(db(), people.owner, people.tenant, list[3].id, { action: "cancel", scope: "following", version: await version(list[3].id) });
@@ -180,21 +183,21 @@ describe("changing and cancelling", () => {
   it("counts a series as one active event and publishes all its dates together", async () => {
     const count = async () => Number((await fixture.admin.query("select count(distinct coalesce(series_id,id)) from events where tenant_id=$1 and status='published'", [people.other])).rows[0].count);
     const id = randomUUID();
-    await saveEvent(db(), people.outsider, people.other, id, { version: 0, ...body("Only one", march(1), { capacity: null }) });
-    await repeatEvent(db(), people.outsider, people.other, id, { version: 1, frequency: "weekly", until: march(29) });
+    await saveEvent(db(), people.outsider, people.other, id, { version: 0, ...body("Only one", day(1), { capacity: null }) });
+    await repeatEvent(db(), people.outsider, people.other, id, { version: 1, frequency: "weekly", until: day(29) });
     vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
     try {
       const published = await transitionEventSeries(db(), people.outsider, people.other, id, { action: "publish", version: (await getEvent(db(), people.outsider, people.other, id)).version });
       expect((published as unknown as { changed: number }).changed).toBe(5);
       expect(await count()).toBe(1);
       const next = randomUUID();
-      await saveEvent(db(), people.outsider, people.other, next, { version: 0, ...body("Second", march(4)) });
+      await saveEvent(db(), people.outsider, people.other, next, { version: 0, ...body("Second", day(4)) });
       expect(await status(transitionEvent(db(), people.outsider, people.other, next, { action: "publish", version: 1 }))).not.toBe(200);
     } finally { vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", ""); }
   });
 
   it("takes answers per date", async () => {
-    const id = await series("Answers", march(1), "weekly", march(15), true);
+    const id = await series("Answers", day(1), "weekly", day(15), true);
     const community = randomUUID();
     await fixture.admin.query("insert into communities(tenant_id,id,name,slug,status) values($1,$2,'Series community',$3,'published')", [people.tenant, community, `series-${community.slice(0, 8)}`]);
     await fixture.admin.query("insert into community_memberships(tenant_id,community_id,user_id,role,status) values($1,$2,$3,'contributor','active')", [people.tenant, community, people.member]);
@@ -210,19 +213,19 @@ describe("changing and cancelling", () => {
     expect(await status(transitionEventSeries(db(), people.outsider, people.tenant, id, { action: "rsvp", state: "going" }))).toBe(404);
     // Saving the whole series keeps the answer.
     const pivot = await getEvent(db(), people.owner, people.tenant, id);
-    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", ...body("Answers again", march(1)) });
+    await saveEventSeries(db(), people.owner, people.tenant, id, { version: pivot.version, scope: "all", ...body("Answers again", day(1)) });
     expect((await getEvent(db(), people.member, people.tenant, list[1].id)).rsvp).toBe("going");
   });
 
   it("shows a listed series once on the public page, with its other dates", async () => {
-    const id = await series("Public series", march(1), "weekly", march(15), true);
+    const id = await series("Public series", day(1), "weekly", day(15), true);
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
     const listed = (await publicMinistryEvents(db(), handle)).filter((event) => event.title === "Public series");
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({ slug: page.slug, repeats: "weekly" });
     expect(listed[0].dates).toHaveLength(3);
     const second = await publicMinistryEvent(db(), handle, listed[0].dates![1].slug);
-    expect(local(second!.startsAt).slice(5)).toBe("03-08 10:00");
+    expect(local(second!.startsAt).slice(5)).toBe(`${md(8)} 10:00`);
     // Answer every date at once; a cancelled date stays visible and is not answered.
     const list = await dates(id);
     await transitionEvent(db(), people.owner, people.tenant, list[2].id, { action: "cancel", version: await version(list[2].id) });
@@ -233,8 +236,8 @@ describe("changing and cancelling", () => {
   });
 
   it("makes at most 60 dates, up to a year ahead, and tops up without doubles when the series is opened", async () => {
-    const day = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
-    const id = await single("No end", day(7));
+    const fromNow = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
+    const id = await single("No end", fromNow(7));
     await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly" });
     const count = async () => (await fixture.admin.query("select count(*)::int as rows, count(distinct series_date)::int as days, max(series_date) as last from events where series_id=(select series_id from events where id=$1)", [id])).rows[0];
     const made = await count();
@@ -255,7 +258,7 @@ describe("changing and cancelling", () => {
 
 
   it("says both how many dates were answered and how many are full when the date on screen is full", async () => {
-    const id = await series("Small room", march(1), "weekly", march(15), true);
+    const id = await series("Small room", day(1), "weekly", day(15), true);
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
     const list = await dates(id);
     await fixture.admin.query("update events set capacity=1 where id=$1", [list[0].id]);
@@ -265,7 +268,7 @@ describe("changing and cancelling", () => {
   });
 
   it("tells a person which of their own answers are there before they answer all dates", async () => {
-    const id = await series("Earlier answer", march(1), "weekly", march(15), true);
+    const id = await series("Earlier answer", day(1), "weekly", day(15), true);
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
     const second = (await publicMinistryEvent(db(), handle, page.slug!))!.dates![1].slug;
     await rsvpPublicEvent(db(), people.admin, handle, second, { state: "not_going" });
@@ -274,11 +277,10 @@ describe("changing and cancelling", () => {
   });
 
   it("recalculates monthly dates by the new weekday, shows them first, and never makes two in a month", async () => {
-    const id = await series("Second Sunday moved", march(springForward()), "monthly_weekday", `${year}-06-30`);
+    const id = await series("Second Sunday moved", day(cal.secondSunday), "monthly_weekday", cal.endOfMonth(3));
     const pivot = await getEvent(db(), people.owner, people.tenant, id);
-    const monday = springForward() + 1;
-    const change = { version: pivot.version, scope: "all", ...body("Second Sunday moved", march(monday),
-      { startsAt: `${march(monday)}T10:00:00-04:00`, endsAt: `${march(monday)}T11:30:00-04:00` }) };
+    const monday = cal.secondSunday + 1;
+    const change = { version: pivot.version, scope: "all", ...body("Second Sunday moved", day(monday)) };
     const asked = await saveEventSeries(db(), people.owner, people.tenant, id, { ...change, preview: true });
     // The new dates are shown before anything is written: the same Monday of each month as the date that was moved.
     const shown = asked.outcome === "preview" ? asked.impact.moves : [];
@@ -288,16 +290,16 @@ describe("changing and cancelling", () => {
     const newRule = (at: string) => { const day = new Date(at); return day.getUTCDay() === 1 && Math.floor((day.getUTCDate() - 1) / 7) === nth; };
     expect((await dates(id)).every((date) => newRule(date.startsAt))).toBe(true);
     const after = await getEvent(db(), people.owner, people.tenant, id);
-    await saveEventSeries(db(), people.owner, people.tenant, id, { ...change, version: after.version, until: `${year}-09-30` });
+    await saveEventSeries(db(), people.owner, people.tenant, id, { ...change, version: after.version, until: cal.endOfMonth(6) });
     const all = await dates(id);
-    expect(all.map((date) => local(date.startsAt).slice(0, 7))).toEqual(["03", "04", "05", "06", "07", "08", "09"].map((month) => `${year}-${month}`));
+    expect(all.map((date) => local(date.startsAt).slice(0, 7))).toEqual([0, 1, 2, 3, 4, 5, 6].map((add) => cal.month(add)));
     expect(all.every((date) => newRule(date.startsAt))).toBe(true);
   });
 
   it("makes no dates that are already over", async () => {
-    const day = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
-    const id = await single("Started long ago", day(-30));
-    await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly", until: day(30) });
+    const fromNow = (add: number) => new Date(Date.now() + add * 86_400_000).toISOString().slice(0, 10);
+    const id = await single("Started long ago", fromNow(-30));
+    await repeatEvent(db(), people.owner, people.tenant, id, { version: await version(id), frequency: "weekly", until: fromNow(30) });
     const { rows } = await fixture.admin.query("select count(*)::int as n from events where series_id=(select series_id from events where id=$1) and id<>$1 and ends_at <= now()", [id]);
     expect(rows[0].n).toBe(0);
     expect((await dates(id)).length).toBeGreaterThan(3);
@@ -307,7 +309,7 @@ describe("changing and cancelling", () => {
 
 describe("closing the ministry and putting one date back", () => {
   it("tells guests about that date alone, so the other dates do not read as back", async () => {
-    const start = 1, id = await series("Sunday supper", march(start + 7), "weekly", march(start + 21), true);
+    const id = await series("Sunday supper", day(8), "weekly", day(22), true);
     const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
     const [, second] = await dates(id);
     await rsvpPublicEvent(db(), people.outsider, handle, page.slug!, { state: "going", all: true });
@@ -318,6 +320,6 @@ describe("closing the ministry and putting one date back", () => {
     await restoreEventAfterClosing(db(), people.owner, people.tenant, second!.id);
     const told = (await eventFeed(db(), people.outsider)).filter((item) => item.kind !== "event_ministry_closing");
     expect(told).toContainEqual(expect.objectContaining({ kind: "event_cancelled", subject: "Sunday supper" }));
-    expect(told.filter((item) => item.kind === "event_restored")).toEqual([expect.objectContaining({ subject: `Sunday supper, Mar ${start + 14}`, href: `/account/events/${people.tenant}/${second!.id}` })]);
+    expect(told.filter((item) => item.kind === "event_restored")).toEqual([expect.objectContaining({ subject: `Sunday supper, ${new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day(15)}T00:00:00Z`))}`, href: `/account/events/${people.tenant}/${second!.id}` })]);
   });
 });
