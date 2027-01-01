@@ -151,4 +151,15 @@ test("a late upload that no longer fits, or whose screen was left, is said to be
   gate.release();
   await expect(page.getByText("late.pdf is saved in Files.")).toBeVisible({ timeout: 60_000 });
   await expect(blocks(page)).toHaveCount(20);
+
+  // Removed, its place taken, then undone: nothing else drops out, and the file is said to be in Files.
+  await blocks(page).filter({ hasText: "n0.txt" }).getByRole("button", { name: /^Actions for / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(blocks(page)).toHaveCount(19);
+  await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("again.pdf"));
+  await expect(blocks(page)).toHaveCount(20, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("n0.txt is saved in Files.")).toBeVisible();
+  await expect(blocks(page).filter({ hasText: "again.pdf" })).toHaveCount(1);
+  await expect(blocks(page)).toHaveCount(20);
 });
