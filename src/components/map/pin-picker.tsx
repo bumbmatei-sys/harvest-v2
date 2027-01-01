@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, LocateFixed, MapPin } from "lucide-react";
 
+import { OpenNoCloser } from "@/components/map/open-no-closer";
 import { useMapStyle } from "@/components/map/use-map-style";
 import { hasStreets } from "@/lib/map-style";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,8 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
   const [start, setStart] = useState<View | null>(value ? { ...value, zoom: 16 } : null);
   const [view, setView] = useState<View | null>(start), [target, setTarget] = useState<View | null>(null), [chosen, setChosen] = useState(!!value);
   const [failed, setFailed] = useState(false), [located, setLocated] = useState<Pin | null>(null), [locating, setLocating] = useState(false), [problem, setProblem] = useState<string | null>(null);
+  // The closest the street file can draw. Unknown until it is read, and then nothing below is lowered.
+  const [limit, setLimit] = useState(22);
   const [place] = useState(() => () => { setProblem(null); setChosen(true); });
   const { city, country } = address;
 
@@ -83,7 +86,7 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false); setChosen(true); setLocated({ latitude: coords.latitude, longitude: coords.longitude });
-        setTarget({ latitude: coords.latitude, longitude: coords.longitude, zoom: 16 });
+        setTarget({ latitude: coords.latitude, longitude: coords.longitude, zoom: Math.min(16, limit) });
       },
       () => { setLocating(false); setProblem(t("locateFailed")); },
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -92,8 +95,10 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
 
   // Without a street map nobody places a pin by eye: only this device's own position can be saved then.
   const unavailable = failed || (!!style && !hasStreets(style));
-  const chosenPin: Pin | null = unavailable ? located : chosen && view && view.zoom >= closeEnough ? { latitude: view.latitude, longitude: view.longitude } : null;
-  const tooFar = !unavailable && !!view && view.zoom < closeEnough;
+  // A shallow file must never ask for a closer look than it opens at, or no pin could be saved.
+  const needed = Math.min(closeEnough, limit);
+  const chosenPin: Pin | null = unavailable ? located : chosen && view && view.zoom >= needed ? { latitude: view.latitude, longitude: view.longitude } : null;
+  const tooFar = !unavailable && !!view && view.zoom < needed;
   const written = [address.address1, city, country].filter((part) => part.trim()).join(", ");
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -113,6 +118,7 @@ export default function PinPicker({ name, address, value, onClose, onSave }: { n
             : !style || !start ? <div className="flex h-full items-center justify-center"><Spinner /></div>
             : <Map style={style} onError={() => setFailed(true)} center={[start.longitude, start.latitude]} zoom={start.zoom}>
               <PinEvents target={target} onMove={setView} onPlace={place} />
+              <OpenNoCloser onLimit={setLimit} />
               <MapControls labels={{ zoomIn: t("zoomIn"), zoomOut: t("zoomOut") }} />
             </Map>}
           {!unavailable && start && <MapPin aria-hidden="true" data-center-pin="" className="pointer-events-none absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-[92%] fill-primary text-primary-foreground drop-shadow-md" />}

@@ -24,8 +24,10 @@ export async function mayRead(tx: Transaction, tenantId: string, access: string,
   if (can(access, "docs:read") && (await some(tx.select({ id: docAttachments.docId }).from(docAttachments).where(and(eq(docAttachments.tenantId, tenantId), eq(docAttachments.fileId, file.id))).limit(1))
     || await some(tx.select({ id: docPages.id }).from(docPages).where(and(eq(docPages.tenantId, tenantId), sql`${docPages.style}->>'coverFileId' = ${file.id}`)).limit(1)))) return true;
   // The picture or video of a post or draft, for whoever works on posts (the planner and the composer show it).
+  // Only its file fields count (the same ones a save is asked about): an id typed into the words opens nothing.
   if ((can(access, "social:schedule") || can(access, "social:approvals")) && await some(tx.select({ id: socialDrafts.id }).from(socialDrafts)
-    .where(and(eq(socialDrafts.tenantId, tenantId), sql`${socialDrafts.document}::text like ${`%"${file.id}"%`}`)).limit(1))) return true;
+    .where(and(eq(socialDrafts.tenantId, tenantId), sql`(jsonb_path_exists(${socialDrafts.document}, 'strict $.**.fileId ? (@ == $id)', jsonb_build_object('id', ${file.id}::text))
+      or jsonb_path_exists(${socialDrafts.document}, 'strict $.**.coverFileId ? (@ == $id)', jsonb_build_object('id', ${file.id}::text)))`)).limit(1))) return true;
   // A picture of an article, or of the link page, they manage.
   if (can(access, "blog:manage") && (await some(tx.select({ id: blogPosts.id }).from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), or(eq(blogPosts.coverFileId, file.id), eq(blogPosts.shareFileId, file.id), sql`${file.id}::uuid = any(${blogPosts.imageIds})`))).limit(1))
     || await some(tx.select({ id: blogAlbumPhotos.fileId }).from(blogAlbumPhotos).where(and(eq(blogAlbumPhotos.tenantId, tenantId), eq(blogAlbumPhotos.fileId, file.id))).limit(1))

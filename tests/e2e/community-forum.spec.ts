@@ -190,6 +190,31 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(a.getByRole("heading", { name: "Romans reading plan (updated)", level: 2 })).toBeVisible();
     await shoot(a, "post");
 
+    // The same post open in two tabs: the second save does not take the first one's words away without a word.
+    const other = await a.context().newPage();
+    await stubEmbeds(other);
+    await other.goto(postUrl);
+    const openEdit = async (tab: Page) => {
+      await tab.getByRole("button", { name: /^More actions for / }).click();
+      await tab.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      return tab.getByRole("dialog", { name: "Edit post" });
+    };
+    await a.reload();
+    const firstTab = await openEdit(a), secondTab = await openEdit(other);
+    await secondTab.getByLabel("Title", { exact: true }).fill("Romans reading plan (second tab)");
+    await clickAndRefreshPost(secondTab.getByRole("button", { name: "Save", exact: true }), "PATCH", `/api${postUrl}`);
+    await firstTab.getByLabel("Title", { exact: true }).fill("Romans reading plan (first tab)");
+    await firstTab.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(firstTab.getByRole("alert")).toHaveText("This post changed since you opened it.");
+    await expect(firstTab.getByLabel("Title", { exact: true })).toHaveValue("Romans reading plan (first tab)");
+    // Pressing again is refused again: the page behind has the newer words, this window has not.
+    await firstTab.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(firstTab.getByRole("alert")).toHaveText("This post changed since you opened it.");
+    await other.reload();
+    await expect(other.getByRole("heading", { name: "Romans reading plan (second tab)", level: 2 })).toBeVisible();
+    await other.close();
+    await a.reload();
+
     // The host pins the post and removes the reply.
     await page.goto(postUrl);
     const moderationPath = `/api/communities/${slug}/moderation`;

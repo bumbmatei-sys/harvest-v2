@@ -97,6 +97,8 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
       if (next.parts.some((part) => part.fileId && refused.has(part.fileId))) {
         const without = <T extends { fileId: string | null }>(parts: T[]) => parts.map((part) => part.fileId && refused.has(part.fileId) ? { ...part, fileId: null } : part);
         setDraft((current) => ({ ...current, parts: without(current.parts) }));
+        // A part's open window loses it too: it must not go on showing a file the part no longer has.
+        setEditing((current) => current && { ...current, part: without([current.part])[0]!, was: without([current.was])[0]! });
         for (const id of refused) notify.error(t("fileNotPutBack", { name: fileNames[id] ?? t("fileUnnamed") }));
         return put({ ...next, parts: without(next.parts) });
       }
@@ -206,6 +208,14 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   const [opened, setOpened] = useState(details);
   function openDetails() { const now = { title: draft.title, arriveMinutes: draft.arriveMinutes, starts: toZonedInput(draft.startsAt, time.zone) }; setOpened(now); setDetails(now); setPanel("details"); }
   const detailsDirty = panel === "details" && JSON.stringify(details) !== JSON.stringify(opened);
+  // Words typed in an open drawer are not on the order yet, so nothing saves them: a reload or a closed tab asks first. Back stays the drawer's own.
+  const unkept = detailsDirty || Boolean(editing && JSON.stringify(editing.part) !== JSON.stringify(editing.was));
+  useEffect(() => {
+    if (!unkept) return;
+    const ask = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unkept]);
   function keepDetails() {
     // Only what was changed here: a newer name or time read since the drawer opened stays.
     const was = opened, starts = details.starts !== was.starts ? fromZonedInput(details.starts, time.zone) : null;
