@@ -36,6 +36,20 @@ test("an empty Churches directory still shows the map with a small status note a
     await expect(map).toBeVisible();
     await expect(map.locator("[data-church-none]")).toContainText("No churches listed yet");
     await expect(map.getByRole("button", { name: "List" })).toBeVisible();
+    // The words stand on one line on a solid pill (review of #1303).
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await map.locator("[data-church-none]").evaluate((note) => {
+        const style = getComputedStyle(note);
+        return { lines: Math.round((note.getBoundingClientRect().height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 2) / parseFloat(style.lineHeight)), blur: style.backdropFilter, seeThrough: /\/\s*0?\.\d+\)|rgba\([^)]*, 0?\.\d+\)/.test(style.backgroundColor) };
+      }), `one solid line at ${width}`).toEqual({ lines: 1, blur: "none", seeThrough: false });
+      for (const mode of ["light", "dark"] as const) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+        await page.waitForTimeout(600);
+        await page.screenshot({ path: `${process.env.B1_SHOTS ?? "audit-shots"}/empty-map-${width}-${mode}.png` });
+      }
+      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+    }
   } finally {
     for (const row of saved) {
       await admin.q("update church_directory_entries set verified_at = $2 where tenant_id = $1", [row.tenant_id, row.verified_at]);
