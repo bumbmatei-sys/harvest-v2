@@ -161,7 +161,7 @@ export function CatalogBuilderDesktop(props: CatalogDesktopProps) {
       </div>
     </section>
     {item && <div className={card}><button type="button" onClick={() => setPanel("author")} data-builder-author="" aria-busy={props.authorRow.loading || undefined} aria-label={props.authorRow.loading ? props.authorRow.name : undefined} className="flex min-h-15 w-full items-center gap-3 px-3.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
-      {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+      {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} image={props.authorRow.image} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></div>}
     {!props.readerOnly && <><h2 className="px-1 pt-1 text-sm font-bold">{b(course ? "lessons" : "files")}</h2>

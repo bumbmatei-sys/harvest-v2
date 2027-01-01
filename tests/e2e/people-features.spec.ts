@@ -114,7 +114,7 @@ test("a switch pressed while the stored value is being read back stays as presse
   await page.addInitScript((key) => { if (!window.name) { window.name = "seen"; sessionStorage.setItem(key, JSON.stringify({ organizations: false, pipelines: false })); } }, `harvest:people-features:${tenant}`);
   await page.route(`**/api/workspaces/${tenant}/people-features`, async (route) => {
     if (route.request().method() !== "GET") return route.continue();
-    const stored = await route.fetch();
+    const stored = await route.fetch({ maxRetries: 1 });
     await new Promise((done) => setTimeout(done, 2000));
     await route.fulfill({ response: stored });
   });
