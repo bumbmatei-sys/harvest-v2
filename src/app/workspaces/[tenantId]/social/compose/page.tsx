@@ -20,5 +20,5 @@ export default async function ComposePage({ params, searchParams }: Props) {
   const { draft, text } = await searchParams;
   const draftId = draft && uuidInput.safeParse(draft).success ? draft : null;
   return <>{draftId && <DraftOrigin tenantId={tenantId} target="social" targetId={draftId} className="mb-3 grid gap-2" />}
-    <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draftId} initialText={(text ?? "").slice(0, 2000)} /></>;
+    <Composer tenantId={tenantId} userId={session.user.id} ministryName={workspace.name} initialDraftId={draftId} initialText={(text ?? "").slice(0, 2000)} /></>;
 }

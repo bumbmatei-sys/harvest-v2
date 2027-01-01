@@ -136,7 +136,11 @@ for (const [device, size] of Object.entries(sizes)) test(`the older windows in t
     await test.step(`filters, ${device}`, async () => {
       await ready(`${root}/crm/people`);
       await press(/^(Filters|Sort & filter)/);
-      if (await page.getByRole("button", { name: /More filters/ }).filter({ visible: true }).count()) await press(/More filters/);
+      // On a phone the filter button opens the list's own sheet; its "Sort & filter" line leads on to "More filters".
+      if (size.width < 1024) {
+        await dialog.getByRole("button", { name: "Sort & filter" }).click();
+        await dialog.getByRole("button", { name: "More filters" }).click();
+      } else if (await page.getByRole("button", { name: /More filters/ }).filter({ visible: true }).count()) await press(/More filters/);
       await expect(dialog.getByRole("button", { name: "Show results" })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Clear", exact: true })).toBeVisible();
       await expect(dialog.getByRole("button", { name: /^(Cancel|Apply filter|Clear all)$/ })).toHaveCount(0);

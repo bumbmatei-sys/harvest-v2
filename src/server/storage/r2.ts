@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { downloadDisposition } from "../../lib/download-filename";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE } from "../../lib/files";
+import { transferTimeoutMs } from "../../lib/put-file";
 import { coverMimes } from "../../lib/forum";
 import { InvalidStoredFile, downloadExpiry, type ImageMime, type StorageAdapter, type UploadObject } from "./adapter";
 import { inspectFileBytes } from "./inspect";
@@ -114,7 +115,7 @@ export class R2FileStorage implements StorageAdapter {
     if (request.headers.get("content-type") !== transfer.mime) return new Response(null, { status: 415 });
     if (request.headers.get("content-length") !== String(transfer.size) || !request.body) return new Response(null, { status: 400 });
     return this.put(grant.key, request.body, transfer,
-      AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]));
+      AbortSignal.any([request.signal, AbortSignal.timeout(transferTimeoutMs)]));
   }
 
   private async put(key: string, body: ReadableStream<Uint8Array>, transfer: Extract<Grant["transfer"], { method: "PUT" }>,
