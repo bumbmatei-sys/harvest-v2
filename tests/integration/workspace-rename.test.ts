@@ -42,4 +42,7 @@ it("leaves a public name someone chose themselves, and follows again once the tw
   await updateWorkspaceName(f.db, "rn-admin", ministry, { name: "Harbor Church Downtown" });
   await updateWorkspaceName(f.db, "rn-admin", ministry, { name: "Harbor House" });
   expect(await shown()).toBe("Harbor House");
+  // A screen that saw a chosen name says so: a half-typed name equal to it must not make the next save take it along.
+  await updateWorkspaceName(f.db, "rn-admin", ministry, { name: "Harbor House Office", keepPublicName: true });
+  expect(await shown()).toBe("Harbor House");
 });

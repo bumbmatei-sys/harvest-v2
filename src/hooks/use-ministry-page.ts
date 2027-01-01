@@ -24,8 +24,12 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   // Held in a ref: a rename changes the name, and that must not load the page again (the reload would replace a draft holding unsaved typing).
   const nameRef = useRef(canonicalName);
   useEffect(() => { nameRef.current = canonicalName; }, [canonicalName]);
+  // Whether the public name was someone's own choice when the page was opened: then no rename from here touches it.
+  const chosenRef = useRef(false);
   const apply = useCallback((read: MinistryPageRead) => {
-    const draft = (() => { const next = toDraft(read); if (!next.text.name.value) next.text.name.value = nameRef.current; return next; })();
+    const draft = toDraft(read);
+    chosenRef.current = draft.text.name.value !== "" && draft.text.name.value !== nameRef.current;
+    if (!draft.text.name.value) draft.text.name.value = nameRef.current;
     draftRef.current = draft; readRef.current = read; versionRef.current = read.version;
     setState({ status: "ready", draft, read, conflict: false, imageUrls: urls(read) });
   }, []);
@@ -105,16 +109,16 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
    * The ministry renamed from this screen: `ask` sends it and returns the answer, or null when refused. The page's version is taken on only when this screen
    * held the one from just before, so a screen that was already behind a colleague's change is still refused.
    */
-  const rename = useCallback((value: string, ask: () => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
+  const rename = useCallback((value: string, ask: (keepPublicName: boolean) => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
     const done = line.current.then(async () => {
       // Read before asking: the page refreshes with the new name while the answer is on its way.
       const previous = nameRef.current;
-      const answer = await ask();
+      const answer = await ask(chosenRef.current);
       if (!answer) return false;
       if (answer.profileVersion && versionRef.current === answer.profileVersion.before) versionRef.current = answer.profileVersion.after;
       nameRef.current = value;
       // The draft's name follows only while it was the ministry's own: this draft is saved whole, and would overwrite a chosen one.
-      if (draftRef.current?.text.name.value === previous) setText("name", { value });
+      if (!chosenRef.current && draftRef.current?.text.name.value === previous) setText("name", { value });
       return true;
     });
     line.current = done.catch(() => undefined);

@@ -87,6 +87,18 @@ for (const screen of ["ministry", "ministry/church"]) {
     expect((await saved).ok()).toBe(true);
     await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
     expect((await profile(page, tenant)).settings?.name?.value).toBe("Harbor Church Downtown");
+    // Typing passes through the chosen name and is saved there; what is typed after it does not take the public name along.
+    const named = async (value: string) => {
+      const answered = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${tenant}/name`) && response.request().method() === "PATCH");
+      await name.fill(value);
+      await name.blur();
+      expect((await answered).ok()).toBe(true);
+    };
+    await named("Harbor Church Downtown");
+    await named("Harbor Church Downtown Office");
+    await content(page).getByLabel(/^Website/).first().fill("https://example.org/office");
+    await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org/office");
+    expect((await profile(page, tenant)).settings?.name?.value).toBe("Harbor Church Downtown");
   });
 }
 

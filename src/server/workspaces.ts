@@ -70,12 +70,14 @@ export async function updateWorkspaceAudience(db: Database, userId: string, work
 
 /** Owners and admins rename the ministry. `workspaces.name` is canonical; an existing public-profile name follows it, keeping its visibility, only while the two were the same: one chosen on the profile stays. */
 export async function updateWorkspaceName(db: Database, userId: string, workspace: string, data: unknown) {
-  const { name } = z.object({ name: z.string().trim().min(1).max(120) }).strict().parse(data);
+  // `keepPublicName`: the screen saw a different public name when it opened. It saves while the person types, so a half-typed name may equal the
+  // chosen one for one save; that must not make the next save take it along.
+  const { name, keepPublicName } = z.object({ name: z.string().trim().min(1).max(120), keepPublicName: z.boolean().optional() }).strict().parse(data);
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ name }).where(eq(workspaces.tenantId, tenantId)).returning();
     // Only a page name that was the ministry's own and really changes: nothing is refused over a rename to the name the page already shows.
-    const [named] = previous && previous.name !== name ? await tx.update(ministryProfileFields).set({ value: name })
+    const [named] = !keepPublicName && previous && previous.name !== name ? await tx.update(ministryProfileFields).set({ value: name })
       .where(and(eq(ministryProfileFields.tenantId, tenantId), eq(ministryProfileFields.field, "name"), sql`${ministryProfileFields.value} = to_jsonb(${previous.name}::text)`))
       .returning({ field: ministryProfileFields.field }) : [];
     // The page editor sends every field with the version it read: one opened before the rename is refused, not let put the old name back.
