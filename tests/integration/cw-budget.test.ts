@@ -326,3 +326,27 @@ it("matches Finance after a direct campaign gift is corrected alongside a fundra
     currency: budget.currency, incomeCents: budget.raisedCents, expenseCents: budget.totals.spentCents,
   }));
 });
+
+describe("a project with no draft and no budget line", () => {
+  it("counts in the ministry's currency for everyone who reads it, and leaves a project with a line as it was", async () => {
+    await f.db.insert(users).values(["eu-owner", "eu-member"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+    const tenant = (await createWorkspace(f.db, "eu-owner", "Euro ministry")).tenantId;
+    await putMember(f.db, "eu-owner", tenant, "eu-member@example.test", "member");
+    const project = async (name: string) => (await createCampaign(f.db, "eu-owner", tenant, { name, type: "local_outreach" }, randomUUID())).id;
+    const spend = (campaign: string) => createExpense(f.db, "eu-owner", tenant, campaign, { spentOn: "2027-05-01", amountCents: "5000", category: "venue", description: "Hall" });
+    // A dollar line recorded before the ministry raised anything in euros.
+    const dollars = await project("Dollars");
+    await createBudgetLine(f.db, "eu-owner", tenant, dollars, { category: "venue", plannedCents: "9000" });
+    await spend(dollars);
+    await createFundraising(f.db, "eu-owner", tenant, { title: "Roof", goalCents: "100000", currency: "EUR" }, randomUUID());
+    const plain = await project("Plain");
+    await spend(plain);
+    for (const user of ["eu-owner", "eu-member"]) {
+      const view = await getCampaignBudget(f.db, user, tenant, plain);
+      expect([user, view.currency, view.totals.spentCents, view.totals.expenseCount]).toEqual([user, "EUR", "5000", 1]);
+      const before = await getCampaignBudget(f.db, user, tenant, dollars);
+      expect([user, before.currency, before.totals.spentCents, before.totals.plannedCents]).toEqual([user, "USD", "5000", "9000"]);
+      expect((await getCampaignOverview(f.db, user, tenant, plain)).budget).toMatchObject({ currency: "EUR", spentCents: "5000" });
+    }
+  });
+});
