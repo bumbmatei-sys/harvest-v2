@@ -698,3 +698,16 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   * { scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
 }
+
+/* The phone's top row (founder, 31 December 2026): two equal side columns, so the title stands in the middle of the screen; the picture and the bell sit on
+   the 16px page edges with nothing drawn around them. A screen with a ••• as well gives both sides two 44px places. The community header is its own. */
+@media (max-width: 1023.98px) {
+  [data-top-row] { --top-side: 44px; grid-template-columns: var(--top-side) minmax(0, 1fr) var(--top-side); }
+  [data-top-row][data-top-more] { --top-side: 88px; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications]) { margin: 0; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button]) { justify-content: flex-start; }
+  :root [data-top-row][data-top-row] [data-phone-notifications] { justify-content: flex-end; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]) { min-width: 44px; min-height: 44px; padding: 0; background: transparent !important; background-image: none !important; box-shadow: none !important; border-color: transparent; }
+  :root [data-top-row][data-top-row] :is([data-phone-account] [data-button], [data-phone-notifications], [data-round])::before { display: none !important; background: none !important; box-shadow: none !important; }
+  :root [data-top-row][data-top-row] [data-phone-notifications] svg { width: 24px; height: 24px; }
+}
