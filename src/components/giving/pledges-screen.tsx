@@ -21,7 +21,9 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
-import { useOnce, readAgainIfReachable } from "@/hooks/use-once";
+import { readAgainIfReachable } from "@/hooks/use-once";
+import { useEntrySend } from "@/hooks/use-entry-send";
+import { AlreadySavedQuestion } from "@/components/already-saved-question";
 import { parseCents, shortCents } from "@/lib/fundraising";
 import { cn } from "@/lib/utils";
 import { line, MoneyScreen, rowClass } from "./giving-people-parts";
@@ -35,7 +37,7 @@ const isDone = (pledge: PledgeItem) => pledge.status === "cancelled" || left(ple
 
 export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord, canCreate, currencies }: { tenantId: string; pledges: PledgeItem[]; fundraisers: { id: string; title: string }[]; canRecord: boolean; canCreate: boolean; /** The ministry's own first. */ currencies: string[] }) {
   const t = useTranslations("GivingPeople.pledges"), common = useTranslations("ComponentsAppShell"), locale = useLocale();
-  const [tab, setTab] = useState<Tab>("open"), [openId, setOpenId] = useState<string | null>(null), [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<Tab>("open"), [openId, setOpenId] = useState<string | null>(null), [adding, setAdding] = useState(false), [saving, setSaving] = useState(false);
   const money = (cents: bigint | string, currency: string) => shortCents(String(cents), currency, locale);
   const late = pledges.filter((pledge) => !isDone(pledge) && pledge.lateDays > 0);
   const shown = pledges.filter((pledge) => tab === "done" ? isDone(pledge) : tab === "late" ? !isDone(pledge) && pledge.lateDays > 0 : !isDone(pledge));
@@ -78,9 +80,10 @@ export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord, canCr
         <One key={`${current.id}:${current.version}`} tenantId={tenantId} pledge={current} canRecord={canRecord} money={money} />
       </PhoneSheetContent>}
     </PhoneSheet>
-    <PhoneSheet open={adding} onOpenChange={setAdding}>
-      {adding && <PhoneSheetContent fit title={t("new")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-pledge-new-drawer="">
-        <NewPledge tenantId={tenantId} fundraisers={fundraisers} onDone={() => setAdding(false)} />
+    {/* A save on its way keeps the drawer: its answer, and what was typed, have somewhere to land. */}
+    <PhoneSheet open={adding} onOpenChange={(value) => { if (value || !saving) setAdding(value); }}>
+      {adding && <PhoneSheetContent staysOpen={saving} fit title={t("new")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-pledge-new-drawer="">
+        <NewPledge tenantId={tenantId} fundraisers={fundraisers} onSaving={setSaving} onDone={() => setAdding(false)} />
       </PhoneSheetContent>}
     </PhoneSheet>
   </MoneyScreen>;
@@ -110,12 +113,13 @@ function One({ tenantId, pledge, canRecord, money }: { tenantId: string; pledge:
   </div>;
 }
 
-function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundraisers: { id: string; title: string }[]; onDone: () => void }) {
-  const t = useTranslations("GivingPeople.pledges"), send = useRequest(), router = useRouter();
-  const once = useOnce(), errors = useTranslations("SaveAnswer");
+function NewPledge({ tenantId, fundraisers, onSaving, onDone }: { tenantId: string; fundraisers: { id: string; title: string }[]; onSaving: (saving: boolean) => void; onDone: () => void }) {
+  const t = useTranslations("GivingPeople.pledges"), router = useRouter();
+  const entry = useEntrySend(), questions = useTranslations("Fundraising");
   // Closing the drawer unmounts the form: what may have been saved is read again then.
-  const { closed } = once;
-  useEffect(() => () => closed(() => router.refresh()), [closed, router]);
+  const closing = useRef(entry.closed);
+  useEffect(() => { closing.current = entry.closed; });
+  useEffect(() => () => closing.current(() => router.refresh()), [router]);
   const [fundraising, setFundraising] = useState(fundraisers[0]!.id), [person, setPerson] = useState<{ id: string; label: string } | null>(null), [name, setName] = useState("");
   const choose = useRef<HTMLButtonElement>(null);
   const [amount, setAmount] = useState(""), [date, setDate] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -123,12 +127,12 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
     event.preventDefault();
     const amountCents = parseCents(amount);
     if (!amountCents) { setError(t("checkAmount")); return; }
-    setBusy(true); setError("");
-    const result = await send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { method: "POST", headers: { "Idempotency-Key": `pledge.${once.key()}` },
-      body: { amountCents, contactId: person?.id ?? null, supporterName: person ? null : name.trim() || null, expectedOn: date || null } });
-    setBusy(false);
-    if (!result.ok) { setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
-    once.answered(result); router.refresh(); onDone();
+    setBusy(true); onSaving(true); setError("");
+    const result = await entry.send(`/api/workspaces/${tenantId}/fundraising/${fundraising}/pledges`, { amountCents, contactId: person?.id ?? null, supporterName: person ? null : name.trim() || null, expectedOn: date || null });
+    setBusy(false); onSaving(false);
+    if (entry.held()) return;
+    if (!result.ok) { setError(result.error); return; }
+    entry.renew(); router.refresh(); onDone();
   }
   return <form className={cn("flex flex-col gap-4", builderFields)} onSubmit={(event) => void save(event)}>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -141,5 +145,6 @@ function NewPledge({ tenantId, fundraisers, onDone }: { tenantId: string; fundra
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-amount">{t("amount")}</Label><Input id="pledge-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
     <div className="flex flex-col gap-2"><Label htmlFor="pledge-date">{t("by")}</Label><DatePicker id="pledge-date" value={date} onChange={setDate} className="h-12 rounded-[14px] border-0 bg-[var(--hv-field)]! shadow-none" /></div>
     <Button type="submit" className={builderMainButton} disabled={busy || !amount}>{t("add")}</Button>
+    <AlreadySavedQuestion asking={entry.asking} title={questions("already.pledge")} confirm={questions("recordAnother")} />
   </form>;
 }
