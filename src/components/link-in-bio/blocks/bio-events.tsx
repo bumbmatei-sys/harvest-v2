@@ -28,7 +28,7 @@ export function EventRowBody({ event }: { event: BioEventCard }) {
   const line = useEventLine();
   return <><EventDay event={event} />
     <span className="min-w-0 flex-1 text-start"><span className="line-clamp-2 text-[15px] leading-snug font-semibold break-words">{event.title}</span>
-      <span className="block truncate text-[13px] text-muted-foreground" suppressHydrationWarning>{line(event)}</span></span></>;
+      <span className="line-clamp-2 break-words text-[13px] text-muted-foreground" suppressHydrationWarning>{line(event)}</span></span></>;
 }
 
 export function BioEvents({ title, handle, events, seeAll, preview = false, onOpen, headingLevel = 2, beside = false }: {
