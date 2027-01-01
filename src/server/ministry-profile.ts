@@ -3,7 +3,7 @@ import { requireFeature } from "./plans";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { files, ministryLocations, ministryProfileFields, ministryProfiles } from "../db/schema";
+import { files, ministryLocations, ministryProfileFields, ministryProfiles, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { coverMimes } from "../lib/forum";
 import { ministryDetailsInput, denominations, ministryMapsLink, profileImageField, saveMinistryProfileInput } from "../lib/ministry-profile";
@@ -136,9 +136,11 @@ export function publicFacts({ details, hidden, publicContacts }: { details: Reco
 export function readMinistryProfile(db: Database, user: string, tenant: string) {
   return inMinistry(db, user, tenant, async (tx, id, role) => {
     const [profile] = await tx.select().from(ministryProfiles).where(eq(ministryProfiles.tenantId, id));
+    // Staff get the ministry's own name read with the public one, so a screen compares two values of one moment.
+    const [ministry] = staff(role) ? await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, id)) : [];
     if (!profile) {
       if (!staff(role)) throw missing();
-      return { version: 0, published: false, fields: {}, locations: [], settings: {} };
+      return { version: 0, published: false, fields: {}, locations: [], settings: {}, ministryName: ministry?.name };
     }
     const rows = await tx.select().from(ministryProfileFields).where(eq(ministryProfileFields.tenantId, id));
     const rawLocations = await tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id))
@@ -150,7 +152,7 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
     }));
     const result = presented(id, { fields, locations }, false);
     if (!staff(role)) return result;
-    return { ...result, version: profile.version, published: profile.published,
+    return { ...result, version: profile.version, published: profile.published, ministryName: ministry?.name,
       settings: Object.fromEntries(rows.map(({ field, visibility, value }) => [field, { value, visibility }])) };
   });
 }

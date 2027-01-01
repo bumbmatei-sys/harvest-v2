@@ -105,6 +105,27 @@ it("releases a skipped scan outside production only", async () => {
   expect((await confirmEventCoverUpload(f.db, owner, scope, id, storage, undefined, { NODE_ENV: "development" })).status).toBe("ready");
 });
 
+it("retires abandoned uploads when a new one starts, so an event is never stuck at ten", async () => {
+  const scope = await draft();
+  const { storage } = fakeStorage();
+  const start = () => createEventCoverUpload(f.db, owner, scope, intent, storage);
+  const ids: string[] = [];
+  for (let i = 0; i < 10; i++) ids.push((await start()).file.id);
+  // All ten are within their permission (and the hour after): the limit holds.
+  await expect(start()).rejects.toThrow();
+  await f.admin.query("update event_files set created_at = now() - interval '70 minutes' where id = any($1)", [ids.slice(0, 9)]);
+  const next = (await start()).file.id;
+  const rows = (await f.admin.query("select id, retired_at from event_files where event_id = $1", [scope.eventId])).rows;
+  expect(rows.filter((row) => row.retired_at).map((row) => row.id).sort()).toEqual(ids.slice(0, 9).sort());
+  expect(rows.filter((row) => !row.retired_at).map((row) => row.id).sort()).toEqual([ids[9], next].sort());
+  // Their files are queued for the cover clean-up, and a retired upload cannot be confirmed afterwards.
+  expect((await f.admin.query("select count(*)::int as n from outbox_events where kind = 'events.cover_cleanup' and payload->>'eventId' = $1", [scope.eventId])).rows[0].n).toBe(9);
+  await expect(confirmEventCoverUpload(f.db, owner, scope, ids[0], storage, clean)).rejects.toMatchObject(missing);
+  // The clean-up tests below count every queued job.
+  await f.admin.query("delete from outbox_events where payload->>'eventId' = $1", [scope.eventId]);
+  await f.admin.query("delete from event_files where event_id = $1", [scope.eventId]);
+});
+
 it("signs a ready cover only for viewers of the canonical event, with staff-only draft access", async () => {
   const scope = await draft();
   const otherEvent = await draft();
