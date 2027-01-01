@@ -213,6 +213,19 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await shoot(m, "watching");
     await m.getByRole("tab", { name: "Prayer wall" }).click();
     await expect(m.locator("[data-live-wall-item]")).toContainText("surgery on Tuesday");
+    await m.reload();
+    // Other words after a lost answer are another comment, never answered with the first one.
+    await loseAnswer(m, /\/comments$/);
+    // One comment each five seconds is the server's limit.
+    await m.waitForTimeout(5_100);
+    await composer.fill("Amen from the balcony.");
+    await composer.press("Enter");
+    await expect(m.getByText(saidLost)).toBeVisible();
+    await m.waitForTimeout(5_100);
+    await composer.fill("And from the front row.");
+    await composer.press("Enter");
+    await expect(composer).toHaveValue("");
+    await expect(m.locator("[data-live-comment]").filter({ hasText: "And from the front row." })).toHaveCount(1);
     expect(hosts).toEqual([]);
 
     // End: no way to start it again.

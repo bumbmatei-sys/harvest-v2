@@ -26,7 +26,7 @@ export function coverFileProblem(file: Pick<File, "name" | "type" | "size">): "t
 export { sha256Hex };
 
 const words: Record<MediaProblem, CoverProblem> = {
-  empty: "size", sourceTooLarge: "size", tooManyPixels: "size", outputTooLarge: "size", type: "type", heic: "type", unreadable: "rejected", rejected: "rejected",
+  empty: "size", sourceTooLarge: "size", tooManyPixels: "size", outputTooLarge: "size", type: "type", heic: "type", moving: "type", unreadable: "rejected", rejected: "rejected",
   stale: "stale", quota: "failed", interrupted: "interrupted", failed: "failed", blocked: "scan", room: "failed",
 };
 const told = (result: MediaResult): CoverUploadResult => {

@@ -8,7 +8,7 @@ import { getWorkspace } from "@/server/workspaces";
 import { AccessError, can } from "@/server/permissions";
 import { discoverGateOpen } from "@/server/discover/gate";
 import { loadDiscoverBrowse } from "@/server/discover/browse";
-import { publicReadCharge } from "@/server/public-read-limit";
+import { discoverScope, publicReadCharge } from "@/server/public-read-limit";
 import { parseFilters } from "@/lib/discover-ui";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -29,8 +29,8 @@ export default async function MinistryDiscoverPage({ params, searchParams }: { p
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace) return <AccessState />;
-  // Shares the per-visitor Discover budget with /discover and the listing and search APIs; over it nothing is read.
-  const limited = (await publicReadCharge(await headers(), "discover")).limited;
+  // Shares the per-visitor Discover budgets with /discover and the listing and search APIs; over one nothing is read.
+  const limited = (await publicReadCharge(await headers(), discoverScope(await searchParams))).limited;
   const filters = parseFilters(await searchParams), base = `/workspaces/${tenantId}/discover`;
   const { initial, failed, savedKeys, shelves } = await loadDiscoverBrowse(filters, session.user.id, limited);
   return <div className="min-w-0 space-y-6">

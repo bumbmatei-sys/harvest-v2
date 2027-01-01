@@ -45,6 +45,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await f?.close(); });
 
+it("reads at most a little over a year of shifts at once", async () => {
+  const read = async (from: string, to: string) => getVolunteerRoster(f.db, owner, tenant, { from, to });
+  await expect(read("2027-01-01", "2028-01-05")).resolves.toMatchObject({ slots: expect.any(Array) });
+  expect(() => getVolunteerRoster(f.db, owner, tenant, { from: "2027-01-01", to: "2028-01-06" })).toThrow();
+  expect(() => getVolunteerRoster(f.db, owner, tenant, { from: "1900-01-01", to: "2999-12-31" })).toThrow();
+});
+
 it("isolates ministries, hides CRM people and notes from members, and enforces event scope", async () => {
   const volunteer = await run(admin, { action: "volunteer", roleId, contactId, startDate: day, note: "Staff note" });
   const registered = await run(owner, { action: "volunteer", roleId, userId: member, startDate: day, note: "Staff note" });

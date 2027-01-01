@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useOnce } from "@/hooks/use-once";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { partKinds, partTimes, type PartKind, type ServicePart } from "@/lib/service-order";
@@ -75,6 +76,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   // The linked event and the ones to choose from (none where events are off).
   const [link, setLink] = useState(initialLink);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
+  const orderOnce = useOnce(), answers = useTranslations("SaveAnswer");
   const [reaching, setReaching] = useState(false), [newTeam, setNewTeam] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
 
@@ -87,8 +89,18 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
     queue.current = queue.current.catch(() => false).then(() => JSON.stringify(next) === savedRef.current ? true : put(next));
     return queue.current;
   };
-  const put = async (next: typeof value) => {
+  const put = async (next: typeof value): Promise<boolean> => {
     const result = await request<{ version: number }>(endpoint, { method: "PUT", body: { ...next, version: version.current } });
+    // A file this person may not put back (Undo brings one with its part): the part stays without it and the rest is saved.
+    if (!result.ok && result.details?.reason === "files") {
+      const refused = new Set(String(result.details.files).split(","));
+      if (next.parts.some((part) => part.fileId && refused.has(part.fileId))) {
+        const without = <T extends { fileId: string | null }>(parts: T[]) => parts.map((part) => part.fileId && refused.has(part.fileId) ? { ...part, fileId: null } : part);
+        setDraft((current) => ({ ...current, parts: without(current.parts) }));
+        for (const id of refused) notify.error(t("fileNotPutBack", { name: fileNames[id] ?? t("fileUnnamed") }));
+        return put({ ...next, parts: without(next.parts) });
+      }
+    }
     if (!result.ok) { if (result.status === 409) setConflict(true); setError(result.error); return false; }
     version.current = result.data.version; setCurrent(result.data.version); setTold(""); savedRef.current = JSON.stringify(next); setSavedText(savedRef.current); setError("");
     return true;
@@ -169,8 +181,9 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
   async function saveOrder() {
     setError("");
     if (!(await saveNow())) return;
-    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", body: { name: orderName.trim(), serviceId: service.id } });
-    if (!result.ok) { setError(result.error); return; }
+    const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", headers: { "Idempotency-Key": orderOnce.key({ name: orderName.trim(), version: version.current }) }, body: { name: orderName.trim(), serviceId: service.id } });
+    if (!result.ok) { setError(orderOnce.answered(result) ? answers("maybeSavedSafe") : result.error); return; }
+    orderOnce.answered(result);
     setPanel(null); notify.success(t("orderSaved"));
   }
   async function share() {

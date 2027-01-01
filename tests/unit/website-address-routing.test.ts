@@ -14,46 +14,46 @@ const forwarded = (response: Response) => (response.headers.get("x-middleware-ov
 afterEach(() => vi.unstubAllEnvs());
 
 describe("the proxy on the website address", () => {
-  it("passes a public page on without any cookie or credential", () => {
+  it("passes a public page on without any cookie or credential", async () => {
     two();
-    const response = proxy(on(website, "/@grace"));
+    const response = await proxy(on(website, "/@grace"));
     expect(response.status).toBe(200);
     expect(forwarded(response)).not.toContain("cookie");
     expect(forwarded(response)).not.toContain("authorization");
     expect(response.headers.get("set-cookie")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
-  it("leaves the app address as it was, cookie included", () => {
+  it("leaves the app address as it was, cookie included", async () => {
     two();
-    expect(forwarded(proxy(on(app, "/@grace")))).toContain("cookie");
-    expect(forwarded(proxy(on(app, "/sign-in")))).toContain("cookie");
+    expect(forwarded(await proxy(on(app, "/@grace")))).toContain("cookie");
+    expect(forwarded(await proxy(on(app, "/sign-in")))).toContain("cookie");
   });
-  it.each(["/", "/sign-in", "/api/auth/get-session", "/workspaces", "/account", "/l/grace", "/sw.js", "/manifest.webmanifest"])("refuses %s there without redirecting", (path) => {
+  it.each(["/", "/sign-in", "/api/auth/get-session", "/workspaces", "/account", "/l/grace", "/sw.js", "/manifest.webmanifest"])("refuses %s there without redirecting", async (path) => {
     two();
-    const response = proxy(on(website, path));
+    const response = await proxy(on(website, path));
     expect([response.status, response.headers.get("location")]).toEqual([404, null]);
   });
-  it("refuses a write to the app's API even with a matching Origin", () => {
+  it("refuses a write to the app's API even with a matching Origin", async () => {
     two();
-    expect(proxy(on(website, "/api/workspaces", { method: "POST", headers: { origin: app } })).status).toBe(404);
+    expect((await proxy(on(website, "/api/workspaces", { method: "POST", headers: { origin: app } }))).status).toBe(404);
   });
-  it("changes nothing when there is one address", () => {
+  it("changes nothing when there is one address", async () => {
     vi.stubEnv("BETTER_AUTH_URL", app); vi.stubEnv("MARKETING_ORIGIN", "");
-    expect(proxy(on(website, "/sign-in")).status).toBe(200);
-    expect(forwarded(proxy(on(app, "/@grace")))).toContain("cookie");
+    expect((await proxy(on(website, "/sign-in"))).status).toBe(200);
+    expect(forwarded(await proxy(on(app, "/@grace")))).toContain("cookie");
   });
 });
 
 describe("the Worker's host check", () => {
   const serves = (url: string, method = "GET") => servesRequestOrigin(new Request(url, { method }), addresses);
-  it("serves the app address, and the website only for public pages and their actions", () => {
+  it("serves the app address, and the website only for public pages and their actions", async () => {
     expect(serves(`${app}/sign-in`)).toBe(true);
     expect(serves(`${website}/@grace`)).toBe(true);
     expect(serves(`${website}/@grace/report`, "POST")).toBe(true);
     expect(serves(`${website}/_next/static/chunks/a.js`)).toBe(true);
     for (const path of ["/sign-in", "/api/auth/get-session", "/api/workspaces", "/api/files/transfer", "/sw.js"]) expect(serves(`${website}${path}`)).toBe(false);
   });
-  it("refuses look-alike hosts and addresses that only mention ours", () => {
+  it("refuses look-alike hosts and addresses that only mention ours", async () => {
     for (const url of ["https://site.example.test.evil.test/@grace", "https://evil.test/@grace", "http://site.example.test/@grace", "https://www.site.example.test/@grace",
       "https://evil.test/@grace?host=site.example.test", "https://site.example.test:8443/@grace"]) expect(serves(url)).toBe(false);
   });

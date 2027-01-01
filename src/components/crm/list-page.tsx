@@ -16,7 +16,7 @@ import { ListSortOptions, ListToolbar } from "./list-toolbar";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PhoneMoreGroup, PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { RecordGrid, type GridColumn, type GridRow } from "./record-grid";
 import { RecordPagination } from "./record-pagination";
 import { ListSelectionProvider, SelectionBar, SelectRow } from "@/components/list-selection";
@@ -81,11 +81,11 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
               {peopleTags && <ListViewOptions views={views} current={current} />}<ListSortOptions sorts={parts.sorts} /><SelectRow variant="menu" />{hasContent(actions) && actions}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p></PopoverContent></Popover>
           {phoneActions && <div className="contents lg:hidden">{phoneActions}</div>}
-          <PhoneMoreSheet title={title} label={t("moreListActions")}>
+          <PhoneMoreSheet title={title} filter active={state.filters.length > 0 || state.sources.length > 0 || modified}>
               <PhoneFilterRow />
-              <SelectRow variant="sheet" />
               <PhoneViewRows modified={modified} writable={writable} ownedEditable={writable && current.kind !== "system"} />
-              {peopleTags && <ListViewOptions views={views} current={current} />}{hasContent(actions) && actions}
+              {peopleTags && <ListViewOptions views={views} current={current} />}
+              {(selectable || hasContent(actions)) && <><PhoneMoreGroup /><SelectRow variant="sheet" />{hasContent(actions) && actions}</>}
               <p data-list-privacy className="flex items-start gap-2 px-2 py-1.5 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{copy.privacy}</p>
           </PhoneMoreSheet>
           {writable && headerCreate}</CardAction>
@@ -94,7 +94,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
       <CardContent {...phoneListFlat} className="flex flex-col gap-0 px-0">
         <div {...phoneListFlat} className="lg:px-4 lg:pb-3">
           <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
-            views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags} peopleKinds={peopleKinds} followUps={followUps}
+            views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder")} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags} peopleKinds={peopleKinds} followUps={followUps}
             phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{countLabel}</span>} />
         </div>
         {selectable && <SelectionBar><SetKind tenantId={tenantId} people={rows.map((row) => ({ id: row.id, kinds: row.kinds ?? [] }))} /></SelectionBar>}

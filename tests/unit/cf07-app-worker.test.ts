@@ -67,6 +67,16 @@ describe("app worker routing", () => {
   });
 });
 
+describe("request size at the Worker's door", () => {
+  it("refuses a body over the cap before any page or route sees it", async () => {
+    const pages = { fetch: vi.fn() };
+    const request = new Request("https://x.invalid/api/workspaces", { method: "POST", body: "a".repeat(1024 * 1024 + 1) });
+    const response = await createAppWorker(pages).fetch(request, {} as never, { waitUntil: () => {} });
+    expect(response.status).toBe(413);
+    expect(pages.fetch).not.toHaveBeenCalled();
+  }, 60_000);
+});
+
 describe("Worker startup", () => {
   // Cloudflare refuses a version whose startup exceeds its CPU limit (error 10021): the entry's module scope stays light.
   it("loads the request runtime on the first request, not at module scope", () => {

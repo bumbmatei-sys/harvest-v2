@@ -4,8 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { startMinistry } from "./helpers/ministry";
-import { ownAddress } from "./helpers/session";
-const origin = "http://127.0.0.1:3100";
+import { origin, ownAddress } from "./helpers/session";
 async function signIn(page: Page, email: string) {
   // Authenticate through the real OTP API; the foundation spec covers login UI.
   // This also avoids clicking an unhydrated sign-in form in a fresh context.
@@ -122,7 +121,11 @@ test("workspace upload → progress → verified file → private download; publ
   await openUpload();
   await page.getByLabel("Choose file").setInputFiles({ name: "unsafe.html", mimeType: "text/html", buffer: Buffer.from("<script>bad()</script>") });
   await page.getByRole("button", { name: "Upload file", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Choose a JPEG" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Choose a JPG, PNG, WebP, PDF or text" })).toBeVisible();
+  // A real PDF handed over with no usable type or name ending (as a phone can) is taken.
+  await page.getByLabel("Choose file").setInputFiles({ name: "scan", mimeType: "application/octet-stream", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
+  await page.getByRole("button", { name: "Upload file", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /File uploaded/ })).toBeVisible();
   await capture("05-validation");
   await closeUpload();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -146,4 +149,37 @@ test("workspace upload → progress → verified file → private download; publ
     await expect(otherPage.getByText(metadata.name)).toHaveCount(0);
   } finally { await other.close(); }
   expect(errors).toEqual([]);
+});
+
+test("a failed upload's Try again goes away when the file or the visibility changes", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, `files-retry-${randomUUID()}@example.test`);
+  await startMinistry(page, "Harvest retry workspace");
+  const tenantId = page.url().match(/workspaces\/([^/]+)/)![1];
+  await page.goto(`/workspaces/${tenantId}/files`);
+  await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Upload", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Upload a file" }), again = dialog.getByRole("button", { name: "Try again" });
+  const choose = (name: string) => dialog.getByLabel("Choose file").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(`synthetic ${name}`) });
+  const send = () => dialog.getByRole("button", { name: "Upload file", exact: true }).click();
+  const slot = `**/api/workspaces/${tenantId}/files`;
+  const failing = () => page.route(slot, (route) => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Uploads are paused." }) }) : route.fallback());
+
+  await failing();
+  await dialog.getByLabel("Visibility", { exact: true }).selectOption("public");
+  await choose("wrong.txt");
+  await send();
+  await expect(again).toBeVisible();
+  await dialog.getByLabel("Visibility", { exact: true }).selectOption("private");
+  await expect(again).toHaveCount(0);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await send();
+  await expect(again).toBeVisible();
+  await choose("right.txt");
+  await expect(again).toHaveCount(0);
+  await page.unroute(slot);
+  await send();
+  await expect(dialog.getByRole("status").filter({ hasText: "File uploaded and ready." })).toBeVisible();
+  const stored = await (await page.request.get(`/api/workspaces/${tenantId}/files`)).json() as { name: string; visibility: string }[];
+  expect(stored.map(({ name, visibility }) => ({ name, visibility }))).toEqual([{ name: "right.txt", visibility: "private" }]);
 });
