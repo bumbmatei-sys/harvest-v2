@@ -31,7 +31,7 @@ const asMember = (who: string, query: ReturnType<typeof sql>) => withUser(f.db, 
 const slot = (title: string, extra: Record<string, unknown> = {}) => run(admin, { action: "slot", title, startsAt, endsAt, roleId, needed: 1, open: true, ...extra });
 
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, connections: 8 });
   await f.db.insert(users).values([owner, admin, member, otherMember, viewer, outsider, third]
     .map(id => ({ id, name: id === member ? memberName : id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Roster ministry", "church")).tenantId;
