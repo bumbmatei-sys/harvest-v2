@@ -48,4 +48,27 @@ test("a refused download says when to try again, and an allowed one starts once"
   await page.getByRole("button", { name: /^Export people/ }).click();
   await expect.poll(() => started.length).toBe(2);
   expect(started[1]).toContain(`/api/workspaces/${tenant}/crm/export?entity=person`);
+
+  // Gifts on a phone: the "…" sheet, where a page link would have put the refusal's raw answer on the whole screen.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/giving/gifts`);
+  await expect(page.locator("[data-gifts-screen]")).toBeVisible();
+  const files: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/giving/gifts/export")) files.push(request.url()); });
+  const pick = async () => {
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Export gifts" }).click();
+  };
+  refused = true;
+  await pick();
+  await expect(page.getByText("Try again in 2 minutes.").last()).toBeVisible();
+  await expect(page).toHaveURL(/giving\/gifts$/);
+  expect(files).toEqual([]);
+  refused = false;
+  await pick();
+  await expect.poll(() => started.length).toBe(3);
+  expect(started[2]).toContain(`/api/workspaces/${tenant}/giving/gifts/export`);
+  // One tap, one request: a page link asked twice.
+  await page.waitForTimeout(1_000);
+  expect(files.length).toBeLessThanOrEqual(1);
 });

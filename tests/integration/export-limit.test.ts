@@ -76,6 +76,22 @@ it("costs nothing when no file comes out, a refusal for lack of permission inclu
   expect((await call(routes[8])).status).toBe(429);
 });
 
+it("keeps no place for a request it refused, once the ones under way give theirs back", async () => {
+  const { limitExport } = await import("../../src/server/export-limit");
+  let fail!: () => void;
+  const failing = new Promise<void>((resolve) => { fail = resolve; });
+  const underWay = [1, 2].map(() => limitExport("limit-g", async () => { await failing; return new Response(null, { status: 500 }); }));
+  // Both places are taken once their rows say so.
+  await expect.poll(async () => (await f.admin.query("select count from rate_limits where key = 'export:limit-g'")).rows[0]?.count).toBe(2);
+  const file = async () => new Response("a");
+  expect((await limitExport("limit-g", file)).status).toBe(429);
+  fail();
+  await Promise.all(underWay);
+  expect((await limitExport("limit-g", file)).status).toBe(200);
+  expect((await limitExport("limit-g", file)).status).toBe(200);
+  expect((await limitExport("limit-g", file)).status).toBe(429);
+});
+
 it("counts privacy requests apart from everything else", async () => {
   user = "limit-e";
   await call(routes[0]); await call(routes[0]);

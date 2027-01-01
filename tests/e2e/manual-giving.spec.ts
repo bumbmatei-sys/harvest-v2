@@ -202,9 +202,11 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await audit(phone, "gifts-390", true);
   if (await phone.locator("[data-phone-more]:visible").count()) {
     await phone.locator("[data-phone-more]:visible").click();
-    await expect(phone.getByRole("link", { name: "Export gifts" })).toHaveAttribute("href", /\/giving\/gifts\/export$/);
+    // A button, not a page link: it asks the download limit first, then hands the file to the browser.
+    await expect(phone.getByRole("button", { name: "Export gifts" })).toBeVisible();
     await audit(phone, "gifts-390-export", true);
-    await phone.keyboard.press("Escape");
+    const [file] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Export gifts" }).click()]);
+    expect(file.url()).toMatch(/\/giving\/gifts\/export$/);
   }
   await phone.locator("[data-ledger-row]").filter({ hasText: "+$60.00" }).click();
   await expect(phone.getByTestId("phone-detail-header")).toBeVisible();

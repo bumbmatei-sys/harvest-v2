@@ -1,7 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { message } from "../i18n/messages";
-import { chargeRateLimit } from "./request-rate-limit";
 
 const HOUR_MS = 3_600_000, PREFIX = "export:", SWEEP_EVERY = 20;
 const SETTING = "HARVEST_EXPORTS_PER_HOUR";
@@ -21,6 +21,25 @@ const refusal = (seconds: number) => Response.json({ error: message("Errors.tooM
   { status: 429, headers: { "Retry-After": String(seconds), "Cache-Control": "private, no-store" } });
 
 /**
+ * Takes one place of the hour if one is free, in one statement, so that a refused request adds nothing (the shared rate counter keeps one
+ * count over the limit, which here would stay and use up a place another request gave back). Answers the seconds to wait, or null.
+ */
+async function take(key: string, max: number, now: number, sweep: boolean) {
+  const expired = now - HOUR_MS;
+  if (sweep) await getDb().execute(sql`delete from rate_limits where key like ${`${PREFIX}%`} and last_request <= ${expired}`);
+  const { rows } = await getDb().execute(sql`
+    insert into rate_limits (id, key, count, last_request) values (${randomUUID()}, ${key}, 1, ${now})
+    on conflict (key) do update set
+      count = case when rate_limits.last_request <= ${expired} then 1 else rate_limits.count + 1 end,
+      last_request = case when rate_limits.last_request <= ${expired} then ${now} else rate_limits.last_request end
+    where rate_limits.last_request <= ${expired} or rate_limits.count < ${max}
+    returning count`);
+  if (rows.length) return null;
+  const { rows: [row] } = await getDb().execute<{ last_request: string | number }>(sql`select last_request from rate_limits where key = ${key}`);
+  return Math.max(1, Math.ceil((Number(row?.last_request ?? now) + HOUR_MS - now) / 1000));
+}
+
+/**
  * A limit on the data files one account makes in an hour, counted across every ministry. The number is set by the deployment
  * (docs/setup/switches.md); left out or unreadable, there is no limit. Per account, so people sharing a connection do not share it.
  * A place is taken before the file is made, so many requests at once cannot pass together, and given back when no file came out: a refusal
@@ -32,8 +51,8 @@ export async function limitExport(user: string, make: () => Promise<Response>, k
   const key = counter(user, kind);
   let taken = false;
   try {
-    const charge = await chargeRateLimit(getDb(), PREFIX, key, max, HOUR_MS, Date.now(), ++charges % SWEEP_EVERY === 0);
-    if (charge.limited) return refusal(charge.retryAfter);
+    const wait = await take(`${PREFIX}${key}`, max, Date.now(), ++charges % SWEEP_EVERY === 0);
+    if (wait !== null) return refusal(wait);
     taken = true;
   } catch { console.error("export_limit_failed"); }
   const giveBack = async () => {
