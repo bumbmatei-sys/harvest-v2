@@ -8,6 +8,9 @@ import { origin, signIn } from "./helpers/session";
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const day = (inDays: number) => new Date(Date.now() + inDays * 86_400_000).toISOString().slice(0, 10);
+/** The clock in the ministry's city on that day, which differs between summer and winter. */
+const chicago = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).split(/\s/)[0]!;
+const hydrated = (page: Page) => expect(page.locator("[data-hydrated=true]")).toBeAttached();
 
 async function send(page: Page, method: "post" | "put" | "patch", url: string, data: unknown) {
   const response = await page.request[method](url, { headers: { origin }, data });
@@ -43,8 +46,8 @@ test("a volunteer reads the ministry's time, and an answer from a screen left op
 
     await member.goto("/account/serving");
     const row = member.getByTestId("serving-row");
-    // The team arrives 45 minutes before 15:00 UTC, 8:15 in the morning in Chicago; Auckland's own clock would say the next day.
-    await expect(row).toContainText("8:15");
+    // The team arrives 45 minutes before 15:00 UTC, read on Chicago's clock; Auckland's own clock would say the next day.
+    await expect(row).toContainText(chicago(`${date}T14:15:00.000Z`));
     await row.click();
     const confirm = member.getByRole("button", { name: "I'll be there" });
     await expect(confirm).toBeVisible();
@@ -54,7 +57,7 @@ test("a volunteer reads the ministry's time, and an answer from a screen left op
     await send(leader, "post", `${services}/${id}/share`, { version: moved.version });
     await confirm.click();
     await expect(member.getByRole("alert")).toBeVisible();
-    await expect(member.getByTestId("serving-row")).toContainText("12:00");
+    await expect(member.getByTestId("serving-row")).toContainText(chicago(`${date}T18:00:00.000Z`));
     await expect(member.getByRole("status").filter({ hasText: "You're coming" })).toHaveCount(0);
   } finally { await context.close(); }
 });
@@ -82,7 +85,7 @@ test("a reload asks before dropping an open part, and a reordered service shared
 
     // A part is open with words not yet put on the order: the reload asks, and staying keeps them.
     await leader.goto(`/workspaces/${tenant}/services/${id}`);
-    await leader.waitForLoadState("networkidle");
+    await hydrated(leader);
     await leader.locator("[data-service-part]").first().getByRole("button").first().click();
     const drawer = leader.locator("[data-service-part-drawer]"), title = drawer.getByRole("textbox", { name: "Title" });
     await title.fill("Half written");
@@ -93,12 +96,70 @@ test("a reload asks before dropping an open part, and a reordered service shared
     await dialog.dismiss();
     await expect(title).toHaveValue("Half written");
 
+    // The same for the name and time, in their own drawer.
+    // The part drawer is left unsaved by this: its words are dropped with the page.
+    leader.once("dialog", (left) => void left.accept());
+    await leader.goto(`/workspaces/${tenant}/services/${id}`);
+    await hydrated(leader);
+    await leader.locator("[data-service-menu]:visible").first().click();
+    await leader.getByRole("button", { name: "Name and time" }).click();
+    const name = leader.getByRole("dialog", { name: "Name and time" }).getByRole("textbox", { name: "Name" });
+    await name.fill("Evening service");
+    const again = leader.waitForEvent("dialog");
+    void leader.evaluate(() => location.reload());
+    const second = await again;
+    expect(second.type()).toBe("beforeunload");
+    await second.dismiss();
+    await expect(name).toHaveValue("Evening service");
+
     version = await save(version, ["Second song", "First song"]);
     // Not shared yet: the team still reads the old order.
     await member.reload();
     await open();
     await expect(order).toContainText(/First song[\s\S]*Second song/);
     await send(leader, "post", `${services}/${id}/share`, { version });
+    await member.reload();
+    await open();
+    await expect(order).toContainText(/Second song[\s\S]*First song/);
+  } finally { await context.close(); }
+});
+
+test("a leader assigns, shares, reorders and shares again on the screen, and the volunteer sees it", async ({ page: leader, browser }) => {
+  test.setTimeout(600_000);
+  const { tenant, context, member, userId } = await pair(leader, browser);
+  try {
+    const volunteers = `/api/workspaces/${tenant}/volunteers`, services = `/api/workspaces/${tenant}/services`;
+    const role = (await send(leader, "post", volunteers, { action: "role", name: "Worship" })).id as string;
+    await send(leader, "post", volunteers, { action: "volunteer", roleId: role, userId, startDate: day(-1) });
+    const startsAt = `${day(5)}T15:00:00.000Z`, id = (await send(leader, "post", services, { title: "Sunday service", startsAt, from: null })).id as string;
+    const part = (title: string) => ({ kind: "song", title, minutes: 5, who: "", roleId: role, songKey: null, note: "", noteShared: false, fileId: null });
+    await send(leader, "put", `${services}/${id}`, { version: 1, title: "Sunday service", startsAt, arriveMinutes: 45, parts: [part("First song"), part("Second song")] });
+
+    await leader.goto(`/workspaces/${tenant}/services/${id}`);
+    await hydrated(leader);
+    await leader.locator("[data-service-add-team]").click();
+    await leader.getByRole("dialog", { name: "Add a team" }).getByRole("button", { name: "Worship" }).click();
+    await leader.locator("[data-service-ask]").click();
+    await leader.locator("[data-service-ask-drawer]").getByRole("button", { name: "Ruth Cole" }).click();
+    await expect(leader.locator("[data-service-person]")).toContainText("Ruth Cole");
+    const share = async () => {
+      await leader.locator("[data-service-share]:visible").first().click();
+      await leader.locator("[data-service-share-confirm]").click();
+      // The button says "Shared" only when the server has it.
+      await expect(leader.locator("[data-service-share]:visible").first()).toHaveText("Shared");
+    };
+    await share();
+
+    await member.goto("/account/serving");
+    const order = member.locator("[data-serving-service]");
+    const open = async () => { await member.getByTestId("serving-row").first().click(); await member.locator("[data-serving-order]").click(); await expect(order).toBeVisible(); };
+    await open();
+    await expect(order).toContainText(/First song[\s\S]*Second song/);
+
+    await leader.locator("[data-service-part]").nth(1).getByRole("button").first().click();
+    const drawer = leader.locator("[data-service-part-drawer]");
+    await drawer.getByRole("button", { name: "Move up" }).click();
+    await share();
     await member.reload();
     await open();
     await expect(order).toContainText(/Second song[\s\S]*First song/);
@@ -131,6 +192,8 @@ test("door check-in against the real server: taken offline, sent once on reconne
     await leader.goto(`/workspaces/${tenant}/events/${eventId}/roster?view=check-in`);
     const view = leader.locator("[data-checkin-view]"), counts = view.locator("[data-checkin-counts]");
     await expect(counts).toHaveText("0 of 1 checked in");
+    let sent = 0;
+    leader.on("requestfinished", (request) => { if (request.method() === "POST" && /\/check-ins$/.test(new URL(request.url()).pathname)) sent += 1; });
     const server = async () => (await (await leader.request.get(`${events}/check-ins`)).json()) as { counts: { checkedIn: number } };
     await leader.context().setOffline(true);
     await view.getByRole("button", { name: "Check in Ruth Cole" }).click();
@@ -140,5 +203,8 @@ test("door check-in against the real server: taken offline, sent once on reconne
     await expect.poll(async () => (await server()).counts.checkedIn).toBe(1);
     await expect(counts).toHaveText("1 of 1 checked in");
     await expect(view.locator("[data-offline-bar]")).toHaveCount(0);
+    // Nothing is left to send, and a later look finds no second send.
+    await leader.waitForTimeout(3_000);
+    expect(sent).toBe(1);
   } finally { await context.close(); }
 });
