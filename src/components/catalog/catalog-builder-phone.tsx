@@ -66,7 +66,7 @@ export type CatalogBuilderProps = {
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; /** The person chose to discard those words. */ onSalesDiscard?: () => void; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; image: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
 };
 
 /** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
@@ -245,7 +245,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
           {(form.summary || !props.readerOnly) && <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>}
         </button>
         {item && <button type="button" onClick={() => open("author")} data-builder-author="" aria-busy={props.authorRow.loading || undefined} aria-label={props.authorRow.loading ? props.authorRow.name : undefined} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+          {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} image={props.authorRow.image} />
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
         </button>}

@@ -35,4 +35,5 @@ export async function publishListedChurch(page: Page) {
   } finally {
     await admin.end();
   }
+  return tenantId;
 }

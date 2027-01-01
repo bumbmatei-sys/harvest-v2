@@ -21,7 +21,7 @@ import { encodeProfilePhoto, PhotoEncodeError, photoFailure } from "@/lib/photo-
 const failureKey = { [photoFailure.unsupported]: "photoUnsupported", [photoFailure.unreadable]: "photoUnreadable", [photoFailure.tooLarge]: "photoTooLarge" } as const;
 
 /**
- * Profile, as in the Settings reference: the photo (cropped and encoded as WebP in the browser), the Personal details card (display name, bio, city, country; saves by
+ * Profile, as in the Settings reference: the photo (cropped and encoded in the browser), the Personal details card (display name, bio, city, country; saves by
  * itself) and Other profiles, which holds Community profiles while the person has a community profile to edit.
  */
 export function ProfilePage({ communities, onOpen }: { communities: number | null; onOpen: (key: string) => void }) {
@@ -35,7 +35,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
     setBusy(true); setProblem(null);
     try {
       const blob = await encodeProfilePhoto(file);
-      const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: blob });
+      const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": blob.type }, body: blob });
       if (!response.ok) { setProblem(t("photoFailed")); return; }
       setUploaded(((await response.json()) as { image: string }).image);
       refreshMyPhoto();

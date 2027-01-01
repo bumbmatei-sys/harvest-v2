@@ -16,6 +16,13 @@ it("crops a centred square and returns the WebP", async () => {
   expect(blob.type).toBe("image/webp");
   expect(draws[0]).toEqual([200, 0, 400, 400, 0, 0, 256, 256]);
 });
+it("writes a JPEG where the browser cannot write WebP, as an iPhone's cannot", async () => {
+  const { deps: d } = deps("image/jpeg");
+  const asked: string[] = [], canvas = d.canvas();
+  const iphone: PhotoDeps = { ...d, canvas: () => ({ ...canvas, toBlob: (done, type) => { asked.push(type); done(new Blob([new Uint8Array(1000)], { type: type === "image/webp" ? "image/png" : "image/jpeg" })); } }) };
+  expect((await encodeProfilePhoto(new Blob(["x"]), iphone)).type).toBe("image/jpeg");
+  expect(asked).toEqual(["image/webp", "image/jpeg"]);
+});
 it("says unsupported when the browser answers with another type or nothing", async () => {
   expect(await reason(encodeProfilePhoto(new Blob(["x"]), deps("image/png").deps))).toBe(photoFailure.unsupported);
   expect(await reason(encodeProfilePhoto(new Blob(["x"]), deps(null).deps))).toBe(photoFailure.unsupported);

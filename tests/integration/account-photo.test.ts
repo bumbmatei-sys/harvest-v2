@@ -6,6 +6,7 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { readAccountPhoto, removeAccountPhoto, setAccountPhoto } from "../../src/server/account-photo";
 import { withUser } from "../../src/server/tenancy";
+import { stripJpegMetadata } from "../../src/lib/plain-jpeg";
 import { AccessError } from "../../src/server/permissions";
 
 // The personal photo (0261): re-encoded on upload, never selectable by the app role, served only to the person and to people who share a ministry.
@@ -40,7 +41,7 @@ it("the app role cannot select the bytes, only the descriptors", async () => {
   const rows = await withUser(f.db, "ph-owner", async (tx) => (await tx.execute(sql`select photo_mime, photo_hash from user_profiles`)).rows);
   expect(rows[0]).toMatchObject({ photo_mime: "image/webp" });
 });
-it("refuses anything that is not a plain WebP (PNG, text, empty)", async () => {
+it("refuses anything that is not a plain WebP or JPEG (PNG, text, empty)", async () => {
   expect(await status(setAccountPhoto(f.db, "ph-owner", Buffer.from("not an image")))).toBe(400);
   expect(await status(setAccountPhoto(f.db, "ph-owner", Buffer.alloc(0)))).toBe(400);
   expect(await status(setAccountPhoto(f.db, "ph-owner", await sharp({ create: { width: 10, height: 10, channels: 3, background: "#fff" } }).png().toBuffer()))).toBe(400);
@@ -49,4 +50,14 @@ it("removing clears the photo and users.image", async () => {
   await removeAccountPhoto(f.db, "ph-owner");
   expect((await f.admin.query("select image from users where id='ph-owner'")).rows[0].image).toBeNull();
   expect(await status(readAccountPhoto(f.db, "ph-mate", "ph-owner"))).toBe(404);
+});
+
+it("stores a plain JPEG (a browser that cannot write WebP) and serves it as one; a JPEG with notes is refused", async () => {
+  const jpeg = Buffer.from(stripJpegMetadata(new Uint8Array(await sharp({ create: { width: 256, height: 256, channels: 3, background: "#336699" } }).jpeg().toBuffer()))!);
+  await setAccountPhoto(f.db, "ph-owner", jpeg);
+  const own = await readAccountPhoto(f.db, "ph-mate", "ph-owner");
+  expect([own.mime, own.bytes.equals(jpeg)]).toEqual(["image/jpeg", true]);
+  const noted = await sharp(jpeg).withExif({ IFD0: { Artist: "Synthetic Person" } }).jpeg().toBuffer();
+  expect(await status(setAccountPhoto(f.db, "ph-owner", noted))).toBe(400);
+  await removeAccountPhoto(f.db, "ph-owner");
 });

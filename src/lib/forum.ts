@@ -31,6 +31,8 @@ export const postInput = z.object({
   commentsOff: z.boolean().default(false),
   likesOff: z.boolean().default(false),
   postDetails: detailsInput.optional(),
+  /** On an edit: when the post the person opened was last edited (null: never). An edit over a newer one is refused. */
+  editedAt: z.iso.datetime().nullable().optional(),
 }).strict();
 export const commentInput = z.object({ body: z.string().trim().min(1).max(forumLimits.comment) }).strict();
 
