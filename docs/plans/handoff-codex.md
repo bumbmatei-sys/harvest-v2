@@ -7,7 +7,7 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 
 ## 0. Start here: state on 1 January 2027 and open bugs
 
-**Work is paused by the founder since 1 January 2027, 02:21 UTC. Start nothing until the founder says so.** What is merged, reviewed or waiting, with every commit: [`progress-ledger.md`](progress-ledger.md). That file wins over the older lists below. `main` is `b0f32961` (#1288).
+**The founder ended the pause on 1 January 2027, evening:** 4 builders (B1, B2, B4 build, B5 fixes bugs) and 2 reviewers (R1, R2) work through this whole file. A change that is not a screen is merged once its review and the checks are good. A change people see waits for the founder, with pictures. What is merged, reviewed or waiting, with every commit: [`progress-ledger.md`](progress-ledger.md). That file wins over the older lists below. `main` is `b0f32961` (#1288).
 
 ### Where things are (read from GitHub on 1 January, evening)
 
