@@ -141,8 +141,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
-  // With no church listed there is nothing to put on a map: the empty screen takes the whole page.
-  const map = initial.length > 0 && streetsConfigured && !failed && (!style || hasStreets(style));
+  // Keep the map visible even when no church is listed yet; fall back to list-only only when streets are unconfigured or failed to load.
+  const map = streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -345,6 +345,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
               {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button></EarlyTap>
           </div>
           {searchHere && <div className="absolute inset-x-3 top-16 z-10 flex justify-center lg:top-3">{searchHere}</div>}
+          {/* When no church is listed yet, keep the map visible with a small status note on both phone and desktop. */}
+          {all.length === 0 && !wanted && !anyFilter && !inArea && filter === "all" && !held?.next && <p role="status" data-church-none="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 max-w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background/95 px-4 py-2 text-center text-sm text-foreground shadow-soft backdrop-blur supports-[backdrop-filter]:bg-background/85">{t("empty")}</p>}
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
           {(wanted !== "" || filter === "following" || matched !== null) && shown.length === 0 && followedShown.length === 0 && !held?.next && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
