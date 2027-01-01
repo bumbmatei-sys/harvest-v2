@@ -462,3 +462,12 @@ describe("pages", () => {
     expect(rows.some((r) => r.action === "docs.page.protect")).toBe(true);
   });
 });
+
+it("does not write a rename over a newer name somebody else gave", async () => {
+  const doc = await createDoc(db(), owner, tenant, { title: "Sunday plan", wiki: true });
+  await updateDoc(db(), admin, tenant, doc.id, { title: "Easter plan", was: "Sunday plan" });
+  expect(await status(updateDoc(db(), owner, tenant, doc.id, { title: "Youth plan", was: "Sunday plan" }))).toBe(409);
+  // A retry of one's own rename is answered, and a rename from the name as it is now goes through.
+  expect(await status(updateDoc(db(), admin, tenant, doc.id, { title: "Easter plan", was: "Sunday plan" }))).toBe(200);
+  expect(await status(updateDoc(db(), owner, tenant, doc.id, { title: "Youth plan", was: "Easter plan" }))).toBe(200);
+});

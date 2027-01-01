@@ -121,7 +121,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
 
   async function call<T = unknown>(method: string, path: string, body?: unknown) {
     const result = await request<T>(`${api}${path}`, { method, body });
-    if (!result.ok) { setError(result.error); return result; }
+    if (!result.ok) { setError(result.error); if (result.status === 409) router.refresh(); return result; }
     setError(""); router.refresh(); return result;
   }
   const fail = (result: { ok: boolean; error?: string }) => (result.ok ? undefined : result.error);
@@ -304,7 +304,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     <NameDialog open={dialog?.kind === "renameFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameFolder")} label={t("folderName")} submitLabel={t("save")} initial={dialog?.kind === "renameFolder" ? dialog.folder.name : ""}
       onSubmit={async (name) => dialog?.kind === "renameFolder" ? fail(await call("PATCH", `/folders/${dialog.folder.id}`, { name })) : undefined} />
     <NameDialog open={dialog?.kind === "renameDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={dialog?.kind === "renameDoc" ? dialog.doc.title : ""}
-      onSubmit={async (name) => dialog?.kind === "renameDoc" ? fail(await call("PATCH", `/${dialog.doc.id}`, { title: name })) : undefined} />
+      onSubmit={async (name) => dialog?.kind === "renameDoc" ? fail(await call("PATCH", `/${dialog.doc.id}`, { title: name, was: dialog.doc.title })) : undefined} />
     <MoveDialog open={dialog?.kind === "moveDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveDocTitle")} folders={list.folders} current={dialog?.kind === "moveDoc" ? dialog.doc.folderId : null}
       onMove={async (to) => dialog?.kind === "moveDoc" ? moveDoc(dialog.doc, to) : undefined} />
     <MoveDialog open={dialog?.kind === "moveFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveFolderTitle")} folders={list.folders} current={dialog?.kind === "moveFolder" ? dialog.folder.parentId : null}

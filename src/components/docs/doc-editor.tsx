@@ -491,7 +491,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     }} />
     <SaveTemplateDialog key={`${dialog}`} open={dialog === "saveTemplate" || dialog === "updateTemplate"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} mode={dialog === "updateTemplate" ? "update" : "save"} templates={templateRows} onDone={() => { notify.success(t("templateSaved")); setTemplatesTick((n) => n + 1); }} />
     <NameDialog open={dialog === "renameDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={doc.title}
-      onSubmit={async (name) => { const r = await call("PATCH", "", { title: name }); if (r.ok) { router.refresh(); return undefined; } return r.error; }} />
+      onSubmit={async (name) => { const r = await call("PATCH", "", { title: name, was: doc.title }); if (r.ok) { router.refresh(); return undefined; } if (r.status === 409) router.refresh(); return r.error; }} />
     <NameDialog open={renameTarget !== null} onOpenChange={(o) => !o && setRenameTarget(null)} title={t("renamePage")} label={t("pageTitleField")} submitLabel={t("save")} maxLength={200} required={false} initial={renameTarget?.title ?? ""}
       onSubmit={async (name) => {
         if (!renameTarget) return undefined;
