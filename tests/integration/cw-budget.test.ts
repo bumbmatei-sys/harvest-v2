@@ -14,7 +14,7 @@ import { createFundraising, recordGift, recordGeneralGift, correctGeneralGift } 
 import {
   createBudgetLine, createExpense, deleteBudgetLine, deleteExpense, getCampaignBudget, updateBudgetLine, updateExpense,
 } from "../../src/server/campaign-budget";
-import { getMoneyTransactions } from "../../src/server/campaign-money";
+import { getMoneyTransactions, saveBudgetPlan } from "../../src/server/campaign-money";
 import { createMinistryExpense } from "../../src/server/ministry-ledger";
 
 // Campaign budgets (PRD "What Happens After Clicking Finish?", item 4): budget lines and expenses, planned vs spent, and the dashboard's budget and
@@ -377,10 +377,12 @@ describe("a project with no draft and no budget line", () => {
         expect([user, view.currency, view.totals.spentCents]).toEqual([user, currency, spent]);
       }
     }
-    for (const user of ["late-owner", "late-helper"]) {
-      expect([user, (await getMoneyTransactions(f.db, user, tenant, fresh)).currency]).toEqual([user, "EUR"]);
-      expect([user, (await getMoneyTransactions(f.db, user, tenant, early)).currency]).toEqual([user, "USD"]);
-    }
+    expect((await getMoneyTransactions(f.db, "late-owner", tenant, fresh)).currency).toBe("EUR");
+    expect((await getMoneyTransactions(f.db, "late-owner", tenant, early)).currency).toBe("USD");
+    // The list is for owners and admins only; saving the plan is open to the collaborator, and writes the ministry's currency.
+    expect(await status(getMoneyTransactions(f.db, "late-helper", tenant, fresh))).toBe(403);
+    await saveBudgetPlan(f.db, "late-helper", tenant, fresh, { set: [{ category: "venue", plannedCents: "4000", version: null }], remove: [] });
+    expect((await f.admin.query("select currency from campaign_budget_lines where campaign_id = $1", [fresh])).rows).toEqual([{ currency: "EUR" }]);
     // A later expense on the project joins the currency it is already kept in.
     expect((await spend(early, "100")).totals.spentCents).toBe("800");
     expect(await status(getCampaignBudget(f.db, "gbp-owner", tenant, early))).toBe(404);
