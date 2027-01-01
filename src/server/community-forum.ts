@@ -209,6 +209,25 @@ async function forumDefinerIn(tx: Transaction, statement: ReturnType<typeof sql>
   return result;
 }
 
+/** Whether the caller's post as stored is already exactly this edit: words, choices, files and details. */
+async function storedPostIs(tx: Transaction, slug: string, id: string, input: z.infer<typeof postInput>, body: RichDoc, video: string | null) {
+  const [same] = await tx.select({ id: communityPosts.id }).from(communityPosts).where(and(eq(communityPosts.id, id), isNull(communityPosts.removedAt),
+    eq(communityPosts.categoryId, input.categoryId), eq(communityPosts.title, input.title), sql`${communityPosts.body} = ${JSON.stringify(body)}::jsonb`,
+    sql`${communityPosts.videoUrl} is not distinct from ${video}`, sql`${communityPosts.coverFileId} is not distinct from ${input.coverFileId ?? null}::uuid`,
+    eq(communityPosts.commentsOff, input.commentsOff), eq(communityPosts.likesOff, input.likesOff)));
+  if (!same) return false;
+  const details = (await loadPostDetails(tx, slug, [id])).get(id)?.details ?? noDetails, sent = input.postDetails;
+  // Photos, people and links keep their order, so a changed order is a change. Attachments have none.
+  const list = (values: string[]) => values.join();
+  if (sent && (list(details.photos.map((photo) => photo.id)) !== list(sent.photoIds) || details.location !== sent.location || details.feeling !== sent.feeling
+    || list(details.mentions.map((person) => person.userId)) !== list(sent.mentionIds)
+    || list(details.linkedItems.map((item) => item.available ? `${item.kind}:${item.id}` : "gone")) !== list(sent.linkedItems.map((item) => `${item.kind}:${item.id}`)))) return false;
+  const set = (values: string[]) => [...values].sort().join();
+  const files = await tx.select({ id: communityFiles.id }).from(communityFiles).where(eq(communityFiles.postId, id));
+  const expected = [...input.attachmentIds, ...(sent?.photoIds ?? details.photos.map((photo) => photo.id)), ...(input.coverFileId ? [input.coverFileId] : [])];
+  return set(files.map((file) => file.id)) === set(expected);
+}
+
 /** Create a post, or edit the caller's own post (postId). Rich text and video links are validated here first. */
 export async function savePost(db: Database, userId: string, slug: string, raw: unknown, postId?: string, key?: unknown) {
   const input = postInput.parse(raw), parsed = communitySlug.parse(slug), id = postId ? z.uuid().parse(postId) : null;
@@ -224,8 +243,13 @@ export async function savePost(db: Database, userId: string, slug: string, raw: 
   // Two windows on one post: the second save must not take the first one's words or photos away without a word.
   if (id && input.editedAt !== undefined) return withUser(db, userId, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`community_post_edit:${id}`}, 0))`);
-    const [now] = await tx.select({ editedAt: communityPosts.editedAt }).from(communityPosts).where(eq(communityPosts.id, id));
-    if (now && (now.editedAt?.toISOString() ?? null) !== input.editedAt) throw new AccessError(409, message("Errors.forumPostChanged"));
+    const [now] = await tx.select({ authorId: communityPosts.authorId, editedAt: communityPosts.editedAt }).from(communityPosts).where(eq(communityPosts.id, id));
+    // Who may write comes first: someone else is told so by the save below, not that the post changed.
+    if (now?.authorId === userId && (now.editedAt?.toISOString() ?? null) !== input.editedAt) {
+      // The answer to an earlier press can be lost. What is stored already is what is being sent: saved.
+      if (await storedPostIs(tx, parsed, id, input, body, video)) return { outcome: "ok", id };
+      throw new AccessError(409, message("Errors.forumPostChanged"));
+    }
     return forumDefinerIn(tx, save, ["ok", "held"]);
   });
   const member = id || !key ? null : await forumContext(db, userId, parsed);
