@@ -3,10 +3,11 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
 vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
+import { changeMemberAccess } from "../../src/server/access";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
 import { createCampaignTask, updateCampaignTask } from "../../src/server/campaign-boards";
-import { createTask, getTask, moveTask, updateTask } from "../../src/server/crm-tasks";
+import { createTask, getTask, moveTask, undoCompletion, updateTask } from "../../src/server/crm-tasks";
 import { MAX_TASKS_PER_CAMPAIGN, MAX_TASKS_PER_COLUMN } from "../../src/lib/campaign-boards";
 
 // A project board keeps its own rules whichever screen adds or moves the task: its column and project limits, and who can be given its work.
@@ -85,7 +86,51 @@ it("never refuses a finish for a full Done column or a full project, and makes n
   const have = (await fixture.admin.query("select count(*)::int as n from crm_tasks where campaign_id = $1 and not is_milestone", [other])).rows[0].n as number;
   await put("done", MAX_TASKS_PER_CAMPAIGN - have);
   const finished = await updateTask(fixture.db, "owner-caps", tenant, repeating.id, { version: repeating.version, status: "done" });
-  expect(finished).toMatchObject({ noNext: true });
+  expect(finished).toMatchObject({ noNext: "project" });
   expect(finished).not.toHaveProperty("nextTaskId");
   await expect(createTask(fixture.db, "owner-caps", tenant, { title: "Still full", projectId: own })).rejects.toMatchObject({ status: 409 });
+});
+
+const project = async (name: string) => {
+  const made = (await createCampaign(fixture.db, "owner-caps", tenant, { name, type: "local_outreach" }, name)).id;
+  await createCampaignTask(fixture.db, "owner-caps", tenant, made, { board: "general", title: "Start" });
+  const own = (await fixture.admin.query("select id from task_projects where campaign_id = $1 and department = 'general'", [made])).rows[0].id as string;
+  const put = async (status: string, count: number) => (await asOwner(), fixture.admin.query(`insert into crm_tasks(tenant_id, title, project_id, status, board_position, created_by, completed_at)
+    select $1, 'More ' || g, $2, $3::text, g, 'owner-caps', case when $3::text = 'done' then now() end from generate_series(1, $4::int) g`, [tenant, own, status, count]));
+  const weekly = (title: string) => createTask(fixture.db, "owner-caps", tenant, { title, projectId: own, repeat: "weekly", dueAt: "2027-03-01T10:00" });
+  const copies = async (title: string) => (await fixture.admin.query("select status from crm_tasks where title = $1 order by created_at", [title])).rows.map((row) => row.status as string);
+  return { id: made, own, put, weekly, copies };
+};
+
+it("makes the next one when a repeating task is finished on the project's own board", async () => {
+  const board = await project("Boarded");
+  const task = await board.weekly("Set up chairs");
+  const finished = await updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, task.id, { version: task.version, status: "done" });
+  expect(await board.copies("Set up chairs")).toEqual(["done", "open"]);
+  expect(finished).not.toHaveProperty("noNext");
+  // Reopened while the next one is open: refused in words, as from Tasks.
+  await expect(updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, task.id, { version: task.version + 1, status: "todo" })).rejects.toMatchObject({ status: 409 });
+});
+
+it("says which is full when no next one is made, and undoes a finish into a column that filled meanwhile", async () => {
+  const board = await project("Crowded");
+  const first = await board.weekly("Unlock doors");
+  await board.put("open", MAX_TASKS_PER_COLUMN - 1);
+  // The column is full only with this task in it; finishing it makes room, so fill that too.
+  await board.put("open", 1);
+  expect(await updateTask(fixture.db, "owner-caps", tenant, first.id, { version: first.version, status: "done" })).toMatchObject({ noNext: "column" });
+  const second = await createTask(fixture.db, "owner-caps", tenant, { title: "Lock doors", projectId: board.own, status: "in_progress", repeat: "weekly", dueAt: "2027-03-01T10:00" });
+  expect(await updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, second.id, { version: second.version, status: "done" })).toMatchObject({ noNext: "column" });
+  // Undo puts it back in the full column.
+  await expect(undoCompletion(fixture.db, "owner-caps", tenant, first.id, { status: "open", version: first.version + 1 })).resolves.toBeDefined();
+});
+
+it("rolls a repeating task with its checklist forward for someone who may only work on projects", async () => {
+  await fixture.db.insert(users).values([{ id: "helper-caps", name: "helper-caps", email: "helper-caps@example.test" }]);
+  await putMember(fixture.db, "owner-caps", tenant, "helper-caps@example.test", "member");
+  await changeMemberAccess(fixture.db, "owner-caps", tenant, { userId: "helper-caps", role: "collaborator", grants: { campaigns: "manage" } });
+  const board = await project("Helped");
+  const task = await createTask(fixture.db, "owner-caps", tenant, { title: "Print sheets", projectId: board.own, repeat: "weekly", dueAt: "2027-03-01T10:00", subtasks: ["Buy paper"] });
+  await updateCampaignTask(fixture.db, "helper-caps", tenant, board.id, task.id, { version: task.version, status: "done" });
+  expect(await board.copies("Print sheets")).toEqual(["done", "open"]);
 });

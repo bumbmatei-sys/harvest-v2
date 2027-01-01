@@ -9,7 +9,9 @@ import {
   taskStatuses, taskUpdateInput, versionInput, type BoardKey, type TaskStatus,
 } from "../lib/campaign-boards";
 import { message, type MessageKey } from "../i18n/messages";
+import { boardWriters, checkAssignee } from "./board-assignee";
 import { lockBoards } from "./board-lock";
+import { guarded, nextAfterFinish } from "./crm-tasks";
 import { AccessError } from "./permissions";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
@@ -24,7 +26,6 @@ export type BoardMilestone = { id: string; board: BoardKey | null; title: string
 export type CampaignBoardsView = { writable: boolean; boards: { key: BoardKey; tasks: BoardTask[] }[]; milestones: BoardMilestone[]; assignees: { id: string; name: string }[] };
 export type CampaignWorkSummary = { tasks: { total: number; done: number; inProgress: number; overdue: number }; milestones: { total: number; reached: number }; progress: number | null };
 
-const writers = ["owner", "admin", "member"];
 const statusOrder = (status: string) => taskStatuses.indexOf(status as TaskStatus);
 
 /**
@@ -97,15 +98,6 @@ async function boardId(tx: Transaction, tenantId: string, campaignId: string, us
   return (await find())[0].id;
 }
 
-/** Who can be given a project's task: someone who can write campaigns in this ministry, as the database policy sees them. */
-export async function canBeGiven(tx: Transaction, tenantId: string, assigneeId: string) {
-  const rows = await tx.execute<{ role: string | null }>(sql`select public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) as role
-    from public.workspace_members m where m.tenant_id = ${tenantId} and m.user_id = ${assigneeId}`);
-  return writers.includes(rows.rows[0]?.role ?? "");
-}
-export async function checkAssignee(tx: Transaction, tenantId: string, assigneeId: string) {
-  if (!await canBeGiven(tx, tenantId, assigneeId)) throw new AccessError(400, message("CampaignBoards.assigneeIneligible"));
-}
 async function checkMilestone(tx: Transaction, tenantId: string, campaignId: string, milestoneId: string) {
   const [row] = await tx.select({ id: crmTasks.id }).from(crmTasks)
     .where(and(activeWork(true), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, campaignId), eq(crmTasks.id, milestoneId)));
@@ -172,7 +164,7 @@ async function viewOf(tx: Transaction, tenantId: string, campaignId: string, wri
  */
 export function getCampaignBoards(db: Database, userId: string, workspace: string, campaign: string) {
   const id = uuidInput.parse(campaign);
-  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", (tx, tenantId, role) => viewOf(tx, tenantId, id, writers.includes(role)));
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", (tx, tenantId, role) => viewOf(tx, tenantId, id, boardWriters.includes(role)));
 }
 
 export function createCampaignTask(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
@@ -221,12 +213,14 @@ export function updateCampaignTask(db: Database, userId: string, workspace: stri
       ...(input.assigneeId !== undefined ? { assigneeUserId: input.assigneeId } : {}), ...(input.dueDate !== undefined ? { dueAt: dueAt(input.dueDate, await ministryTimeZone(tx, tenantId)) } : {}),
       ...(input.milestoneId !== undefined ? { milestoneId: input.milestoneId } : {}),
       version: current.version + 1, updatedAt: new Date(),
-    }).where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, taskId), eq(crmTasks.version, input.version))).returning({ id: crmTasks.id });
+    }).where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, taskId), eq(crmTasks.version, input.version))).returning().catch(guarded);
     if (!row) throw new AccessError(409, message("CampaignBoards.versionConflict"));
     if (moved || input.position !== undefined) await place(tx, tenantId, board, status, taskId, input.position);
+    // Finished here as from Tasks: a repeating task makes its next one.
+    const next = status === "done" && current.status !== "done" ? await nextAfterFinish(tx, userId, tenantId, row) : null;
     const changed = Object.keys(input).filter((key) => key !== "version").sort().join(",");
     await audit(tx, tenantId, userId, "campaign.task.update", taskId, { campaign: id, fields: changed, ...(moved ? { status } : {}) });
-    return viewOf(tx, tenantId, id, true);
+    return { ...(await viewOf(tx, tenantId, id, true)), ...(next && "full" in next ? { noNext: next.full } : {}) };
   });
 }
 

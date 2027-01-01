@@ -2189,6 +2189,7 @@
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
     "completedNoNext": "Task completed. The project is full, so no next one was made.",
+    "completedNoNextColumn": "Task completed. The To do column is full, so no next one was made.",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
@@ -15013,7 +15014,9 @@
     "listTab": "List",
     "boardTab": "Board",
     "reload": "Reload",
-    "reloadedKept": "Reloaded. What you changed is still here. Check it and save."
+    "reloadedKept": "Reloaded. What you changed is still here. Check it and save.",
+    "noNextProject": "Task completed. The project is full, so no next one was made.",
+    "noNextColumn": "Task completed. The To do column is full, so no next one was made."
   },
   "CampaignBudget": {
     "raisedIn": "Raised ({currency})",
