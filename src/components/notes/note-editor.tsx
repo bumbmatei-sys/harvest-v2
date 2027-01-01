@@ -18,7 +18,6 @@ import { SignInAgainLine } from "@/components/sign-in-again";
 import { heldFetch, pageHeaders } from "@/lib/session-held";
 import { requestError } from "@/i18n/errors";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
-import { noteDraftKey } from "@/lib/note-draft";
 import { noteSavedEvent, type SavedNote } from "@/lib/note-rows";
 import { docToNote, noteBodyLimit, notePasteHtml, noteToDoc } from "@/lib/note-markdown";
 import type { DocContent } from "@/lib/docs";
@@ -150,13 +149,10 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
   useEffect(() => {
     if (note) return;
     const start = window.setTimeout(() => {
-      const text = window.sessionStorage.getItem(noteDraftKey) ?? "";
-      setContent(noteToDoc(text));
-      if (text.trim()) { data.current.body = text; changed(); }
-      window.sessionStorage.removeItem(noteDraftKey);
+      setContent(noteToDoc(""));
     }, 0);
     return () => window.clearTimeout(start);
-  }, [note, changed]);
+  }, [note]);
   // Leaving the tab or the page saves first.
   useEffect(() => {
     alive.current = true;

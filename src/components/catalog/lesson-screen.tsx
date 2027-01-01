@@ -32,7 +32,7 @@ const LessonTextEditor = dynamic(() => import("@/components/catalog/lesson-text-
 export type LessonScreenProps = {
   tenantId: string; /** A published course: the button that saves the changes. */ onSaveChanges: (() => void) | null; saveBusy: boolean; lesson: LessonForm; number: number; /** The course's word for a lesson. */ word: string; video: boolean; disabled: boolean; savedNote: string;
   files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; alerts: React.ReactNode;
-  patch: (change: Partial<LessonForm>) => void; /** Adds an upload to this lesson as it is when the upload ends. */ onAddFile?: (fileId: string) => void; onBack: () => void;
+  patch: (change: Partial<LessonForm>) => void; /** Adds an upload to this lesson as it is when the upload ends. */ onAddFile?: (lessonKey: string, fileId: string, name: string) => void; onBack: () => void;
   onMove: (by: -1 | 1) => void; canUp: boolean; canDown: boolean; onDuplicate: () => void; /** Removes it and returns what puts it back. */ onRemove: () => () => void; /** Set when removing loses people's progress: asks first instead. */ askRemove: (() => void) | null;
   /** A computer layout places the parts itself: the ••• menu, the lesson's fields, and the learner preview's opener. */
   /** Counts undos and redos: the writing field takes its text only when it opens, so it opens again. */ revision?: number;
@@ -142,7 +142,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
   const sheets = <>
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
-        <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} onAdd={onAddFile} files={files} onFiles={onFiles} disabled={disabled}
+        <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} onAdd={onAddFile && ((id, name) => onAddFile(lesson.key, id, name))} files={files} onFiles={onFiles} disabled={disabled}
           chosenLabel={a("chosen")} limit={maxLessonAttachments} />
       </PhoneSheetContent>
     </PhoneSheet>

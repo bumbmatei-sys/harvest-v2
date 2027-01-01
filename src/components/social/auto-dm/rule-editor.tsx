@@ -51,13 +51,13 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
   const [initial, setInitial] = useState<{ rule: AutoDmRule; connectionId: string }>(() => ({ rule: existing ? ruleOf(existing) : blankRule(), connectionId: existing?.connectionId ?? accounts[0]?.id ?? "" }));
   // Work set aside while a post was being written (New post), with the new post picked. It is used once.
   const back = useMemo<ComposeBack>(() => ({ kind: "rule", ruleId: existing?.id ?? null }), [existing?.id]), params = useSearchParams();
-  const [kept] = useState(() => readWork<KeptRule>(tenantId, back));
+  const [kept] = useState(() => readWork<KeptRule>(tenantId, you.id, back));
   // The version the set-aside work was based on: saving with it lets a colleague's newer version raise the normal conflict instead of being overwritten.
   const [basedOn, setBasedOn] = useState<number | null>(kept?.version ?? null);
   const [rule, setRule] = useState<AutoDmRule>(() => { const post = params.get("post"); const value = kept?.rule ?? initial.rule; return post && value.trigger === "comment" ? { ...value, postId: post, postRef: null } : value; });
   const [connectionId, setConnectionId] = useState(kept?.connectionId ?? initial.connectionId);
   const [attestedFor, setAttestedFor] = useState<string | null>(kept ? kept.attestedFor : initial.rule.serviceOnly ? templateKey(initial.rule) : null);
-  useEffect(() => { dropWork(tenantId, back); }, [tenantId, back]);
+  useEffect(() => { dropWork(tenantId, you.id, back); }, [tenantId, you.id, back]);
   const [current, setCurrent] = useState<StepId>("trigger"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [hoursOpen, setHoursOpen] = useState(false), [reviewing, setReviewing] = useState(false), [testing, setTesting] = useState(false);
   const [mediaName, setMediaName] = useState<string | null>(kept?.mediaName ?? null), [uploading, setUploading] = useState(false), [mediaError, setMediaError] = useState("");
   const account = accounts.find((item) => item.id === connectionId) ?? null;
@@ -81,7 +81,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
   }, []);
 
   function writePost() {
-    keepWork(tenantId, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
+    keepWork(tenantId, you.id, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
     router.push(composeHref(tenantId, back));
   }
   function changeConnection(id: string) {

@@ -4432,9 +4432,12 @@
     "formerMember": "Former member",
     "defaultCategory": "General",
     "videoTitle": "Video: {title}",
+    "uploadNotAdded": "{name} could not be added. {reason}",
+    "uploadLeftOut": "Not added, the post is full: {names}",
+    "uploadClosed": "{count, plural, one {# file was} other {# files were}} not added: the post was closed.",
     "uploadErrors": {
+      "checking": "It is still being checked.",
       "type": "This file type is not allowed.",
-      "size": "Files can be up to 10 MB.",
       "failed": "Upload failed. Please try again.",
       "unverified": "The file could not be verified."
     },
