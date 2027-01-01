@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **31 December 2026, 23:45 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **1 January 2027, 00:50 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,10 +11,10 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `ece23bf6` (#1253), 20 changes merged on 31 Dec |
-| Test site | `ce6ad0c8`, deployed 30 Dec; everything merged on 31 Dec is on `main` but not there yet |
-| Test site database | up to date, last migration `0436` |
-| Next free migration | `0440`; `0437` is in #1241 (B5), `0438` is given to B2 for the account photo, `0439` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
+| `main` | `6bc8d395` (#1271), 39 changes merged since 31 Dec |
+| Test site | `6bc8d395`, deployed 1 Jan 00:46 UTC (run 53063374895): health OK, map file served. Nobody has accepted it on a device yet |
+| Test site database | up to date, last migration `0437` (applied 1 Jan, restore point `cf-staging-pre-0437-20270101`) |
+| Next free migration | `0441`; `0440` is given to B5 for the community file clean-up, `0438` is given to B2 for the account photo, `0439` to B4 for project totals in the ministry's currency. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
@@ -50,7 +50,7 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | Wave | Task | Owner | PR | Commit | Checks | Independent review | Test site | Device | Blocker |
 |---|---|---|---|---|---|---|---|---|---|
 | PB1 | New profile picture shows at once in the header | B2 | #1225, merged `8ee59a1c` | `695884b1` | green | R3: OK | no | no | author picture in the course builder can stay old for an hour: B2, next |
-| PB1 | Files with a fixed name are kept by the browser | B5 | #1226 | `9efe5b4a` | joint check #1271 | R1: OK | no | no | #1271 green, then merged together |
+| PB1 | Files with a fixed name are kept by the browser | B5 | #1226, merged through #1271 `6bc8d395` | `9efe5b4a` | green (6 required), 2 browser reds explained in #1271 | R1: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | One upload helper; photos up to 40 MB, never refused for pixels at 10 MB or less | B2 | #1227, merged `bb7ebcbb` | `ef49e159` | green | R1: OK, R3: OK | no | no | a very large photo on a real phone |
 | PB1 | Article pictures in feed and blogs | B3 | #1228, merged `d009a1c9` | `d40f3ee2` | green | R3: OK | no | no | – |
 | PB1 | Newsletter signature and team pictures, "Fix" links, goal bar | B3 | #1229, merged `bce12285` | `486de764` | green | R2: OK | no | no | – |
@@ -60,22 +60,22 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | Both text boxes of one part keep the same words; saving leaves the cursor | B3 | #1233, merged `bbca452b` | `7fcef000` | green | R3: OK; also tested together with #1229 | no | no | typing with a real phone keyboard |
 | PB1 | No extra space under a Save bar in sheets and at the end of full screens | B1 | #1234, merged `9cdfcc06` | `e52b858a` | green | R2: OK | no | no | – |
 | PB1 | **The founder's white space** (Fundraising, Forms, reading plan editor) | B1 | #1252 | `2f94046a` | see #1252 | R2: OK | no | no | the founder on the installed app |
-| PB1 | Full screens end at their content; tablet Save bar; form Preview paints Submit once | B1 | #1267 | `fdaf3bab` | joint check #1271 | R2: OK | no | no | #1271 green, then merged together |
+| PB1 | Full screens end at their content; tablet Save bar; form Preview paints Submit once | B1 | #1267, merged through #1271 `6bc8d395` | `fdaf3bab` | green (6 required), 2 browser reds explained in #1271 | R2: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Shared picker: no early Create, focus after Clear, search errors with Try again | B4 | #1235, merged `0e8c95bb` | `f91d1f0b` | green | R1: OK, R2: OK | no | no | follow-up: "Already chosen", visible searching, 44 px rows |
 | PB1 | Automatic build checks (screens, source rules) | B5 | #1236, merged `37a94b4d` | `0279df74` | green | R1: OK | – | – | small follow-ups |
 | PB1 | Browser tests wait for pieces of a page that are still arriving | O | #1237, merged `bcf12e06` | `2f06e83b` | green | R3: OK | – | – | two specs still to move to the helper (B5) |
 | PB1 | Restore drill on the current schema | B5 | #1238 | `0014a542` | stopped by O to free places | – | documents | – | read by O; run again when the fixes are through |
-| PB1 | Made once after a lost answer: services, orders, teams, shifts, gifts, forum replies | B4 | #1239 | `65aca5cc` | joint check #1271 | R1: OK (server), R3: OK (screens) | no | no | #1271 green, then merged together |
+| PB1 | Made once after a lost answer: services, orders, teams, shifts, gifts, forum replies | B4 | #1239, merged through #1271 `6bc8d395` | `65aca5cc` | green (6 required), 2 browser reds explained in #1271 | R1: OK (server), R3: OK (screens) | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Saving tells the truth in newsletter, forms, automations | B3 | #1240, merged `1c46d847` | `2108e0f5` | green except browser 4/16 (Ads page measured while reloading, fixed by #1256) | R1: OK, R3: OK | no | no | – |
 | PB1 | The editor names the part that stops saving; Fix leads to it | B3 | #1244, merged `fe68ea49` | `db95fe30` | green except browser 5/16 ("Review saved." lost on refresh, fixed by #1256) | R3: OK, R2: OK | no | no | – |
-| PB1 | Lessons and sales pages keep every word | B3 | #1246 | `4ce3717e` | joint check #1271 | R3: OK | no | no | #1271 green, then merged together |
+| PB1 | Lessons and sales pages keep every word | B3 | #1246, merged through #1271 `6bc8d395` | `4ce3717e` | green (6 required), 2 browser reds explained in #1271 | R3: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Short message bar at the bottom center | B1 | #1247 | `f013ab06` | held | R2: changes (a success must also clear the failure with a button) | no | no | B1, then R2 |
-| PB1 | Limit on data downloads, switched off | B5 | #1248 | `718c0e49` | joint check #1271 | R1: OK, R3: OK | – | – | #1271 green, then merged together |
-| PB1 | Attached files follow the file's own reading rule | B4 | #1249 | `77794da7` | joint check #1271 | R1: OK, R3: OK | no | – | #1271 green, then merged together |
-| PB1 | Files screen on the upload helper | B2 | #1250 | `ad373fc8` | joint check #1271 | R1: OK, R3: OK | no | no | #1271 green, then merged together |
-| PB1 | A late upload no longer drops another file | B2 | #1251, on top of #1250 | `3e32c260` | joint check #1271 | R1: OK, R3: OK | no | no | #1271 green, then merged together |
-| PB1 | Account photo: JPEG accepted (iPhone), migration `0438` | B2 | not open | – | – | – | no | no | after `0437` is in `main` |
-| PB1 | List header: Search, Filters, + (phone; desktop in its own change after it) | B1 | #1243 | `0010bdb4` | joint check #1271 | R2: OK | no | no | founder approved the look 31 Dec; #1271 |
+| PB1 | Limit on data downloads, switched off | B5 | #1248, merged through #1271 `6bc8d395` | `718c0e49` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R3: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Attached files follow the file's own reading rule | B4 | #1249, merged through #1271 `6bc8d395` | `77794da7` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R3: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Files screen on the upload helper | B2 | #1250, merged through #1271 `6bc8d395` | `ad373fc8` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R3: OK | deployed 1 Jan, not accepted yet | no | – |
+| PB1 | A late upload no longer drops another file | B2 | #1251, merged through #1271 `6bc8d395`, on top of #1250 | `3e32c260` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R3: OK | deployed 1 Jan, not accepted yet | no | – |
+| PB1 | Account photo: JPEG accepted (iPhone), migration `0438` | B2 | not open | – | – | – | no | no | in work, `0437` is in `main` |
+| PB1 | List header: Search, Filters, + (phone; desktop in its own change after it) | B1 | #1243, merged through #1271 `6bc8d395` | `0010bdb4` | green (6 required), 2 browser reds explained in #1271 | R2: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Read limits for public pictures and calendar links | B5 | #1242, merged `c37ff6b4` | `9e586f26` | green | R1: OK, R3: OK | no | – | values as Worker secrets, set later |
 | PB1 | Course, product and attached files on the upload helper | B2 | #1245, merged `3f333532` | `deb69884` | green except browser 5/16 (#1257 fault) and 14/16 (test looked at a hidden streamed copy; B5 fixes the helper) | R1: OK, R3: OK | no | no | – |
 | PB1 | Project totals in the ministry's currency, migration `0439` (reproduced on `main`: spent stays 0) | B4 | – | in work | – | two reviews and the Neon check | – | – | migration `0438` |
@@ -84,30 +84,39 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | White space on long editors (fundraiser, forms, reading plan) | B1 | #1252, merged `2f94046a` | `5fb727cf` | green except browser 16/16 (offline store fault of `main`, fixed by #1257) | R2: OK | no | no | founder confirms on the installed app |
 | PB1 | One editor block schema and save/publish lifecycle: stale second editor, one save lifecycle, name the invalid block, lessons and sales page, caret and geometry, new articles open the block editor | B3 | – | in work | – | – | – | – | – |
 | PB1 | Services, volunteers and giving: safe retries and read contracts | B4 | – | – | – | – | – | – | – |
-| PB1 | Harvest staff screens, port of #1125, migration `0437` | B5 | #1241 | `e671fb86` | joint check #1271 | R1: OK, R2: OK | no | no | #1271 green, then merged together |
+| PB1 | Harvest staff screens, port of #1125, migration `0437` | B5 | #1241, merged through #1271 `6bc8d395` | `e671fb86` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R2: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Server limits, in small changes: exports, roster, body sizes after measuring | B5 | – | in work | – | two reviews each | – | – | details private |
-| PB1 | Street map on the test site | O | #1261 | `af3d77dc` | joint check #1271 | R2: OK | no | no | #1271 green, then merged together |
+| PB1 | Street map on the test site | O | #1261, merged through #1271 `6bc8d395` | `af3d77dc` | green (6 required), 2 browser reds explained in #1271 | R2: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Test guards: shared helper in every browser test, tighter build check | B5 | #1253, merged `ece23bf6` | `36e8704c` | green except browser 6/16 (#1257 fault) and 16/16 (date helper pages one month too far in the last hour of a month; B5 fixes the helper) | R3: OK | tests only | – | – |
 | PB1 | Public pictures for many people on one connection | B5 | #1254, merged `ab30aacc` | `75885492` | green | R1: OK | no | – | – |
 | PB1 | A live sales page changes only on "Publish changes" | B3 | #1255, on top of #1246 | `c330e64f` | held | R2: OK (look), R1: privacy OK, R3: changes (two tabs, "Look inside" after a reload) | no | no | B3: next commit to R1, R3 |
 | PB1 | "Review saved." stays readable; the Ads test waits for its numbers | O | #1256, merged `f465fbe7` | `7ccffe48` | green | R1: OK | no | no | – |
 | PB1 | Looking for offline files no longer creates an empty store | B5 | #1257, merged `0ff8f8be` | `04628567` | green | R1: OK, R3: OK | no | no | – |
-| PB1 | Several gallery pictures at once | B2 | #1258, on top of #1251 | `63072fa1` | joint check #1271 | R2: OK, R1: OK | no | no | #1271 green, then merged together |
-| PB1 | Limit on the size of one request | B5 | #1259 | `9210eef7` | joint check #1271 | R1: OK, R3: OK | no | – | #1271 green, then merged together |
-| PB1 | Volunteer roster reads at most a little over a year | B5 | #1260 | `9373ba72` | joint check #1271 | R1: OK | no | – | #1271 |
-| PB1 | Room for many people behind one address on shared pages | B5 | #1262, on top of #1254 | `32de3870` | joint check #1271 | R1: OK | no | – | #1271 green, then merged together |
-| PB1 | Picker: "Already chosen", old rows held while searching, 44 px rows | B4 | #1263 | `5e5c52af` | joint check #1271 | R2: OK | no | no | #1271 green, then merged together |
-| PB1 | Newsletter pictures and ministry logo accept phone photos | B2 | #1264, on top of #1258 | `83af7169` | joint check #1271 | R1: OK | no | no | #1271 green, then merged together |
+| PB1 | Several gallery pictures at once | B2 | #1258, merged through #1271 `6bc8d395`, on top of #1251 | `63072fa1` | green (6 required), 2 browser reds explained in #1271 | R2: OK, R1: OK | deployed 1 Jan, not accepted yet | no | – |
+| PB1 | Limit on the size of one request | B5 | #1259, merged through #1271 `6bc8d395` | `9210eef7` | green (6 required), 2 browser reds explained in #1271 | R1: OK, R3: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Volunteer roster reads at most a little over a year | B5 | #1260, merged through #1271 `6bc8d395` | `9373ba72` | green (6 required), 2 browser reds explained in #1271 | R1: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Room for many people behind one address on shared pages | B5 | #1262, merged through #1271 `6bc8d395`, on top of #1254 | `32de3870` | green (6 required), 2 browser reds explained in #1271 | R1: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Picker: "Already chosen", old rows held while searching, 44 px rows | B4 | #1263, merged through #1271 `6bc8d395` | `5e5c52af` | green (6 required), 2 browser reds explained in #1271 | R2: OK | deployed 1 Jan, not accepted yet | no | – |
+| PB1 | Newsletter pictures and ministry logo accept phone photos | B2 | #1264, merged through #1271 `6bc8d395`, on top of #1258 | `83af7169` | green (6 required), 2 browser reds explained in #1271 | R1: OK | deployed 1 Jan, not accepted yet | no | – |
 | PB1 | Journey tests for services, volunteers and the door (points 48–50); a reload asks about typed words | B4 | #1265 | `06edb0e0` | stopped by O | R3: changes (daylight saving, "sent once" must count requests) | no | no | new commit to R3 |
-| PB1 | Church directory: room for many people on one connection | B5 | #1266, contains #1262 | `f28784f4` | joint check #1271 | R1: OK | no | – | #1271 green, then merged together |
-| PB1 | Words kept on the device carry their person | B5 | #1268 | `f2a2f146` | held | R3: OK on behavior | no | no | B5: one more push, then R1, R3 |
-| PB1 | List header: large text and dark contrast | B1 | #1269, on top of #1243 | `787b41fe` | joint check #1271 | R2: OK | no | no | #1271 |
-| PB1 | **Joint check of 19 reviewed changes** (#1264 with #1250, #1251, #1258; #1266 with #1262; #1241, #1239, #1259, #1260, #1261, #1263, #1246, #1248, #1249, #1267, #1226, #1243, #1269) | O | #1271 | `64213d3b` | run 53057916270 | each part reviewed on its own; O joined them (two import conflicts) | no | no | green, then merge commit, close the parts, close #1125 |
+| PB1 | Church directory: room for many people on one connection | B5 | #1266, merged through #1271 `6bc8d395`, contains #1262 | `f28784f4` | green (6 required), 2 browser reds explained in #1271 | R1: OK | deployed 1 Jan, not accepted yet | – | – |
+| PB1 | Words kept on the device carry their person | B5 | #1268 | `b9077979` | held | R1: OK, R3: OK on behavior, reads the last difference | no | no | then joint check #1279 |
+| PB1 | List header: large text and dark contrast | B1 | #1269, merged through #1271 `6bc8d395`, on top of #1243 | `787b41fe` | green (6 required), 2 browser reds explained in #1271 | R2: OK | deployed 1 Jan, not accepted yet | no | – |
+| PB1 | **Joint check of 19 reviewed changes** (#1264 with #1250, #1251, #1258; #1266 with #1262; #1241, #1239, #1259, #1260, #1261, #1263, #1246, #1248, #1249, #1267, #1226, #1243, #1269) | O | #1271, merged `6bc8d395` | `64213d3b` | 6 required green; browser 6/16 (blog-album: "Saved." covers "Try again", fixed by #1247) and 13/16 (old filter path in old-windows.spec, fixed in #1279) | each part reviewed on its own; O joined them (two import conflicts) | deployed 1 Jan | no | done; was: green, then merge commit, close the parts, close #1125 |
 | PB1 | New top row on phones: picture left, title in the middle, bell right, nothing around them; Home without the small square; inside a community unchanged (founder approved 31 Dec) | B1 | – | – | – | R2, R3 when pushed | no | no | build, on top of #1271 |
-| PB1 | Uploads follow-up: new address keeps the upload, full list said, Undo puts back only the removed file | B2 | #1272, on #1264 | `276e3ed6` | held | R1: asked | no | no | review |
-| PB1 | Follow-up of #1239 and #1263 | B4 | #1270 | `1b267317` | held | R1 (server), R3: asked | no | no | review |
+| PB1 | Uploads follow-up: new address keeps the upload, full list said, Undo puts back only the removed file | B2 | #1272 | `72dc6780` | joint check #1279 | R1: OK | no | no | #1279 |
+| PB1 | Follow-up of #1239 and #1263 | B4 | #1270 | `eaf5411e` | held | R1: OK (server), R3: reads the corrections | no | no | review |
 | PB1 | List header on the computer (56.2: 52 px, one row) | B1 | – | after the #1247 fix | – | – | – | – | founder sees the pictures before merge |
-| PB1 | Test helpers: streamed pages after sign-in, dates in the last hour of a month | B5 | – | in work | – | – | tests only | – | – |
+| PB1 | Test helpers: streamed pages after sign-in, dates in the last hour of a month, own address per browser | B5 | #1273 | `21cf8b1a` | held | R3: OK, one line to sharpen | tests only | – | new commit, then #1279 |
+| PB1 | **Second joint check** (#1275, #1272; more reviewed changes join) | O | #1279 | `6f71914a` | running | parts reviewed on their own; the test fix and the joined imports: R2 OK | no | no | #1268, #1273, #1274, #1277, #1278 as they pass |
+| PB1 | The tapped part of a letter stays in place; a new text part gets the cursor | B3 | #1275 | `7e4485d3` | joint check #1279 | R2: OK | no | no | typing with a real phone keyboard |
+| PB1 | Community posts: photos and attachments on the upload helper | B2 | #1274, on #1272 | `6ff46b75` | held | R1, R2: OK on the earlier commit, read the last difference | no | no | then #1279 |
+| PB1 | Task board limits; finishing a task is never refused by the column limit | B4 | #1276 | `2d3c218e` | held | O read it; new commit to R1 | no | – | B4 |
+| PB1 | Slow uploads are not cut off at 30 s | B2 | #1277 | `535a5b33` | held | R1: asked | no | no | review |
+| PB1 | Church directory follow-up (details private) | B5 | #1278 | `2fd30e30` | held | R1: asked | no | – | review |
+| PB1 | Community files follow-up (details private) | B5 | #1280 | `be3398cb` | held | R1, R3: asked | no | – | review |
+| PB1 | The small map on a church's page and the pin picker never open closer than the map file's detail (found on the real file 1 Jan: empty gray) | B5 | – | – | – | R2 when pushed | no | no | build |
+| PB1 | Clean-up of unused community files, migration `0440`, off like the whole schedule | B5 | – | design agreed | – | two reviews and the Neon check | – | – | after `0439` |
 
 ## Points 48 to 51: what was really walked through (B4, 31 December)
 On a local copy of `main` with synthetic accounts: 29 browser tests and 163 database tests. Not the test site, not a real phone.
