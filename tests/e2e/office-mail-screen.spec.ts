@@ -1176,3 +1176,84 @@ test("office mail: the reply row is never half under the floating bar, and Back 
   await expect(page.getByTestId("phone-search-open")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(mail);
 });
+
+test("office mail: after no answer only the very same mail keeps its key; anything else is asked about (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  // The mailbox as the real one behaves: one key is one mail, and the same key with other content is refused.
+  const taken = new Map<string, string>(), asked: string[] = [];
+  let loseNext = false, refuseNext = false, kept: Record<string, unknown> | null = null;
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" }, send: "available" }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Retreat", messages: [{ ref: "m1", subject: "Retreat", body: "Rooms.", from: "Pat <pat@example.test>", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: kept ? [kept] : [] } };
+        case "draft": return { state: "available", data: kept };
+        case "createDraft": kept = { ...(input.content as Record<string, unknown>), ref: "d2", version: "v1" }; return { state: "available", data: kept };
+        case "deleteDraft": kept = null; return { state: "available", data: { deleted: true } };
+        case "reviewMail": return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
+        case "sendMail": {
+          const key = String(input.sendKey), written = JSON.stringify({ ...(input.content as Record<string, unknown>), sendAt: undefined });
+          asked.push(key);
+          if (refuseNext) { refuseNext = false; return 409; }
+          if (taken.has(key) && taken.get(key) !== written) return 409;
+          taken.set(key, written);
+          if (loseNext) { loseNext = false; return 500; }
+          return { state: "available", data: { ref: "s1", threadRef: "t1", pending: true } };
+        }
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const composer = page.getByTestId("composer"), body = composer.getByRole("textbox", { name: "Message" }), send = composer.getByTestId("send");
+  const question = page.getByRole("alertdialog", { name: "This mail may already be sent. Send again?" });
+  const write = async (words: string) => {
+    await page.goto(mail);
+    await page.getByTestId("row").first().click();
+    await page.getByTestId("forward").click();
+    await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+    await body.fill(words);
+  };
+  const lose = async () => { loseNext = true; await send.click(); await expect(composer.getByTestId("composer-error")).toContainText("No answer came back"); };
+  const sendAgain = async () => {
+    await send.click();
+    await question.getByRole("button", { name: "Send again" }).click();
+    await expect(composer).toHaveCount(0);
+    expect(asked.at(-1), "a new mail has its own key").not.toBe(asked.at(-2));
+  };
+
+  // The same words, now bold.
+  await write("Same words");
+  await lose();
+  await body.press("ControlOrMeta+a");
+  await body.press("ControlOrMeta+b");
+  await expect(body.locator("strong")).toHaveText("Same words");
+  await sendAgain();
+
+  // One file swapped for another, so that the count stays.
+  await write("With a file");
+  const attach = (name: string) => composer.getByTestId("attach-input").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(name) });
+  await attach("wrong.txt");
+  await expect(composer.getByTestId("compose-attachment")).toContainText("wrong.txt");
+  await lose();
+  await composer.getByRole("button", { name: "Remove wrong.txt" }).click();
+  await attach("right.txt");
+  await expect(composer.getByTestId("compose-attachment")).toContainText("right.txt");
+  await sendAgain();
+
+  // A draft opened again, which the mailbox refuses under the old key: dropped and asked about, never sent for ever.
+  await write("Kept as a draft");
+  await lose();
+  await composer.getByTestId("composer-close").click();
+  await expect(composer).toHaveCount(0);
+  await (await folderPane(page)).getByTestId("folder-drafts").click(); await closeFolderPane(page);
+  await page.getByTestId("draft-row").click();
+  await expect(body).toHaveText("Kept as a draft");
+  refuseNext = true;
+  await sendAgain();
+});
