@@ -109,7 +109,8 @@ test("a browser that cannot write WebP, as on an iPhone, still sets the photo", 
   await expect.poll(async () => (await stored(page)).image).toMatch(/^\/api\/account\/photo\/.+\?v=[0-9a-f]{12}$/);
   const response = await page.request.get((await stored(page)).image as string);
   expect([response.status(), response.headers()["content-type"]]).toEqual([200, "image/jpeg"]);
-  await expect(content(page).getByRole("alert")).toHaveCount(0);
+  // Neither "could not save" nor "this browser cannot prepare photos" (the other alert this person may see asks for a name).
+  await expect(content(page).getByText(/Could not save the photo|This browser cannot prepare photos/)).toHaveCount(0);
 });
 
 test("the email changes with a code sent to the new address", async ({ page }) => {
