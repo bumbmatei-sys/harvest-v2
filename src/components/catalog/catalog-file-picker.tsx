@@ -28,7 +28,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, onAdd, files, onF
    * Adds an uploaded file to the list as it is when the upload ends: this window may be closed by then, and another upload may have finished meanwhile.
    * Without it the file is added only while the window is still open, and otherwise stays in Files.
    */
-  onAdd?: (id: string) => void;
+  onAdd?: (id: string, name: string) => void;
   /** The heading of the chosen list (default: the download's files). */ chosenLabel?: string; limit?: number }) {
   const t = useTranslations("Catalog.files"), format = useFormatter(), request = useRequest();
   const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [error, setError] = useState(""), [again, setAgain] = useState<{ run: () => Promise<StoredUploadOutcome>; name: string } | null>(null);
@@ -52,7 +52,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, onAdd, files, onF
     const outcome = await work;
     await refresh();
     if (outcome.ok) {
-      if (onAdd) onAdd(outcome.id);
+      if (onAdd) onAdd(outcome.id, name);
       else if (open.current) onChange(withFile(latest.current, outcome.id, limit));
       else notify.success(t("savedToFiles", { name }));
       return;

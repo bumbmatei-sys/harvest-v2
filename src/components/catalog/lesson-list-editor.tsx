@@ -58,7 +58,7 @@ function MoveButtons({ label, number, up, down, onMove, onRemove, removable, dis
 }
 
 /** The lesson's files library context: the ministry's private files, shared by every lesson card. */
-type FilesContext = { tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; onAddFile?: (lessonKey: string, fileId: string) => void };
+type FilesContext = { tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; onAddFile?: (lessonKey: string, fileId: string, name: string) => void };
 
 /**
  * A lesson's files (up to 20): the chosen files as attachment chips (attachment4), and Files opens the shared CatalogFilePicker (upload or pick from the
@@ -94,7 +94,7 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
       <DialogContent className={`grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-h-[90dvh] sm:max-w-2xl ${phoneFormDialog}`} data-lesson-files-dialog="">
         <DialogHeader><DialogTitle>{t("dialogTitle", { label: word, number })}</DialogTitle></DialogHeader>
         <CatalogFilePicker tenantId={context.tenantId} value={lesson.attachmentFileIds} onChange={set} files={context.files} onFiles={context.onFiles} disabled={disabled}
-          onAdd={context.onAddFile && ((id) => context.onAddFile!(lesson.key, id))}
+          onAdd={context.onAddFile && ((id, name) => context.onAddFile!(lesson.key, id, name))}
           chosenLabel={t("chosen")} limit={maxLessonAttachments} />
         <DialogFooter><DialogClose asChild><Button type="button" className="min-h-11 lg:min-h-9">{t("done")}</Button></DialogClose></DialogFooter>
       </DialogContent>
@@ -198,7 +198,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** The phone builder's drawer: sections, levels and names only; the lessons are already on its screen. */ structureOnly?: boolean;
   value: Value; onChange: (next: CourseStructure) => void; onLabels: (next: LabelsForm) => void; disabled: boolean; problems: boolean;
-  /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; /** Adds an upload to a lesson as it is when the upload ends. */ onAddFile?: (lessonKey: string, fileId: string) => void;
+  /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; /** Adds an upload to a lesson as it is when the upload ends. */ onAddFile?: (lessonKey: string, fileId: string, name: string) => void;
 }) {
   const t = useTranslations("Catalog.structure"), names = useNames(value.labels), phone = useMediaQuery("(max-width: 1023.98px)");
   const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null), [namesOpen, setNamesOpen] = useState(false);
