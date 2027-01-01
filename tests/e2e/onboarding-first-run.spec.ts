@@ -522,3 +522,38 @@ test("answers left halfway are finished on another device; the new ministry show
     await expect(first.page.locator("[data-onboarding]")).toHaveCount(0);
   } finally { await first.context.close(); await second.context.close(); }
 });
+
+test("leaving for the code and reloading keeps only the address, in this tab, until signed in", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const email = mailbox("away"), { context, page } = await visitor(browser, email);
+  const kept = (on: Page) => on.evaluate(() => sessionStorage.getItem("harvest:first-run-email"));
+  try {
+    await page.goto("/welcome");
+    await expect(page.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await page.reload();
+    await expect(page.locator("[data-onboarding='email'][data-ready]")).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+    // Another tab of the same browser is offered nothing.
+    const other = await context.newPage();
+    await other.goto("/welcome");
+    await expect(other.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(other.getByLabel("Email address")).toHaveValue("");
+    await other.close();
+    // Signed in: the address is no longer kept. (A second code for one address waits a minute, so the earlier step's rule is cleared.)
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    await admin.query("delete from otp_cooldowns where email=$1", [email]);
+    await admin.end();
+    const sent = (await mails(email)).length;
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect.poll(async () => (await mails(email)).length).toBeGreaterThan(sent);
+    await page.getByLabel("Six-digit code").fill(await code(email));
+    await expect(page.locator("[data-onboarding='profile']")).toBeVisible();
+    expect(await kept(page)).toBeNull();
+  } finally { await context.close(); }
+});

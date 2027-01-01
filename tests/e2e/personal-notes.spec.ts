@@ -267,9 +267,9 @@ test("Notes: a long note in another script saves, and Back waits for every save 
   await signIn(page);
   const long = "молитва ".repeat(5_800).trim();
   await page.goto("/account/notes");
-  await page.evaluate((text) => window.sessionStorage.setItem("harvest.note.draft", text), long);
   await newNote(page);
   const editor = page.locator("[data-note-editor]"), title = editor.getByRole("textbox", { name: "Title" }), status = editor.locator("[data-note-status]");
+  await editor.getByRole("textbox", { name: "Note text" }).fill(long);
   await expect(status).toHaveAttribute("data-note-status", "saved");
   expect((await notes(page)).notes[0].body).toBe(long);
 
