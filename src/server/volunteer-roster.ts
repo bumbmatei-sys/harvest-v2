@@ -27,7 +27,9 @@ const staff = (role: string) => role === "owner" || role === "admin";
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
 const person = z.union([z.strictObject({ userId }), z.strictObject({ contactId: uuid })]);
 const dayBefore = (value: string) => new Date(Date.parse(`${value}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-const fromTo = z.strictObject({ from: day, to: day }).refine(range => range.from <= range.to);
+// One read holds at most a little over a year of shifts and what hangs off them; the screens ask for a week, a month or a few months.
+const rosterDays = 370;
+const fromTo = z.strictObject({ from: day, to: day }).refine(range => range.from <= range.to && Date.parse(range.to) - Date.parse(range.from) < rosterDays * 86_400_000);
 /** A stretch of days, or everything of one service wherever its shifts are. */
 const rosterRange = z.union([fromTo, z.strictObject({ serviceId: uuid })]);
 
@@ -199,25 +201,29 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     if (action === "role") {
       const { id, name, description, department, archived } = input;
       let data = { name, description, department, archived };
-      const key = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
-      const [previous] = id ? await tx.select().from(volunteerRoles).where(key) : [];
+      const row = and(eq(volunteerRoles.tenantId, scope), id ? eq(volunteerRoles.id, id) : undefined);
+      const [previous] = id ? await tx.select().from(volunteerRoles).where(row) : [];
       if (previous?.campaignId) throw notFound();
       if (previous) data = mergeSave<typeof data>(input.was as Partial<typeof data> | undefined, data, { name: previous.name, description: previous.description, department: previous.department as typeof department, archived: previous.archived });
-      const [saved] = id ? await tx.update(volunteerRoles).set(data).where(key).returning() :
-        await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
-      if (!saved) throw notFound();
-      await record(saved.id, changedFields(data, previous));
-      // One transaction with the team: a refused person leaves no half-made team. Each person once.
-      const people = new Map((input.people ?? []).map(who => ["userId" in who ? `u:${who.userId}` : `c:${who.contactId}`, who]));
-      if (people.size) {
-        const startDate = dayIn(await zoneOf(tx, scope), new Date());
-        for (const who of people.values()) {
-          await checkPerson(tx, scope, who);
-          const [added] = await tx.insert(volunteers).values({ tenantId: scope, roleId: saved.id, ...who, startDate }).returning();
-          await audit(tx, scope, actor, "volunteers.volunteer", added.id, { fields: changedFields({ roleId: saved.id, ...who, startDate }) });
+      const write = async () => {
+        const [saved] = id ? await tx.update(volunteerRoles).set(data).where(row).returning() :
+          await tx.insert(volunteerRoles).values({ tenantId: scope, ...data }).returning();
+        if (!saved) throw notFound();
+        await record(saved.id, changedFields(data, previous));
+        // One transaction with the team: a refused person leaves no half-made team. Each person once.
+        const people = new Map((input.people ?? []).map(who => ["userId" in who ? `u:${who.userId}` : `c:${who.contactId}`, who]));
+        if (people.size) {
+          const startDate = dayIn(await zoneOf(tx, scope), new Date());
+          for (const who of people.values()) {
+            await checkPerson(tx, scope, who);
+            const [added] = await tx.insert(volunteers).values({ tenantId: scope, roleId: saved.id, ...who, startDate }).returning();
+            await audit(tx, scope, actor, "volunteers.volunteer", added.id, { fields: changedFields({ roleId: saved.id, ...who, startDate }) });
+          }
         }
-      }
-      return saved;
+        return saved;
+      };
+      // A new team is made once per filled-in form; a change names the team it changes.
+      return id ? write() : once(tx, { tenantId: scope, userId: actor, kind: "volunteers.role", key, input: { ...data, people: input.people } }, write);
     }
     if (action === "volunteer") {
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;

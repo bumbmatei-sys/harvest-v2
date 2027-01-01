@@ -16,7 +16,8 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { prepareMedia, pictureSourceMaxBytes, publicPicturePolicy } from "@/lib/media-upload";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as rea
 const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
 
 export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", image: knownImage = null, home = personalHomePath, returnTo, resume }: Props) {
-  const t = useTranslations("Onboarding"), request = useRequest(), limit = useSignInLimit();
+  const t = useTranslations("Onboarding"), pictureProblems = useTranslations("Uploads.problems"), request = useRequest(), limit = useSignInLimit();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
   const keep = useCallback((change: Partial<Kept>) => setKept((current) => ({ ...current, ...change })), []);
@@ -101,7 +102,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   // What the code step's "Try again" does after the server could not be reached: the same check, or asking for the new code.
   const [retry, setRetry] = useState<"check" | "send" | null>(null);
   const [fromInbox, setFromInbox] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null), [logoProblem, setLogoProblem] = useState("");
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const [photo, setPhoto] = useState(knownImage);
   /** A picture still on its way: Continue waits for it, so that leaving the page does not cut it off. */
@@ -284,6 +285,13 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return list.find((ministry) => ministry.role === "owner" && ministry.name === org.trim())?.tenantId ?? null;
   }
 
+  /** A picture that cannot be used is said at once, not after the ministry is made. */
+  async function chooseLogo(file: File) {
+    // Opened here, so a broken file is refused now and not after the ministry is made.
+    const checked = await prepareMedia(file, publicPicturePolicy);
+    setLogoProblem(checked.ok ? "" : pictureProblems(checked.problem, { mb: pictureSourceMaxBytes / (1024 * 1024) }));
+    if (checked.ok) setLogo(file);
+  }
   /** Creates the ministry once, then adds what can fail without losing it: its address and logo. What was not saved is said on its Home. */
   async function createMinistry() {
     if (sending.current || !org.trim()) return;
@@ -303,7 +311,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const taken = address?.handle === handle && address.open && !address.available;
       if (handle && address?.open !== false && !taken) missed = !(await request(`/api/workspaces/${tenant}/link-in-bio`, { method: "PUT", body: { version: 0, handle } })).ok;
       if (logo) {
-        const file = await uploadCatalogFile(request, tenant, logo, { accept: ["image/jpeg", "image/png", "image/webp"], publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
+        const file = await uploadCatalogFile(request, tenant, logo, { publicPicture: true });
         missed = !(file.ok && (await request(`/api/workspaces/${tenant}/profile`, { method: "PUT", body: { version: 0, fields: { logo: { value: file.id, visibility: "public" } } } })).ok) || missed;
       }
       keepInTab(null);
@@ -373,7 +381,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picture just chosen, not yet uploaded.
             ? <img className="ob-preview" src={logoUrl} alt="" />
             : <span aria-hidden="true">{initials(org) || <Church />}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseLogo(file); }} /></label>
+        {logoProblem && <p role="alert" className="ob-small ob-warn text-center">{logoProblem}</p>}
         <Field id="ob-org" label={t("name.name")}><Input id="ob-org" maxLength={100} value={org} autoComplete="organization" onChange={(event) => keep({ org: event.target.value })} /></Field>
         {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><span className="ob-address">
           <span className="ob-tile ob-globe" aria-hidden="true"><Globe /></span>

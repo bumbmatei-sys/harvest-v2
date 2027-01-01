@@ -88,6 +88,12 @@ test("an owner lets visitors look inside a product, and takes it back", async ({
   await expect.poll(() => pages.first().evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
   expect((await pub.request.get(`/api/catalog/${slug}/sample/4`)).status()).toBe(404);
   await look(pub, "page");
+  // A page picture that is refused or gone gives way to the calm landscape, not a broken-picture icon.
+  await pub.route("**/sample/*", (route) => route.fulfill({ status: 429 }));
+  await pub.reload();
+  await expect(pub.locator("[data-look-inside]:visible [data-calm-cover]")).toHaveCount(3);
+  await expect(pub.locator("[data-look-inside]:visible img")).toHaveCount(0);
+  await pub.unroute("**/sample/*");
 
   // A no is saved at once too.
   await toggle.click();

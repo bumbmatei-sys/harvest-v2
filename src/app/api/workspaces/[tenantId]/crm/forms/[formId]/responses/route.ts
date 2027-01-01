@@ -1,3 +1,4 @@
+import { throttleExport } from "@/server/export-limit";
 import { getDb } from "@/db/client";
 import { exportCrmFormAnswers, listCrmFormResponses } from "@/server/crm-form-publication";
 import { errorResponse, searchParamsRecord, verifiedUser } from "@/server/http";
@@ -10,7 +11,7 @@ export async function GET(request: Request, context: { params: Promise<{ tenantI
     const { tenantId, formId } = await context.params;
     const params = searchParamsRecord(request.url);
     // The same read and permission, as a file.
-    if (params.format === "csv") return new Response(await exportCrmFormAnswers(getDb(), user, tenantId, formId),
+    if (params.format === "csv") return await throttleExport(user) ?? new Response(await exportCrmFormAnswers(getDb(), user, tenantId, formId),
       { headers: { "Cache-Control": "private, no-store", "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="answers.csv"` } });
     const result = await listCrmFormResponses(getDb(), user, tenantId, formId, params);
     return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });

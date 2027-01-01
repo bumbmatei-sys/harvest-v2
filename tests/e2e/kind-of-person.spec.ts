@@ -100,7 +100,7 @@ test("staff say what kind of person someone is, one at a time or many at once", 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${tenant}/crm/people`);
   await expect(page.getByRole("button", { name: "Members" })).toBeVisible();
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("checkbox", { name: "Select Mara Ionescu" }).filter({ visible: true }).click();
   await expect(page.getByText("1 selected")).toBeVisible();

@@ -2,7 +2,7 @@ import { openPart } from "./helpers/community-editor";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 // Community screens rebuilt from the UI kit (27 Nov 2026): evidence screenshots at 390 and 1440 wide, light and dark, at device scale 2.

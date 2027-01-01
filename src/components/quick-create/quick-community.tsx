@@ -5,6 +5,7 @@ import { DropZone } from "@/components/forms/kit-drop-zone";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useCoverSentence } from "@/components/events/use-cover-sentence";
 import { useRequest } from "@/hooks/use-request";
 import { suggestSlug } from "@/lib/community-editor";
 import { coverAccept, uploadEventCover } from "@/lib/event-cover";
@@ -19,7 +20,7 @@ type Typed = { name: string; tagline: string; join: keyof typeof access; picture
 
 /** Community: a hidden draft through `POST .../communities`; who can join and the picture follow, each through the editor's own call. */
 export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
-  const t = useTranslations("QuickCreate"), request = useRequest();
+  const t = useTranslations("QuickCreate"), request = useRequest(), sentence = useCoverSentence();
   const [picture, setPicture] = useState("");
   const base = `/api/workspaces/${tenantId}/communities`;
   const typed = useRef<Typed>({ name: "", tagline: "", join: "invite", picture: null }), tried = useRef("");
@@ -37,7 +38,7 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
     } });
     if (v.picture) steps.push({ id: "picture", run: async (draft) => {
       const uploaded = await uploadEventCover(`${base}/${draft.id}/picture`, v.picture!, { onPhase: () => undefined, onProgress: () => undefined });
-      if (!uploaded.ok) return { ok: false, error: uploaded.message ?? "" };
+      if (!uploaded.ok) return { ok: false, error: sentence(uploaded) };
       const result = await request<{ version: number }>(`${base}/${draft.id}/picture/cover`, { method: "PUT", body: { fileId: uploaded.fileId, version: draft.version } });
       return result.ok ? { ok: true, version: result.data.version } : { ok: false, error: result.error };
     } });
