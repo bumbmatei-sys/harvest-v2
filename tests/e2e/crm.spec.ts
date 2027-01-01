@@ -256,12 +256,16 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await expect(page.getByText("Showing 21–24 of 24")).toBeVisible();
   // Page links are plain anchors: this was a full load, so the Sort menu needs hydration first.
   await hydrated(page);
+  // Sort and Columns are in Filters on the computer (founder, point 56.2).
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: /^Sort/ }).click();
   await page.getByRole("menuitemradio", { name: "Added" }).click();
   await expect(page).toHaveURL(/sort=created/);
+  if (!await page.getByRole("button", { name: /^Sort/ }).isVisible()) await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: /^Sort/ }).click();
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
   await expect(page).toHaveURL(/sort=-created/);
+  await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/page=2/);
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /^Organization$/ }).click();

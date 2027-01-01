@@ -164,8 +164,10 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await page.getByRole("searchbox", { name: "Search forms" }).fill("zzz");
   await expect(page.getByText("No forms match")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search forms" }).fill("");
-  await page.getByRole("button", { name: "Sort", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Name (A to Z)" }).click();
+  // Sorting is in Filters on the computer (founder, point 56.2).
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Name (A to Z)" }).click();
+  await page.keyboard.press("Escape");
   await row.getByRole("button", { name: "Actions for Sunday visitor card" }).click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(page).toHaveURL(/\/crm\/forms\/[0-9a-f-]{36}$/);

@@ -89,12 +89,12 @@ test("staff say what kind of person someone is, one at a time or many at once", 
   await expect(table).toContainText("Caleb Vasile");
   await expect(table).not.toContainText("Mara Ionescu");
   await shots(page, "kind-filtered-1440");
-  // At 1024 the chips leave filter, sort and columns on the toolbar's one line.
+  // At 1024 the chips stay on the one row under the header (Filters, with sort and columns, is in the header itself).
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(`/workspaces/${tenant}/crm/people`);
   const chip = await page.getByRole("radio", { name: "All", exact: true }).boundingBox();
-  const columns = await page.locator("main").getByRole("button", { name: /^Columns/ }).boundingBox();
-  expect(Math.abs(chip!.y - columns!.y)).toBeLessThan(20);
+  const lastChip = await page.getByRole("radio", { name: "Members" }).boundingBox();
+  expect(Math.abs(chip!.y - lastChip!.y)).toBeLessThan(20);
 
   // Phone: ••• "Select", then "Set kind".
   await page.setViewportSize({ width: 390, height: 844 });

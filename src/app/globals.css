@@ -689,3 +689,18 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   * { scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
 }
+
+/* The desktop list header (founder, point 56.2): one 52px row with the title and count, then Search, Filters and the add button, 36px high with a
+   10px radius. The card's header and toolbar share that row; saved views take a second, compact row; everything else follows at full width. */
+@media (width >= 64rem) {
+  [data-list-card][data-list-card] { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; padding-block: 0; }
+  [data-list-card] [data-head-flat] { display: contents; }
+  [data-list-card] > *, [data-list-card] [data-head-flat] > * { order: 10; flex: 0 0 100%; min-width: 0; }
+  [data-list-card] [data-head-flat][data-head-flat] { display: contents; }
+  [data-list-card] [data-head="title"][data-head="title"] { order: 1; flex: 1 1 0; min-width: max-content; display: flex; align-items: center; min-height: 52px; padding-inline-start: 16px; }
+  [data-list-card] [data-head="search"][data-head="search"] { order: 2; flex: 1 1 9rem; min-width: 9rem; max-width: 18rem; margin: 0; }
+  [data-list-card] [data-head="filters"][data-head="filters"] { order: 3; flex: 0 0 auto; display: flex; }
+  [data-list-card] [data-head="add"][data-head="add"] { order: 4; flex: 0 0 auto; align-self: center; padding-inline-end: 16px; }
+  [data-list-card] [data-head="views"][data-head="views"] { order: 5; flex: 0 0 100%; padding: 0 16px 8px; }
+  [data-list-card] [data-head="search"] [data-slot="input-group"], [data-list-card] :is([data-head="filters"], [data-head="add"]) [data-button] { border-radius: 10px; }
+}
