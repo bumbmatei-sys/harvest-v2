@@ -26,6 +26,7 @@ const fake = new FakeProvider({ validSecret: CANARY, accounts: [
 ] });
 const deps = depsFor(fake);
 const checksum = "a".repeat(64);
+const production = { NODE_ENV: "production", HARVEST_ENV: "production" };
 const image = { name: "image.jpg", mime: "image/jpeg", size: 1_024, checksum };
 const storage = { deleteObject: vi.fn<(key: string) => Promise<void>>(async () => {}), abortMultipart: vi.fn<(key: string, uploadId: string) => Promise<void>>(async () => {}) };
 
@@ -94,10 +95,67 @@ it("checks a picture through single-request storage, and says so when a file nee
   expect((await signSocialUpload(f.db, people.owner, people.tenant, file.id, {}, r2, deps)).upload).toMatchObject({ method: "PUT", headers: { "Content-Type": "image/gif" } });
   const open = async () => new Blob([gif]).stream() as ReadableStream<Uint8Array>;
   const checked = await confirmSocialUpload(f.db, people.owner, people.tenant, file.id, {},
-    { storage: r2, inspects: inspectsSocialMedia, inspectMedia: (stored) => inspectSocialMedia(open, stored) }, deps);
-  // Checked, and still waiting for a virus verdict: the gate is as it was.
+    { storage: r2, inspects: inspectsSocialMedia, inspectMedia: (stored) => inspectSocialMedia(open, stored), env: production }, deps);
+  // Checked, and still waiting for a virus verdict: production releases nothing a scanner has not passed.
   expect(checked.file).toMatchObject({ status: "uploaded", mediaMetadata: { width: 2, height: 3 } });
   await f.admin.query("delete from files where id=$1", [file.id]);
+});
+
+const picture = Buffer.from("47494638396102000300800000000000" + "00ffffff2c000000000200030000020344440500" + "3b", "hex");
+const testSite = { NODE_ENV: "production", HARVEST_ENV: "staging" };
+/** A stored GIF of ours, confirmed under an environment and a scanner. */
+async function upload(env: Record<string, string>, options: { bytes?: Buffer; verdict?: unknown; stored?: boolean } = {}) {
+  const bytes = options.bytes ?? picture;
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant,
+    { name: "wave.gif", mime: "image/gif", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex") }, deps);
+  const state = { stored: options.stored ?? true };
+  const inspect = vi.fn((stored: { key: string; mime: string; size: number }) => inspectSocialMedia(
+    async () => state.stored ? new Blob([new Uint8Array(bytes)]).stream() as ReadableStream<Uint8Array> : null, stored));
+  const scan = vi.fn(async () => ("verdict" in options ? options.verdict : "skipped") as "skipped");
+  const confirm = () => confirmSocialUpload(f.db, people.owner, people.tenant, file.id, {},
+    { storage: {} as never, inspects: inspectsSocialMedia, inspectMedia: inspect, scanner: { scan }, env }, deps);
+  const status = async () => (await f.admin.query("select status from files where id=$1", [file.id])).rows[0].status as string;
+  return { confirm, inspect, scan, status, state, remove: () => f.admin.query("delete from files where id=$1", [file.id]) };
+}
+
+it("releases a skipped scan on the test site only, and blocks a bad or missing verdict everywhere", async () => {
+  for (const [env, options, expected] of [
+    [production, {}, "uploaded"],
+    [testSite, {}, "ready"],
+    [testSite, { verdict: "infected" }, "quarantined"],
+    [testSite, { verdict: undefined }, "quarantined"],
+    [production, { verdict: "infected" }, "quarantined"],
+    [production, { verdict: "clean" }, "ready"],
+  ] as const) {
+    const one = await upload(env, options);
+    expect((await one.confirm()).file.status, JSON.stringify([env.HARVEST_ENV, options])).toBe(expected);
+    await one.remove();
+  }
+  // A scanner that cannot answer releases nothing.
+  const failing = await upload(testSite);
+  failing.scan.mockRejectedValueOnce(new Error("scanner down"));
+  await expect(failing.confirm()).rejects.toMatchObject({ details: { code: "MEDIA_UPLOAD_NOT_AVAILABLE" } });
+  expect(await failing.status()).toBe("pending");
+  await failing.remove();
+  // The content check comes first: what is not the picture it claims to be never reaches the scanner.
+  const wrong = await upload(testSite, { bytes: Buffer.from("not a picture at all") });
+  expect((await wrong.confirm()).file.status).toBe("quarantined");
+  expect(wrong.scan).not.toHaveBeenCalled();
+  await wrong.remove();
+});
+
+it("keeps an unfinished upload to try again, and answers a second confirm without reading the file again", async () => {
+  const one = await upload(testSite, { stored: false });
+  await expect(one.confirm()).rejects.toMatchObject({ details: { code: "MEDIA_UPLOAD_NOT_AVAILABLE" } });
+  expect(await one.status()).toBe("pending");
+  one.state.stored = true;
+  const first = await one.confirm();
+  expect(first.file.status).toBe("ready");
+  one.inspect.mockClear(); one.scan.mockClear();
+  expect(await one.confirm()).toEqual(first);
+  expect(one.inspect).not.toHaveBeenCalled();
+  expect(one.scan).not.toHaveBeenCalled();
+  await one.remove();
 });
 
 it("serializes simultaneous upload starts and frees a slot", async () => {

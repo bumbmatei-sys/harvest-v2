@@ -11,6 +11,8 @@ import { socialUploadLimits } from "../../lib/social/upload-limits";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, withPublish } from "../social/publish-access";
 import { defaultSocialDeps } from "../social/registry";
 import { InvalidStoredFile, type MultipartStorage, type StorageAdapter } from "../storage/adapter";
+import { communityUploadReleased } from "../community-files";
+import { workerSettings } from "../worker-settings";
 import { fileScanOn, holdForScan } from "./scan-gate";
 import { noOpScanner, type FileScanner, type ScanInput } from "./scanner";
 
@@ -43,6 +45,8 @@ type UploadDeps = {
   /** Which files `inspectMedia` can read; all of them when not said. */
   inspects?: (mime: string, size: number) => boolean;
   scanner?: FileScanner;
+  /** Where this runs; the Worker's own settings, or the process environment, when not said. */
+  env?: Record<string, string | undefined>;
 };
 const present = ({ id, name, mime, size, status, mediaMetadata }: StoredFile) => ({ id, name, mime, size, status, mediaMetadata });
 
@@ -177,9 +181,12 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
       throw new InvalidStoredFile("MEDIA_METADATA_UNAVAILABLE");
     }
     // With the virus check on, a file that passed inspection stays `uploaded` for it.
-    const verdict = fileScanOn() ? "skipped" : await (upload.scanner ?? noOpScanner).scan(input);
-    if (verdict === "clean") status = "ready";
-    if (verdict === "infected") status = "quarantined";
+    if (!fileScanOn()) {
+      // The same rule as community and cover pictures: a skipped scan releases outside production only, any other answer than clean blocks.
+      const verdict = await (upload.scanner ?? noOpScanner).scan(input);
+      if (communityUploadReleased(verdict, upload.env ?? workerSettings.getStore()?.features)) status = "ready";
+      else if (verdict !== "skipped") status = "quarantined";
+    }
   } catch (error) {
     if (!(error instanceof InvalidStoredFile || error instanceof z.ZodError)) throw publishConflict("MEDIA_UPLOAD_NOT_AVAILABLE");
     status = "quarantined";
