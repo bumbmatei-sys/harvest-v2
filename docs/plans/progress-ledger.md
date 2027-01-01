@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **1 January 2027, 00:50 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **1 January 2027, 22:10 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,10 +11,13 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `b0f32961` (#1288), 56 changes merged since 31 Dec |
+| `main` | `5ea0b4d2` (#1306: #1284, #1290, #1295, #1296), not on the test site yet |
 | Test site | `b0f32961` (third round), deployed 1 Jan (run 53077076812). Database at `0437`. The founder looked at the second round on a phone: two bugs (Directory map, form editor buttons), the other listed fixes correct |
-| Paused | 1 Jan 02:21 UTC, by the founder: everyone finishes the current task, commits, and starts nothing new. Deploy of `b0f32961` approved by the founder and started 02:38 UTC (run 53077076812). Not started: the full check of the fourth round (#1293) |
-| Test site database | up to date, last migration `0437` (applied 1 Jan, restore point `cf-staging-pre-0437-20270101`) |
+| Night work | The founder ended the pause on 1 Jan, evening: B1, B2, B4 build, B5 fixes bugs, R1 and R2 review. Not a screen: merged with MERGE-OK on the exact head and green checks. Anything people see waits for the founder, with pictures |
+| Waits for the founder (screens) | #1293 (now only #1281 and #1270 are new in it) OK; #1298 `95c893f3` OK, green; #1302 `c5d8b47c` OK, green; #1300 `7f6baf17` OK, fresh run; #1303 `14ff8ff4` at R2; #1301 changes at B5; #1305 `d5b82fe1` after 0440; #1287 at B1; #1247 `e3171a40` OK |
+| Next joint check (no screen) | in it: #1299 `603e3e27`, #1304 `9ae03917`, #1307 `2c877521`. Wait for R1: #1309 `c1aa95e4` (inbox race, the cause of the red check of #1304), #1308 `472fa46b`, #1294 `51c5c344`. Wait for B2: #1292, #1297. Documents: #1232, #1238, #1291 |
+| Fresh runs | A rerun of a run started before a migration was merged fails on the journal check: start a new run instead |
+| Test site database | at `0437` (applied 1 Jan, restore point `cf-staging-pre-0437-20270101`). `0438` is in `main` and must be applied before the next deploy |
 | Next free migration | `0443`. Given: `0438` B2 account photo (#1284), `0439` B2 old broken uploads (#1297), `0440` B5 paused communities, `0441` B4 project totals in the ministry's currency, `0442` B5 community file clean-up. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
