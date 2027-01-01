@@ -275,3 +275,18 @@ it("preserves two identical-looking rows in one CSV and deduplicates them 1:1 on
   expect(await (await submit(data)).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
 });
 
+
+it("lets two gifts already entered by hand cover two identical lines, and one gift only one", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const enter = async (reference: string) => (await recordGeneralGift(db, owner, tenant, { confirmed: true, giftDate: "2026-11-27", amountCents: "2200", currency: "RON", reference, supporterName: "Twin Donor" }, randomUUID())).id;
+  const lines = (reference: string) => csv(`2026-11-27,22.00,RON,${reference},Twin Donor,unused`, `2026-11-27,22.00,RON,${reference},Twin Donor,unused`);
+  await enter("Synthetic pair"); await enter("Synthetic pair");
+  expect(await (await submit(lines("Synthetic pair"))).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
+  const single = await enter("Synthetic single");
+  expect(await (await submit(lines("Synthetic single"))).json()).toEqual({ staged: 1, dropped: 0, duplicates: 1 });
+  // The one left is a gift of its own: confirming it records it, not a link to the one already there.
+  const left = await pending("Synthetic single");
+  const confirmed = (await (await review({ action: "confirm", rows: [confirm(left.id)] })).json()) as { confirmed: Array<{ giftId: string }> };
+  expect(confirmed.confirmed).toHaveLength(1);
+  expect(confirmed.confirmed[0]!.giftId).not.toBe(single);
+});

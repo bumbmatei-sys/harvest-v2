@@ -53,8 +53,12 @@ async function recordedPayments(tx: Transaction, tenantId: string, payments: Arr
       and g.reference in (${sql.join(references.map((reference) => sql`${reference}`), sql`, `)})
     order by g.confirmed_at desc, g.id
   `);
+  // Identical gifts entered by hand cover identical lines one for one: the first the first line, the second the second.
+  const seen = new Map<string, number>();
   for (const { id, ...gift } of rows) {
-    const fingerprint = paymentFingerprint(tenantId, gift);
+    const base = paymentFingerprint(tenantId, gift), occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    const fingerprint = paymentFingerprint(tenantId, gift, occurrence);
     if (fingerprints.has(fingerprint) && !found.has(fingerprint)) found.set(fingerprint, id);
   }
   return found;
