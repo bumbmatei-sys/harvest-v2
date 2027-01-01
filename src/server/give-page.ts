@@ -30,7 +30,8 @@ import { screensOpen } from "./staging-screens";
 type Storage = () => StorageAdapter;
 type FileRow = typeof fundraisingFiles.$inferSelect;
 type Scope = { tenantId: string; fundraisingId: string };
-const fail = (status: 403 | 404 | 409, key: MessageKey) => new AccessError(status, message(key));
+// A stale version is named, so the screen can offer the other person's words.
+const fail = (status: 403 | 404 | 409, key: MessageKey) => new AccessError(status, message(key), key === "Fundraising.stale" ? { reason: "stale" } : undefined);
 const notFound = () => fail(404, "Fundraising.notFound");
 const missingFile = () => fail(404, "Errors.fileNotFound");
 const requireEnabled = () => { if (!givePageEnabled()) throw fail(404, "GivePage.unavailable"); };

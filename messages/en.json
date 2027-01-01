@@ -10657,7 +10657,8 @@
       "coverTitle": "Cover image",
       "review": "Review",
       "lockedScheduled": "This email is scheduled. Cancel the schedule to make changes.",
-      "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
+      "lockedFinished": "This email can no longer be edited. Duplicate it to send it again.",
+      "loadTheirs": "Load their version"
     },
     "fields": {
       "number": "Number",
@@ -16519,7 +16520,9 @@
       "amount": "Amount raised",
       "cover": "Cover",
       "unsaved": "You have unsaved changes.",
-      "allSaved": "Everything is saved."
+      "allSaved": "Everything is saved.",
+      "loadTheirs": "Load their version",
+      "changedElsewhere": "Someone else changed this page."
     },
     "public": {
       "by": "By {ministry}",

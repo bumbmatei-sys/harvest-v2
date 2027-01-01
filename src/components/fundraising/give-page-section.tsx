@@ -85,7 +85,7 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
   const [slug, setSlug] = useState(page?.slug ?? suggestGiveSlug(title)), [description, setDescription] = useState(page?.description ?? "");
   const [showAmount, setShowAmount] = useState(page?.showAmount ?? true), [version, setVersion] = useState(page?.version ?? null);
   const [coverFileId, setCoverFileId] = useState(page?.coverFileId ?? null), [coverBusy, setCoverBusy] = useState(false);
-  const [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [attempted, setAttempted] = useState(false), [previewOpen, setPreviewOpen] = useState(false);
+  const [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false), [attempted, setAttempted] = useState(false), [previewOpen, setPreviewOpen] = useState(false);
   const cover = useEventCoverUrl(endpoint, coverFileId);
   const archived = status === "archived", locked = Boolean(page) && status !== "draft", live = Boolean(page) && status === "published";
   const problem = giveSlugProblem(slug.trim().toLowerCase());
@@ -97,12 +97,12 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
   const left = giveLimits.description - description.length;
 
   async function onSubmit(event: React.FormEvent) {
-    event.preventDefault(); setAttempted(true); setError("");
+    event.preventDefault(); setAttempted(true); setError(""); setStale(false);
     if (problem) return;
     setSubmitting(true);
     const result = await request<GivePageSettings>(endpoint, { method: "PUT", body: { slug: slug.trim().toLowerCase(), description, showAmount, ...(version ? { version } : {}) } });
     setSubmitting(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
     // What was typed while the save ran stays.
     setSlug((current) => current === slug ? result.data.slug : current); setDescription((current) => current === description ? result.data.description ?? "" : current); setVersion(result.data.version);
     notify.success(t("saved")); router.refresh();
@@ -171,8 +171,9 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
         <CardContent className="pt-6">
           {error && (
             <Alert variant="destructive" role="alert" className="mb-6">
-              <AlertDescription className="break-all">
-                {error}
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 break-words">
+                <span>{stale ? t("changedElsewhere") : error}</span>
+                {stale && <Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full px-5 text-foreground" onClick={() => window.location.reload()}>{t("loadTheirs")}</Button>}
               </AlertDescription>
             </Alert>
           )}

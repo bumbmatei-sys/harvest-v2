@@ -404,7 +404,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     } };
 
   const notices = <>
-    {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
+    {save === "conflict" && <Alert variant="destructive" data-save-conflict=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("conflict")}</span><Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full px-5 text-foreground" onClick={() => window.location.reload()}>{e("loadTheirs")}</Button></AlertDescription></Alert>}
     {save === "error" && <Alert variant="destructive" role="alert" data-save-error=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("saveFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={() => void retrySave()} data-save-retry="">{addText("retry")}</Button></AlertDescription></Alert>}
     {locked && <>{!missed && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}<SendPanel mode="status" {...panelProps} /></>}
   </>;
