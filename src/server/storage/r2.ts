@@ -22,6 +22,10 @@ export interface FileBucket {
 }
 
 export const FILE_TRANSFER_PATH = "/api/files/transfer";
+// Social media also takes these; which types a route accepts is decided before it asks for a grant.
+const socialOnlyMimes = ["image/gif", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"] as const;
+
 const grantSchema = z.object({
   key: z.string().min(1).max(400),
   expires: z.number().int(),
@@ -30,7 +34,7 @@ const grantSchema = z.object({
     // `inline`: an image shown in the page (a cover or picture checked at upload), served with its own type like the S3 adapter's inlineImage.
     z.object({ method: z.literal("GET"), name: z.string().max(200), inline: z.enum(coverMimes).optional() }),
     z.object({
-      method: z.literal("PUT"), mime: z.enum(FILE_MIME_TYPES), size: z.number().int().positive().max(MAX_FILE_SIZE),
+      method: z.literal("PUT"), mime: z.enum([...FILE_MIME_TYPES, ...socialOnlyMimes]), size: z.number().int().positive().max(MAX_FILE_SIZE),
       checksum: z.string().regex(/^[a-f0-9]{64}$/),
     }),
   ]),

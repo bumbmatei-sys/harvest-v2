@@ -1,10 +1,12 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { fileKey } from "../../src/lib/files";
 import { socialUploadLimits } from "../../src/lib/social/upload-limits";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
-import { createSocialUpload, getSocialUploadUsage } from "../../src/server/files/social-upload";
+import { inspectSocialMedia, inspectsSocialMedia } from "../../src/server/files/social-inspect";
+import { confirmSocialUpload, createSocialUpload, getSocialUploadUsage, signSocialUpload } from "../../src/server/files/social-upload";
+import { R2FileStorage } from "../../src/server/storage/r2";
 import { changeDraft, saveDraft } from "../../src/server/social/drafts";
 import { FakeProvider } from "../../src/server/social/fake-provider";
 import { postingMediaLifetime, POSTING_MEDIA_LINK_SECONDS, readPostingMedia } from "../../src/server/social/posting-media";
@@ -78,6 +80,23 @@ it("bounds new files by the smaller of the default and selected destination and 
   }, deps);
   expect(destinations).toEqual([expect.objectContaining({ accepted: true, maxBytes: 4_000_000_000 })]);
   expect(upload).toMatchObject({ kind: "multipart", partSize: 32 * 1024 * 1024 });
+  await f.admin.query("delete from files where id=$1", [file.id]);
+});
+
+it("checks a picture through single-request storage, and says so when a file needs more than one request", async () => {
+  // The test site's storage (R2): one request per file, and grants signed for the signed-in person.
+  const r2 = new R2FileStorage({} as never, "https://fixture.invalid", "fixture-grant-secret-of-enough-length", people.owner);
+  const gif = Buffer.from("4749463839610200030080000000000000ffffff2c000000000200030000020344440500" + "3b", "hex");
+  const input = { name: "wave.gif", mime: "image/gif", size: gif.length, checksum: createHash("sha256").update(gif).digest("hex") };
+  await expect(createSocialUpload(f.db, people.owner, people.tenant, { ...input, size: 10 * 1024 * 1024 + 1 }, deps, r2))
+    .rejects.toMatchObject({ details: { code: "MEDIA_TOO_LARGE", maxBytes: 10 * 1024 * 1024 } });
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, input, deps, r2);
+  expect((await signSocialUpload(f.db, people.owner, people.tenant, file.id, {}, r2, deps)).upload).toMatchObject({ method: "PUT", headers: { "Content-Type": "image/gif" } });
+  const open = async () => new Blob([gif]).stream() as ReadableStream<Uint8Array>;
+  const checked = await confirmSocialUpload(f.db, people.owner, people.tenant, file.id, {},
+    { storage: r2, inspects: inspectsSocialMedia, inspectMedia: (stored) => inspectSocialMedia(open, stored) }, deps);
+  // Checked, and still waiting for a virus verdict: the gate is as it was.
+  expect(checked.file).toMatchObject({ status: "uploaded", mediaMetadata: { width: 2, height: 3 } });
   await f.admin.query("delete from files where id=$1", [file.id]);
 });
 

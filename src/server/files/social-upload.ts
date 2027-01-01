@@ -33,11 +33,15 @@ const metadataInput = z.object({
   durationMs: z.number().int().positive().max(86_400_000).optional(),
 }).strict();
 type StoredFile = typeof files.$inferSelect;
-export type SocialUploadStorage = StorageAdapter & MultipartStorage;
+/** Storage without parts (R2) takes one request per file, up to MAX_FILE_SIZE. */
+export type SocialUploadStorage = StorageAdapter & Partial<MultipartStorage>;
+const inParts = (storage: SocialUploadStorage): storage is StorageAdapter & MultipartStorage => "startMultipart" in storage;
 type Inspector = (file: ScanInput & { name: string }) => Promise<{ checksum: string; mime: string; size: number; metadata: MediaMetadata }>;
 type UploadDeps = {
   storage: SocialUploadStorage;
   inspectMedia?: Inspector;
+  /** Which files `inspectMedia` can read; all of them when not said. */
+  inspects?: (mime: string, size: number) => boolean;
   scanner?: FileScanner;
 };
 const present = ({ id, name, mime, size, status, mediaMetadata }: StoredFile) => ({ id, name, mime, size, status, mediaMetadata });
@@ -75,9 +79,10 @@ async function destinationLimits(tx: Transaction, tenantId: string, input: z.inf
   });
 }
 
-export function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps()) {
+export function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps(), storage?: SocialUploadStorage) {
   return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
     const input = uploadInput.parse(raw);
+    if (storage && !inParts(storage) && input.size > MAX_FILE_SIZE) throw publishInvalid("MEDIA_TOO_LARGE", { maxBytes: MAX_FILE_SIZE });
     if (input.size > socialUploadLimits.fileBytes) throw publishInvalid("SOCIAL_UPLOAD_FILE_LIMIT", { maxBytes: socialUploadLimits.fileBytes });
     const limits = await destinationLimits(tx, tenantId, input);
     if (limits.length && !limits.some(limit => limit.accepted)) throw publishInvalid("SOCIAL_UPLOAD_NO_ACCEPTING_DESTINATION", { destinations: limits });
@@ -112,8 +117,9 @@ export async function signSocialUpload(db: Database, user: string, workspace: st
   if (file.status !== "pending") throw publishConflict("UPLOAD_ALREADY_CONFIRMED");
   if (file.size <= MAX_FILE_SIZE) {
     if (request.partNumber !== undefined) throw publishInvalid("UNEXPECTED_UPLOAD_PART");
-    return { upload: await storage.presignUpload(file.key, { mime: file.mime, size: file.size }) };
+    return { upload: await storage.presignUpload(file.key, { mime: file.mime, size: file.size, checksum: file.checksum }) };
   }
+  if (!inParts(storage)) throw publishInvalid("MEDIA_TOO_LARGE", { maxBytes: MAX_FILE_SIZE });
   const partNumber = request.partNumber;
   if (!partNumber || partNumber > Math.ceil(file.size / partSize)) throw publishInvalid("INVALID_UPLOAD_PART");
   let uploadId = file.multipartId;
@@ -148,7 +154,7 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
   });
   if (file.status === "ready" || file.status === "quarantined") return { file: present(file) };
   if (file.size > MAX_FILE_SIZE && file.status === "pending") {
-    if (!file.multipartId || parts?.length !== Math.ceil(file.size / partSize) || parts.some((part, i) => part.partNumber !== i + 1)) {
+    if (!inParts(upload.storage) || !file.multipartId || parts?.length !== Math.ceil(file.size / partSize) || parts.some((part, i) => part.partNumber !== i + 1)) {
       throw publishInvalid("INVALID_UPLOAD_PARTS");
     }
     // Completion can succeed before its reply is lost. Inspection below still has to prove the immutable object.
@@ -158,11 +164,12 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
   }
   const input = { key: file.key, name: file.name, mime: file.mime, size: file.size, checksum: file.checksum };
   const needsProbe = mediaKind(file.mime) !== "document" || !["application/pdf", "text/plain"].includes(file.mime) || file.size > MAX_FILE_SIZE;
-  if (needsProbe && !upload.inspectMedia) throw publishConflict("MEDIA_INSPECTOR_UNAVAILABLE");
+  const probe = upload.inspectMedia && (upload.inspects?.(file.mime, file.size) ?? true) ? upload.inspectMedia : undefined;
+  if (needsProbe && !probe) throw publishConflict("MEDIA_INSPECTOR_UNAVAILABLE");
   let status: StoredFile["status"] = "uploaded";
   let metadata: MediaMetadata | null = null;
   try {
-    const inspected = upload.inspectMedia ? await upload.inspectMedia(input) : { ...await upload.storage.inspect(file.key, file), metadata: {} };
+    const inspected = probe ? await probe(input) : { ...await upload.storage.inspect(file.key, file), metadata: {} };
     if (inspected.checksum !== file.checksum || inspected.size !== file.size || inspected.mime !== file.mime) throw new InvalidStoredFile("MEDIA_VERIFICATION_FAILED");
     metadata = metadataInput.parse(inspected.metadata);
     const kind = mediaKind(file.mime);
