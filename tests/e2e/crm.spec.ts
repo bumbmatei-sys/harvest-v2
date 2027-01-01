@@ -283,11 +283,11 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await capture(page, "people-filtered-light");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(`${root}/crm/people?sort=-created`);
-  await page.getByRole("searchbox", { name: "Search people" }).fill("northgate");
-  await page.getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).fill("northgate");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(page.getByRole("link", { name: /Synthetic Grace Okafor/ })).toHaveCount(1);
-  await page.getByRole("searchbox", { name: "Search people" }).fill("no-such-person");
-  await page.getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).fill("no-such-person");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(page.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await both(page, "people-no-results");
   await page.goto(`${root}/crm/people?sort=sideways`);
@@ -414,7 +414,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
     await page.goto(`${root}/crm/companies`);
     const domainLink = page.getByRole("grid").getByRole("link", { name: "stbartholomewscommunitydevelopmenttrust.org.uk" });
     await expect(domainLink).toBeVisible();
-    await page.locator("main").getByRole("searchbox", { name: "Search organizations" }).focus();
+    await page.locator("main").getByRole("searchbox", { name: "Search by name or domain" }).focus();
     let inGrid = false;
     for (let step = 0; step < 40 && !inGrid; step += 1) {
       await page.keyboard.press("Tab");

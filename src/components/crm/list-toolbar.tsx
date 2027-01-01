@@ -19,6 +19,9 @@ import { isChipFilter, peopleChips, type PeopleTag } from "@/lib/people-chips";
 import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
+/** One look for the search box of a list on the computer (review of #1287). */
+export const listSearchLook = "border-transparent bg-muted";
+
 export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, peopleKinds, followUps, phoneCount, menuActions }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
   /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[]; /** The kinds somebody has: each gets a chip. */ peopleKinds?: readonly ContactKind[]; /** R4: the People chips include Follow-ups (members who work follow-ups). */ followUps?: boolean;
@@ -115,9 +118,9 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
       <form role="search" {...phoneListSlot("lead")} data-head="search" className={cn(leading ? "min-w-0 flex-1" : "min-w-0 flex-1 basis-40", searchShown ? "max-md:order-last max-md:basis-full" : "max-md:hidden", "phone-list:order-first phone-list:block phone-list:basis-full")} onSubmit={(event) => { event.preventDefault(); search(query.trim()); }}>
         {/* The label is the 44px tap area on phones; the field itself draws at 32px (36px from lg). */}
         <label className="flex h-11 items-center lg:h-auto">
-        <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
+        <InputGroup className={cn("h-8 lg:h-9", listSearchLook, "phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card")}>
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={narrow && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
+          <InputGroupInput type="search" name="q" aria-label={narrow ? searchLabel : searchPlaceholder.replace(/…$/, "")} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneSearchPlaceholder ?? searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); search(""); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>

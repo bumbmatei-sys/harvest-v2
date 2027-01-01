@@ -17,6 +17,8 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
+import { listSearchLook } from "@/components/crm/list-toolbar";
+import { cn } from "@/lib/utils";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -170,7 +172,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         {/* One row (founder, point 56.2): the title and count, then Search, Filters and New form, 36px with a 10px radius. */}
         <div className="flex min-h-[52px] items-center gap-2" data-density="comfortable" data-list-head="">
           <div className="me-auto flex shrink-0 items-center gap-2.5"><h1 className="text-page-title font-semibold tracking-tight">{t("forms")}</h1><Badge variant="secondary" className="rounded-md tabular-nums">{format.number(forms.length, "integer")}</Badge></div>
-          <InputGroup className="h-9 w-72 min-w-36 rounded-[10px]"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+          <InputGroup className={cn("h-9 w-72 min-w-36 rounded-[10px]", listSearchLook)}><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
             <InputGroupInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} /></InputGroup>
           <Popover><PopoverTrigger asChild><Button type="button" variant="outline" size="icon" aria-label={tp("filters")} data-active={sort !== "edited"} className="rounded-[10px] data-[active=true]:border-primary data-[active=true]:bg-accent"><SlidersHorizontal aria-hidden="true" /></Button></PopoverTrigger>
             <PopoverContent aria-label={tp("filters")} align="end" className="flex w-60 flex-col gap-0.5 p-1.5">

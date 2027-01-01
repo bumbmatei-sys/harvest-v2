@@ -6,9 +6,9 @@ import { origin, signIn } from "./helpers/session";
 // button on the right, 36px high with a 10px radius. Sort, columns, Import, Privacy requests and Export live in Filters: none of them disappears.
 // Synthetic data only.
 const lists = [
-  { name: "people", path: "crm/people", title: "People", add: "Add person", inFilters: [/^Sort/, /^Columns/, /Import/, /Privacy requests/, /Export/] },
-  { name: "organizations", path: "crm/companies", title: "Organizations", add: "Add organization", inFilters: [/^Sort/, /^Columns/, /Import/, /Export/] },
-  { name: "forms", path: "crm/forms", title: "Forms", add: "New form", inFilters: [/Recently edited/, /Name \(A to Z\)/] },
+  { name: "people", path: "crm/people", title: "People", add: "Add person", named: "Search by name, email, phone, handle or organization", inFilters: [/^Sort/, /^Columns/, /Import/, /Privacy requests/, /Export/] },
+  { name: "organizations", path: "crm/companies", title: "Organizations", add: "Add organization", named: "Search by name or domain", inFilters: [/^Sort/, /^Columns/, /Import/, /Export/] },
+  { name: "forms", path: "crm/forms", title: "Forms", add: "New form", named: "Search forms", inFilters: [/Recently edited/, /Name \(A to Z\)/] },
 ] as const;
 
 const middle = async (page: Page, part: ReturnType<Page["locator"]>) => { const box = (await part.boundingBox())!; return box.y + box.height / 2; };
@@ -24,6 +24,8 @@ test("desktop list header: one row, and every control still there", async ({ pag
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   for (const name of ["Anna Synthetic", "Ben Synthetic"]) expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name } })).ok()).toBe(true);
 
+  // One look for the search box on every list (review of #1287).
+  const looks = new Set<string>();
   for (const list of lists) {
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -40,6 +42,11 @@ test("desktop list header: one row, and every control still there", async ({ pag
       const [a, b, c, d] = [(await title.boundingBox())!, (await search.boundingBox())!, (await filters.boundingBox())!, (await add.boundingBox())!];
       expect(a.x + a.width <= b.x && b.x + b.width <= c.x && c.x + c.width <= d.x, `${label}: title, Search, Filters, add`).toBe(true);
       await expect(add).toHaveText(list.add);
+      // One Filters icon, the phone header's; the short word in the box, the long words as its name.
+      await expect(filters.locator("svg.lucide-sliders-horizontal"), `${label}: filters icon`).toHaveCount(1);
+      await expect(search).toHaveAttribute("placeholder", "Search");
+      await expect(search).toHaveAccessibleName(list.named);
+      looks.add(await search.evaluate((input) => { const style = getComputedStyle(input.closest('[data-slot="input-group"]')!); return `${style.backgroundColor} | ${style.borderTopColor} | ${style.boxShadow}`; }));
       for (const [what, part] of [["Filters", filters], ["add", add]] as const) {
         expect(Math.round((await part.boundingBox())!.height), `${label}: ${what} 36px`).toBe(36);
         expect(await part.evaluate((element) => getComputedStyle(element).borderRadius), `${label}: ${what} radius`).toBe("10px");
@@ -63,4 +70,5 @@ test("desktop list header: one row, and every control still there", async ({ pag
     await page.waitForTimeout(400);
     await page.screenshot({ caret: "initial", path: `${folder}/desk-${list.name}-1440-dark.png` });
   }
+  expect([...looks], "one search box look").toHaveLength(1);
 });
