@@ -18,7 +18,7 @@ export const backgroundClass: Record<FormDefinition["settings"]["background"], s
   plain: "bg-background", muted: "bg-muted", accent: "bg-accent", "chart-1": "bg-chart-1/15", "chart-2": "bg-chart-2/15", "chart-3": "bg-chart-3/15", "chart-4": "bg-chart-4/15", "chart-5": "bg-chart-5/15",
 };
 export const buttonClass: Record<FormDefinition["settings"]["buttonColor"], string> = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary/90", foreground: "bg-foreground text-background hover:bg-foreground/90", "chart-1": "bg-chart-1 text-primary-foreground hover:bg-chart-1/90",
+  primary: "bg-action text-action-foreground hover:bg-action-hover", foreground: "bg-foreground text-background hover:bg-foreground/90", "chart-1": "bg-chart-1 text-primary-foreground hover:bg-chart-1/90",
   "chart-2": "bg-chart-2 text-primary-foreground hover:bg-chart-2/90", "chart-3": "bg-chart-3 text-primary-foreground hover:bg-chart-3/90", "chart-4": "bg-chart-4 text-primary-foreground hover:bg-chart-4/90",
   "chart-5": "bg-chart-5 text-primary-foreground hover:bg-chart-5/90", destructive: "bg-destructive text-primary-foreground hover:bg-destructive/90",
 };
@@ -89,7 +89,8 @@ export function PublicForm({ form, ministryName, idPrefix = "pf", onSubmit, prev
   }
   function again() { setAnswers({}); setErrors({}); setStep(-1); setDone(false); }
 
-  const frame = (children: React.ReactNode) => <div className={cn(settings.theme === "dark" && "dark", "rounded-xl", className)}>
+  // The visitor's form keeps its own button sizes inside the app too: the compact rules would draw a second shape behind them.
+  const frame = (children: React.ReactNode) => <div data-density="comfortable" className={cn(settings.theme === "dark" && "dark", "rounded-xl", className)}>
     <div className={cn(frameClassName ?? "rounded-xl border p-4 sm:p-8", "text-foreground", backgroundClass[settings.background])} data-public-form data-layout={settings.layout}>
       <div className="mx-auto w-full max-w-2xl space-y-6">{children}</div></div></div>;
 

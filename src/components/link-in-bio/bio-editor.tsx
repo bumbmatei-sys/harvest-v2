@@ -203,8 +203,10 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
   const firstTab = definition.tabs[0]?.id ?? "home", secondTab = definition.tabs.find((x) => x.id === "partnership")?.id ?? definition.tabs[1]?.id ?? firstTab;
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
-  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => setDefinition({ blocks: change(definition.blocks) });
+  // From the state as it is then: an upload can end long after the screen it started on was drawn, and must not undo what was typed or moved meanwhile.
+  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: change(previous.definition.blocks) } })); };
   const patchBlock = (id: string, patch: Record<string, unknown>) => setBlocks((blocks) => blocks.map((b) => b.id === id ? { ...b, ...patch } as BioBlock : b));
+  const addPhotos = (id: string, fileIds: string[]) => setBlocks((blocks) => blocks.map((b) => b.id === id && b.type === "gallery" ? { ...b, fileIds: [...new Set([...b.fileIds, ...fileIds])].slice(0, bioLimits.galleryPhotos) } : b));
   const path = `${base}${bioPath(fields.handle)}`;
 
   // Handle availability: checked shortly after the person stops typing.
@@ -504,14 +506,14 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`f-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
           <Input id={`f-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link></>);
-        return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
+        return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} onPhotos={(ids) => addPhotos(block.id, ids)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
       case "newsletter": if (block.formId) return wrap(<Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link>);
         return wrap(<>
         <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
           <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
             {!choices.signups.some((s) => s.slug === block.slug) && <option value={block.slug}>{block.slug}</option>}
             {choices.signups.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}</NativeSelect></Field></>);
-      default: return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
+      default: return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} onPhotos={(ids) => addPhotos(block.id, ids)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
     }
   }
 

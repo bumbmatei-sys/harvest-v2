@@ -96,6 +96,13 @@ describe("what a chosen picture is", () => {
     expect(await prepareMedia(file("a.png", "image/png", header), publicPicturePolicy)).toEqual({ ok: false, problem: "tooManyPixels" });
     expect(await prepareMedia(file("a.jpg", "image/jpeg"), publicPicturePolicy)).toEqual({ ok: false, problem: "unreadable" });
   });
+  it("says a moving WebP is not supported instead of keeping only its first picture", async () => {
+    const moving = bytes("RIFF\0\0\0\0WEBPVP8X", 40); moving[20] = 0x02;
+    expect(await prepareMedia(new File([moving], "wave.webp", { type: "image/webp" }), publicPicturePolicy)).toEqual({ ok: false, problem: "moving" });
+    expect((await prepareMedia(new File([moving], "wave.webp", { type: "image/webp" }), storedFilePolicy)).ok).toBe(true);
+    const still = bytes("RIFF\0\0\0\0WEBPVP8X", 40);
+    expect((await prepareMedia(new File([still], "hall.webp", { type: "image/webp" }), publicPicturePolicy)).ok).toBe(true);
+  });
   it("sends a photo without the place in it, even when the browser gave no type", async () => {
     const note = [...Buffer.from("Exif\0\0GPS-48.137N", "latin1")];
     const chosen = file("hall.jpg", "", [0xff, 0xd8, 0xff, 0xe1, 0, note.length + 2, ...note, ...jpeg.slice(2)]);

@@ -6,6 +6,7 @@ import { docLimits, DocContentError, sanitizeDocContent, buildPageTree, flattenT
 import { docToHtml, docToMarkdown, htmlToBlocks, markdownToBlocks, splitBlocks } from "../lib/docs-convert";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { mayReadAll } from "./files/read-right";
 import { withTenant } from "./tenancy";
 import { audit, bad, id, loadDoc, needWrite, requireDocsEnabled, userLabel } from "./docs-access";
 import { snapshotPage } from "./docs-history";
@@ -125,11 +126,11 @@ export async function listAttachments(db: Database, user: string, workspace: str
 export async function attachFile(db: Database, user: string, workspace: string, docId: string, raw: unknown) {
   requireDocsEnabled();
   const input = z.object({ fileId: z.uuid() }).strict().parse(raw);
-  return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
+  return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role, access) => {
     const { row, rights } = await loadDoc(tx, tenantId, id(docId), user, role, true);
     needWrite(rights);
     const [file] = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, input.fileId), eq(files.status, "ready"), eq(files.socialUpload, false)));
-    if (!file) throw new AccessError(404, message("Errors.fileNotAvailable"));
+    if (!file || !await mayReadAll(tx, tenantId, access, user, [file.id])) throw new AccessError(404, message("Errors.fileNotAvailable"));
     const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docAttachments).where(eq(docAttachments.docId, row.id));
     if (Number(count.n) >= 50) throw bad("Errors.attachmentLimit");
     await tx.insert(docAttachments).values({ tenantId, docId: row.id, fileId: file.id, attachedBy: user }).onConflictDoNothing();

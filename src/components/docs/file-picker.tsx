@@ -28,11 +28,11 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
   const opening = useRef(0);
   useEffect(() => { opening.current += 1; }, [open]);
   function change(next: boolean) { if (!next) { opening.current += 1; setBusy(false); setError(""); setRetry(null); } onOpenChange(next); }
-  async function choose(file: FileRow) { const e = await onPick(file); if (typeof e === "string" && e) setError(e); else change(false); }
+  async function choose(file: FileRow) { setRetry(null); const e = await onPick(file); if (typeof e === "string" && e) setError(e); else change(false); }
   /** A picture from Files is chosen for a public place: one that still carries notes is copied without them, and the copy is chosen. */
   async function chooseStored(file: FileRow) {
     if (!imagesOnly) { await choose(file); return; }
-    setError(""); setBusy(true);
+    setError(""); setRetry(null); setBusy(true);
     const mine = opening.current;
     let chosen: File;
     try {

@@ -2,6 +2,7 @@ import type { LandingPrice } from "./catalog-landing";
 import type { RichDoc } from "@/lib/rich-text";
 import { suggestSlug } from "@/lib/community-editor";
 import { defineStatusTones } from "@/lib/status-tone";
+import { safeLessonHref, sanitizeDocContent } from "@/lib/docs";
 import { parseVideoLink, videoLink, type LessonVideo } from "@/lib/lesson-video";
 import { labelKinds, ordered, validLabel, type CourseLabels, type LevelForm, type SectionForm, type Structure } from "@/lib/course-structure";
 
@@ -99,7 +100,19 @@ export function draftPayload(kind: CatalogKind, form: CatalogForm) {
     : { kind, ...base, labels, sections: sections(null) };
 }
 
-export type FormProblem = "title" | "address" | "lessonTitle" | "videoLink" | "label" | "outline";
+/** The most a lesson's text may weigh as the server stores it, in bytes (the server and the editor read this one number). */
+export const lessonBodyBytes = 28_000;
+const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value) ?? "").length;
+/** The first lesson whose text is too long to store; one such lesson stops the save of the whole course. */
+export function oversizedLesson(lessons: readonly LessonForm[]) {
+  // Cleaning only takes away, so a text already under the limit needs none. One too big even to be cleaned (a very long paragraph) is too long as well.
+  return lessons.find((lesson) => {
+    if (bytes(lesson.body) <= lessonBodyBytes) return false;
+    try { return bytes(sanitizeDocContent(lesson.body, undefined, safeLessonHref)) > lessonBodyBytes; } catch { return true; }
+  });
+}
+
+export type FormProblem = "title" | "address" | "lessonTitle" | "videoLink" | "label" | "outline" | "lessonLength";
 /** What stops a save, before the request. The server repeats these checks. */
 export function problems(kind: CatalogKind, form: CatalogForm): FormProblem[] {
   const found: FormProblem[] = [];
@@ -109,6 +122,7 @@ export function problems(kind: CatalogKind, form: CatalogForm): FormProblem[] {
   if (kind === "course" && form.lessons.some((lesson) => lesson.videoUrl.trim() && !parseVideoLink(lesson.videoUrl))) found.push("videoLink");
   if (kind === "course" && labelKinds.some((kind) => !validLabel(form.labels[kind]))) found.push("label");
   if (kind === "course" && form.lessons.some((lesson) => !validOutline(lesson.outline))) found.push("outline");
+  if (kind === "course" && oversizedLesson(form.lessons)) found.push("lessonLength");
   return found;
 }
 

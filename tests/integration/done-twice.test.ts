@@ -3,7 +3,9 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { createGivingRecurrence, listGivingRecurrences } from "../../src/server/giving-recurrences";
+import { createService, saveService, saveServiceOrder } from "../../src/server/services";
 import { withUser } from "../../src/server/tenancy";
+import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { testDatabase } from "../database";
 import { seedPeople } from "./social-layer-fixture";
@@ -63,4 +65,27 @@ it("empties a person's keys, those of the last day too, when the account is dele
   const now = new Date();
   await deleteMyAccount(fixture.db, people.admin, now, { confirm: "DELETE" }, null, now);
   expect(await mine()).toBe(0);
+});
+
+it("makes a service, a saved order and a team once for one key, and takes a changed order as another", async () => {
+  const count = async (table: string) => (await fixture.admin.query(`select count(*)::int as n from ${table}`)).rows[0].n as number;
+  const serviceKey = randomUUID(), service = { title: "Sunday service", startsAt: "2027-01-10T09:00:00.000Z", from: null };
+  const make = () => createService(fixture.db, people.owner, people.tenant, service, serviceKey);
+  const [first, again] = await Promise.all([make(), make()]);
+  expect(again).toEqual(first);
+  expect(await count("services")).toBe(1);
+
+  const orderKey = randomUUID(), save = () => saveServiceOrder(fixture.db, people.owner, people.tenant, { name: "Usual", serviceId: first.id }, orderKey);
+  expect(await save()).toEqual(await save());
+  expect(await count("service_orders")).toBe(1);
+  // The same key after the order changed is refused: it is never answered with the order as it was.
+  await saveService(fixture.db, people.owner, people.tenant, first.id, { title: service.title, startsAt: service.startsAt, arriveMinutes: 45, version: 1,
+    parts: [{ kind: "message", title: "Sermon", minutes: 20, who: "", roleId: null, songKey: null, note: "", noteShared: false, fileId: null }] });
+  await expect(save()).rejects.toMatchObject({ status: 409 });
+
+  const teamKey = randomUUID(), team = { action: "role", name: "Welcome", people: [] };
+  const add = () => changeVolunteerRoster(fixture.db, people.owner, people.tenant, team, teamKey) as Promise<{ id: string }>;
+  expect((await add()).id).toBe((await add()).id);
+  expect(await count("volunteer_roles")).toBe(1);
+  await expect(changeVolunteerRoster(fixture.db, people.owner, people.tenant, { ...team, name: "Kids" }, teamKey)).rejects.toMatchObject({ status: 409 });
 });

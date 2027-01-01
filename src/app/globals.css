@@ -13,7 +13,10 @@
 @custom-variant phone-page { @media (width < 64rem) { [data-phone-shell="page"] & { @slot; } } }
 /* The phone's bottom bar is really under this element: it is on the page, the screen is not a full screen that hides it, and no sheet or dialog
    covers it. A bottom control lifts itself over the bar only here; anywhere else the lift and its fill show as an empty white bar. */
-@custom-variant over-dock { @media (width < 64rem) { :root:has([data-phone-dock]):not(:has([data-builder-screen])) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } } }
+@custom-variant over-dock {
+  @media (width < 48rem) { :root:has([data-phone-dock]):not(:has([data-builder-screen])) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+  @media (48rem <= width < 64rem) { :root:has([data-phone-dock]):not(:has([data-tablet-screen]:not([data-tablet-screen="list"]))) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+}
 
 :root, .theme-preview {
   --background: var(--surface); --foreground: var(--text-strong);
@@ -155,10 +158,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
   /* A list with buttons and no search (Follow-up) has no row of its own for them: its ••• is in the top header (`HeaderMore`). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="header-actions"] { display: none; }
-  /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
   /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
@@ -181,6 +182,14 @@
   /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { background: var(--hv-filter-on); color: var(--primary); }
+  /* In dark the brand blue on its own tint is too faint: the theme's lighter blue. */
+  :is([data-theme="dark"], .dark) [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { color: var(--hv-link); }
+  /* One gap: search, filter and + stand equally apart. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { gap: 7px; margin-left: 0; }
+  /* Search, filter, then the list's own + last and in the brand's primary (founder, 30 Dec 2026; replaces the hidden list add of 20 Dec). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add] { order: 1; color: var(--primary-foreground); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add][data-round]::before { inset: 0; border-radius: 13px; border-color: transparent; background: var(--primary); box-shadow: none; }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
   /* The People list's selection bar pins under the header band (the pinned search and its curve), never over it. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-selection-bar] { top: calc(var(--phone-list-top, 0px) + 73px); z-index: 4; }
@@ -267,7 +276,7 @@
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
   /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
