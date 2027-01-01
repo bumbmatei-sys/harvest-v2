@@ -146,6 +146,12 @@ test("member: shortcuts, icon row and attach kinds; posting with a photo, locati
     await composer.getByRole("textbox", { name: "Post", exact: true }).fill("What a night together.");
     await attachPhoto(m, slug, icons.getByRole("button", { name: "Photo", exact: true }));
     await expect(composer.getByRole("img", { name: "Photo 1 of 1" })).toBeVisible();
+    // Several at once: the one that cannot be used is named with its reason, and one a phone handed over without a type is taken all the same.
+    const [chooser] = await Promise.all([m.waitForEvent("filechooser"), icons.getByRole("button", { name: "Photo", exact: true }).click()]);
+    await chooser.setFiles([{ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, { name: "supper-2", mimeType: "application/octet-stream", buffer: png }]);
+    await expect(composer.getByRole("img", { name: "Photo 2 of 2" })).toBeVisible({ timeout: 60_000 });
+    await expect(composer.getByRole("alert")).toContainText("broken.png could not be added. Use a JPG, PNG or WebP image.");
+    await composer.getByRole("button", { name: "Remove photo 2" }).click();
     await icons.getByRole("button", { name: "Location", exact: true }).click();
     await composer.getByRole("textbox", { name: "Location", exact: true }).fill("12 Main Street, Springfield");
     await expect(composer.getByRole("link", { name: "Open in maps" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=12%20Main%20Street%2C%20Springfield");
