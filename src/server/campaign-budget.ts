@@ -39,14 +39,12 @@ async function mapped<T>(work: Promise<T>, conflict: MessageKey): Promise<T> {
 const audit = (tx: Transaction, tenantId: string, userId: string, action: string, target: string, metadata: Record<string, string>) =>
   tx.insert(auditLogs).values({ tenantId, actorId: userId, action, targetId: target, metadata });
 
-// Non-finance campaigns:read callers see no rows from currencyOrder() under RLS, so when a draftless campaign has no budget lines yet,
-// they fall back to "USD" while owners/admins see the ministry's primary currency. Existing budget lines below keep all roles aligned.
 async function fallbackCurrency(tx: Transaction, tenantId: string): Promise<FundraisingCurrency> {
   return firstBudgetCurrency(await currencyOrder(tx, tenantId));
 }
 
 /** The campaign (not found when unknown; archived ones are read-only) and its budget currency. */
-async function campaignOf(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
+export async function campaignOf(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
   const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
   if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
   const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
@@ -54,7 +52,8 @@ async function campaignOf(tx: Transaction, tenantId: string, campaignId: string,
   const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
     .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
   if (line) return budgetCurrencyOf(line.currency);
-  return budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
+  // Asked of the totals definer: it reads the expenses and giving records that this person may not see.
+  return budgetCurrencyOf(null, (await totalsViaDefiner(tx, tenantId, campaignId)).unit);
 }
 
 /** Writes need a supported currency, and every row already recorded must be in it (one currency per campaign). */
@@ -71,8 +70,8 @@ async function writableCurrency(tx: Transaction, tenantId: string, campaignId: s
  * Totals for anyone who can read campaigns, from public.campaign_budget_totals (a definer that sums per category and never returns a row): members and
  * viewers cannot read ministry_expenses themselves (founder decision, 26 Nov). Categories come back in the display order.
  */
-async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: string): Promise<{ categories: BudgetCategoryTotal[]; totals: BudgetTotals }> {
-  type Result = { outcome: "ok"; categories: (BudgetCategoryTotal & { expenseCount: number })[]; totals: BudgetTotals } | { outcome: "not_found" };
+async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: string): Promise<{ categories: BudgetCategoryTotal[]; totals: BudgetTotals; /** The one the totals are in. */ unit: FundraisingCurrency }> {
+  type Result = { outcome: "ok"; currency: FundraisingCurrency; categories: (BudgetCategoryTotal & { expenseCount: number })[]; totals: BudgetTotals } | { outcome: "not_found" };
   const result = (await tx.execute<{ result: Result }>(sql`select public.campaign_budget_totals(${tenantId}::uuid, ${campaignId}::uuid) as result`)).rows[0].result;
   if (result.outcome !== "ok") throw fail(404, "Campaigns.notFound");
   const byKey = new Map(result.categories.map((entry) => [entry.category, entry]));
@@ -80,12 +79,15 @@ async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: s
     const { category, plannedCents, spentCents, remainingCents, planned } = byKey.get(key)!;
     return { category, plannedCents, spentCents, remainingCents, planned };
   });
-  return { categories, totals: result.totals };
+  return { categories, totals: result.totals, unit: result.currency };
 }
 
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, manage: boolean): Promise<CampaignBudgetView> {
   const currency = await campaignOf(tx, tenantId, campaignId, false);
-  if (!manage) return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
+  if (!manage) {
+    const { categories, totals } = await totalsViaDefiner(tx, tenantId, campaignId);
+    return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], categories, totals, expenses: null };
+  }
   const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
     .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
   const raisedCents = currency ? await campaignIncome(tx, tenantId, campaignId, currency) : null;

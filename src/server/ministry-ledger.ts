@@ -296,6 +296,9 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         select c.id, coalesce(
           d.budget->>'currency',
           (select l.currency from public.campaign_budget_lines l where l.tenant_id = c.tenant_id and l.campaign_id = c.id limit 1),
+          -- As the project's own totals (0441): spending that is all in another currency is compared in that one, not shown as nothing.
+          (select e.currency from public.ministry_expenses e where e.tenant_id = c.tenant_id and e.campaign_id = c.id and e.voided_at is null
+            order by (e.currency = ${budgetCurrencyOf(null, primaryCurrency)}) desc, e.created_at, e.id limit 1),
           ${budgetCurrencyOf(null, primaryCurrency)}
         ) as currency
         from public.campaigns c
