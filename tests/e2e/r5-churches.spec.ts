@@ -103,6 +103,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await map.getByRole("button", { name: "List" }).click();
     // A row: the picture, name and denomination only; no distance before the person shares where they are.
     await expect(rows.filter({ hasText: names.grace })).toHaveText(`${names.grace}Baptist`);
+    // Logos are asked for only as their rows come into view; a church without one shows the icon.
+    await expect(rows.filter({ hasText: names.grace }).locator("img")).toHaveAttribute("loading", "lazy");
+    await expect(rows.filter({ hasText: names.hope }).locator("img")).toBeHidden();
+    await expect(rows.filter({ hasText: names.hope }).locator("svg").first()).toBeVisible();
     await expect(drawer.locator("[data-church-distance]")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
     const chips = drawer.getByRole("navigation", { name: "Church filters" });

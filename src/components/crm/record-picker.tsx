@@ -77,8 +77,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   // The list moves its own mark to its first row, "New …" included, on every typed letter, and takes `value` over again only when that changes:
   // so nothing is marked from here while a search is under way, and the row to take is handed over anew once it has settled.
   const list = <Command shouldFilter={false} label={title} value={loading ? "" : highlighted} onValueChange={setActive} onPointerMoveCapture={(event) => { if (loading) event.stopPropagation(); }} onKeyDown={(event) => {
-    // While a search is under way the rows are the last search's: no key takes or marks one of them, and the pointer marks none (above). A tap
-    // still takes the row it is on. They are not disabled: the list drops its highlight from a disabled row and does not give it back.
+    // While a search is under way the rows are the last search's: no key takes or marks one of them, and the pointer marks none and takes none
+    // (above and below). They are not disabled: the list drops its highlight from a disabled row and does not give it back.
     if (loading) { if (["Enter", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) event.preventDefault(); return; }
     if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true);
   }} className={inline ? "h-auto rounded-xl border" : undefined}>
@@ -90,8 +90,9 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
           : createNew && <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMoveCapture={point} onSelect={() => { setOpen(false); createNew.onSelect(name); }}>
             <Plus aria-hidden="true" /><span className="min-w-0 truncate">{name ? t("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>}
       </CommandGroup>{visible.length > 0 && <CommandSeparator />}</>}
-      {visible.length > 0 && <CommandGroup>
-        {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
+      {/* The last search's rows while a new one runs: seen, and no tap takes one for what is about to show. */}
+      {visible.length > 0 && <CommandGroup className={loading ? "pointer-events-none opacity-50" : undefined}>
+        {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : "max-lg:min-h-11"} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
       </CommandGroup>}
@@ -104,7 +105,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
       <Button type="button" variant="outline" size="sm" className="max-lg:min-h-11" onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => { event.currentTarget.closest("[cmdk-root]")?.querySelector("input")?.focus(); search(query); }}>{shell("phoneSearchRetry")}</Button>
     </div>}
-    {nothing && !failed && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : (!query.trim() && noneLabel) || emptyLabel}</p>}
+    {loading && visible.length > 0 && <p role="status" className="px-3 py-2 text-center text-xs text-muted-foreground">{t("searching")}</p>}
+    {nothing && !failed && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : exact && name ? t("alreadyChosen") : (!name && noneLabel) || emptyLabel}</p>}
   </Command>;
   if (inline) return list;
   return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) { setMoved(false); setActive(""); search(query); } }}>

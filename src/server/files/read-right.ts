@@ -34,13 +34,21 @@ export async function mayRead(tx: Transaction, tenantId: string, access: string,
     or(eq(bioPages.photoFileId, file.id), eq(bioPages.coverFileId, file.id), eq(bioPages.publishedPhotoFileId, file.id), eq(bioPages.publishedCoverFileId, file.id)))).limit(1));
 }
 /**
- * Asked before something that opens files to its readers takes a file id that was not in it yet (an article, its album, a post draft):
- * false when one of them is a file this person may not open, so that nobody opens a private file by naming its id.
+ * Asked before something that opens files to its readers takes a file id that was not in it yet (an article, its album, a service, a cover):
+ * false unless every id is a file of this ministry that this person may open, so that nobody opens a private file by naming its id.
  */
 export async function mayReadAll(tx: Transaction, tenantId: string, access: string, userId: string, fileIds: string[]) {
-  if (!fileIds.length) return true;
-  for (const file of await tx.select().from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, fileIds)))) {
-    if (!await mayRead(tx, tenantId, access, userId, file)) return false;
-  }
+  const asked = new Set(fileIds.map((id) => id.toLowerCase()));
+  if (!asked.size) return true;
+  const found = await filesAmong(tx, tenantId, [...asked]);
+  return found.length === asked.size && mayReadEach(tx, tenantId, access, userId, found);
+}
+/** The same for ids read out of a larger document, where not every id names a file: those that name one of this ministry's files. */
+export async function mayReadNamed(tx: Transaction, tenantId: string, access: string, userId: string, ids: string[]) {
+  return !ids.length || mayReadEach(tx, tenantId, access, userId, await filesAmong(tx, tenantId, ids));
+}
+const filesAmong = (tx: Transaction, tenantId: string, ids: string[]) => tx.select().from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, ids)));
+async function mayReadEach(tx: Transaction, tenantId: string, access: string, userId: string, found: (typeof files.$inferSelect)[]) {
+  for (const file of found) if (!await mayRead(tx, tenantId, access, userId, file)) return false;
   return true;
 }

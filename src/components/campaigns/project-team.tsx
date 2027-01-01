@@ -60,7 +60,7 @@ export function ProjectTeam(props: ProjectTeamProps) {
   const nobody = groups.length === 0 && invitations.length === 0;
   const addSomeone = (className: string) => <Button type="button" data-round="" className={className} onClick={() => setAdding(first)} data-team-add=""><Plus aria-hidden="true" />{t("addSomeone")}</Button>;
 
-  return <div className={cn(full && "fixed inset-0 z-30 overflow-y-auto bg-background px-4 pb-28")} data-phone-fullscreen={full ? "" : undefined} data-project-team="">
+  return <div className={cn(full && "fixed inset-0 z-30 overflow-y-auto bg-background px-4", full && manage && !nobody && "pb-28")} data-phone-fullscreen={full ? "" : undefined} data-project-team="">
     {/* The header pulls itself up by the screen's top padding: this gives it that room, so it sits at the very top. */}
     {full && <div aria-hidden="true" className="h-4" />}
     {full && <BuilderHeader title={t("tabs.team")} status={<span className="truncate">{projectName}</span>} onBack={() => openProjectTab("overview")}

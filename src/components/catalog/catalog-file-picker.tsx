@@ -12,7 +12,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
 import { UploadAlert, useUploadSentence } from "@/components/catalog/use-upload-sentence";
 import { FILE_MIME_TYPES } from "@/lib/files";
-import { uploadCatalogFile, type StoredUploadOutcome, type UploadStage } from "@/lib/stored-upload";
+import { uploadCatalogFile, withFile, type StoredUploadOutcome, type UploadStage } from "@/lib/stored-upload";
+import { notify } from "@/lib/toast";
 import { fileSizeFormat, maxFiles, move, type CatalogFile } from "@/lib/catalog";
 import type { StatusTone } from "@/lib/status-tone";
 
@@ -22,12 +23,18 @@ const statusTone: Record<CatalogFile["status"], StatusTone> = { ready: "success"
  * ready file can be published, and the server hands out a short-lived address per signed-in learner. The picker lists the private files, adds one from the
  * list or from a new upload (a signed slot, then the server verifies and scans), and orders and removes the chosen ones. The chosen ids are the caller's.
  */
-export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, disabled, chosenLabel, limit = maxFiles }: { tenantId: string; value: string[]; onChange: (next: string[]) => void; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; disabled: boolean;
+export function CatalogFilePicker({ tenantId, value, onChange, onAdd, files, onFiles, disabled, chosenLabel, limit = maxFiles }: { tenantId: string; value: string[]; onChange: (next: string[]) => void; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; disabled: boolean;
+  /**
+   * Adds an uploaded file to the list as it is when the upload ends: this window may be closed by then, and another upload may have finished meanwhile.
+   * Without it the file is added only while the window is still open, and otherwise stays in Files.
+   */
+  onAdd?: (id: string) => void;
   /** The heading of the chosen list (default: the download's files). */ chosenLabel?: string; limit?: number }) {
   const t = useTranslations("Catalog.files"), format = useFormatter(), request = useRequest();
-  const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [error, setError] = useState(""), [again, setAgain] = useState<(() => Promise<StoredUploadOutcome>) | null>(null);
+  const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [error, setError] = useState(""), [again, setAgain] = useState<{ run: () => Promise<StoredUploadOutcome>; name: string } | null>(null);
   const sentence = useUploadSentence(false);
-  const input = useRef<HTMLInputElement>(null), latest = useRef(value);
+  const input = useRef<HTMLInputElement>(null), latest = useRef(value), open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   useEffect(() => { latest.current = value; }, [value]);
   const base = `/api/workspaces/${tenantId}/files`, byId = new Map(files.map((file) => [file.id, file]));
   const chosen = value.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
@@ -40,21 +47,28 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
     if (result.ok) onFiles(result.data);
     return result.ok ? result.data : null;
   }
-  async function settle(work: Promise<StoredUploadOutcome>) {
+  async function settle(work: Promise<StoredUploadOutcome>, name: string) {
     setError(""); setAgain(null);
     const outcome = await work;
     await refresh();
-    if (outcome.ok) { if (latest.current.length < limit) onChange([...latest.current, outcome.id]); return; }
-    setError(sentence(outcome)); setAgain(() => outcome.again ?? null);
+    if (outcome.ok) {
+      if (onAdd) onAdd(outcome.id);
+      else if (open.current) onChange(withFile(latest.current, outcome.id, limit));
+      else notify.success(t("savedToFiles", { name }));
+      return;
+    }
+    // Closed meanwhile: the reason is still said, with the file it is about.
+    if (!open.current) { notify.error(t("notAdded", { name, reason: sentence(outcome) })); return; }
+    setError(sentence(outcome)); setAgain(() => outcome.again ? { run: outcome.again, name } : null);
   }
   async function upload(file: File) {
     if (input.current) input.current.value = "";
-    await settle(uploadCatalogFile(request, tenantId, file, { onStage: setStage, onProgress: setProgress }));
+    await settle(uploadCatalogFile(request, tenantId, file, { onStage: setStage, onProgress: setProgress }), file.name);
   }
 
   const busy = stage !== "";
   return <div className="space-y-5">
-    {error && <UploadAlert message={error} disabled={stage !== ""} onRetry={again && (() => void settle(again()))} />}
+    {error && <UploadAlert message={error} disabled={stage !== ""} onRetry={again && (() => void settle(again.run(), again.name))} />}
     {/* Nothing chosen and nothing to choose from: the library's one line says it. */}
     {(chosen.length > 0 || available.length > 0) && <section aria-labelledby="catalog-files-chosen" className="space-y-3">
       <h3 id="catalog-files-chosen" className="text-base font-semibold">{heading}</h3>

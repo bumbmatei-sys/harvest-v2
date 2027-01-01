@@ -66,7 +66,7 @@ export function AlbumPanel({ tenantId, postId, state, coverId, onCover, narrow =
       : state.busy ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{state.busy}</p> : null}
     {state.album?.project && <TeamChooser tenantId={tenantId} postId={postId} state={state} />}
     <p role="status" className="sr-only">{state.busy}</p>
-    {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+    {state.error && <p role="alert" className="text-sm whitespace-pre-line text-destructive">{state.error}</p>}
     <p className="text-xs text-muted-foreground">{t("location")}</p>
   </div>;
 }

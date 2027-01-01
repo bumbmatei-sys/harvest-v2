@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-const screen = "mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 pb-28 lg:pb-6";
+const screen = "mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 lg:pb-6";
 /** Rows with a line between them that stops short of the card's edges. */
 const row = "relative flex min-h-16 w-full min-w-0 items-center gap-3 not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-[''] px-4 py-2 text-start outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 

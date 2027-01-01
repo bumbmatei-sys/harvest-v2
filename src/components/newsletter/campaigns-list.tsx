@@ -110,7 +110,7 @@ export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, bra
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <h1 className="sr-only">{t("heading")}</h1>
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={unified ? tp("search") : t("search")} aria-label={unified ? tp("search") : t("search")} /></InputGroup></div>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={unified ? tp("placeholder") : t("search")} aria-label={unified ? tp("search") : t("search")} /></InputGroup></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet pin="newsletter" title={t("heading")} label={tp("more")} actions={[...tool.actions, ...(["name", "status"] as const).map((key) => ({ id: key, label: t(key === "name" ? "sortName" : "sortStatus"), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>

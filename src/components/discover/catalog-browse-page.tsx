@@ -8,7 +8,7 @@ import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { recommendDiscover, searchDiscover } from "@/server/discover/public";
 import { listDiscoverSaveKeys } from "@/server/discover/saves";
 import { optionalSession } from "@/server/page-session";
-import { publicReadCharge } from "@/server/public-read-limit";
+import { discoverScope, publicReadCharge } from "@/server/public-read-limit";
 import { filtersToParams, parseFilters } from "@/lib/discover-ui";
 import { changedThisWeek, fillShelf, freeShelfUseful, shelfSize, shelvesAllowed } from "@/lib/discover-shelves";
 import type { DiscoverType } from "@/lib/discover-taxonomy";
@@ -31,7 +31,7 @@ type Search = Record<string, string | string[] | undefined>;
  */
 export async function CatalogBrowsePage({ kind, searchParams }: { kind: Kind; searchParams: Promise<Search> }) {
   if (!communitiesEnabled() || !discoverGateOpen()) notFound();
-  const base = bases[kind], limited = (await publicReadCharge(await headers(), "discover")).limited;
+  const base = bases[kind], limited = (await publicReadCharge(await headers(), discoverScope(await searchParams))).limited;
   // The page's type is fixed by its address; a `type` in the link is ignored.
   const filters = { ...parseFilters(await searchParams), type: kind }, t = await getTranslations("DiscoverScreens");
   const session = await optionalSession().catch(() => null), user = session?.user.id ?? null;

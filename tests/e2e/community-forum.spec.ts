@@ -265,6 +265,15 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await lossy.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
     await expect(lossy.getByText("See you there.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    // Other words after a lost answer are another reply.
+    await loseAnswer(lossy, /\/comments$/);
+    await lossy.getByLabel("Reply", { exact: true }).fill("Bring a chair.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByText(saidLost)).toBeVisible();
+    await lossy.getByLabel("Reply", { exact: true }).fill("Parking is behind the hall.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
+    await expect(lossy.getByText("Parking is behind the hall.", { exact: true }).filter({ visible: true })).toHaveCount(1);
     await lossy.goto(`/communities/${slug}/forum`);
     await expect(lossy.getByRole("heading", { name: "Lost and found" }).filter({ visible: true })).toHaveCount(1);
   } finally { await author.context.close(); await reader.context.close(); }

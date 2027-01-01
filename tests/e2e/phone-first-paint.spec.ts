@@ -123,9 +123,9 @@ test("courses, products, forms and joined communities come with the first paint"
     expect(Math.abs((ready?.y ?? 9999) - (first?.y ?? 0)), `${path}: the first row moved`).toBeLessThanOrEqual(4);
   }
 
-  // A page inside Audience is a list screen like People (#1047): its filters are behind the header's More actions, there with the first paint.
+  // A page inside Audience is a list screen like People (#1047): its filters are behind the header's Filters button, there with the first paint.
   await page.goto(`${root}/newsletter/audience/subscribed`);
-  const more = page.locator("main").getByRole("button", { name: "More actions", exact: true });
+  const more = page.locator("main").getByRole("button", { name: "Filters", exact: true });
   await expect(more).toBeVisible();
   await more.click();
   await page.getByRole("dialog").getByRole("button", { name: "Sort & filter" }).click();

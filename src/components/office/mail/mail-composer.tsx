@@ -153,7 +153,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       const review = await api.reviewMail(connectionId, outgoing);
       if (review.state === "reconnect_needed") return onReconnect();
       if (review.state !== "available") return setStatus("sendFailed");
-      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key());
+      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key(content(lists)));
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
       once.answered({ ok: true });

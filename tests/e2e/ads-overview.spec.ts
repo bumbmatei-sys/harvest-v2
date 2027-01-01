@@ -58,7 +58,12 @@ test("ads overview: stat cards, chart, needs attention, account health, and flag
   await expect(grace.getByRole("listitem")).toHaveCount(8);
   await expect(grace).toContainText("Tracking pixel");
   await expect(grace).toContainText("Not confirmed");
+  // The card says "Checked" before the press too, so wait for what the press itself brings: the answer, then the numbers read again (pale until they arrive).
+  const reread = page.waitForResponse((response) => /\/social\/ads\/results\?/.test(response.url()));
   await grace.getByRole("button", { name: "Check now: Grace Church ads" }).click();
+  await expect(page.getByText("Health checked", { exact: true })).toBeVisible();
+  await reread;
+  await expect(page.locator('[data-ads-ready="true"]')).toBeVisible();
   await expect(grace).toContainText("Checked");
   await audit(page, "overview");
 
