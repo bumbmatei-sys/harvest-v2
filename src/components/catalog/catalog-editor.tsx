@@ -187,7 +187,12 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setNotice(""); setForm((current) => ({ ...current, fileIds: withFile(current.fileIds, id, maxFiles, replacing) }));
   }, [kept]);
   /** A removal is undone by putting that one file back at its place; what was added meanwhile stays. */
-  const putBackFile = (id: string, at: number) => setForm((current) => (current.fileIds.includes(id) ? current : { ...current, fileIds: [...current.fileIds.slice(0, at), id, ...current.fileIds.slice(at)].slice(0, maxFiles) }));
+  const putBackFile = (id: string, at: number) => {
+    const list = formRef.current.fileIds;
+    // The place was taken meanwhile: nothing else is pushed out, and the file is said to be in Files.
+    if (!list.includes(id) && list.length >= maxFiles) { kept(files.find((file) => file.id === id)?.name ?? "")(); return; }
+    setForm((current) => (current.fileIds.includes(id) ? current : { ...current, fileIds: [...current.fileIds.slice(0, at), id, ...current.fileIds.slice(at)].slice(0, maxFiles) }));
+  };
   const taker = useRef<TakeFile>(() => {});
   useEffect(() => { taker.current = (fileId, name, replacing) => {
     addFile(fileId, name, replacing);
