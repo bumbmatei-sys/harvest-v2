@@ -69,12 +69,11 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
         (phoneListFlat), so the phone header order holds. */}
     <Card {...phoneListFlat} data-list-card className="gap-0 py-0">
       {/* Header row (kit tables19): the title with its count badge, then Import, Export and the add button in the card action. The phone list reorders these (search and add first). */}
-      <CardHeader {...phoneListFlat} className="@container-normal flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap max-lg:px-0 lg:px-4 lg:pt-4 lg:pb-3">
-        <div {...phoneListFlat} className="min-w-0">
+      <CardHeader {...phoneListFlat} data-head-flat="" className="@container-normal flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap max-lg:px-0 lg:px-4 lg:pt-4 lg:pb-3">
+        <div {...phoneListFlat} data-head="title" className="min-w-0">
           <CardTitle className="text-page-title tracking-tight"><h1 className="flex items-center gap-2.5">{title}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(total, "integer")}</Badge></h1></CardTitle>
         </div>
-        <CardAction data-density="compact" data-list-actions {...phoneListSlot("actions")} className="row-span-1 row-start-auto flex shrink-0 items-center gap-1 lg:gap-2">
-          {hasContent(actions) && <div className="hidden lg:contents">{actions}</div>}
+        <CardAction data-density="comfortable" data-head="add" data-list-actions {...phoneListSlot("actions")} className="row-span-1 row-start-auto flex shrink-0 items-center gap-1 lg:gap-2">
           {/* The earlier phone menu keeps its popover; the unified phone shows the reference's bottom sheet (sort lives in its filter sheet). */}
           <Popover><PopoverTrigger asChild><PhoneRoundButton label={t("moreListActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></PopoverTrigger>
             <PopoverContent align="end" className="flex w-72 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 p-1.5 [&_[data-button]]:justify-start">
@@ -91,9 +90,9 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
           {writable && headerCreate}</CardAction>
       </CardHeader>
       {/* Content (kit tables19): the toolbar row, then the table frame, or the empty state inside the same frame. */}
-      <CardContent {...phoneListFlat} className="flex flex-col gap-0 px-0">
-        <div {...phoneListFlat} className="lg:px-4 lg:pb-3">
-          <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
+      <CardContent {...phoneListFlat} data-head-flat="" className="flex flex-col gap-0 px-0">
+        <div {...phoneListFlat} data-head-flat="" className="lg:px-4 lg:pb-3">
+          <ListToolbar menuActions={hasContent(actions) ? actions : undefined} tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
             views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder")} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags} peopleKinds={peopleKinds} followUps={followUps}
             phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{countLabel}</span>} />
         </div>

@@ -8864,6 +8864,7 @@
       },
       "count": "{count, plural, one {# form} other {# forms}}",
       "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
+      "filters": "Filters",
       "placeholder": "Search",
       "search": "Search forms…",
       "favorite": "Favorite"
