@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCampaign } from "../../src/server/campaigns";
-import { createCampaignTask } from "../../src/server/campaign-boards";
+import { createCampaignTask, updateCampaignTask } from "../../src/server/campaign-boards";
 import { createTask, getTask, moveTask, updateTask } from "../../src/server/crm-tasks";
 import { MAX_TASKS_PER_CAMPAIGN, MAX_TASKS_PER_COLUMN } from "../../src/lib/campaign-boards";
 
@@ -63,4 +63,29 @@ it("keeps a column and a project to their limits from the task screens too", asy
   await asOwner();
   await fixture.admin.query(`insert into crm_tasks(tenant_id, title, project_id, status, board_position, created_by) select $1, 'More ' || g, $2, 'open', g, 'owner-caps' from generate_series(1, $3::int) g`, [tenant, other, left - 1]);
   await expect(createTask(fixture.db, "owner-caps", tenant, { title: "Past the limit", projectId: other, status: "in_progress" })).rejects.toMatchObject({ status: 409 });
+});
+
+it("never refuses a finish for a full Done column or a full project, and makes no next one where there is no room", async () => {
+  const other = (await createCampaign(fixture.db, "owner-caps", tenant, { name: "Long project", type: "local_outreach" }, "long")).id;
+  await createCampaignTask(fixture.db, "owner-caps", tenant, other, { board: "general", title: "Start" });
+  const own = (await fixture.admin.query("select id from task_projects where campaign_id = $1 and department = 'general'", [other])).rows[0].id as string;
+  const put = async (status: string, count: number) => (await asOwner(), fixture.admin.query(`insert into crm_tasks(tenant_id, title, project_id, status, board_position, created_by, completed_at)
+    select $1, 'Long ' || g, $2, $3::text, g, 'owner-caps', case when $3::text = 'done' then now() end from generate_series(1, $4::int) g`, [tenant, own, status, count]));
+  await put("done", MAX_TASKS_PER_COLUMN);
+  const plain = await createTask(fixture.db, "owner-caps", tenant, { title: "Finish me", projectId: own });
+  await expect(updateTask(fixture.db, "owner-caps", tenant, plain.id, { version: plain.version, status: "done" })).resolves.toBeDefined();
+  const dragged = await createTask(fixture.db, "owner-caps", tenant, { title: "Drag me", projectId: own });
+  await expect(moveTask(fixture.db, "owner-caps", tenant, dragged.id, { version: dragged.version, status: "done" })).resolves.toBeDefined();
+  // On the board itself too, also dropped at the very end of a long column, and added there already done.
+  const board = await createCampaignTask(fixture.db, "owner-caps", tenant, other, { board: "general", title: "On the board" });
+  await expect(updateCampaignTask(fixture.db, "owner-caps", tenant, other, board.id, { version: 1, status: "done", position: MAX_TASKS_PER_COLUMN + 2 })).resolves.toBeDefined();
+  await expect(createCampaignTask(fixture.db, "owner-caps", tenant, other, { board: "general", title: "Already done", status: "done" })).resolves.toBeDefined();
+
+  const repeating = await createTask(fixture.db, "owner-caps", tenant, { title: "Weekly", projectId: own, repeat: "weekly", dueAt: "2027-03-01T10:00" });
+  const have = (await fixture.admin.query("select count(*)::int as n from crm_tasks where campaign_id = $1 and not is_milestone", [other])).rows[0].n as number;
+  await put("done", MAX_TASKS_PER_CAMPAIGN - have);
+  const finished = await updateTask(fixture.db, "owner-caps", tenant, repeating.id, { version: repeating.version, status: "done" });
+  expect(finished).toMatchObject({ noNext: true });
+  expect(finished).not.toHaveProperty("nextTaskId");
+  await expect(createTask(fixture.db, "owner-caps", tenant, { title: "Still full", projectId: own })).rejects.toMatchObject({ status: 409 });
 });

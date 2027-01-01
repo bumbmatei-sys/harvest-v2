@@ -2188,6 +2188,7 @@
     "deleteTask": "Delete task",
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
+    "completedNoNext": "Task completed. The project is full, so no next one was made.",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
@@ -22341,7 +22342,11 @@
     "team": {
       "changeRole": "Change role",
       "cancel": "Cancel",
-      "ask": { "owner": "Make {name} an Owner?", "admin": "Make {name} an Admin?", "helper": "Make {name} a Helper?" },
+      "ask": {
+        "owner": "Make {name} an Owner?",
+        "admin": "Make {name} an Admin?",
+        "helper": "Make {name} a Helper?"
+      },
       "askBody": "They will be asked for the second check again.",
       "askOwnerBody": "An Owner can do everything, including adding and removing people, you too. They will be asked for the second check again.",
       "revokeTitle": "Take back the invitation for {email}?",

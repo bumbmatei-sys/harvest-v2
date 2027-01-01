@@ -119,7 +119,8 @@ async function place(tx: Transaction, tenantId: string, board: string, status: T
   const column = await tx.select({ id: crmTasks.id, position: crmTasks.boardPosition }).from(crmTasks)
     .where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, board), eq(crmTasks.status, sharedStatus(status)), ne(crmTasks.id, taskId)))
     .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
-  if (column.length >= MAX_TASKS_PER_COLUMN) throw new AccessError(409, message("CampaignBoards.columnFull"));
+  // Done has no limit of its own, so finishing is never refused; the project's limit still bounds it.
+  if (status !== "done" && column.length >= MAX_TASKS_PER_COLUMN) throw new AccessError(409, message("CampaignBoards.columnFull"));
   const order = column.map((row) => row.id);
   order.splice(Math.min(index ?? order.length, order.length), 0, taskId);
   const current = new Map(column.map((row) => [row.id, row.position]));
@@ -187,7 +188,7 @@ export function createCampaignTask(db: Database, userId: string, workspace: stri
       .where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, board), eq(crmTasks.status, sharedStatus(input.status))));
     const [{ inColumn }] = await tx.select({ inColumn: count() }).from(crmTasks)
       .where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, board), eq(crmTasks.status, sharedStatus(input.status))));
-    if (inColumn >= MAX_TASKS_PER_COLUMN) throw new AccessError(409, message("CampaignBoards.columnFull"));
+    if (input.status !== "done" && inColumn >= MAX_TASKS_PER_COLUMN) throw new AccessError(409, message("CampaignBoards.columnFull"));
     const done = input.status === "done", now = new Date();
     await checkCapacity(tx, tenantId, "tasks", 1);
     const [task] = await tx.insert(crmTasks).values({
