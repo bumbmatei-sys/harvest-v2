@@ -24,7 +24,7 @@ As link in bio behaves today, and proposed for every surface: at once, for name,
 - `bio_pages.profile_logo_id` / `profile_cover_id` (0256) are left over: since 0286 the public page no longer reads them. Dropping them is a later clean-up, not needed for PB2.
 - **Blog** takes the profile's name, or the ministry's internal name when the profile has none (`blog_public_ministry`). It has no override.
 - **A ministry with no public profile:** link in bio shows `@handle` as its name and no picture; the blog shows the internal name.
-- `workspaces.name` is the internal name. Renaming updates the profile name only while the two are the same (`src/server/workspaces.ts`).
+- `workspaces.name` is the internal name. **What the code does today:** renaming writes the new name over an existing profile name, also one that differs (`updateWorkspaceName` in `src/server/workspaces.ts`). **Wanted:** one's own choice stays, so the profile name follows only while the two were the same before the rename. The fix is its own change (#1292); merge that before relying on this line.
 
 ## Still to check before PB2 code
 
