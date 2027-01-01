@@ -17,8 +17,11 @@ import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { Stars } from "@/components/catalog/landing/landing-review-card";
 import { useRequest } from "@/hooks/use-request";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { LookInsideSwitch } from "@/components/catalog/look-inside-switch";
 import { halfRow, type SalesSaver } from "@/components/catalog/sales-saver";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { landingCurrencies, landingLimits, type LandingCurrency } from "@/lib/catalog-landing";
 import { emptyContent, type DocContent } from "@/lib/docs";
 
@@ -33,14 +36,17 @@ const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "t
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialReviews, images, disabled, auto = false, pdfIds = [] }: { tenantId: string; itemId: string;
+export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialReviews, images, disabled, auto = false, live = false, pdfIds = [] }: { tenantId: string; itemId: string;
   /** Holds the words and saves them; it outlives this screen. */ saver: SalesSaver; /** The saved PDFs of the product, the first one first: "Look inside" is made from it. */ pdfIds?: string[];
   reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
-  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean }) {
+  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean;
+  /** The item is published, so this page is public: nothing goes out by itself; changes wait on this device until "Publish changes". */ live?: boolean }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
-  const { fields, edits, saved, saving: busy, failure } = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
+  const { fields, edits, saved, saving: busy, failure, older } = useSyncExternalStore(saver.subscribe, saver.state, saver.state);
   const { landing, price, currency, sale, starts, ends } = fields;
   const [reviews, setReviews] = useState(initialReviews), [error, setError] = useState(""), [done, setDone] = useState(-1);
+  // Other words put on the screen: the text box reads its words only when it is made, so it is made again.
+  const [revision, setRevision] = useState(0), [discarding, setDiscarding] = useState(false);
   const surface = useRef<SurfaceHandle | null>(null);
   const api = `/api/workspaces/${tenantId}/catalog/${itemId}/landing`;
   const set = <K extends keyof SalesLanding>(key: K, value: SalesLanding[K]) => saver.edit((now) => ({ ...now, landing: { ...now.landing, [key]: value } }));
@@ -48,7 +54,10 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
   const dirty = edits !== saved;
   // A question and its answer are stored together: one without the other is only here.
   const incomplete = landing.faq.some(halfRow);
-  async function save() { if (await saver.save()) setDone(saver.state().saved); }
+  async function save() {
+    if (!await saver.save()) return;
+    if (live) notify.success(t("published")); else setDone(saver.state().saved);
+  }
   useAutosave({ value: edits, dirty, enabled: auto && !disabled && !busy, save: async () => { const stored = await saver.save(); if (stored) setDone(saver.state().saved); return stored; } });
   useEffect(() => saver.opened(), [saver]);
   // Closing the drawer before the pause has passed still saves.
@@ -67,9 +76,12 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
   const list = (key: "included", index: number, value: string) => set(key, landing[key].map((item, i) => (i === index ? value : item)));
   const faq = (index: number, patch: Partial<{ question: string; answer: string }>) => set("faq", landing.faq.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
-  return <div className="space-y-6" data-slot="sales-page-editor">
+  return <div className={cn("space-y-6", live && "[&_input]:scroll-mb-44 [&_textarea]:scroll-mb-44 [&_.ProseMirror]:scroll-mb-44")} data-slot="sales-page-editor">
     <SignInAgainLine>{(error || refused) && <Alert variant="destructive" role="alert"><AlertDescription>{error || refused}</AlertDescription></Alert>}</SignInAgainLine>
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+    {older && <Alert><AlertDescription className="flex flex-wrap items-center gap-3"><span>{t("older")}</span>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => { saver.showOlder(); setRevision((at) => at + 1); }}>{t("showMine")}</Button>
+      <Button type="button" variant="ghost" className="min-h-11" onClick={saver.forgetOlder}>{t("discard")}</Button></AlertDescription></Alert>}
     {/* The step's own heading already reads "Sales page". */}
     <FormSection title={<span className="sr-only">{t("title")}</span>}>
       <Field><FieldLabel htmlFor="sales-subtitle">{t("subtitle")}</FieldLabel>
@@ -77,7 +89,7 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
       <div className="space-y-2">
         <p className="text-sm font-medium" id="sales-body-label">{t("body")}</p>
         <div className="rounded-md border">
-          <DocEditorSurface content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
+          <DocEditorSurface key={revision} content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
             bodyClassName="w-full px-4 pb-4 [&_.docs-prose]:min-h-24! [&>div]:mt-2" slashExclude={slashExclude} mentions={false}
             onChange={(read) => set("body", read())} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
         </div>
@@ -107,7 +119,7 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
     </FormSection>
 
     {(pdfIds.length > 0 || showing || stale) && <LookInsideSwitch tenantId={tenantId} itemId={itemId} on={showing} changed={stale} disabled={disabled}
-      onChange={(ids) => { saver.edit((now) => ({ ...now, landing: { ...now.landing, sampleFileIds: ids, sampleSourceId: ids.length ? pdfIds[0] ?? null : null } }), ids); void save(); }} />}
+      onChange={(ids) => { saver.edit((now) => ({ ...now, landing: { ...now.landing, sampleFileIds: ids, sampleSourceId: ids.length ? pdfIds[0] ?? null : null } }), ids); if (!live) void save(); }} />}
 
     <FormSection title={t("faqTitle")}>
       <ol className="space-y-4">{landing.faq.map((row, index) => <li key={index} className="space-y-2 rounded-md border p-3">
@@ -151,7 +163,18 @@ export function SalesPageEditor({ tenantId, itemId, saver, reviews: initialRevie
       {problem && <FieldError>{t(`saleProblems.${problem as "amount"}`)}</FieldError>}
     </FormSection>
 
-    {!disabled && !auto && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
+    {/* A live page: in reach wherever the long drawer is scrolled to. */}
+    {!disabled && live && <div className="sticky bottom-0 z-10 space-y-2 rounded-2xl bg-card p-3 shadow-soft" data-sales-publish="">
+      {/* With the keyboard up there is little room: the sentence gives way to what is being typed. */}
+      <p className="text-sm text-muted-foreground [@media(max-height:560px)]:hidden">{t("liveNote")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" className="min-h-11 flex-1" disabled={busy || !dirty || incomplete} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("publishChanges")}</Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={busy || !dirty} onClick={() => setDiscarding(true)}>{t("discard")}</Button>
+      </div>
+    </div>}
+    <ConfirmDialog tone="destructive" open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} cancelLabel={t("keep")} confirmLabel={t("discard")}
+      onConfirm={() => { setDiscarding(false); saver.discard(); setRevision((at) => at + 1); }} />
+    {!disabled && !auto && !live && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
 
     <FormSection title={t("reviewsTitle")}>
       {reviews.length === 0 ? <p className="text-sm text-muted-foreground">{t("noReviews")}</p>

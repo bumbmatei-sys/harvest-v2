@@ -13204,7 +13204,16 @@
         "noPhoto": "No photo",
         "photoHint": "Ready images from Files.",
         "faqHalf": "Not saved until it has both a question and an answer.",
+        "liveNote": "The public page stays as it is until you press Publish changes.",
+        "publishChanges": "Publish changes",
+        "discard": "Discard changes",
+        "discardTitle": "Discard your unpublished changes?",
+        "keep": "Keep editing",
+        "older": "The page changed since you wrote your unpublished words.",
+        "showMine": "Show my words",
         "notSaved": "The sales page is not saved.",
+        "published": "Published",
+        "notPublished": "Changes not published yet",
         "tryAgain": "Try again",
         "faqTitle": "Questions",
         "question": "Question {number}",
@@ -18059,7 +18068,10 @@
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
     "confirm": "Sign out",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "unpublished": "You have changes that are not published.",
+    "unpublishedBody": "Your unpublished changes to the sales page will be deleted from this device.",
+    "stay": "Stay"
   },
   "ManualGiving": {
     "anonymous": "Anonymous",
