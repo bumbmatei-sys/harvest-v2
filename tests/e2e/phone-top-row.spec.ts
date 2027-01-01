@@ -49,7 +49,7 @@ test("phone top row: picture, title in the middle, bell, in both apps; a communi
   expect((await page.request.post(`${api}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
   const screens = [
     ["home", `/workspaces/${tenant}/home`], ["people", `/workspaces/${tenant}/crm/people`], ["forms", `/workspaces/${tenant}/crm/forms`],
-    ["inbox", `/workspaces/${tenant}/social/inbox`], ["communities", `/workspaces/${tenant}/communities`], ["personal-home", "/account/welcome"], ["personal-calendar", "/account/calendar"],
+    ["inbox", `/workspaces/${tenant}/social/inbox`], ["communities", `/workspaces/${tenant}/communities`], ["personal-home", "/account/welcome"], ["personal-calendar", "/account/calendar"], ["personal-directory", "/account/churches"],
   ] as const;
   for (const [name, path] of screens) {
     await page.setViewportSize({ width: 390, height: 844 });

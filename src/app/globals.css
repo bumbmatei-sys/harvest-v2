@@ -707,7 +707,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications]) { margin: 0; }
   :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button]) { justify-content: flex-start; }
   :root [data-top-row][data-top-row] [data-phone-notifications] { justify-content: flex-end; }
-  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]) { min-width: 44px; min-height: 44px; padding: 0; background: transparent !important; background-image: none !important; box-shadow: none !important; border-color: transparent; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]) { min-width: 44px; min-height: 44px; padding: 0; background: transparent !important; background-image: none !important; border-color: transparent; }
+  /* No surface, but the keyboard's focus ring (a box-shadow) stays. */
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]):not(:focus-visible) { box-shadow: none !important; }
   :root [data-top-row][data-top-row] :is([data-phone-account] [data-button], [data-phone-notifications], [data-round])::before { display: none !important; background: none !important; box-shadow: none !important; }
   :root [data-top-row][data-top-row] [data-phone-notifications] svg { width: 24px; height: 24px; }
 }
