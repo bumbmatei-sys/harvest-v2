@@ -54,7 +54,6 @@ import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
   type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId, maxFiles, maxLessonAttachments, oversizedLesson,
 } from "@/lib/catalog";
-import { notify } from "@/lib/toast";
 import { withFile } from "@/lib/stored-upload";
 import { handFile, takeFiles, type TakeFile } from "@/components/catalog/late-files";
 
