@@ -12,3 +12,10 @@ it("never sends a picture as it is, even when it was not recognised at first", a
   expect(await uploadCommunityFile("synthetic", photo, "attachment")).toMatchObject({ ok: false, problem: "type" });
   expect(asked).not.toHaveBeenCalled();
 });
+
+it("says a HEIC photo chosen as a file is HEIC, not that the type is wrong", async () => {
+  const asked = vi.fn(); vi.stubGlobal("fetch", asked);
+  const head = new Uint8Array(24); head.set([0, 0, 0, 24]); head.set(new TextEncoder().encode("ftypheic"), 4);
+  expect(await uploadCommunityFile("synthetic", new File([head], "IMG_1.HEIC", { type: "image/heic" }), "attachment")).toMatchObject({ ok: false, problem: "heic" });
+  expect(asked).not.toHaveBeenCalled();
+});
