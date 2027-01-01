@@ -27,7 +27,7 @@ const key = () => randomUUID();
 const asApp = (user: string, tenant: string, query: ReturnType<typeof sql>) => withTenant(f.db, user, tenant, "workspace:read", (tx) => tx.execute(query));
 
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, connections: 8 });
   vi.stubEnv("NODE_ENV", "test");
   await f.db.insert(users).values(["p-owner", "p-admin", "p-member", "p-viewer", "p-collab", "p-other"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
   tenantA = (await createWorkspace(f.db, "p-owner", "Pledges A")).tenantId;

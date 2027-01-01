@@ -158,6 +158,49 @@ it("keeps an unfinished upload to try again, and answers a second confirm withou
   await one.remove();
 });
 
+it("removes abandoned uploads when a new one starts, so dropped connections never use up the five", async () => {
+  const age = (ids: string[], minutes: number) => f.admin.query("update files set updated_at = now() - make_interval(mins => $2) where id = any($1)", [ids, minutes]);
+  const left = async (ids: string[]) => (await f.admin.query("select id from files where id = any($1)", [ids])).rows.map((row) => row.id as string).sort();
+  const abandoned = [await seedFile({ status: "pending" }), await seedFile({ status: "pending", multipart: "parts" }), await seedFile({ status: "pending" })];
+  // Kept: still within its permission (and the hour after), sent and waiting for its check, held by a confirm, and named by a post.
+  const recent = await seedFile({ status: "pending" }), sent = await seedFile({ status: "uploaded" });
+  await age(abandoned.map((file) => file.id), 70);
+  await age([recent.id], 50);
+  await age([sent.id], 70);
+  const remove = vi.fn<(key: string, multipartId: string | null) => Promise<void>>(async () => {});
+  // One object cannot be removed: the upload still starts.
+  remove.mockRejectedValueOnce(new Error("storage down"));
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(await left(abandoned.map((one) => one.id))).toEqual([]);
+  expect(remove.mock.calls.sort()).toEqual(abandoned.map((one, at) => [one.key, at === 1 ? "parts" : null]).sort());
+  expect(await left([recent.id, sent.id])).toEqual([recent.id, sent.id].sort());
+  await f.admin.query("delete from files where id = any($1)", [[recent.id, sent.id, file.id]]);
+
+  // The draft is saved while its file is usable; the row is then put back to pending, which nothing should delete from under a post.
+  const held = await seedFile({ status: "pending" }), drafted = await seedFile({ status: "ready" });
+  const { id: draftId } = await makeDraft(drafted.id);
+  await f.admin.query("update files set status = 'pending', media_metadata = null where id = $1", [drafted.id]);
+  await age([held.id, drafted.id], 70);
+  await f.admin.query("update files set social_confirm_until = now() + interval '5 minutes' where id = $1", [held.id]);
+  await age([held.id], 70);
+  const next = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(await left([held.id, drafted.id])).toEqual([held.id, drafted.id].sort());
+  await f.admin.query("delete from social_posts where draft_id = $1", [draftId]);
+  await f.admin.query("delete from social_drafts where id = $1", [draftId]);
+  await f.admin.query("delete from files where id = any($1)", [[held.id, drafted.id, next.file.id]]);
+});
+
+it("starts the wait again with each permission to send", async () => {
+  const pending = await seedFile({ status: "pending" });
+  await f.admin.query("update files set updated_at = now() - interval '2 hours' where id = $1", [pending.id]);
+  const grants = { presignUpload: async () => ({ url: "https://fixture.invalid", method: "PUT" as const, headers: {}, expiresIn: 300 }) };
+  await signSocialUpload(f.db, people.owner, people.tenant, pending.id, {}, grants as never, deps);
+  const remove = vi.fn<(key: string, multipartId: string | null) => Promise<void>>(async () => {});
+  const { file } = await createSocialUpload(f.db, people.owner, people.tenant, image, deps, undefined, remove);
+  expect(remove).not.toHaveBeenCalled();
+  await f.admin.query("delete from files where id = any($1)", [[pending.id, file.id]]);
+});
+
 it("serializes simultaneous upload starts and frees a slot", async () => {
   const pool = new Pool({ connectionString: f.appURL, max: 8 });
   const make = async () => {

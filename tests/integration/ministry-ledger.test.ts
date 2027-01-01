@@ -39,7 +39,7 @@ const expense = (overrides: object = {}, user = owner, workspace = tenant, key =
   createMinistryExpense(fixture.db, user, workspace, { ...input, ...overrides }, key);
 
 beforeAll(async () => {
-  fixture = await testDatabase({ migrationOwner: true });
+  fixture = await testDatabase({ migrationOwner: true, connections: 8 });
   await fixture.db.insert(users).values([owner, admin, member, collaborator, outsider].map((id) =>
     ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(fixture.db, owner, "Ledger A")).tenantId;

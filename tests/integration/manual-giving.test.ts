@@ -57,7 +57,7 @@ async function extractPdfText(pdfBytes: Uint8Array): Promise<string> {
 }
 
 beforeAll(async () => {
-  fixture = await testDatabase({ migrationOwner: true });
+  fixture = await testDatabase({ migrationOwner: true, connections: 8 });
   people = await seedPeople(fixture, "manual-giving", "example.invalid");
 }, 120_000);
 afterAll(async () => { await fixture?.close(); });

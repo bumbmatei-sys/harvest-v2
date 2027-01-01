@@ -90,8 +90,8 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     if (response.ok) router.refresh();
     return response.ok;
   };
-  const rename = useSettingsAutosave<string>((value, _, signal) => page.rename(value, async () => {
-    const { response, leave } = await heldFetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }), keepalive: true, signal });
+  const rename = useSettingsAutosave<string>((value, _, signal) => page.rename(value, async (keepPublicName) => {
+    const { response, leave } = await heldFetch(`/api/workspaces/${ministry.tenantId}/name`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value, keepPublicName }), keepalive: true, signal });
     if (leave) { router.replace("/sign-in"); return {}; }
     if (!response.ok) return null;
     router.refresh();
