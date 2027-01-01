@@ -6,7 +6,9 @@
  */
 import { unsavedPagePrefix } from "@/lib/sign-out-keys";
 
-export type Unpublished<T> = { version: number; fields: T; /** Words from an earlier page, still waiting for an answer. */ older?: T };
+/** What was typed, with the "Look inside" pictures picked and not yet sent. */
+export type Words<T> = { fields: T; sample?: string[] };
+export type Unpublished<T> = Words<T> & { version: number; /** Words from an earlier page, still waiting for an answer. */ older?: Words<T> };
 /** Whose, and of what. */
 export type Kept = { person: string; tenant: string; item: string };
 const own = (person: string) => `${unsavedPagePrefix}sales:${person}:`;

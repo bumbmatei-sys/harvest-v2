@@ -105,6 +105,11 @@ export function CatalogEditor({ viewer, tenantId, kind, initial, communities, fi
   const salesState = useSyncExternalStore(salesSaver?.subscribe ?? noSales.subscribe, salesSaver?.state ?? noSales.state, salesSaver?.state ?? noSales.state);
   const salesLive = item?.state === "published";
   useEffect(() => { salesSaver?.setLive(salesLive); }, [salesSaver, salesLive]);
+  // Another tab of the same person shares the place unpublished words are kept.
+  useEffect(() => {
+    if (!salesSaver) return;
+    window.addEventListener("storage", salesSaver.check); return () => window.removeEventListener("storage", salesSaver.check);
+  }, [salesSaver]);
   const salesHalf = salesState?.fields.landing.faq.some(halfRow) ?? false, salesChanged = salesHalf || (salesState !== null && salesState.edits !== salesState.saved);
   // A live page's unpublished words wait on the device, so nothing is lost by leaving; only words it could not keep count as at risk.
   const salesDirty = salesChanged && (!salesLive || Boolean(salesState?.onlyHere));

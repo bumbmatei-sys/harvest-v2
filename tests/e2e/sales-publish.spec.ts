@@ -39,7 +39,7 @@ test("a live sales page changes for the public only on Publish changes, and keep
   await expect(publish).toBeDisabled();
   await subtitle.fill("Ten minutes a day");
   // The header behind the drawer.
-  await expect(page.locator("[data-builder-screen]").getByText("Not published yet")).toBeVisible();
+  await expect(page.locator("[data-builder-screen]").getByText("Changes not published yet")).toBeVisible();
   await page.waitForTimeout(3_000);
   expect((await stored()).subtitle).toBe("");
   await look(page, "unpublished");
@@ -164,4 +164,70 @@ test("with the keyboard up, the publish bar leaves the field being typed in in s
     expect(box.y + Math.min(box.height, 44), label).toBeLessThanOrEqual(bar.y);
   }
   await look(page, "keyboard-up");
+});
+
+/** Whether closing this tab now would ask first. */
+const asks = (page: Page) => page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
+async function secondTab(page: Page, url: string) {
+  const other = await page.context().newPage();
+  await other.goto(url);
+  const subtitle = other.locator("#sales-subtitle");
+  await expect(async () => { await other.locator('[data-builder-screen] [data-builder-section="sales"]').click({ timeout: 2_000 }); await expect(subtitle).toBeVisible({ timeout: 2_000 }); }).toPass({ timeout: 90_000 });
+  return { other, subtitle, drawer: other.locator('[data-builder-panel="sales"]') };
+}
+
+for (const how of ["types over them", "discards"] as const) {
+  test(`two tabs: when the other one ${how}, closing this one asks again`, async ({ page }) => {
+    test.setTimeout(600_000);
+    const { subtitle } = await liveCourse(page);
+    await subtitle.fill("Written in the first tab");
+    expect(await asks(page)).toBe(false);
+    const second = await secondTab(page, page.url());
+    await expect(second.subtitle).toHaveValue("Written in the first tab");
+    if (how === "types over them") await second.subtitle.fill("Written in the second tab");
+    else {
+      await second.drawer.getByRole("button", { name: "Discard changes" }).click();
+      await second.other.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).click();
+    }
+    // The device no longer holds the first tab's words: they are only on its screen.
+    await expect.poll(() => asks(page)).toBe(true);
+    await expect(subtitle).toHaveValue("Written in the first tab");
+    // Typing on keeps this tab's words on the device again.
+    await subtitle.fill("Written in the first tab, and more");
+    await expect.poll(() => asks(page)).toBe(false);
+  });
+}
+
+test("\"Show my words\" swaps: what was typed meanwhile is offered in their place", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { api, open, drawer, subtitle } = await liveCourse(page);
+  await subtitle.fill("Written before the other change");
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  const now = ((await (await page.request.get(api)).json()) as { landing: Record<string, unknown> }).landing;
+  const { sampleFileIds, sampleSourceId, ...sent } = now;
+  void sampleFileIds; void sampleSourceId;
+  expect((await page.request.put(api, { headers, data: { ...sent, subtitle: "Changed by a colleague" } })).status()).toBe(200);
+  await page.reload();
+  await open();
+  await subtitle.fill("Typed meanwhile");
+  await drawer.getByRole("button", { name: "Show my words" }).click();
+  await expect(subtitle).toHaveValue("Written before the other change");
+  await drawer.getByRole("button", { name: "Show my words" }).click();
+  await expect(subtitle).toHaveValue("Typed meanwhile");
+});
+
+test("words the public page already holds are not offered", async ({ page }) => {
+  test.setTimeout(600_000);
+  const { api, open, drawer, subtitle } = await liveCourse(page);
+  await subtitle.fill("The same words");
+  await drawer.locator("[data-sheet-dismiss]").first().click();
+  const now = ((await (await page.request.get(api)).json()) as { landing: Record<string, unknown> }).landing;
+  const { sampleFileIds, sampleSourceId, ...sent } = now;
+  void sampleFileIds; void sampleSourceId;
+  expect((await page.request.put(api, { headers, data: { ...sent, subtitle: "The same words" } })).status()).toBe(200);
+  await page.reload();
+  await open();
+  await expect(subtitle).toHaveValue("The same words");
+  await expect(drawer.getByRole("button", { name: "Show my words" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Publish changes" })).toBeDisabled();
 });
