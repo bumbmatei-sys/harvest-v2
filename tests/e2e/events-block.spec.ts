@@ -69,6 +69,8 @@ test("a ministry puts its events on its page and a visitor sees them", async ({ 
   const pub = await visitor.newPage(), block = pub.locator("[data-bio-events]");
   await pub.goto(`/@${handle}`);
   await expect(block.locator("[data-bio-event=feature]")).toContainText("Harvest supper");
+  // The time says whose clock it is: a visitor elsewhere would read it as their own.
+  await expect(block.locator("[data-bio-event=feature]")).toContainText(/\d:\d{2}(\s?[AP]M)?\s+(UTC|GMT[+-]?\d*|[A-Z]{3,4})/);
   await expect(block.locator("[data-bio-event=row]")).toHaveCount(2);
   await look(pub, "page", [[390, 844], [1440, 900]]);
   await block.locator("[data-bio-see-all]").click();
