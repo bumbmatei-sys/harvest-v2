@@ -180,7 +180,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await audit(page, "products");
 
   // Desktop: the table keeps its header row with the count badge and draws the viewer's star beside each name; the saved-view chips stay. The phone list
-  // header adds no layout there: the title row comes first, then the toolbar with the search, view menu and filter, then the table.
+  // header adds no layout there. People's header is one bar with the title left of the search (founder, point 56.2); Tasks still stacks them.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${root}/crm/people`);
   await expect(main.locator("h1").first()).toContainText("40");
@@ -190,7 +190,11 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
     const head = main.locator("[data-phone-list-head]").first();
     expect(await head.evaluate((el) => getComputedStyle(el).display), `${path} desktop header display`).toBe("block");
     const [title, search] = [await main.locator("h1").first().boundingBox(), await main.getByRole("searchbox").first().boundingBox()];
-    expect(title!.y + title!.height, `${path} desktop title above the search`).toBeLessThanOrEqual(search!.y);
+    if (path === "crm/people") {
+      // Left of the search, inside the same bar, no overlap.
+      expect(title!.x + title!.width, `${path} desktop title left of the search`).toBeLessThanOrEqual(search!.x);
+      expect(Math.abs(title!.y + title!.height / 2 - (search!.y + search!.height / 2)), `${path} desktop title in the search's bar`).toBeLessThanOrEqual(3);
+    } else expect(title!.y + title!.height, `${path} desktop title above the search`).toBeLessThanOrEqual(search!.y);
     expect(title!.height, `${path} desktop title shown`).toBeGreaterThan(20);
     await expect(main.locator("[data-list-add]")).toBeHidden();
     await scheme(page, "dark");
