@@ -13,7 +13,8 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
 /**
  * The ministry page (profile fields, images, locations) for the Settings screens: loaded once, edited as a draft and saved by itself as the one whole-page PUT the
  * server expects (one version for the profile and its locations). A page changed elsewhere is never overwritten: the screen offers a reload. The ministry's name
- * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename.
+ * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename; a public name chosen
+ * on the profile stays.
  */
 export function useMinistryPage(tenantId: string, owner: boolean, canonicalName: string) {
   const router = useRouter(), request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
@@ -106,10 +107,14 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
    */
   const rename = useCallback((value: string, ask: () => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
     const done = line.current.then(async () => {
+      // Read before asking: the page refreshes with the new name while the answer is on its way.
+      const previous = nameRef.current;
       const answer = await ask();
       if (!answer) return false;
       if (answer.profileVersion && versionRef.current === answer.profileVersion.before) versionRef.current = answer.profileVersion.after;
-      setText("name", { value });
+      nameRef.current = value;
+      // The draft's name follows only while it was the ministry's own: this draft is saved whole, and would overwrite a chosen one.
+      if (draftRef.current?.text.name.value === previous) setText("name", { value });
       return true;
     });
     line.current = done.catch(() => undefined);

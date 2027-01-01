@@ -71,6 +71,25 @@ test("renaming the ministry and editing its details saves by itself", async ({ p
   await expect(content(page).getByText("GC", { exact: true })).toHaveCount(0);
 });
 
+for (const screen of ["ministry", "ministry/church"]) {
+  test(`renaming on ${screen} leaves a public name someone chose`, async ({ page }) => {
+    const tenant = await ministry(page);
+    const current = await profile(page, tenant);
+    expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: current.version ?? 0, fields: { name: { value: "Harbor Church Downtown", visibility: "public" } } } })).ok()).toBe(true);
+    await open(page, tenant, screen);
+    const name = content(page).getByLabel("Ministry name");
+    await name.fill("Grace Fellowship");
+    await name.blur();
+    await expect.poll(async () => (await (await page.request.get("/api/workspaces")).text()).includes("Grace Fellowship")).toBe(true);
+    // Any other edit saves the whole draft: the chosen name goes out with it unchanged.
+    const saved = page.waitForResponse((response) => response.url().endsWith(`/api/workspaces/${tenant}/profile`) && response.request().method() === "PUT");
+    await content(page).getByLabel(/^Website/).first().fill("https://example.org");
+    expect((await saved).ok()).toBe(true);
+    await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+    expect((await profile(page, tenant)).settings?.name?.value).toBe("Harbor Church Downtown");
+  });
+}
+
 test("a rename never loads the draft again over what is being typed", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry");
