@@ -121,7 +121,7 @@ async function book(db: Database, key: Buffer, id: string, user: string | null, 
  * The limits of code mail for one address, with the numbers of sign-in codes (one a minute, five an hour, twenty a day) and a count of its own, kept under
  * the address's fingerprint. No account is looked up and nothing of sign-in is touched.
  */
-async function reserveCodeMail(db: Database, counter: string) {
+async function reserveCodeMail(db: Pick<Database, "execute">, counter: string) {
   const { rowCount } = await db.execute(sql`
     insert into otp_cooldowns (email, sent_at, issued_at, reservation_id) values (${counter}, now(), array[now()], gen_random_uuid())
     on conflict (email) do update set sent_at = now(),
@@ -155,9 +155,23 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
     if (!again) return { outcome: "taken" };
   }
   type Held_ = { outcome: "held" | "booked" | "taken" | "not_available"; id?: string; expiresAt?: string; version?: number; created?: boolean; kept?: boolean };
-  const { rows: [{ r }] } = await db.execute<{ r: Held_ }>(
-    sql`select public.booking_hold(${input.kind}::uuid, ${input.startsAt}::timestamptz, ${input.timeZone}, ${input.name}, ${address}, ${seal(key, email)}, ${phone ? seal(key, phone) : null},
-      ${input.note?.trim() || null}, ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${member.timeZone}, ${previous}::uuid) as r`);
+  // The same attempt arriving twice at once is worked one after the other, and the hold is kept only together with its mail reservation and code:
+  // over the address's limit everything is rolled back, so a hold just made is let go and never one that another request is sending a code for.
+  const { r, code } = await db.transaction(async (tx) => {
+    const attempt = sql`hashtextextended(${`booking_attempt:${address}:${input.requestId}`}, 0)`;
+    const { rows: [{ alone }] } = await tx.execute<{ alone: boolean }>(sql`select pg_try_advisory_xact_lock(${attempt}) as alone`);
+    if (!alone) await tx.execute(sql`select pg_advisory_xact_lock(${attempt})`);
+    const { rows: [{ r }] } = await tx.execute<{ r: Held_ }>(
+      sql`select public.booking_hold(${input.kind}::uuid, ${input.startsAt}::timestamptz, ${input.timeZone}, ${input.name}, ${address}, ${seal(key, email)}, ${phone ? seal(key, phone) : null},
+        ${input.note?.trim() || null}, ${input.requestId}::uuid, ${BOOKING_HOLD_MINUTES}, ${member.timeZone}, ${previous}::uuid) as r`);
+    // No new code for a signed-in person, for a hold moved to another time, or for the second of two presses: the first one's code stands.
+    if (r.outcome !== "held" || signedIn || r.kept || (!alone && !r.created)) return { r, code: null };
+    // Mailed only for a time actually held, so losing a race costs no wait.
+    await reserveCodeMail(tx, `booking:${address}`);
+    const code = newCode();
+    await tx.execute(sql`select public.booking_code_set(${r.id!}::uuid, ${address}, ${codeHash(key, r.id!, address, code)})`);
+    return { r, code };
+  });
   if (r.outcome === "taken") return { outcome: "taken" };
   if (r.outcome === "not_available") throw unavailable();
   if (r.outcome === "booked") {
@@ -170,16 +184,7 @@ export async function holdBooking(db: Database, handle: string, raw: unknown, vi
     return { outcome: "taken" };
   }
   const held = { outcome: "held" as const, hold: signBooking(key, "hold", r.id!, Date.parse(r.expiresAt!)), expiresAt: new Date(r.expiresAt!).toISOString() };
-  // A hold moved to another time keeps the code already sent.
-  if (r.kept) return held;
-  // Mailed only for a time actually held, so losing a race costs no wait. Over the address's limit, a hold just made is let go.
-  try { await reserveCodeMail(db, `booking:${address}`); } catch (error) {
-    if (r.created) await db.execute(sql`select public.booking_release(${r.id!}::uuid)`);
-    throw error;
-  }
-  const code = newCode();
-  await db.execute(sql`select public.booking_code_set(${r.id!}::uuid, ${address}, ${codeHash(key, r.id!, address, code)})`);
-  await send({ to: email, code, ministry: data.ministry, meeting: { kind: kind.name, startsAt: new Date(input.startsAt), endsAt: new Date(Date.parse(input.startsAt) + kind.minutes * 60_000), timeZone: input.timeZone } });
+  if (code) await send({ to: email, code, ministry: data.ministry, meeting: { kind: kind.name, startsAt: new Date(input.startsAt), endsAt: new Date(Date.parse(input.startsAt) + kind.minutes * 60_000), timeZone: input.timeZone } });
   return held;
 }
 
