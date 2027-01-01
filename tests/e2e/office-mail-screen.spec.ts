@@ -452,7 +452,7 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await signIn(page);
   const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
   const sent: { action: string; input: Record<string, unknown> }[] = [];
-  let loseNext = false;
+  let loseNext = false, loseReview = false, kept: Record<string, unknown> | null = null;
   const lost: Record<string, unknown>[] = [];
   const message = { ref: "m1", subject: "Retreat", body: "Rooms are confirmed.", from: "Pat <pat@example.test>", fromName: "Pat", to: ["me@example.test", "sam@example.test"], cc: ["kim@example.test"],
     attachments: [{ ref: "f1", name: "Rooms.pdf", mimeType: "application/pdf", size: 2048 }] };
@@ -463,9 +463,11 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
         case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
         case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
         case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Retreat", messages: [message], marker: marker(String(input.threadRef)) } };
-        case "drafts": return { state: "available", data: { items: [] } };
-        case "draft": return { state: "available", data: { ref: "d9", version: "v1", subject: "Re: Retreat", to: ["pat@example.test"], body: "Thank you." } };
-        case "reviewMail": return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
+        case "drafts": return { state: "available", data: { items: kept ? [kept] : [] } };
+        case "draft": return { state: "available", data: input.draftRef === "d2" && kept ? kept : { ref: "d9", version: "v1", subject: "Re: Retreat", to: ["pat@example.test"], body: "Thank you." } };
+        case "createDraft": kept = { ...(input.content as Record<string, unknown>), ref: "d2", version: "v1" }; return { state: "available", data: kept };
+        case "deleteDraft": kept = null; return { state: "available", data: { deleted: true } };
+        case "reviewMail": if (loseReview) { loseReview = false; return 500; } return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
         case "sendMail": if (loseNext) { loseNext = false; lost.push(input); return 500; } sent.push({ action, input }); return { state: "available", data: { ref: "s1", threadRef: "t1", pending: true } };
         case "cancelSend": sent.push({ action, input }); return { state: "available", data: { draftRef: "d9" } };
         default: return 404;
@@ -564,6 +566,36 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await question.getByRole("button", { name: "Send again" }).click();
   await expect(composer).toHaveCount(0);
   expect(mails()).toBe(before + 1);
+
+  // A check that fails before the mail leaves is no reason to ask about a mail that may be sent.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(composer).toBeVisible();
+  loseReview = true;
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error").or(composer.getByRole("alert")).first()).toBeVisible();
+  await expect(composer).not.toContainText("No answer came back");
+  await body.fill("Third words");
+  await composer.getByTestId("send").click();
+  await expect(composer).toHaveCount(0);
+
+  // No answer, closed and kept as a draft: sent from the draft with the same words it keeps its key, so it goes once.
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  await page.getByTestId("forward").click();
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  await body.fill("Only once");
+  loseNext = true;
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error")).toContainText("No answer came back");
+  await composer.getByTestId("composer-close").click();
+  await expect(composer).toHaveCount(0);
+  await (await folderPane(page)).getByTestId("folder-drafts").click(); await closeFolderPane(page);
+  await page.getByTestId("draft-row").click();
+  await expect(body).toHaveText("Only once");
+  await composer.getByTestId("send").click();
+  await expect(composer).toHaveCount(0);
+  await expect(question).toBeHidden();
+  expect(sent.at(-1)?.input.sendKey).toBe(lost.at(-1)!.sendKey);
 });
 
 test("office mail: what the write screen misses is seen and focused, names are whole, round buttons are 46px, and every width has a way back (stubbed mailbox)", async ({ page }) => {

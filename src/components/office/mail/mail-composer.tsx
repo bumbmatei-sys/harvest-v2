@@ -30,6 +30,12 @@ export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc
   quote?: { heading: string; text: string } };
 type Status = "idle" | "saving" | "saved" | "failed" | "conflict" | "sending" | "sendFailed";
 
+/**
+ * A send that got no answer, by the draft that kept its words, while the page is open: sent again from the draft with the same words it keeps its key,
+ * so the mailbox delivers it once; other words are asked about.
+ */
+type Unanswered = { key: string; words: string };
+const unansweredDrafts = new Map<string, Unanswered>();
 /** The editor's document for plain text: one paragraph per line. */
 const textDoc = (text: string): RichDoc => ({ type: "doc", content: text.split("\n").map((line) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }) });
 const draftFiles = (draft: Draft): ComposeFile[] => (draft.attachments ?? []).map((value) => "data" in value
@@ -134,6 +140,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       if (result.state !== "available") { setStatus("failed"); return false; }
       const saved = result.data as Draft, unchanged = edits.current === at;
       setRef(saved.ref); setVersion(saved.version ?? null); onSaved(saved);
+      if (unanswered.current) unansweredDrafts.set(saved.ref, unanswered.current);
       // Text typed while the save was on its way is not in the mailbox yet.
       setStatus(unchanged ? "saved" : "idle"); if (unchanged) setDirty(false);
       return unchanged;
@@ -141,35 +148,46 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   }
 
   const once = useOnce(), errors = useTranslations("SaveAnswer");
-  // The words of a send that got no answer: other words after it would be a second mail, so the person is asked.
-  const unansweredWords = useRef(""), [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
+  // A send from here, or from this draft before, that got no answer: other words after it would be a second mail, so the person is asked.
+  const unanswered = useRef<Unanswered | null>(seed.draftRef ? unansweredDrafts.get(seed.draftRef) ?? null : null), [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
+  /** What the reader would see twice; a mailbox may store the rest of a draft its own way. */
+  const wordsOf = ({ to, cc, bcc }: ReturnType<typeof recipients>) => JSON.stringify([to, cc, bcc, subject.trim(), text.trim(), link.mode ?? "", link.messageRef ?? "", files.length]);
   async function send() {
     const lists = takeRecipients();
     if (!lists) return;
     if (!lists.to.length) return fail(c("needRecipient"), "to");
     if (!subject.trim()) return fail(c("needSubject"), "subject");
     if (!text.trim() && !files.length && link.mode !== "forward") return fail(c("needBody"), "body");
-    const words = JSON.stringify(content(lists));
-    if (unansweredWords.current && unansweredWords.current !== words) {
+    const words = wordsOf(lists), before = unanswered.current;
+    if (before && before.words !== words) {
       const again = await new Promise<boolean>((resolve) => setAsking(() => resolve));
       setAsking(null);
       if (!again) return;
     }
     setStatus("sending"); setError(null);
+    const key = before?.words === words ? before.key : once.key(content(lists));
+    // Whether the mail itself was asked to leave: a check that fails before that sent nothing.
+    let left = false;
     try {
       const outgoing = { ...content(lists), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
       const review = await api.reviewMail(connectionId, outgoing);
       if (review.state === "reconnect_needed") return onReconnect();
       if (review.state !== "available") return setStatus("sendFailed");
-      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key(content(lists)));
+      left = true;
+      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, key);
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
-      once.answered({ ok: true }); unansweredWords.current = "";
+      once.answered({ ok: true }); unanswered.current = null;
+      if (ref) unansweredDrafts.delete(ref);
       // The saved draft has become the message; taking the message back makes a draft again.
       if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
       setDirty(false); onSent(result.data);
     } catch (failure) {
-      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) { unansweredWords.current = words; setStatus("idle"); setError(errors("maybeSavedSafe")); }
+      if (left && once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) {
+        unanswered.current = { key, words };
+        if (ref) unansweredDrafts.set(ref, unanswered.current);
+        setStatus("idle"); setError(errors("maybeSavedSafe"));
+      }
       else setStatus("sendFailed");
     }
   }

@@ -31,15 +31,15 @@ export function useEntrySend() {
       if (content) unanswered.set(content, now.id);
       return content ? { ...result, error: errors("maybeSavedSafe") } : result;
     }
-    // A success or a clear refusal: this entry is settled. A refusal after a lost answer is about what the earlier try saved.
-    unanswered.delete(content);
+    // Only a success settles it: a refusal of a later press says nothing about what the lost one saved. After a lost answer, a conflict is about that.
+    if (result.ok) unanswered.delete(content);
     return !result.ok && result.status === 409 && now.lost ? { ...result, error: errors("alreadySavedWithOtherDetails") } : result;
   }
   const renew = () => { opening.current = newOpening(); };
   return {
     send, asking,
-    /** Cancel was pressed at the question: the window stays as it was. */
-    held: () => opening.current.held,
+    /** Cancel was pressed at the question: the window stays as it was. Told once: the next press is its own, also one stopped before it is sent. */
+    held: () => { const was = opening.current.held; opening.current.held = false; return was; },
     /** The entry was saved: the next one has its own key. */
     renew,
     /** The window is closed without a save. The list is read again only after a lost answer, and only when the server answers now. */
