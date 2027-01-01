@@ -4,7 +4,7 @@
 import { heldPoll } from "@/lib/session-held";
 import { useSignedInAgain } from "@/hooks/use-signed-in-again";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LifeBuoy, MessageCircle, MoreVertical } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import UserAvatar from "@/components/user-avatar";
@@ -26,17 +26,32 @@ export type SupportPerson = { userId: string; name: string; role?: string };
  * M20 support threads for the Messages area (Eden 42). Members have one conversation with the community's hosts (`mine`); hosts (`canManage`) have an
  * inbox with Open and Closed, 50 at a time. The summary refreshes on the shared rail polling; the server decides who is a host on every request.
  */
-export function useSupport(slug: string) {
+export function useSupport(slug: string, openId?: string) {
   const base = `/api/communities/${slug}/chat/support`;
   const [mine, setMine] = useState<{ thread: SupportThread | null; canManage: boolean } | null>(null);
   const [inbox, setInbox] = useState<Inbox | null>(null);
   const [status, setStatusState] = useState<"open" | "closed">("open");
   const [error, setError] = useState(false);
+  // The open conversation as last seen: it stays open when the list on show no longer holds it (closed from "Open", reopened from "Closed").
+  const [kept, setKept] = useState<SupportThread | null>(null);
+  const openRef = useRef(openId);
+  useEffect(() => { openRef.current = openId; }, [openId]);
+  // Changes made from this screen: an answer asked for before one still shows the conversation as it was.
+  const changes = useRef(0);
   const loadInbox = useCallback(async (which: "open" | "closed", after?: SupportThread, signal?: AbortSignal) => {
     const query = new URLSearchParams({ scope: "inbox", status: which, ...(after ? { beforeAt: after.lastMessageAt ?? after.createdAt, beforeId: after.id } : {}) });
+    const asked = changes.current;
     const response = await heldPoll(`${base}?${query}`, { cache: "no-store", signal });
     if (!response.ok) return response;
     const result = await response.json() as { threads: SupportThread[]; hasMore: boolean };
+    if (asked !== changes.current) return response;
+    // The open conversation is not in this list: its current state is in the other one.
+    const open = openRef.current;
+    if (!after && open && !result.threads.some(row => row.id === open)) {
+      const other = await heldPoll(`${base}?${new URLSearchParams({ scope: "inbox", status: which === "open" ? "closed" : "open" })}`, { cache: "no-store", signal });
+      const found = other.ok ? (await other.json() as { threads: SupportThread[] }).threads.find(row => row.id === open) : undefined;
+      if (found && asked === changes.current && !signal?.aborted) setKept(found);
+    }
     if (!signal?.aborted) setInbox(current => ({ status: which, hasMore: result.hasMore,
       threads: after && current?.status === which ? [...current.threads, ...result.threads.filter(row => !current.threads.some(known => known.id === row.id))] : result.threads }));
     return response;
@@ -66,12 +81,17 @@ export function useSupport(slug: string) {
     const response = await chatRequest(base, "PATCH", { action: "update", id, ...change }).catch(() => null);
     const result = response?.ok ? await response.json() as { thread: SupportThread } : null;
     if (!result?.thread) { setError(true); return false; }
+    changes.current += 1;
     setInbox(current => current && { ...current, threads: current.threads.map(row => row.id === id ? result.thread : row) });
+    if (openRef.current === id) setKept(result.thread);
     return true;
   }
   const threads = mine?.canManage ? inbox?.threads ?? [] : mine?.thread ? [mine.thread] : [];
+  const listed = openId ? threads.find(row => row.id === openId) ?? (mine?.thread?.id === openId ? mine.thread : undefined) : undefined;
+  if (listed && listed !== kept) setKept(listed);
+  const opened = listed ?? (mine?.canManage && kept?.id === openId ? kept ?? undefined : undefined);
   const unread = mine?.canManage ? (inbox?.status === "open" ? inbox.threads.filter(row => row.unread > 0).length : 0) : mine?.thread?.unread ? 1 : 0;
-  return { available: mine !== null, host: !!mine?.canManage, mine: mine?.thread ?? null, inbox, status, setStatus, threads, unread, error, refresh, open, update,
+  return { available: mine !== null, host: !!mine?.canManage, mine: mine?.thread ?? null, inbox, status, setStatus, threads, opened, unread, error, refresh, open, update,
     more: () => { const last = inbox?.threads.at(-1); if (last) void loadInbox(status, last); } };
 }
 export type Support = ReturnType<typeof useSupport>;
