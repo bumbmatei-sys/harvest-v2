@@ -200,7 +200,9 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-initial); font-size: 12px; font-weight: 600; }
+  /* On one of the four list colours (all dark) the initials are white, whatever the theme's text on its primary colour is. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone] [data-slot="avatar-fallback"] { color: var(--hv-avatar-tone-fg); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
   /* Every phone header ends in a curve, like the Claude app (founder, 22 Dec 2026): the header is its own area in the theme's header colour, with no line under it,

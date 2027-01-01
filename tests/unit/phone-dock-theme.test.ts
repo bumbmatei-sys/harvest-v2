@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BRAND_THEMES, homeHeroVars, phoneChrome, themeRegistry } from "@/lib/theme-registry";
 
@@ -63,5 +64,13 @@ describe("the dock accent follows every theme's primary colour", () => {
       const tokens: Record<string, string> = themeRegistry[brand][mode];
       expect(contrast(color(tokens["--primary-foreground"], tokens), color(tokens["--primary"], tokens)), `${brand} ${mode} initials contrast`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+  it("keeps the initials on the four list colours readable in every theme (4.5:1), whatever the theme's primary is", () => {
+    // The four colours are the Original pair in light and dark; every other palette takes the dark four (theme-registry.ts).
+    for (const mode of ["light", "dark"] as const) for (const tone of [1, 2, 3, 4] as const) for (const stop of phoneChrome[mode][`--hv-avatar-${tone}`].match(/#[0-9a-f]{6}/gi)!)
+      expect(contrast(color(phoneChrome[mode]["--hv-avatar-tone-fg"], {}), color(stop, {})), `${mode} tone ${tone} ${stop}`).toBeGreaterThanOrEqual(4.5);
+    // The screens that draw a list colour take that text colour, not the one made for the primary circle.
+    for (const file of ["src/components/connect-chats/connect-chats.tsx", "src/app/account/welcome/page.tsx", "src/app/globals.css"])
+      expect(readFileSync(file, "utf8"), file).toContain("--hv-avatar-tone-fg");
   });
 });

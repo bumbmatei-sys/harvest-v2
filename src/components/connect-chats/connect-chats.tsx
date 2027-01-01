@@ -88,7 +88,7 @@ export function ConnectChats({ rows: initial, communities, views = false }: { /*
           const unread = row.unread > 0, title = (row.title || t("formerMember")).replace(/^#/, ""), time = when(row.at), tone = avatarTone(row.key);
           return <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2"
             nameClassName={unread ? "text-sm font-semibold" : "text-sm font-[550]"} buttonProps={{ "data-testid": "chat-row", "data-kind": row.kind, "data-unread": unread }}
-            avatar={<Avatar className="size-8" aria-hidden="true"><AvatarFallback className="text-xs font-semibold text-[var(--hv-avatar-fg)]" style={{ background: `var(--hv-avatar-${tone})` }}>{memberInitials(title)}</AvatarFallback></Avatar>}
+            avatar={<Avatar className="size-8" aria-hidden="true"><AvatarFallback className="text-xs font-semibold text-[var(--hv-avatar-tone-fg)]" style={{ background: `var(--hv-avatar-${tone})` }}>{memberInitials(title)}</AvatarFallback></Avatar>}
             name={title}
             preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{row.preview ?? t(unread ? "channelUnread" : "channelIn", { count: row.unread, community: row.communityName })}</span>}
             end={(unread || time) && <span>

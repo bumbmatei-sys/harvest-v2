@@ -59,6 +59,8 @@ test("phone top row: picture, title in the middle, bell, in both apps; a communi
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church of the Open Door", audience: "church" } })).json()).tenantId as string;
+  // People with no picture, so the pictures show the initials on the list colours.
+  for (const name of ["Anna Synthetic", "Ben Synthetic", "Carla Synthetic", "Dan Synthetic"]) expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name } })).ok()).toBe(true);
   const slug = `top-${Date.now().toString(36)}`;
   const community = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
   const api = `/api/workspaces/${tenant}/communities/${community.id}`;
