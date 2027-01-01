@@ -19,7 +19,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMyPhoto } from "@/hooks/use-my-photo";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
-import { PhoneHeaderActions } from "./header-actions";
 import { useHeaderMore } from "./header-more";
 import { PhoneMoreSheet } from "./phone-more-sheet";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
@@ -43,7 +42,7 @@ export function MinistryMark({ name, logoUrl }: { name: string; logoUrl?: string
     ? <img src={logoUrl} alt="" className="size-full object-cover" onError={() => setFailed(logoUrl)} ref={(image) => { if (image?.complete && image.naturalWidth === 0) setFailed(logoUrl); }} />
     : ministryInitials(name)}</span>;
 }
-/** The profile avatar: the reference's warm gradient, with its online dot where asked (the header button). */
+/** The profile avatar: the theme's primary colour with its matching foreground, with its online dot where asked (the header button). */
 export function ProfileAvatar({ name, size, online = false, image }: { name: string; size: "header" | "large" | "row"; online?: boolean; /** Drawn for something other than the signed-in person: its picture, or null for its initials. */ image?: string | null }) {
   const mine = useMyPhoto(), photo = image === undefined ? mine : image;
   return <span aria-hidden="true" className={cn("relative grid shrink-0 place-items-center rounded-full bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === "large" ? "size-12 text-base" : size === "row" ? "size-10 text-sm" : "size-[34px] text-[13px]")}>
@@ -52,8 +51,8 @@ export function ProfileAvatar({ name, size, online = false, image }: { name: str
 }
 
 /**
- * The phone top bar of the founder's navigation reference (19 Dec 2026), first row: Home shows the ministry mark, its name and a chevron; every other screen shows its
- * title; the title has a chevron only when it opens something (`phoneTitleMenu`). The bell with its dot and the profile avatar (the account sheet) sit at the right. The search and the page
+ * The phone top bar, first row (founder, 31 Dec 2026): the profile picture (the account sheet) on the left, the title in the middle, the bell with its
+ * dot on the right. Home shows the ministry's name; every other screen its title, with a chevron only when it opens something (`phoneTitleMenu`). The search and the page
  * picker is the title's page sheet (`PagesSheet`), for apps with two or more pages. Everything is the shared PhoneSheet, so every phone menu stays one pattern.
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
@@ -68,25 +67,25 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
   const menu = phoneTitleMenu({ home, homeOpens: null, published: Boolean(own), pages: pages.length });
   const close = () => setSheet(null);
   const more = useHeaderMore();
-  const identity = "relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2";
+  const identity = "relative col-start-2 row-start-1 flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 justify-self-center";
   const body = <>
-    {home && <MinistryMark name={ministryName} logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
-    <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
+    <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
     {menu === "pages" || menu === "action" ? <><ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></> : null}
   </>;
-  return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
+  // The founder's top row (31 Dec 2026): picture left, title in the middle of the screen, bell right, nothing around either (globals.css, [data-top-row]).
+  return <div data-phone-header-row="" data-top-row="" data-top-more={more ? "" : undefined} className="grid w-full items-center gap-x-2 lg:hidden">
+    <button type="button" data-phone-account="" aria-label={t("accountMenu")} aria-haspopup="dialog" onClick={() => setSheet("account")}
+      className="relative col-start-1 row-start-1 flex size-11 items-center justify-self-start rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <ProfileAvatar name={name} size="header" online />
+    </button>
     {menu
       ? <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet("pages")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
-        className={cn(identity, "rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button>
+        className={cn(identity, "rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button>
       : <div data-phone-identity="" className={identity}>{body}</div>}
-    <PhoneHeaderActions className="ms-auto">
+    <div data-top-actions="" className="col-start-3 row-start-1 flex items-center justify-self-end">
       {more && <PhoneMoreSheet title={more} className="size-11" />}
       <PhoneNotifications tenantId={tenantId} />
-      <button type="button" data-phone-account="" aria-label={t("accountMenu")} aria-haspopup="dialog" onClick={() => setSheet("account")}
-        className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <ProfileAvatar name={name} size="header" online />
-      </button>
-    </PhoneHeaderActions>
+    </div>
     {picker && <PagesSheet open={sheet === "pages"} onClose={close} title={title} pages={pages} />}
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
     <AccountSheet open={sheet === "account"} onClose={close} onSwitch={() => setSheet("switcher")} name={name} email={email} ministries={ministries} selected={selected} tenantId={tenantId} busy={busy} onSignOut={onSignOut} />

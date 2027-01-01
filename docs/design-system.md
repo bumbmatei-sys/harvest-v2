@@ -482,6 +482,8 @@ On phones the whole app uses the system font stack (`-apple-system, BlinkMacSyst
 
 ## Phone header actions (founder decision, 22 Dec 2026)
 
+**Top row (founder decision, 31 December 2026).** On the main phone screens of the ministry and the personal app: the profile picture on the left, the title in the middle of the screen, the bell on the right, with no pill, circle, border or shadow around the picture or the bell; 44px tap areas; the keyboard focus ring stays. Home shows the ministry's name without its square. A community keeps its own header. This replaces the joined group below for that row; `[data-top-row]` in `globals.css`.
+
 Two or more action buttons standing together in a phone header are one joined group (`PhoneHeaderActions`, on shadcn `ButtonGroup`): filled segments 2px apart, fully round outer ends, 8px inner corners, no border, one shade off the header. A single button, the back arrow included, is a circle in the same fill. Each segment is at least 44px. A search field with its ••• is a field, not a group. Desktop is unchanged.
 
 ## Phone list header order (founder decision, 30 December 2026)
