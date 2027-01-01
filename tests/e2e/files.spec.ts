@@ -4,10 +4,12 @@ import { mkdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { startMinistry } from "./helpers/ministry";
+import { ownAddress } from "./helpers/session";
 const origin = "http://127.0.0.1:3100";
 async function signIn(page: Page, email: string) {
   // Authenticate through the real OTP API; the foundation spec covers login UI.
   // This also avoids clicking an unhydrated sign-in form in a fresh context.
+  await ownAddress(page);
   const sent = await page.request.post(`${origin}/api/auth/email-otp/send-verification-otp`, {
     headers: { origin }, data: { email, type: "sign-in" },
   });
