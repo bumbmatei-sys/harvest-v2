@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { Plus, UserPlus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { QuickPerson } from "@/components/quick-create/quick-person";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ export function ContactForm({ tenantId, company, variant = "default", phoneTrigg
   useCreateIntent("person", () => setOpen(true), !company);
   return <>
     <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined} onClick={() => setOpen(true)}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button>
-    {phoneTrigger && <PhoneRoundButton label={t("addContact")} data-list-add className="hidden phone-list:inline-flex" onClick={() => setOpen(true)}><UserPlus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+    {phoneTrigger && <PhoneRoundButton label={t("addContact")} data-list-add className="hidden phone-list:inline-flex" onClick={() => setOpen(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     {open && <QuickPerson tenantId={tenantId} company={company} onClose={() => setOpen(false)} />}
   </>;
 }

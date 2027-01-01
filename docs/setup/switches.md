@@ -46,7 +46,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_AI_LIVE_MODELS`, `HARVEST_AI_TOOL_EXECUTION` | unset | off | off | off | real model calls; the assistant acting (both also need `HARVEST_ASSISTANT`) | AI activation and budget |
 | `HARVEST_UI_SHOWCASE` | unset | off unless `1` in development | off | off (refused by the code) | `/dev/ui` | – |
 | `HARVEST_PEOPLE_FEATURES` | unset | off unless `all` | may be set (*founder to confirm*) | off (refused: the deploy script stops) | every People feature on in a newly made ministry | testing only |
-| `NEXT_PUBLIC_MAP_TILES` (read at build) | unset | off; browser tests use a local file | the file named by `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json`; it is empty today, so staging has no street layer | off unless set in the build (*founder to confirm*) | street maps; without it the screens have no street layer | map tile hosting |
+| `NEXT_PUBLIC_MAP_TILES` (read at build) | unset | off; browser tests use a local file | the file named by `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json` (whole world up to zoom 10) | off unless set in the build (*founder to confirm*) | street maps; without it the screens have no street layer | map tile hosting |
 | `SUPPORT_EMAIL` | unset | unset; browser tests set a test address | from `CF07_STAGING_SUPPORT_EMAIL` | from `CF08_PRODUCTION_SUPPORT_EMAIL` | the help link; left out when unset or not an address | – |
 | `HARVEST_WEB_VITALS` | unset | off | **on** | off | speed reports from real visits (`/api/vitals`) | a rate-limit rule before production |
 
@@ -168,4 +168,12 @@ Numbers, not switches (the values are not written in this public repository). Le
 | --- | --- |
 | `HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE` | Public community, giving-page and product pictures, from one internet address, in a minute |
 | `HARVEST_CALENDAR_FEED_READS_PER_MINUTE` | Reading one calendar link, from one internet address, in a minute |
+
+## Download limit
+
+A number, not a switch, set as a secret of the Worker (the value is not written in this public repository). Left out, there is no limit. **Leave it unset until the download buttons show the refusal's words** (they are plain links today, so a refused download would fail without saying why).
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_EXPORTS_PER_HOUR` | Data files one account downloads (CSV, document and rights exports) in an hour, across every ministry |
 

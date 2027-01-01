@@ -2,7 +2,7 @@
 import { SignInAgainLine } from "@/components/sign-in-again";
 import Link from "next/link";
 import { NextCourseCard, NextCourseList, useNextCourse } from "@/components/catalog/next-course-card";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Archive, Circle, CircleCheck, Ellipsis, ExternalLink, Undo2, Users } from "lucide-react";
@@ -43,23 +43,29 @@ import { useAutosave } from "@/components/builder/use-autosave";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProgressSummaryCard } from "@/components/catalog/progress-summary";
 import { SalesPageEditor, type SalesLanding, type SalesReview } from "@/components/catalog/sales-page-editor";
+import { createSalesSaver, halfRow } from "@/components/catalog/sales-saver";
+import { useSaveThenLeave } from "@/hooks/use-autosave";
 import type { ProgressSummary } from "@/lib/course-progress";
+import { notify } from "@/lib/toast";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, newLesson, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
-  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
+  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId, maxFiles, maxLessonAttachments, oversizedLesson,
 } from "@/lib/catalog";
+import { withFile } from "@/lib/stored-upload";
 
 type Shelf = { id: string; name: string };
 const never = () => () => {};
+/** A course or product with no sales page yet. */
+const noSales = { subscribe: never, state: () => null };
 /** Where a refused first publish waits for the draft it made to open. */
 const refusedKey = (id: string) => `harvest-catalog-refused:${id}`;
 /** The editor's three visibilities as the access screen names them: listed is Public, unlisted is Link only, hidden is Community members (shown on the shelves chosen). */
 const choiceOf = (visibility: CatalogForm["visibility"]): Exclude<AccessChoice, "draft"> => (visibility === "listed" ? "public" : visibility === "unlisted" ? "unlisted" : "community");
 const visibilityOf = { public: "listed", unlisted: "unlisted", community: "hidden" } as const;
-const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline"];
+const contentProblems: readonly string[] = ["lessonTitle", "videoLink", "label", "outline", "lessonLength"];
 type Saved = { id: string; version: number };
 type Moved = { id: string; version: number; state: CatalogState };
 
@@ -80,8 +86,14 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   /** Active members per community for the access screen; a count of 1 to 4 arrives as null (withheld). */ memberCounts?: Record<string, number | null>;
 }) {
   const t = useTranslations("Catalog.editor"), shared = useTranslations("Catalog"), request = useRequest(), router = useRouter(), hosted = useEditorHosted();
-  const [salesLost, setSalesLost] = useState(false);
-  const [item, setItem] = useState(initial), [files, setFiles] = useState(initialFiles), [landing, setLanding] = useState(sales?.landing ?? null);
+  const [item, setItem] = useState(initial), [files, setFiles] = useState(initialFiles);
+  // The sales page's words and saving live here: its drawer comes and goes.
+  const [salesSaver] = useState(() => {
+    if (!sales || !initial) return null;
+    const url = `/api/workspaces/${tenantId}/catalog/${initial.id}/landing`;
+    return createSalesSaver(sales.landing, { send: (body, keepalive) => request<{ version: number }>(url, { method: "PUT", body, keepalive }),
+      read: async () => { const read = await request<{ landing: SalesLanding }>(url, { method: "GET" }); return read.ok ? read.data.landing : null; } });
+  });
   const [form, setForm] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
   const [saved, setSaved] = useState<CatalogForm>(() => (initial ? formFromItem(initial) : blankForm()));
   const [shelves, setShelves] = useState<string[]>(initial?.communityIds ?? []);
@@ -91,8 +103,12 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [busy, setBusy] = useState(false), [error, setError] = useState(() => (initial && typeof window !== "undefined" ? window.sessionStorage.getItem(refusedKey(initial.id)) ?? "" : "")), [notice, setNotice] = useState(""), [conflict, setConflict] = useState(false), [attempted, setAttempted] = useState(false);
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
-  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
-  useUnsavedWords(dirty);
+  const salesState = useSyncExternalStore(salesSaver?.subscribe ?? noSales.subscribe, salesSaver?.state ?? noSales.state, salesSaver?.state ?? noSales.state);
+  const salesHalf = salesState?.fields.landing.faq.some(halfRow) ?? false, salesDirty = salesHalf || (salesState !== null && salesState.edits !== salesState.saved);
+  // Words that did not get through (or cannot be sent as they are) are only on this screen.
+  const salesLost = salesHalf || Boolean(salesState?.failure && salesDirty);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || salesDirty);
+  useUnsavedWords(dirty || salesDirty);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const hydrated = useSyncExternalStore(never, () => true, () => false);
@@ -167,11 +183,21 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setSaved(kept); setError("");
     return true;
   } });
+  // A lesson too long to store stops every save of the course, so it is named wherever the person is in it.
+  const long = useMemo(() => (kind === "course" ? oversizedLesson(form.lessons) : undefined), [kind, form.lessons]);
+  const tooLong = long ? long.title.trim() || `${lessonName} ${form.lessons.indexOf(long) + 1}` : null;
+  useEffect(() => {
+    if (!tooLong || !editable) return;
+    notify.error(t("problems.lessonLength", { lesson: tooLong }), { id: "lesson-length", duration: Infinity });
+    return () => { notify.dismiss("lesson-length"); };
+  }, [tooLong, editable, t]);
   const found = problems(kind, titled(form)), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
   const origin = communities.find((row) => row.id === fromCommunity);
   const listLabel = origin?.name ?? shared(kind === "course" ? "coursesTitle" : "productsTitle");
   const listHref = origin ? `/workspaces/${tenantId}/communities/${origin.id}/edit?step=products` : `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
   const set = <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => { setNotice(""); setForm((current) => ({ ...current, [key]: value })); };
+  // An upload can end after its window has closed or after another one: it is added to the list as it is then.
+  const addFile = (id: string, replacing: string | null = null) => { setNotice(""); setForm((current) => ({ ...current, fileIds: withFile(current.fileIds, id, maxFiles, replacing) })); };
   const label = (id: EditorStepId) => (id === "content" ? t(kind === "course" ? "steps.lessons" : "steps.files") : t(`steps.${id}`));
   const title = form.title.trim() || t(kind === "course" ? "newCourse" : "newDownload");
 
@@ -187,17 +213,17 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     setError(""); setConflict(false);
   }
   /** Saves the draft: creates it (and opens its editor) or replaces it with the expected version. Returns the current item, or null on a failure. */
-  async function save(asDraft?: CatalogItem, then: Record<string, string> = {}, publish = false): Promise<CatalogItem | null> {
+  async function save(asDraft?: CatalogItem, then: Record<string, string> = {}, publish = false, /** A new one was just created. */ onMade?: () => void): Promise<CatalogItem | null> {
     setAttempted(true);
     // `asDraft`: the item just taken back to draft, before the screen has caught up.
     const target = asDraft ?? item;
     const now = revived(formRef.current), found = problems(kind, titled(now));
     if (unagreed(now)) return null;
-    if (found.length) { setStep(contentProblems.includes(found[0]) ? "content" : "details"); setError(t(`problems.${found[0]}`)); return null; }
+    if (found.length) { setStep(contentProblems.includes(found[0]) ? "content" : "details"); setError(t(`problems.${found[0]}`, { lesson: tooLong ?? "" })); return null; }
     if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, titled(now)) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
-      made.current = true;
+      onMade?.();
       // A new one published straight away: the draft first, then its state; a refusal leaves the draft, which opens and says why.
       if (publish) {
         const moved = await request<Moved>(`${endpoint}/${created.data.id}/state`, { method: "PUT", body: { version: created.data.version, state: "published" } });
@@ -235,6 +261,25 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     savedRef.current = now; setItem(next); setSaved(now);
     return next;
   }
+  // Leaving saves first, like the other editors, and asks only when that cannot be done. A published course's changes go out by "Save changes" alone.
+  const leaving = useRef<{ flush: () => Promise<boolean>; unsaved: () => boolean }>({ flush: async () => true, unsaved: () => false });
+  async function flush() {
+    if (salesSaver?.dirty() && !(await salesSaver.save())) return false;
+    if (salesSaver?.state().fields.landing.faq.some(halfRow)) return false;
+    if (sameForm(formRef.current, savedRef.current)) return true;
+    if (!item || item.state !== "draft" || !editable || conflict || removing !== null) return false;
+    await autosave.settle();
+    return (await save()) !== null;
+  }
+  useLayoutEffect(() => { leaving.current = { flush, unsaved: () => !sameForm(formRef.current, savedRef.current) || Boolean(salesSaver?.dirty()) }; });
+  const askLeave = useSaveThenLeave(destination, () => leaving.current.flush(), () => leaving.current.unsaved(), leave);
+  // With the drawer closed, words that did not get through still say so, with a way to send them again.
+  const salesAdrift = salesState !== null && !salesState.open && !salesState.saving && salesState.failure !== null && salesState.edits !== salesState.saved;
+  useEffect(() => {
+    if (!salesAdrift || !salesSaver) return;
+    notify.error(t("sales.notSaved"), { id: "sales-not-saved", duration: Infinity, action: { label: t("sales.tryAgain"), onClick: () => void salesSaver.save() } });
+    return () => { notify.dismiss("sales-not-saved"); };
+  }, [salesAdrift, salesSaver, t]);
   async function run(action: "save" | CatalogState) {
     setBusy(true); setError(""); setNotice(""); setConflict(false);
     await autosave.settle();
@@ -270,7 +315,6 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     } else fail(result);
     setBusy(false);
   }
-  const made = useRef(false);
   /** A new one in a builder: saved once it has a title, with its first lesson when one was asked for. */
   async function create(first?: "video" | "text") {
     if (!formRef.current.title.trim()) { setAttempted(true); setError(t("problems.title")); document.getElementById("builder-title")?.focus(); return; }
@@ -281,10 +325,10 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       formRef.current = { ...before, ...addLesson({ levels: before.levels, sections: before.sections, lessons: before.lessons }, lesson) };
       setForm(formRef.current);
     }
-    made.current = false;
-    await save(undefined, first ? { lesson: "1" } : {});
+    let made = false;
+    await save(undefined, first ? { lesson: "1" } : {}, false, () => { made = true; });
     // A save that was refused takes the first lesson back, so trying again does not add a second.
-    if (first && !made.current) { formRef.current = before; setForm(before); }
+    if (first && !made) { formRef.current = before; setForm(before); }
     setBusy(false);
   }
   // Undo may not take away a lesson people have progress in without the usual yes.
@@ -372,15 +416,16 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           onToggle={(community, on) => void toggleShelf(community, on)}
           onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
   </>;
-  const salesPanel = item && sales && landing ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={landing} onSaved={setLanding} onUnsaved={setSalesLost} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
+  const salesPanel = item && sales && salesSaver ? <SalesPageEditor tenantId={tenantId} itemId={item.id} saver={salesSaver} auto={builder} reviews={sales.reviews} images={sales.images} disabled={!editable}
     pdfIds={kind === "download" ? saved.fileIds.filter((id) => files.find((file) => file.id === id)?.mime === "application/pdf") : []} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 
   const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
   const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
+  const addLessonFile = (key: string, id: string) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, attachmentFileIds: withFile(lesson.attachmentFileIds, id, maxLessonAttachments) } : lesson)) })); };
   const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
   // Nothing is "saved" until something was: an untouched new one says it is a draft, and someone who only reads saves nothing.
-  const saveNote = autosave.saving || busy ? t("saving") : dirty || salesLost ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
+  const saveNote = autosave.saving || busy || salesState?.saving ? t("saving") : dirty || salesDirty ? shared("builder.notSaved") : item && editable ? shared("builder.saved") : "";
   // A published item has no draft beside it: its changes are saved by the button.
   const saveChanges = state === "published" && dirty && editable ? () => void run("save") : null;
   const removedLesson = removing ? form.lessons.find((row) => row.key === removing.key) : null;
@@ -414,7 +459,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       })(),
       setStructure,
       onOpenLesson: setOpenLesson,
-      structure: kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
+      structure: kind === "course" ? <LessonListEditor onAddFile={addLessonFile} structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined,
       nextCourse: item && nextCourse.data?.choices.length ? <NextCourseList next={nextCourse} /> : undefined,
       linked: kind === "course" && item ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} holdSpace /> : undefined,
       progress: kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined,
@@ -438,9 +483,10 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           ...(refusedLessonLink(lesson.body) === null ? [] : [{ key: `link-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.linkRefused", { link: refusedLessonLink(lesson.body)!.slice(0, 120) })}`, row: lesson.key }]),
           ...(validOutline(lesson.outline) ? [] : [{ key: `outline-${lesson.key}`, text: `${lessonName} ${at + 1}: ${shared("lessons.outlineInvalid")}`, row: lesson.key }]),
         ]) : []),
+        ...(long ? [{ key: "length", text: t("problems.lessonLength", { lesson: tooLong! }), row: long.key }] : []),
         ...(found.includes("label") ? [{ key: "label", text: t("problems.label"), section: "structure" }] : []),
       ],
-      set,
+      set, addFile,
       onTitle: (value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); },
       onAddress: (value) => { setFollows(false); set("slug", value); },
       onFiles: setFiles,
@@ -453,9 +499,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       onUnpublish: () => void run("draft"),
       onArchive: () => setArchiving(true),
       access: accessPanel,
-      sales: writable ? salesPanel : null, salesUnsaved: salesLost,
+      sales: writable ? salesPanel : null, salesUnsaved: salesLost, onSalesDiscard: salesSaver?.discard,
       discover: item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />,
-      by: previewBy, onCreate: (first?: "video" | "text") => void create(first), history, salesWritten: (landing?.version ?? 0) > 0,
+      by: previewBy, onCreate: (first?: "video" | "text") => void create(first), history, salesWritten: (salesSaver?.stored().version ?? 0) > 0,
   };
   // A course has one builder on a phone and another on a computer: neither is drawn before the screen's size is known, so no tap lands on the wrong one.
   if (!hydrated && readable) return <div aria-busy="true" data-builder-loading="" className="space-y-4"><Skeleton className="h-12 w-full" /><Skeleton className="h-64 w-full" /></div>;
@@ -463,7 +509,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
     const screen = (frame?: React.ComponentProps<typeof LessonScreen>["frame"]) => <><LessonScreen frame={frame} revision={revision} key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || lesson.videoLesson === true}
         disabled={!editable} savedNote={saveNote} onSaveChanges={saveChanges} saveBusy={busy} files={files} onFiles={setFiles} alerts={alerts}
-        patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
+        patch={(change) => patchLesson(lesson.key, change)} onAddFile={(id) => addLessonFile(lesson.key, id)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
         onDuplicate={() => {
           if (form.lessons.length >= maxCourseLessons) return;
@@ -475,7 +521,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         onRemove={() => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); return () => restoreLesson(lesson, lessonAt); }}
         askRemove={guarded && lesson.id ? () => setRemoving({ key: lesson.key, then: () => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); } }) : null} />
       {removeDialog}
-      <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} /></>;
+      <ConfirmDialog keepFirst tone="neutral" open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} /></>;
     if (!desktop) return screen();
     return screen((parts) => <CatalogBuilderDesktop {...builderProps} open={{ ...parts, key: lesson.key, onBack: () => setOpenLesson(null) }} />);
   }
@@ -483,20 +529,20 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   if (desktop) return <>
     {removeDialog}
     <CatalogBuilderDesktop {...builderProps}
-      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />} />
+      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { await run("archived"); setArchiving(false); }} />
-    <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog keepFirst tone="neutral" open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </>;
 
   if (builder) return <>
     {removeDialog}
     <CatalogBuilderPhone {...builderProps}
-      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
+      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />}
       preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} by={previewBy} coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { await run("archived"); setArchiving(false); }} />
-    <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog keepFirst tone="neutral" open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </>;
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
@@ -517,9 +563,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       {step === "details" && kind === "course" && item && writable && <NextCourseCard next={nextCourse} />}
       {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
-        ? <LessonListEditor askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
+        ? <LessonListEditor onAddFile={addLessonFile} askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
-        : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
+        : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} onAdd={addFile} files={files} onFiles={setFiles} disabled={!editable} />)}
       {step === "access" && accessPanel}
       {step === "sales" && salesPanel}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
@@ -534,7 +580,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     </WizardLayout>
     {phonePublish}
     {editable && <StickySaveBar guard={false} dirty={dirty || !item} busy={busy} onSave={() => void run("save")} onDiscard={discard} saveLabel={t(item ? "saveDraft" : "createDraft")} savingLabel={t("saving")} />}
-    <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog keepFirst tone="neutral" open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     {removeDialog}
   </EditorShell>;
 }
