@@ -37,7 +37,8 @@ test("a colleague never gets another person's unfinished ad, from an old tab or 
   // Landing straight on the page shows nothing of it.
   await colleague.goto(address, { timeout: 180_000 });
   const theirs = colleague.getByLabel("Name", { exact: true });
-  await expect(theirs).toBeVisible({ timeout: 180_000 });
+  const read = colleague.locator("[data-ads-wizard-ready]");
+  await expect(read).toBeAttached({ timeout: 180_000 });
   await expect(theirs).toHaveValue("");
   await expect(colleague.getByText(/Words (of|typed)/)).toHaveCount(0);
 
@@ -45,7 +46,7 @@ test("a colleague never gets another person's unfinished ad, from an old tab or 
   const earlier = `ads-create-draft:${tenant}`;
   await colleague.evaluate((key) => localStorage.setItem(key, Object.entries(localStorage).find(([name]) => name.startsWith(`${key}:`))![1]), earlier);
   await colleague.reload();
-  await expect(theirs).toBeVisible({ timeout: 180_000 });
+  await expect(read).toBeAttached({ timeout: 180_000 });
   await expect(theirs).toHaveValue("");
   await expect.poll(() => colleague.evaluate((key) => localStorage.getItem(key), earlier)).toBeNull();
 });

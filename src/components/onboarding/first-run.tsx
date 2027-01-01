@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
-import { firstRunKey } from "@/lib/first-run-storage";
+import { firstRunKey, forgetTypedEmail, keepTypedEmail, typedEmail } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { requestError } from "@/i18n/errors";
@@ -128,6 +128,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
     if (!saved.owner) saved = withoutTyped(saved);
+    if (userId) forgetTypedEmail(); else saved.email = typedEmail() || undefined;
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
@@ -228,6 +229,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);
       owner.current = signedInAs;
+      forgetTypedEmail();
       setSignedIn(true);
       // Only someone who has not finished their profile and has no ministry goes on (the rule of /welcome). Anyone else, and anyone whose account could not
       // be read, goes where signing in always takes them: the step is never shown on a guess.
@@ -404,8 +406,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   if (start === "ministry" && !ready) return null;
   // The email and the code are the sign-in's own two steps, drawn the same way as on /sign-in; the landscape stays in place between them.
   if (step === "email" || step === "verify") return <div ref={swipe} data-onboarding={step} data-ready={ready || undefined}>
-    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
-      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
+    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => { keep({ email: value }); if (!owner.current) keepTypedEmail(value); }} onSend={() => void sendCode()} code={code} onCode={codeChanged}
+      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => { forgetTypedEmail(); go("email"); }} onBack={() => go("welcome")}
       legal={<LegalSignUpLine />} resendAt={resendAt} fromInbox={fromInbox} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
   </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>

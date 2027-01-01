@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { adDraftName, socialReturnName } from "../../src/lib/device-names";
 import { keepWork, readWork } from "../../src/lib/social/compose-return";
+import { firstRunEmailMs, keepTypedEmail, typedEmail } from "../../src/lib/first-run-storage";
+import { otpPolicy } from "../../src/server/auth-otp-hash";
 
 /**
  * Every place the app writes to the browser's storage. One that can hold words carries the person's id in its name (`person`: the text in the source
@@ -19,6 +21,7 @@ const places: Record<string, Entry> = {
   "lib/phone-memory.ts toolKey(user, mode)": { person: "toolKey(user, mode)" },
   "lib/offline-files.ts cacheName(user)": { person: "`${prefix}${user}`" },
   "lib/event-checkin/idb-store.ts CHECKIN_DB": { without: "Rows are sealed to one person and ministry, and wiped when another opens the queue." },
+  "lib/first-run-storage.ts firstRunEmailKey": { without: "The address asking for a code, before there is an owner: this tab only, for the life of the code, gone at sign-in, sign-out and another address." },
   "components/onboarding/first-run.tsx firstRunKey": { without: "Typed words are kept only once there is an owner, and read only by that owner." },
   "components/settings/screens/ministry-screens.tsx left": { without: "Which switches are on: no words." },
   "components/remember-ministry.tsx ministryNameKey(tenantId)": { without: "The open ministry's own name, in this tab only, to say which one a removed person was in." },
@@ -59,10 +62,30 @@ function firstArgument(text: string, from: number) {
 }
 const files = sources("src").map((file) => [file.slice(4), readFileSync(file, "utf8")] as const);
 const found = new Map<string, string>();
-for (const [file, text] of files) for (const match of text.matchAll(/(?:\.setItem|indexedDB\.open|caches\.open)\(/g)) found.set(`${file} ${firstArgument(text, match.index + match[0].length)}`, text);
+// A write is a call, or storage written as if it were a plain object.
+const calls = /(?:\.setItem|indexedDB\.open|caches\.open)\(/g, brackets = /\b(?:local|session)Storage\[([^\]]+)\]\s*=(?!=)/g;
+const writes = (file: string, text: string) => [...[...text.matchAll(calls)].map((match) => `${file} ${firstArgument(text, match.index + match[0].length)}`), ...[...text.matchAll(brackets)].map((match) => `${file} ${match[1]}`)];
+for (const [file, text] of files) for (const place of writes(file, text)) found.set(place, text);
 
 it("knows every place that writes to the browser's storage", () => {
   expect([...found.keys()].sort()).toEqual(Object.keys(places).sort());
+});
+
+it("sees storage written through brackets too", () => {
+  expect(writes("a.ts", 'localStorage["x"] = text; sessionStorage[name]=value; if (localStorage["y"] === "z") return;')).toEqual(['a.ts "x"', "a.ts name"]);
+});
+
+it("keeps the typed address only as long as a code lives", () => {
+  const stored = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", { getItem: (name: string) => stored.get(name) ?? null, setItem: (name: string, value: string) => void stored.set(name, value), removeItem: (name: string) => void stored.delete(name) });
+  expect(firstRunEmailMs).toBe(otpPolicy.expiresIn * 1000);
+  keepTypedEmail("ana@example.test", 1_000);
+  expect(typedEmail(1_000 + firstRunEmailMs - 1)).toBe("ana@example.test");
+  expect(typedEmail(1_000 + firstRunEmailMs)).toBe("");
+  expect(stored.size).toBe(0);
+  keepTypedEmail("ana@example.test", 1_000);
+  keepTypedEmail("", 1_000);
+  expect(stored.size).toBe(0);
 });
 
 it("has the person in every name that can hold words", () => {

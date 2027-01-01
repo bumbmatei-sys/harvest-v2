@@ -156,6 +156,8 @@ export function AdWizard({ tenantId, userId, initialAccount, initialMode, initia
   if (lookups.status === "unavailable") return <Alert role="status"><AlertDescription>{l("states.unavailable")}</AlertDescription></Alert>;
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={go} stepsLabel={t("stepsLabel")} previewLabel={t("preview.label")} sidebar={sidebar}
     preview={preview}>
+    {/* The device has been read: from here an empty field means nothing was kept. */}
+    {ready && <span hidden data-ads-wizard-ready />}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {phase === "launched" ? <Launched base={base} mode={draft.mode} status={draft.status} onAnother={startOver} /> :
