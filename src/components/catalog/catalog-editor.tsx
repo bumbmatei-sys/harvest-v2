@@ -494,10 +494,10 @@ export function CatalogEditor({ viewer, tenantId, kind, initial, communities, fi
       // Someone who only reads has no list of authors to choose from: the ministry's name stands, with no sales page to open.
       author: writable ? <AuthorPanel author={author} ministry={host} editable={editable} /> : <p className="text-sm">{host}</p>,
       authorRow: (() => {
-        if (!writable) return { name: host, line: shared("author.ministry"), userId: null };
+        if (!writable) return { name: host, line: shared("author.ministry"), image: null };
         // Until the choice is known no name is shown: a wrong one would be worse than none.
-        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null, loading: !author.failed };
-        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
+        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), image: null, loading: !author.failed };
+        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), image: chosen.image } : { name: host, line: shared("author.ministry"), image: null };
       })(),
       setStructure,
       onOpenLesson: setOpenLesson,
