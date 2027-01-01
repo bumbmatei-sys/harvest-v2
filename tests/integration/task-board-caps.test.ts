@@ -134,3 +134,16 @@ it("rolls a repeating task with its checklist forward for someone who may only w
   await updateCampaignTask(fixture.db, "helper-caps", tenant, board.id, task.id, { version: task.version, status: "done" });
   expect(await board.copies("Print sheets")).toEqual(["done", "open"]);
 });
+
+it("refuses in words to clear a repeating task's due date on the board, and changes nothing", async () => {
+  const board = await project("Dated");
+  const task = await board.weekly("Open the hall");
+  const before = await getTask(fixture.db, "owner-caps", tenant, task.id);
+  await expect(updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, task.id, { version: task.version, dueDate: null }))
+    .rejects.toMatchObject({ status: 400, message: "A repeating task needs a due date." });
+  expect(await getTask(fixture.db, "owner-caps", tenant, task.id)).toMatchObject({ version: task.version, repeat: "weekly", dueAt: before.dueAt });
+  // Another date is still saved, and a task that does not repeat may lose its date.
+  await expect(updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, task.id, { version: task.version, dueDate: "2027-03-08" })).resolves.toBeDefined();
+  const plain = await createTask(fixture.db, "owner-caps", tenant, { title: "Once", projectId: board.own, dueAt: "2027-03-01T10:00" });
+  await expect(updateCampaignTask(fixture.db, "owner-caps", tenant, board.id, plain.id, { version: plain.version, dueDate: null })).resolves.toBeDefined();
+});

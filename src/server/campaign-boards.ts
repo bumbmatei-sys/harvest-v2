@@ -199,6 +199,8 @@ export function updateCampaignTask(db: Database, userId: string, workspace: stri
     const [current] = await tx.select().from(crmTasks).where(and(activeWork(false), eq(crmTasks.tenantId, tenantId), eq(crmTasks.campaignId, id), eq(crmTasks.id, taskId)));
     if (!current) throw new AccessError(404, message("CampaignBoards.taskNotFound"));
     if (current.version !== input.version) throw new AccessError(409, message("CampaignBoards.versionConflict"));
+    // A repeating task repeats from its due date: refused in words, as on the Tasks screen.
+    if (input.dueDate === null && current.repeat !== "none") throw new AccessError(400, message("Tasks.repeatNeedsDay"));
     if (input.assigneeId && input.assigneeId !== current.assigneeUserId) await checkAssignee(tx, tenantId, input.assigneeId);
     if (input.milestoneId && input.milestoneId !== current.milestoneId) await checkMilestone(tx, tenantId, id, input.milestoneId);
     const board = input.board ? await boardId(tx, tenantId, id, userId, allowed, input.board) : current.projectId!;
