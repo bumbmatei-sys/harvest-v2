@@ -88,6 +88,80 @@ it("the same booking request twice at once answers both, mails one code, and tha
   await expect(confirmBooking(db, handle, { hold: first.hold, code: codes[0] })).resolves.toMatchObject({ outcome: "booked" });
 });
 
+const attempt = (daysAhead: number, email: string) => ({ kind, startsAt: `${new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10)}T10:00:00.000Z`, timeZone: "UTC", name: "Maya Reed",
+  email, phone: null, note: null, requestId: crypto.randomUUID(), proof: signBooking(Buffer.from(key, "hex"), "proof", handle, Date.now() - 5_000) });
+/** A mail that stays on its way until the test says how it ended. */
+function slowMail() {
+  const codes: string[] = [];
+  let end!: (error?: Error) => void, started!: () => void;
+  const sending = new Promise<void>((resolve) => { started = resolve; });
+  const gate = new Promise<void>((resolve, reject) => { end = (error) => error ? reject(error) : resolve(); });
+  return { codes, sending, end, send: async (m: { code: string }) => { codes.push(m.code); started(); await gate; } };
+}
+const unsettled = (press: Promise<unknown>) => Promise.race([press.then(() => false, () => false), new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1_000))]);
+
+it("a second press during a slow mail waits for it and answers the same, and asking again afterwards keeps the one-a-minute limit", async () => {
+  const request = attempt(4, "slow@example.invalid"), slow = slowMail();
+  const press = () => holdBooking(db, handle, request, "dbl-slow", null, slow.send);
+  const first = press();
+  await slow.sending;
+  const again = press();
+  expect(await unsettled(again)).toBe(true);
+  slow.end();
+  const answer = await first;
+  await expect(again).resolves.toEqual(answer);
+  expect(slow.codes).toHaveLength(1);
+  await expect(press()).rejects.toMatchObject({ status: 429 });
+  if (answer.outcome !== "held") throw new Error("no hold");
+  await expect(confirmBooking(db, handle, { hold: answer.hold, code: slow.codes[0] })).resolves.toMatchObject({ outcome: "booked" });
+});
+
+it("a mail that fails is not reported as sent to a second press, and can be asked for again after the minute", async () => {
+  const request = attempt(5, "failed@example.invalid"), slow = slowMail();
+  const press = (send: Parameters<typeof holdBooking>[5] = slow.send) => holdBooking(db, handle, request, "dbl-failed", null, send);
+  const first = press();
+  await slow.sending;
+  const again = press();
+  expect(await unsettled(again)).toBe(true);
+  const outcomes = Promise.allSettled([first, again]);
+  slow.end(new Error("mail down"));
+  expect(await outcomes).toMatchObject([{ status: "rejected", reason: { message: "mail down" } }, { status: "rejected", reason: { status: 400 } }]);
+  expect(slow.codes).toHaveLength(1);
+  await expect(press()).rejects.toMatchObject({ status: 429 });
+  await f.admin.query("delete from otp_cooldowns where email like 'booking:%'");
+  const codes: string[] = [];
+  const held = await press(async (m) => { codes.push(m.code); });
+  if (held.outcome !== "held") throw new Error("no hold");
+  await expect(confirmBooking(db, handle, { hold: held.hold, code: codes[0] })).resolves.toMatchObject({ outcome: "booked" });
+});
+
+it("a press already waiting when the first mail fails sends nothing and reports no success", async () => {
+  const request = attempt(6, "waiting@example.invalid");
+  let sends = 0;
+  const press = () => holdBooking(db, handle, request, "dbl-waiting", null, async () => { sends++; throw new Error("mail down"); });
+  expect((await atOnce("otp_cooldowns", [press, press])).map((r) => r.status)).toEqual(["rejected", "rejected"]);
+  expect(sends).toBe(1);
+});
+
+it("sends no code for a hold that ran out before its code was stored, and charges no mail for it", async () => {
+  await f.admin.query("delete from otp_cooldowns");
+  await f.admin.query(`create function public.test_expire() returns trigger language plpgsql security definer as $$ begin
+      update public.bookings set hold_expires_at = clock_timestamp() - interval '1 second' where status = 'held'; return new; end $$;
+    create trigger zz_test_expire before insert on public.otp_cooldowns for each row execute function public.test_expire()`);
+  const request = attempt(7, "expired@example.invalid"), codes: string[] = [];
+  const press = () => holdBooking(db, handle, request, "dbl-expired", null, async (m) => { codes.push(m.code); });
+  try {
+    await expect(press()).rejects.toMatchObject({ status: 400 });
+  } finally {
+    await f.admin.query("drop trigger zz_test_expire on public.otp_cooldowns; drop function public.test_expire()");
+  }
+  expect(codes).toEqual([]);
+  expect((await f.admin.query("select count(*)::int n from otp_cooldowns")).rows[0].n).toBe(0);
+  const held = await press();
+  if (held.outcome !== "held") throw new Error("no hold");
+  await expect(confirmBooking(db, handle, { hold: held.hold, code: codes[0] })).resolves.toMatchObject({ outcome: "booked" });
+});
+
 it("two admins inviting one address at once both succeed and leave one pending invitation", async () => {
   const invite = (actor: string) => () => inviteMember(db, actor, tenant, { email: "new.person@example.invalid", role: "member" });
   const made = values(await atOnce("workspace_invitations", [invite(owner), invite(admin)]));
