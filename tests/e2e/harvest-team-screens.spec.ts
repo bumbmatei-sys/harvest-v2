@@ -142,10 +142,30 @@ test("Show more on a search adds the rows and puts the keyboard on the first new
     await search.fill(`Parish ${stamp}`);
     await search.press("Enter");
     const rows = page.locator("[data-staff-ministries] li"), more = page.getByRole("button", { name: "Show more" });
-    await expect(rows).toHaveCount(50, { timeout: 180_000 });
+    // The full list has 50 rows too: the button (a link there) says the search has answered.
+    await expect(more).toBeVisible({ timeout: 180_000 });
+    await expect(rows).toHaveCount(50);
+    const names = () => rows.getByRole("link").allTextContents(), firstPart = await names();
+    // The next part fails, then is refused: the rows stay, the button stays, and pressing again asks for the same part.
+    const offsets: number[] = [], answers = [500, 429];
+    await page.route("**/api/platform/ministries/search", (route) => {
+      offsets.push((route.request().postDataJSON() as { offset: number }).offset);
+      const status = answers.shift();
+      return status ? route.fulfill({ status, json: {} }) : route.fallback();
+    });
+    for (const text of ["That search did not work", "Too many searches"]) {
+      await more.click();
+      await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+      await expect(rows).toHaveCount(50);
+    }
     await more.focus();
     await page.keyboard.press("Enter");
     await expect(rows).toHaveCount(55);
+    expect(offsets).toEqual([50, 50, 50]);
+    const all = await names();
+    expect(all.slice(0, 50)).toEqual(firstPart);
+    expect(new Set(all.map((text) => /Parish \w+ (\d\d)/.exec(text)![1])).size).toBe(55);
+    await expect(page.getByRole("alert").filter({ hasText: /try again/i })).toHaveCount(0);
     await expect(rows.nth(50).getByRole("link")).toBeFocused();
     await expect(more).toHaveCount(0);
     // A new search starts over.

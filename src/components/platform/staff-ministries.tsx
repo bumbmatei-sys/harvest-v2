@@ -30,7 +30,8 @@ export function StaffMinistries({ filter, page, list }: { filter: MinistryFilter
   useEffect(() => {
     if (firstNew.current === null) return;
     const link = cards.current?.querySelectorAll<HTMLAnchorElement>("li a")[firstNew.current];
-    if (link) { link.focus(); firstNew.current = null; }
+    // Brought to the middle, so what came after it shows too.
+    if (link) { link.focus({ preventScroll: true }); link.scrollIntoView({ block: "center" }); firstNew.current = null; }
   }, [found]);
   useEffect(() => {
     const turn = ++latest.current;
@@ -47,14 +48,14 @@ export function StaffMinistries({ filter, page, list }: { filter: MinistryFilter
   }, [asked, filter, router]);
   const searching = Boolean(asked.search && found);
   const shown = searching ? found! : list;
-  const offset = (page - 1) * 50, further = searching ? shown.matched > asked.offset + 50 : shown.matched > offset + 50;
+  const offset = (page - 1) * 50, further = searching ? shown.matched > shown.rows.length : shown.matched > offset + 50;
 
   return <>
     <div className="flex flex-wrap items-center gap-2.5">
       <form role="search" className="w-full lg:w-[300px]" onSubmit={(event) => {
         event.preventDefault();
         const search = text.trim();
-        setNotice(null); if (!search) setFound(null);
+        setNotice(null); firstNew.current = null; if (!search) setFound(null);
         setAsked({ search, offset: 0 });
       }}>
         <Input type="search" value={text} onChange={(event) => setText(event.target.value)} maxLength={100} aria-label={t("search")} placeholder={t("search")} enterKeyHint="search"
@@ -75,7 +76,7 @@ export function StaffMinistries({ filter, page, list }: { filter: MinistryFilter
           <span className="flex w-28 justify-end"><StaffPill tone={row.state === "open" ? "green" : "amber"}>{t(row.state === "open" ? "open" : row.state === "closing" ? "stateClosing" : "stateHidden")}</StaffPill></span></span>} />;
     })}</StaffCard></div>}
     {further && (searching
-      ? <Button type="button" variant="ghost" className={more} onClick={() => { firstNew.current = shown.rows.length; setAsked({ ...asked, offset: asked.offset + 50 }); }}>{t("more")}</Button>
+      ? <Button type="button" variant="ghost" className={more} onClick={() => { firstNew.current = shown.rows.length; setAsked({ ...asked, offset: shown.rows.length }); }}>{t("more")}</Button>
       : <Link href={address(filter, page + 1)} prefetch={false} className={more}>{t("more")}</Link>)}
   </>;
 }
