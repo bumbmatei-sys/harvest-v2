@@ -1,5 +1,5 @@
 "use client";
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PenLine } from "lucide-react";
 import { dockAction, subscribeDockAction } from "./dock-action";
@@ -64,7 +64,7 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     setSaved(ids);
     void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) })
       .then((response) => response.ok, () => false).then((ok) => {
-        if (ok) { stored.current = ids; return; }
+        if (ok) { stored.current = ids; worked("pins"); return; }
         setSaved(stored.current);
         failure("pins", () => change(ids));
       });

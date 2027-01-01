@@ -486,7 +486,7 @@ Two or more action buttons standing together in a phone header are one joined gr
 
 ## Phone messages (founder decision, 30 December 2026)
 
-One compact message at the bottom center, above the keyboard, the dock, any pinned save or action bar and the buttons at the foot of a screen or sheet, so it never covers the header. Only pinned bars and a footer lift it, never controls that scroll with their page, so it stays still under the finger; it keeps clear of the field being typed in; on a tablet it clears the keyboard too. It goes to the top only when an open panel leaves no room below its title. A failure that offers an action stays until it is used or closed. The one global toaster does this; a screen never positions its own message.
+One compact message at the bottom center, above the keyboard, the dock, any pinned save or action bar and the buttons at the foot of a screen or sheet, so it never covers the header. Only pinned bars and a footer lift it, never controls that scroll with their page, so it stays still under the finger; it keeps clear of the field being typed in; on a tablet it clears the keyboard too. It goes to the top only when an open panel leaves no room below its title. A failure that offers an action stays until it is used or closed, or until the same thing works later (`worked` in `src/hooks/use-failure.ts`). While a phone failure stands, what comes after waits; a waiting Undo is never dropped for a newer "Saved". The one global toaster does this; a screen never positions its own message.
 
 ## Phone list header order (founder decision, 30 December 2026)
 

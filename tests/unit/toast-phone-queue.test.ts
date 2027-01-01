@@ -52,6 +52,21 @@ describe("the phone's one message", () => {
     runsOut("error");
     expect(vi.mocked(toast.success).mock.calls.map((call) => call[0])).toEqual(["Three"]);
   });
+  it("never drops a waiting Undo for a newer Saved", () => {
+    notify.error("Not saved");
+    notify.success("Removed", { action: { label: "Undo", onClick: () => {} } });
+    notify.success("Saved");
+    runsOut("error");
+    expect(vi.mocked(toast.success).mock.calls.map((call) => call[0])).toEqual(["Removed"]);
+  });
+  it("lets a waiting Undo replace a plain Saved, and keeps two Undos", () => {
+    notify.error("Not saved");
+    notify.success("Saved");
+    notify.success("Removed one", { action: { label: "Undo", onClick: () => {} } });
+    notify.success("Removed two", { action: { label: "Undo", onClick: () => {} } });
+    runsOut("error");
+    expect(vi.mocked(toast.success).mock.calls.map((call) => call[0])).toEqual(["Removed one", "Removed two"]);
+  });
   it("lets the next one through when the failure is closed, taken back by its screen, or its action is used", () => {
     notify.error("Closed by hand");
     notify.success("After close");

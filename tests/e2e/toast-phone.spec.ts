@@ -197,3 +197,31 @@ test("a failure without a button is read for its whole time before a success tak
   await expect(visible.filter({ hasText: "Task completed" })).toBeVisible({ timeout: 10_000 });
   await expect(refusal).toHaveCount(0);
 });
+
+test("a failure's Try again goes when the same thing works later", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `toast-${Date.now().toString(36)}`;
+  const community = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
+  const api = `/api/workspaces/${tenant}/communities/${community.id}`;
+  const current = (await (await page.request.get(api)).json()) as { version: number };
+  expect((await page.request.post(`${api}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
+  const general = ((await (await page.request.get(`${api}/categories`)).json()) as { id: string }[])[0]!.id;
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello everyone" }] }] };
+  expect((await page.request.post(`/api/communities/${slug}/posts`, { headers: { origin }, data: { categoryId: general, title: "Welcome", body: doc, videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
+
+  await page.goto(`/communities/${slug}/forum`);
+  await expect(page.locator("[data-phone-post]").first()).toBeVisible();
+  // The community frame has no hydration mark: the button is pressed once React listens to it.
+  await page.waitForFunction(() => Object.keys(document.querySelector("[data-phone-post] button[aria-pressed]") ?? {}).some((key) => key.startsWith("__reactProps")), undefined, { timeout: 120_000 });
+  let fail = true;
+  await page.route("**/likes", (route) => { if (!fail) return route.fallback(); fail = false; return route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
+  const heart = page.locator("[data-phone-post] button[aria-pressed]").first(), failed = page.locator("[data-sonner-toast]").filter({ hasText: "Try again" });
+  await heart.click();
+  await expect(failed).toBeVisible();
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await expect(failed).toHaveCount(0);
+});

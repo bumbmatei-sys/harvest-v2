@@ -1,6 +1,6 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/components/post-item.tsx. Harvest changes: the kit card's client parts (the "..." menu, the like and comment actions with the like count, the comment input) wired to the existing forum routes in place of local state; the menu holds copy link, edit, pin, delete, remove and report; save, share, hide and unfollow are dropped; replies stay plain text with the forum's length limit. Notes: docs/ui-sources.md. */
 "use client";
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import { MemberInitials } from "@/components/communities/member-initials";
 import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
@@ -53,8 +53,8 @@ export function PostEngagement({ slug, postId, title, likes, liked, likesOff, li
     setBusy(true);
     const result = await request<{ liked: boolean }>(`/api/communities/${slug}/likes`, { method: "POST", body: { targetType: "post", targetId: postId } });
     setBusy(false);
-    if (result.ok) setState((s) => ({ liked: result.data.liked, likes: s.likes + (result.data.liked ? 1 : -1) }));
-    else failure("like", () => void toggleLike());
+    if (result.ok) { worked("like", postId); setState((s) => ({ liked: result.data.liked, likes: s.likes + (result.data.liked ? 1 : -1) })); }
+    else failure("like", () => void toggleLike(), postId);
   };
 
   const canLike = !likesOff && !likeDisabled;

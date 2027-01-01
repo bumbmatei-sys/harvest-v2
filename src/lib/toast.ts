@@ -27,7 +27,8 @@ const inside = (id: string | number, { round }: Showing) => round ? `${id}~${rou
 const ofPage = new Map<string | number, string>();
 
 // A phone draws one message at a time, so a message's time must run only while it can be read: while a failure stands, what comes after it waits.
-// Failures go first and each has its turn; of the confirmations only the newest is kept.
+// Failures go first and each has its turn; of the plain confirmations only the newest is kept. One with an action (Undo) is never dropped for a newer
+// plain one: it is the way back.
 type Waiting = { kind: ToastKind; title: string; options: ToastOptions };
 const waiting: Waiting[] = [];
 /** The failure on a phone's screen: `key` is the caller's id (else the toast's own), `shown` the toast. */
@@ -38,7 +39,9 @@ const onPhone = () => typeof window !== "undefined" && window.matchMedia?.("(max
 
 function wait(next: Waiting) {
   const { id } = next.options;
-  const older = waiting.findIndex((other) => (id !== undefined && other.options.id === id) || (next.kind !== "error" && other.kind !== "error"));
+  const plain = (item: Waiting) => item.kind !== "error" && !item.options.action;
+  if (plain(next) && waiting.some((other) => other.kind !== "error" && other.options.action && (id === undefined || other.options.id !== id))) return;
+  const older = waiting.findIndex((other) => (id !== undefined && other.options.id === id) || (next.kind !== "error" && plain(other)));
   if (older >= 0) waiting.splice(older, 1);
   const after = next.kind === "error" ? waiting.findIndex((other) => other.kind !== "error") : -1;
   waiting.splice(after < 0 ? waiting.length : after, 0, next);
