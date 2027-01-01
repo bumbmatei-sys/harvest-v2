@@ -136,9 +136,10 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   async function send(items: Waiting[], said: string[]) {
     const mine = session.current, again: Waiting[] = [];
     setUploading(true);
-    for (const one of items) {
+    for (const [index, one] of items.entries()) {
       const result = one.fileId ? await checkCommunityFile(slug, one.fileId) : await uploadCommunityFile(slug, one.file, one.kind, one.resume);
-      if (mine !== session.current) { notify.error(t("uploadClosed", { name: one.file.name })); continue; }
+      // The post was closed: nothing more is sent, and it is said once.
+      if (mine !== session.current) { notify.error(t("uploadClosed", { count: items.length - index })); return; }
       if (result.ok && result.state === "ready") {
         const added = { id: result.fileId, name: one.file.name };
         setForm((f) => one.kind === "photo" ? { ...f, photos: f.photos.length < photoLimit ? [...f.photos, added] : f.photos } : { ...f, attachments: f.attachments.length < forumLimits.attachments ? [...f.attachments, added] : f.attachments });
@@ -149,7 +150,6 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
       if (!failed) again.push({ ...one, fileId: result.fileId });
       else if (failed.retry !== "none") again.push({ ...one, resume: failed.resume, fileId: failed.retry === "confirm" ? failed.fileId : undefined });
     }
-    if (mine !== session.current) return;
     setError(said.join("\n")); setWaiting(again); setUploading(false);
   }
   async function uploadAll(files: FileList | null, kind: "photo" | "attachment") {
@@ -168,7 +168,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   async function submit(namesChecked = false) {
     // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
     if (seed && !initial && !namesChecked) { setAsking(true); return; }
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setWaiting([]);
     const postDetails: ForumPostDetailsInput = { photoIds: form.photos.map((p) => p.id), location: form.location.trim() || null, feeling: form.feeling,
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
     const payload = { categoryId: form.categoryId, title: form.title.trim(), body: form.body ?? { type: "doc", content: [{ type: "paragraph" }] }, videoUrl: form.videoUrl.trim() || null,

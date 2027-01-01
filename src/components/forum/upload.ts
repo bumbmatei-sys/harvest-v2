@@ -1,6 +1,6 @@
 "use client";
 import { sniffImageMime } from "@/lib/files";
-import { confirmMedia, publicPicturePolicy, storedFilePolicy, uploadOne, type MediaResult, type MediaTarget } from "@/lib/media-upload";
+import { confirmMedia, publicPicturePolicy, storedFilePolicy, uploadOne, type MediaResult, type MediaSend, type MediaTarget } from "@/lib/media-upload";
 
 /**
  * A member's upload to a community, through the shared upload. Every picture is re-made on the device, so where it was taken is not passed on to other
@@ -10,7 +10,15 @@ const target = (slug: string): MediaTarget => ({ visibility: "private", grantUrl
 
 export async function uploadCommunityFile(slug: string, chosen: File, kind: "photo" | "attachment", resume?: string): Promise<MediaResult> {
   const picture = kind === "photo" || sniffImageMime(new Uint8Array(await chosen.slice(0, 12).arrayBuffer().catch(() => new ArrayBuffer(0)))) !== null;
-  return uploadOne(target(slug), chosen, picture ? publicPicturePolicy : storedFilePolicy, { resume }).catch((): MediaResult => ({ ok: false, problem: "failed", retry: "upload" }));
+  // A refusal of the person (no longer a member, not allowed) is said in the server's words.
+  let refusal: string | undefined;
+  const send: MediaSend = async (url, body) => {
+    const response = await fetch(url, { method: "POST", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    if (response.status === 403 || response.status === 404) refusal = ((await response.clone().json().catch(() => null)) as { error?: string } | null)?.error;
+    return response;
+  };
+  const result = await uploadOne(target(slug), chosen, picture ? publicPicturePolicy : storedFilePolicy, { resume, send }).catch((): MediaResult => ({ ok: false, problem: "failed", retry: "upload" }));
+  return !result.ok && result.problem === "failed" && refusal ? { ...result, message: refusal } : result;
 }
 /** Asks again about a file that arrived and was still being checked. */
 export const checkCommunityFile = (slug: string, fileId: string) => confirmMedia(target(slug), fileId);

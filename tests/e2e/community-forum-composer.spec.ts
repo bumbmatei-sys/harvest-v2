@@ -152,6 +152,13 @@ test("member: shortcuts, icon row and attach kinds; posting with a photo, locati
     await expect(composer.getByRole("img", { name: "Photo 2 of 2" })).toBeVisible({ timeout: 60_000 });
     await expect(composer.getByRole("alert")).toContainText("broken.png could not be added. Use a JPG, PNG or WebP image.");
     await composer.getByRole("button", { name: "Remove photo 2" }).click();
+    // A refused upload is said in the server's words.
+    const slot = `**/api/communities/${slug}/files`;
+    await m.route(slot, (route) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "This community is not open to you." }) }));
+    const [again] = await Promise.all([m.waitForEvent("filechooser"), icons.getByRole("button", { name: "Photo", exact: true }).click()]);
+    await again.setFiles({ name: "late.png", mimeType: "image/png", buffer: png });
+    await expect(composer.getByRole("alert")).toContainText("This community is not open to you.");
+    await m.unroute(slot);
     await icons.getByRole("button", { name: "Location", exact: true }).click();
     await composer.getByRole("textbox", { name: "Location", exact: true }).fill("12 Main Street, Springfield");
     await expect(composer.getByRole("link", { name: "Open in maps" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=12%20Main%20Street%2C%20Springfield");
