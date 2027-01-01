@@ -1,4 +1,5 @@
 "use client";
+import { DesktopListHeader } from "@/components/list-header";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -109,13 +110,15 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
       {rows.length === 0 ? phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")}
         action={<Button type="button" className="min-h-11" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>} /> : shown.length === 0 ? phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : phoneCards}</div>}
     <div className="min-w-0 space-y-6 phone-list:hidden">
-    <header className="flex flex-wrap items-center justify-between gap-3">
+    <DesktopListHeader className="max-lg:hidden" title={t("heading")} count={rows.length} search={{ value: query, onChange: setQuery, name: t("search") }}
+      add={<Button type="button" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>} />
+    <header className="flex flex-wrap items-center justify-between gap-3 lg:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={() => setOpen(true)}><Plus aria-hidden="true" />{t("newAutomation")}</Button>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     <section className="space-y-3">
-      <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <div className="relative min-w-52 max-w-sm lg:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>
       {rows.length === 0 ? !phoneList && <EmptyState illustration="emptyList" title={t("emptyTitle")} description={t("emptyBody")} />
         : shown.length === 0 ? !phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />

@@ -14,7 +14,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { useCrmRequest } from "@/components/crm/request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
 
-export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
+export function CreateCommunityDialog({ tenantId, buttonClassName = "min-h-11" }: { tenantId: string; buttonClassName?: string }) {
   const drawer = useTranslations("ComponentsPhoneDrawer");
   const t = useTranslations("CreateCommunityDialog"), screens = useTranslations("CommunityScreens"), router = useRouter(), request = useCrmRequest();
   const [open, setOpen] = useState(false), [name, setName] = useState(""), [slug, setSlug] = useState(""), [edited, setEdited] = useState(false);
@@ -27,7 +27,7 @@ export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
     router.push(`/workspaces/${tenantId}/communities/${result.data.id}/edit`);
   }
   return <PhoneSheet open={open} onOpenChange={setOpen}>
-    <PhoneSheetTrigger asChild><Button className="min-h-11"><Plus aria-hidden="true" />{t("open")}</Button></PhoneSheetTrigger>
+    <PhoneSheetTrigger asChild><Button className={buttonClassName}><Plus aria-hidden="true" />{t("open")}</Button></PhoneSheetTrigger>
     {/* The shared drawer: at the bottom on a phone, a centred window on a computer. */}
     <PhoneSheetContent fit busy={busy} title={t("title")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="" onOpenAutoFocus={(event) => {
       // The computer starts in the name; a phone starts nowhere, so no keyboard and no ring on the X.

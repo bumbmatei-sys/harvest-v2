@@ -1,4 +1,6 @@
 "use client";
+import { DesktopListHeader } from "@/components/list-header";
+import { CreateCommunityDialog } from "@/components/communities/create-community-dialog";
 import { RestoreButton } from "./archive-community";
 import { useNarrow } from "@/components/phone-nav/narrow";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
@@ -42,14 +44,18 @@ function useCommunityChips(views: CommunityViews, view: ToolView, onView: (view:
   return useOneRowChips((["created", "joined", "archived"] as const).filter((id) => views[id]).map((id) => ({ id, label: v(id), href: views[id]!, active: views.active === id })), view, onView, views.active === "created" ? ["recent"] : []);
 }
 
-function CommunitiesDesktopBar({ chips, label, query, onQuery, searchLabel }: { chips: Chip[]; label: string; query: string; onQuery: (value: string) => void; searchLabel: string }) {
-  return <div className="flex flex-wrap items-center justify-between gap-2 phone-list:hidden lg:flex-nowrap">
-    <ChipRow label={label} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={chips} />
-    <div className="relative w-full shrink-0 lg:w-64">
-      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="min-h-11 rounded-[12px] border-border bg-card ps-9 lg:h-9 lg:min-h-9 lg:rounded-md dark:bg-card" />
+/** The computer header (founder, point 56.2), one row, then the views as a second, compact row. Below 1024px the title is the page's own. */
+function CommunitiesDesktopBar({ chips, label, query, onQuery, searchLabel, title, count, add }: { chips: Chip[]; label: string; query: string; onQuery: (value: string) => void; searchLabel: string; title: string; count: number; add?: React.ReactNode }) {
+  return <>
+    <DesktopListHeader className="max-lg:hidden phone-list:hidden" title={title} count={count} search={{ value: query, onChange: onQuery, name: searchLabel }} add={add} />
+    <div className="flex flex-wrap items-center justify-between gap-2 phone-list:hidden lg:flex-nowrap">
+      <ChipRow label={label} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={chips} />
+      <div className="relative w-full shrink-0 lg:hidden">
+        <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" />
+      </div>
     </div>
-  </div>;
+  </>;
 }
 
 function CommunitiesPhoneHead({ views, query, onQuery, count, add, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; view: ToolView; onView: (view: ToolView) => void }) {
@@ -90,6 +96,7 @@ export type CommunityListItem = { id: string; name: string; status: "draft" | "p
 
 /** The ministry's communities, as a table (cards on legacy phones, flat rows on unified phone). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
+  const add = manage ? <CreateCommunityDialog tenantId={tenantId} buttonClassName="h-9" /> : null;
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
   const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), menu = useUnifiedMenu();
   const [view, setView] = useState<ToolView>("all");
@@ -139,7 +146,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
         </ItemGroup>
       )
     ) : phoneList && empty}</div>
-    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} title={t("title")} count={all.length} add={add} />
     <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }
@@ -173,7 +180,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
         }))} />
       ) : phoneRows && empty}</div>
     )}
-    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} title={t("title")} count={all.length} />
     <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!phoneRows && empty} /></div>
   </>;
 }
@@ -184,7 +191,7 @@ export function ArchivedCommunitiesTable({ tenantId, communities, owner, views }
   const shown = communities.filter((community) => matches(community.name, query));
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shown.length} add={null} view={view} onView={setView} />
-    <CommunitiesDesktopBar chips={chips} label={t("title")} query={query} onQuery={setQuery} searchLabel={t("search")} />
+    <CommunitiesDesktopBar chips={chips} label={t("title")} query={query} onQuery={setQuery} searchLabel={t("search")} title={t("title")} count={communities.length} />
     {shown.length ? <ItemGroup className="gap-2" aria-label={t("title")} data-archived-communities="">
       {shown.map((community) => <Item key={community.id} role="listitem" variant="outline" className="min-h-16 flex-wrap rounded-2xl bg-card shadow-soft">
         <ItemMedia><Avatar aria-hidden="true" className="size-14 rounded-[12px] border">

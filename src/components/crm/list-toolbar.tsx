@@ -17,10 +17,8 @@ import { useListState } from "./list-state";
 import { ListTabs, PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./view-menu";
 import { isChipFilter, peopleChips, type PeopleTag } from "@/lib/people-chips";
 import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { listSearchLook } from "@/components/list-search-look";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-
-/** One look for the search box of a list on the computer (review of #1287). */
-export const listSearchLook = "border-transparent bg-muted";
 
 export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, peopleKinds, followUps, phoneCount, menuActions }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
