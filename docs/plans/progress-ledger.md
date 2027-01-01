@@ -14,7 +14,6 @@ The working memory of the build. If a conversation is lost, start here, then che
 | `main` | `b0f32961` (#1288), 56 changes merged since 31 Dec |
 | Test site | `b0f32961` (third round), deployed 1 Jan (run 53077076812). Database at `0437`. The founder looked at the second round on a phone: two bugs (Directory map, form editor buttons), the other listed fixes correct |
 | Paused | 1 Jan 02:21 UTC, by the founder: everyone finishes the current task, commits, and starts nothing new. Deploy of `b0f32961` approved by the founder and started 02:38 UTC (run 53077076812). Not started: the full check of the fourth round (#1293) |
-| Who builds after the pause | Founder, 1 Jan: builders on Sonnet at medium effort; smaller things on Haiku at medium effort. New sessions are needed for this, the effort is set when a session starts |
 | Test site database | up to date, last migration `0437` (applied 1 Jan, restore point `cf-staging-pre-0437-20270101`) |
 | Next free migration | `0443`. Given: `0438` B2 account photo (#1284), `0439` B2 old broken uploads (#1297), `0440` B5 paused communities, `0441` B4 project totals in the ministry's currency, `0442` B5 community file clean-up. O gives out numbers, ask first |
 | Current wave | PB1 (shared foundations) |
