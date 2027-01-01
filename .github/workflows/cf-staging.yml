@@ -59,6 +59,9 @@ jobs:
       - name: Build for Workers (pinned tooling and cookie patch)
         if: ${{ inputs.action == 'deploy' }}
         run: scripts/cf-build.sh
+      - name: Check what the build sends to browsers
+        if: ${{ inputs.action == 'deploy' }}
+        run: node scripts/check-build-hygiene.mjs
       - name: Check the Worker startup budget (local profile; Cloudflare's limit is 1 s)
         if: ${{ inputs.action == 'deploy' }}
         run: node scripts/cf-check-startup.mjs
@@ -71,6 +74,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: cloudflare/tooling/node_modules/.bin/wrangler deploy -c cloudflare/wrangler.staging.json --message "main ${{ github.sha }}"
+      - name: Name the limit settings the Worker does not have
+        if: ${{ inputs.action == 'deploy' }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: cloudflare/tooling/node_modules/.bin/wrangler secret list -c cloudflare/wrangler.staging.json --format json | node scripts/check-worker-settings.mjs
       - name: Install the pinned tooling for rollback
         if: ${{ inputs.action == 'rollback' }}
         run: |
@@ -109,4 +119,15 @@ jobs:
               -H 'Content-Type: application/json' --data '{"device":"desktop","version":"smoke","metrics":[{"name":"TTFB","value":1,"route":"/api/vitals"}]}')
             echo "vitals $vitals"
             test "$vitals" = 204
+            # Build files keep for a year (public/_headers); the service worker is asked for again every time. A rollback can predate the rule.
+            script=$(curl -s "$CF07_STAGING_ORIGIN/sign-in" | grep -oE '/_next/static/chunks/[A-Za-z0-9._/-]+\.js' | sort -u | sed -n 1p)
+            test -n "$script"
+            for path in "$script" /sw.js; do
+              cache=$(curl -s -D - -o /dev/null "$CF07_STAGING_ORIGIN$path" | tr -d '\r' | awk -F': ' 'tolower($1)=="cache-control"{print $2}')
+              echo "$path cache-control $cache"
+              case "$path" in
+                /sw.js) case "$cache" in *immutable*) exit 1 ;; esac ;;
+                *) test "$cache" = "public, max-age=31536000, immutable" ;;
+              esac
+            done
           fi

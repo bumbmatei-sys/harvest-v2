@@ -1,11 +1,20 @@
 import { apiDenialRoute, apiDenialRouteHeader } from "@/lib/api-denial-route";
 import { apiMutationOriginError } from "@/lib/api-mutation-origin";
+import { capRequestBody, hasCappedBody } from "@/lib/request-caps";
 import { legacyRedirect, onConfiguredWebsite } from "@/lib/site-address";
 import { websiteAllows } from "@/lib/website-address";
 import { NextResponse, type NextRequest } from "next/server";
 
-// A path hint for server-rendered appearance only. Domain services still verify membership.
+// The front door: who may ask what, and how much they may send. A write is answered after its body has arrived within the cap (lib/request-caps.ts).
 export function proxy(request: NextRequest) {
+  const answer = route(request);
+  // Refused, redirected or without a body: answered at once. The route gets its own copy of the body, so only the refusal matters here.
+  if (answer.headers.get("x-middleware-next") !== "1" || !hasCappedBody(request)) return answer;
+  return capRequestBody(request).then((result) => result instanceof Request ? answer : result);
+}
+
+// A path hint for server-rendered appearance only. Domain services still verify membership.
+function route(request: NextRequest) {
   const legacy = legacyRedirect(request);
   if (legacy) return legacy;
   const headers = new Headers(request.headers);

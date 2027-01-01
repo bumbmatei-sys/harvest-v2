@@ -487,3 +487,7 @@ Two or more action buttons standing together in a phone header are one joined gr
 ## Phone messages (founder decision, 30 December 2026)
 
 One compact message at the bottom center, above the keyboard, the dock, any pinned save or action bar and the buttons at the foot of a screen or sheet, so it never covers the header. Only pinned bars and a footer lift it, never controls that scroll with their page, so it stays still under the finger; it keeps clear of the field being typed in; on a tablet it clears the keyboard too. It goes to the top only when an open panel leaves no room below its title. A failure that offers an action stays until it is used or closed. The one global toaster does this; a screen never positions its own message.
+
+## Phone list header order (founder decision, 30 December 2026)
+
+One row, in this order: Search, the filter icon, then a primary (brand color) +. The + is the list's own add button and opens the list's own create flow; this replaces the 20 December rule that hid it on phones. A list whose filters and sorting are in its sheet passes `filter` to `PhoneMoreSheet`, which draws the filter icon named "Filters" instead of the ellipsis. Desktop is unchanged.

@@ -11,6 +11,7 @@ import { ImageSlot } from "@/components/image-slot";
 import { AuthorAvatar } from "@/components/catalog/author-panel";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { notify } from "@/lib/toast";
 import { UploadAlert, useUploadSentence } from "@/components/catalog/use-upload-sentence";
 import { uploadCatalogFile, type StoredUploadOutcome } from "@/lib/stored-upload";
 import { Button } from "@/components/ui/button";
@@ -57,12 +58,12 @@ export function readingMinutes(body: unknown) {
 export type CatalogBuilderProps = {
   /** Someone who may only read: the lessons and files are not sent to them, so none are listed. */ readerOnly?: boolean; kind: CatalogKind; tenantId: string; /** Null until it is first saved. */ item: CatalogItem | null; /** A new one: saves it, for what needs a saved one. */ onCreate?: (lesson?: "video" | "text") => void; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
   backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
-  set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
+  set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; /** Adds an upload to the download's files as they are when it ends. */ addFile: (fileId: string, name: string, replacing: string | null) => void; /** Undoes the removal of one file. */ putBackFile: (fileId: string, at: number) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
   settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
   onSave: () => void; onPublish: () => void; onUnpublish: () => void; onArchive: () => void;
-  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; discover: ReactNode; preview: ReactNode; library?: ReactNode;
+  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; /** The person chose to discard those words. */ onSalesDiscard?: () => void; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
   /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
@@ -166,7 +167,7 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
     ...(course && !props.readerOnly ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
     // Shown once, as the row under the title.
     { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
-    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales, dirty: props.salesUnsaved }] : []),
+    ...(props.sales ? [{ id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia" as PhoneTone, body: props.sales, dirty: props.salesUnsaved, onDiscard: props.onSalesDiscard }] : []),
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
     ...(props.nextCourse ? [{ id: "next", title: b("nextCourse"), icon: ArrowRight, tone: "teal" as PhoneTone, body: props.nextCourse }] : []),
@@ -177,22 +178,25 @@ export function useCatalogSections(props: CatalogBuilderProps, narrow = false): 
 }
 
 /** Uploading a file of a download (new, or in place of one), for both layouts. */
-export function useCatalogUpload({ tenantId, form, set }: Pick<CatalogBuilderProps, "tenantId" | "form" | "set">, refresh: () => Promise<void>) {
+export function useCatalogUpload({ tenantId, addFile }: Pick<CatalogBuilderProps, "tenantId" | "addFile">, refresh: () => Promise<void>) {
   const request = useRequest(), [failed, setFailed] = useState<{ message: string; retry?: () => void } | null>(null), sentence = useUploadSentence(false);
-  const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), chosen = useRef(form.fileIds);
-  useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
-  async function settle(work: Promise<StoredUploadOutcome>, old: string | null) {
+  const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), open = useRef(true), t = useTranslations("Catalog.files");
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  async function settle(work: Promise<StoredUploadOutcome>, old: string | null, name: string) {
     setFailed(null);
     const done = await work;
     await refresh();
-    if (!done.ok) { const again = done.again; setFailed({ message: sentence(done), ...(again ? { retry: () => void settle(again(), old) } : {}) }); return; }
-    set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
+    if (done.ok) { addFile(done.id, name, old); return; }
+    // The layout changed meanwhile: the reason is still said, with the file it is about.
+    if (!open.current) { notify.error(t("notAdded", { name, reason: sentence(done) })); return; }
+    const again = done.again;
+    setFailed({ message: sentence(done), ...(again ? { retry: () => void settle(again(), old, name) } : {}) });
   }
   async function upload(file: File) {
     if (input.current) input.current.value = "";
     const old = replacing.current;
     replacing.current = null;
-    await settle(uploadCatalogFile(request, tenantId, file), old);
+    await settle(uploadCatalogFile(request, tenantId, file), old, file.name);
   }
   const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
   return { input, upload, pick, uploadAlert: failed && <UploadAlert message={failed.message} onRetry={failed.retry} /> };
@@ -257,7 +261,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         onToggle: course ? toggle : undefined,
         onRemove: (id) => {
           if (course) return remove(id);
-          const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
+          const at = chosen.current.indexOf(id); set("fileIds", chosen.current.filter((other) => other !== id)); return () => props.putBackFile(id, at);
         } }}
       add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], inline: true, full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
         secondary: editable && form.sections.length < maxSections ? { label: b("addSection", { label: form.labels.section.trim() || s("words.section") }), onClick: () => {

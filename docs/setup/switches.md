@@ -46,7 +46,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_AI_LIVE_MODELS`, `HARVEST_AI_TOOL_EXECUTION` | unset | off | off | off | real model calls; the assistant acting (both also need `HARVEST_ASSISTANT`) | AI activation and budget |
 | `HARVEST_UI_SHOWCASE` | unset | off unless `1` in development | off | off (refused by the code) | `/dev/ui` | – |
 | `HARVEST_PEOPLE_FEATURES` | unset | off unless `all` | may be set (*founder to confirm*) | off (refused: the deploy script stops) | every People feature on in a newly made ministry | testing only |
-| `NEXT_PUBLIC_MAP_TILES` (read at build) | unset | off; browser tests use a local file | the file named by `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json`; it is empty today, so staging has no street layer | off unless set in the build (*founder to confirm*) | street maps; without it the screens have no street layer | map tile hosting |
+| `NEXT_PUBLIC_MAP_TILES` (read at build) | unset | off; browser tests use a local file | the file named by `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json` (whole world up to zoom 10) | off unless set in the build (*founder to confirm*) | street maps; without it the screens have no street layer | map tile hosting |
 | `SUPPORT_EMAIL` | unset | unset; browser tests set a test address | from `CF07_STAGING_SUPPORT_EMAIL` | from `CF08_PRODUCTION_SUPPORT_EMAIL` | the help link; left out when unset or not an address | – |
 | `HARVEST_WEB_VITALS` | unset | off | **on** | off | speed reports from real visits (`/api/vitals`) | a rate-limit rule before production |
 
@@ -147,7 +147,7 @@ The latest migrations are those at the end of `drizzle/meta/_journal.json`; numb
 
 ## Sign-in limits
 
-Numbers, not switches. Set them as variables of the deployment (the values are not written in this public repository). Left out, the built-in values apply and there is no hourly limit and no daily total.
+Numbers, not switches. Set them as **secrets** of the Worker (the values are not written in this public repository): a deploy keeps secrets, and removes a plain variable typed into the dashboard. After each deploy the workflow names, never shows, the limit settings that are missing. Left out, the built-in values apply and there is no hourly limit and no daily total.
 
 | Setting | What it limits |
 | --- | --- |
@@ -159,4 +159,21 @@ Numbers, not switches. Set them as variables of the deployment (the values are n
 | `HARVEST_SIGNIN_MAILS_PER_DAY` | Sign-in code mails for the whole app in 24 hours; a `sign_in_mail_alert` log line is written at half |
 
 The limits for one email address are fixed in code (`otpPolicy`) and are not settings.
+
+## Read limits
+
+Numbers, not switches (the values are not written in this public repository). Left out, there is no limit. One internet address may be a whole congregation, so set them well above what that many people do in a minute; members' pictures of their communities are counted too, so a congregation on one wifi shares that budget.
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_PUBLIC_PICTURE_READS_PER_MINUTE` | Public community, giving-page and product pictures, from one internet address, in a minute |
+| `HARVEST_CALENDAR_FEED_READS_PER_MINUTE` | Reading one calendar link, from one internet address, in a minute |
+
+## Download limit
+
+A number, not a switch, set as a secret of the Worker (the value is not written in this public repository). Left out, there is no limit. **Leave it unset until the download buttons show the refusal's words** (they are plain links today, so a refused download would fail without saying why).
+
+| Setting | What it limits |
+| --- | --- |
+| `HARVEST_EXPORTS_PER_HOUR` | Data files one account downloads (CSV, document and rights exports) in an hour, across every ministry |
 

@@ -135,7 +135,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect((await outsider.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 5, body: "Not enrolled" } })).status()).toBe(403);
   await one.page.goto(`/courses/${slug}`);
   await hydrated(one.page);
-  // The kit review dialog: Write a review opens it; saving closes it and confirms under the button.
+  // The kit review dialog: Write a review opens it; saving closes it and confirms in the shared toast.
   await one.page.getByRole("button", { name: "Write a review" }).click();
   const form = one.page.locator("[data-slot=review-form]");
   await form.getByRole("radio", { name: "5 stars" }).click();

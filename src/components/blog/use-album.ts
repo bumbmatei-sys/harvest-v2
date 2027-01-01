@@ -62,17 +62,20 @@ export function useAlbum(tenantId: string, postId: string) {
     if (!album) return;
     setError("");
     const room = albumLimits.photos - album.photos.length, chosen = files.slice(0, Math.max(0, room)), added: AlbumPhoto[] = [];
-    let problem = files.length > room ? t("full", { count: albumLimits.photos }) : "";
+    // Every picture that could not be added is named, not only the last.
+    const problems = files.length > room ? [t("full", { count: albumLimits.photos })] : [];
     for (const [index, file] of chosen.entries()) {
       setBusy(t("uploading", { position: index + 1, count: chosen.length }));
       const outcome = await uploadCatalogFile(request, tenantId, file, { publicPicture: true, edge: albumLimits.edge });
       if (outcome.ok) added.push({ fileId: outcome.id, caption: "", name: file.name });
       // What the server said (storage full, today's limit) is what happened; otherwise the reason found on the device, with the file's name.
-      else problem = outcome.error ?? t("refused", { name: file.name, reason: sentence(outcome) });
+      // What the server said about the only picture chosen (storage full, today's limit) needs no file name.
+      else problems.push(outcome.error && chosen.length === 1 ? outcome.error : t("refused", { name: file.name, reason: sentence(outcome) }));
     }
     if (added.length) await change((photos) => [...photos, ...added.filter((photo) => !photos.some((old) => old.fileId === photo.fileId))].slice(0, albumLimits.photos));
     setBusy("");
-    if (problem) setError(problem);
+    // Kept beside whatever saving the list itself said.
+    if (problems.length) setError((said) => [said, ...problems].filter(Boolean).join("\n"));
   }
   /** Puts one photo where another is. */
   function move(fileId: string, to: string) {

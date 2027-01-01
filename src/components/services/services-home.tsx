@@ -13,6 +13,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useOnce } from "@/hooks/use-once";
 import { useRequest } from "@/hooks/use-request";
 import { partTimes } from "@/lib/service-order";
 import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
@@ -32,6 +33,7 @@ function DateTile({ at, next }: { at: string; next?: boolean }) {
 /** The next service, the ones coming up and the saved orders; New service starts empty, from a saved order or from the last one. */
 export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; ministry: string; list: ServiceList }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
+  const once = useOnce(), errors = useTranslations("SaveAnswer");
   const [adding, setAdding] = useState(false), [title, setTitle] = useState(""), [when, setWhen] = useState(""), [from, setFrom] = useState("");
   const [menu, setMenu] = useState<ServiceList["orders"][number] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const base = `/workspaces/${tenantId}/services`;
@@ -55,8 +57,10 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
     if (!title.trim() || !starts) { setError(t("needTitleAndTime")); return; }
     setBusy(true); setError("");
     const [kind, id] = from.split(":");
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/services`, { method: "POST", body: { title: title.trim(), startsAt: starts, from: kind === "order" ? { orderId: id } : kind === "service" ? { serviceId: id } : null } });
-    if (!result.ok) { setBusy(false); setError(result.error); return; }
+    const body = { title: title.trim(), startsAt: starts, from: kind === "order" ? { orderId: id } : kind === "service" ? { serviceId: id } : null };
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/services`, { method: "POST", headers: { "Idempotency-Key": once.key(body) }, body });
+    if (!result.ok) { setBusy(false); setError(once.answered(result) ? errors("maybeSavedSafe") : result.error); return; }
+    once.answered(result);
     router.push(`${base}/${result.data.id}`);
   }
   async function removeOrder(id: string) {
@@ -115,7 +119,7 @@ export function ServicesHome({ tenantId, ministry, list }: { tenantId: string; m
 
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--hv-row-line)] bg-background px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{newButton(builderMainButton)}</div>
 
-    <PhoneSheet open={adding} onOpenChange={setAdding}>
+    <PhoneSheet open={adding} onOpenChange={(value) => { setAdding(value); if (!value) once.closed(() => router.refresh()); }}>
       <PhoneSheetContent fit title={t("new")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-service-new-drawer="">
         <form className={"flex flex-col gap-4 " + builderFields} onSubmit={(event) => { event.preventDefault(); if (!busy) void create(); }}>
           <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} /></Label>

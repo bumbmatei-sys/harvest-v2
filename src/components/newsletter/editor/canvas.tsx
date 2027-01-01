@@ -240,6 +240,20 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     selectedRef.current = selected;
     onEditorReadyRef.current = onEditorReady;
   }, [selected, onEditorReady]);
+  // Choosing a part takes the last one's tools out of the page and puts this one's in. The part being chosen stays where it is under the finger or pointer:
+  // the page scrolls by what it would have moved.
+  const held = useRef<{ part: HTMLElement; top: number } | null>(null);
+  const choose = (id: string, part: HTMLElement) => {
+    if (id !== selected) held.current = { part, top: part.getBoundingClientRect().top };
+    onSelect(id);
+  };
+  useLayoutEffect(() => {
+    const was = held.current;
+    held.current = null;
+    if (!was?.part.isConnected) return;
+    const moved = was.part.getBoundingClientRect().top - was.top;
+    if (Math.abs(moved) >= 1) (findScrollableAncestor(was.part) ?? window).scrollBy({ top: moved, behavior: "instant" });
+  }, [selected]);
   const keepEditor = useCallback((next: Editor | null) => {
     setEditor(next);
     if (selectedRef.current) onEditorReadyRef.current?.(selectedRef.current, next);
@@ -294,7 +308,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);
         const html = (chosen && typing ? typing : read).parts[index + 1] ?? "";
         return <Part key={block.id} id={block.id} hold={!grip && !disabled} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
-          onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
+          onFocusCapture={(event) => choose(block.id, event.currentTarget)} onClick={(event) => choose(block.id, event.currentTarget)}
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
             <div className="relative" data-part-body="">

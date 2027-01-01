@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { uploadCatalogFile, type Requester } from "../../src/lib/stored-upload";
+import { uploadCatalogFile, withFile, type Requester } from "../../src/lib/stored-upload";
 
 const put = vi.hoisted(() => ({ send: vi.fn() }));
 vi.mock("@/lib/put-file", async () => ({ ...await vi.importActual<object>("@/lib/put-file"), putFile: put.send }));
@@ -67,5 +67,15 @@ describe("a file for the ministry's Files", () => {
     online = true;
     expect(!first.ok && await first.again!()).toEqual({ ok: true, id: "f1", status: "ready" });
     expect(inner.slots()).toHaveLength(1); expect(put.send).toHaveBeenCalledOnce();
+  });
+});
+
+describe("an upload added to a list", () => {
+  it("is added to the list as it is now, replaces the file it was meant for, and never twice or past the limit", () => {
+    expect(withFile(["quick"], "slow", 20)).toEqual(["quick", "slow"]);
+    expect(withFile(["a", "b"], "new", 20, "a")).toEqual(["new", "b"]);
+    expect(withFile(["b"], "new", 20, "a")).toEqual(["b", "new"]);
+    expect(withFile(["new"], "new", 20)).toEqual(["new"]);
+    expect(withFile(["a"], "new", 1)).toEqual(["a"]);
   });
 });

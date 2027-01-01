@@ -11,6 +11,6 @@ export async function GET(request: Request, { params }: Context) {
     if (limited) return limited;
     const { tenantId, field } = await params;
     const target = await ministryProfileImage(getDb(), getFileStorage, tenantId, field);
-    return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+    return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "private, max-age=45", "Referrer-Policy": "no-referrer" } });
   } catch (error) { return errorResponse(error); }
 }

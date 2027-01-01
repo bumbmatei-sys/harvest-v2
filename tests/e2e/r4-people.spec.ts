@@ -63,8 +63,9 @@ test("People on phones: chips with Follow-ups, flat rows, the filter behind •�
   await page.goto(`${root}/crm/people`);
   const chips = main.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Partner", "Volunteer", "Follow-ups", "Starred"]);
-  // No filter button beside the search; the ••• sheet has Sort & filter.
-  await expect(main.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
+  // No second filter button beside the search: the list's sheet, whose button is the filter icon named "Filters" (founder, 30 Dec 2026), has Sort & filter.
+  await expect(main.locator("[data-list-filter]:visible")).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Filters", exact: true })).toHaveAttribute("data-phone-more", "true");
   await expect(main.locator("[data-phone-rows]")).toBeVisible();
   // Flat rows: no card behind them.
   expect(await main.locator("[data-phone-rows]").evaluate((list) => getComputedStyle(list).backgroundColor)).toMatch(/^rgba\(0, 0, 0, 0\)$|^transparent$/);

@@ -20,7 +20,8 @@ let people: Awaited<ReturnType<typeof seedPeople>>;
 const db = () => fixture.db;
 const zone = "America/New_York", handle = "series-fields-test";
 const status = (promise: Promise<unknown>) => promise.then(() => 200, (e: { status?: number; name?: string }) => e.status ?? (e.name === "ZodError" ? 400 : 500));
-const year = new Date().getUTCFullYear() + 1;
+/** The spring these tests use: the next one. A series makes its dates up to 12 months ahead, so next year's would be too far in January and February. */
+const year = new Date().getUTCFullYear() + (new Date().getUTCMonth() < 2 ? 0 : 1);
 /** The wall clock in the ministry's zone, so each expectation reads like a church calendar. */
 const local = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: zone, dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 /** The second Sunday of March: the night the clocks go forward in this zone. */

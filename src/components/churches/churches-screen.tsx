@@ -107,6 +107,14 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
   return { ask, items, next: after };
 }
 
+/** A row's logo, asked for only as the row comes into view (the avatar's own picture part asks for every one at once). The icon stays under it. */
+function ListLogo({ ministryId }: { ministryId: string }) {
+  return <Avatar aria-hidden="true" className="size-10"><AvatarFallback><Church className="size-5" /></AvatarFallback>
+    {/* eslint-disable-next-line @next/next/no-img-element -- a same-origin redirect to a signed picture */}
+    <img src={`/api/public/ministries/${ministryId}/profile/images/logo`} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full bg-card object-cover" onError={(event) => { event.currentTarget.hidden = true; }} ref={(node) => { if (node?.complete && node.naturalWidth === 0) node.hidden = true; }} />
+  </Avatar>;
+}
+
 /**
  * Churches: the street map with every listed church, and the list (a panel beside the map on a wide screen, the shared drawer on a phone). A row is
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
@@ -285,7 +293,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}
-        picture={<Avatar aria-hidden="true" className="size-10"><AvatarImage src={`/api/public/ministries/${church.ministryId}/profile/images/logo`} alt="" className="object-cover" /><AvatarFallback><Church className="size-5" /></AvatarFallback></Avatar>}
+        picture={<ListLogo ministryId={church.ministryId} />}
         data={{ "data-testid": "church-row", "data-following": church.following }}
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
     })}

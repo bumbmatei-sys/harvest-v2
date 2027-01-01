@@ -16,13 +16,14 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
+import { prepareMedia, pictureSourceMaxBytes, publicPicturePolicy } from "@/lib/media-upload";
 import { uploadCatalogFile } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
-import { firstRunKey } from "@/lib/first-run-storage";
+import { firstRunKey, forgetTypedEmail, keepTypedEmail, typedEmail } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { requestError } from "@/i18n/errors";
@@ -84,13 +85,15 @@ const Main = ({ children, ...props }: React.ComponentProps<typeof Button>) => <B
 const Problem = ({ error }: { error: string }) => error ? <p role="alert" className="ob-alert">{error}</p> : null;
 /** Storage can be full or blocked: the first run then simply starts over after a reload. */
 const keepInTab = (value: object | null) => { try { if (value) sessionStorage.setItem(firstRunKey, JSON.stringify(value)); else sessionStorage.removeItem(firstRunKey); } catch { /* blocked storage */ } };
+/** What is kept while nobody is signed in: the place in the screens, never what was typed, which the next visitor in this tab would be offered. */
+const withoutTyped = <T extends { email?: string; name?: string }>(value: T): T => { const rest = { ...value }; delete rest.email; delete rest.name; return rest; };
 const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
 const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
 /** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
 const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
 
 export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", image: knownImage = null, home = personalHomePath, returnTo, resume }: Props) {
-  const t = useTranslations("Onboarding"), request = useRequest(), limit = useSignInLimit();
+  const t = useTranslations("Onboarding"), pictureProblems = useTranslations("Uploads.problems"), request = useRequest(), limit = useSignInLimit();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
   const keep = useCallback((change: Partial<Kept>) => setKept((current) => ({ ...current, ...change })), []);
@@ -101,7 +104,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   // What the code step's "Try again" does after the server could not be reached: the same check, or asking for the new code.
   const [retry, setRetry] = useState<"check" | "send" | null>(null);
   const [fromInbox, setFromInbox] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null), [logoProblem, setLogoProblem] = useState("");
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const [photo, setPhoto] = useState(knownImage);
   /** A picture still on its way: Continue waits for it, so that leaving the page does not cut it off. */
@@ -125,6 +128,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined, interval: resume.wishInterval ?? undefined };
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
+    if (!saved.owner) saved = withoutTyped(saved);
+    if (userId) forgetTypedEmail(); else saved.email = typedEmail() || undefined;
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
@@ -132,7 +137,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     setKept((current) => ({ ...current, ...saved, step: (resume && saved.work && saved.step === resume.step ? resume.step : step) ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
     setReady(true);
   }, [start, userId, home, resume]);
-  useEffect(() => { if (ready) keepInTab({ ...kept, owner: owner.current }); }, [ready, kept]);
+  useEffect(() => { if (ready) keepInTab({ ...(owner.current ? kept : withoutTyped(kept)), owner: owner.current }); }, [ready, kept]);
 
   // The browser's or phone's Back is the round arrow: each step is one history entry.
   const fromHistory = useRef(false), shown = useRef<string | null>(null);
@@ -225,6 +230,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);
       owner.current = signedInAs;
+      forgetTypedEmail();
       setSignedIn(true);
       // Only someone who has not finished their profile and has no ministry goes on (the rule of /welcome). Anyone else, and anyone whose account could not
       // be read, goes where signing in always takes them: the step is never shown on a guess.
@@ -284,6 +290,13 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return list.find((ministry) => ministry.role === "owner" && ministry.name === org.trim())?.tenantId ?? null;
   }
 
+  /** A picture that cannot be used is said at once, not after the ministry is made. */
+  async function chooseLogo(file: File) {
+    // Opened here, so a broken file is refused now and not after the ministry is made.
+    const checked = await prepareMedia(file, publicPicturePolicy);
+    setLogoProblem(checked.ok ? "" : pictureProblems(checked.problem, { mb: pictureSourceMaxBytes / (1024 * 1024) }));
+    if (checked.ok) setLogo(file);
+  }
   /** Creates the ministry once, then adds what can fail without losing it: its address and logo. What was not saved is said on its Home. */
   async function createMinistry() {
     if (sending.current || !org.trim()) return;
@@ -373,7 +386,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picture just chosen, not yet uploaded.
             ? <img className="ob-preview" src={logoUrl} alt="" />
             : <span aria-hidden="true">{initials(org) || <Church />}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseLogo(file); }} /></label>
+        {logoProblem && <p role="alert" className="ob-small ob-warn text-center">{logoProblem}</p>}
         <Field id="ob-org" label={t("name.name")}><Input id="ob-org" maxLength={100} value={org} autoComplete="organization" onChange={(event) => keep({ org: event.target.value })} /></Field>
         {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><span className="ob-address">
           <span className="ob-tile ob-globe" aria-hidden="true"><Globe /></span>
@@ -401,8 +415,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   if (start === "ministry" && !ready) return null;
   // The email and the code are the sign-in's own two steps, drawn the same way as on /sign-in; the landscape stays in place between them.
   if (step === "email" || step === "verify") return <div ref={swipe} data-onboarding={step} data-ready={ready || undefined}>
-    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
-      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
+    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => { keep({ email: value }); if (!owner.current) keepTypedEmail(value); }} onSend={() => void sendCode()} code={code} onCode={codeChanged}
+      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => { forgetTypedEmail(); go("email"); }} onBack={() => go("welcome")}
       legal={<LegalSignUpLine />} resendAt={resendAt} fromInbox={fromInbox} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
   </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
