@@ -39,7 +39,7 @@ Already fixed and waiting for a review or the next joint check, so do not build 
 
 ### The founder's choices for the headers (31 December and 1 January)
 
-**Top row on phones (approved 31 December, being built by builder 1, no PR yet; the branch and commit will be in the ledger):**
+**Top row on phones (approved 31 December, built, not finished: branch `claude/pb1-top-row`, `96f13950`; older header tests still fail and the pictures are missing; no PR or review yet):**
 
 - Profile picture on the left, the title or its dropdown in the middle, the bell on the right.
 - **Nothing around the picture or the bell**: no circle, no box, no shared pill.
