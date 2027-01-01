@@ -10614,7 +10614,7 @@
       "saving": "Saving",
       "saved": "Saved",
       "saveFailed": "Not saved",
-      "conflict": "Changed elsewhere. Reload to continue.",
+      "conflict": "Changed elsewhere.",
       "fixFields": "Fix the highlighted fields to save.",
       "notSavedPart": "Not saved: check {part}",
       "notSavedPicture": "Not saved: describe the picture in {part}",
@@ -16524,7 +16524,8 @@
       "amount": "Amount raised",
       "cover": "Cover",
       "unsaved": "You have unsaved changes.",
-      "allSaved": "Everything is saved."
+      "allSaved": "Everything is saved.",
+      "changedElsewhere": "Someone else changed this page."
     },
     "public": {
       "by": "By {ministry}",
@@ -22457,5 +22458,11 @@
       },
       "someone": "someone"
     }
+  },
+  "TheirVersion": {
+    "load": "Load their version",
+    "title": "Load their version?",
+    "body": "What you changed here will be lost.",
+    "keep": "Keep mine"
   }
 }
