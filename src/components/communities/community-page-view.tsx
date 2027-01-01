@@ -35,7 +35,7 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
     <Title {...mark("name")} className="text-2xl font-bold tracking-tight break-words">{data.name}</Title>
     {data.tagline && <p {...mark("tagline")} className="-mt-2 text-muted-foreground break-words">{data.tagline}</p>}
     <div className="flex min-w-0 items-center gap-2">
-      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{data.hostName.slice(0, 1)}</span>
+      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{firstCharacter(data.hostName.trim()).toUpperCase()}</span>
       <span className="truncate text-sm font-semibold">{data.hostName}</span>
     </div>
     <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>
