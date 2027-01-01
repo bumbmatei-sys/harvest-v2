@@ -1,7 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useOnce } from "@/hooks/use-once";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -30,6 +29,12 @@ export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc
   quote?: { heading: string; text: string } };
 type Status = "idle" | "saving" | "saved" | "failed" | "conflict" | "sending" | "sendFailed";
 
+/**
+ * A send that got no answer, by the draft that kept it, while the page is open. Sent again with everything the same it keeps its key, so the mailbox
+ * delivers it once; anything else (a word, its formatting, a file) is asked about, as the mailbox refuses one key for two different mails.
+ */
+type Unanswered = { key: string; mail: string };
+const unansweredDrafts = new Map<string, Unanswered>();
 /** The editor's document for plain text: one paragraph per line. */
 const textDoc = (text: string): RichDoc => ({ type: "doc", content: text.split("\n").map((line) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }) });
 const draftFiles = (draft: Draft): ComposeFile[] => (draft.attachments ?? []).map((value) => "data" in value
@@ -134,35 +139,64 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       if (result.state !== "available") { setStatus("failed"); return false; }
       const saved = result.data as Draft, unchanged = edits.current === at;
       setRef(saved.ref); setVersion(saved.version ?? null); onSaved(saved);
+      if (unanswered.current) unansweredDrafts.set(saved.ref, unanswered.current);
       // Text typed while the save was on its way is not in the mailbox yet.
       setStatus(unchanged ? "saved" : "idle"); if (unchanged) setDirty(false);
       return unchanged;
     } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); return false; }
   }
 
-  const once = useOnce(), errors = useTranslations("SaveAnswer");
+  const errors = useTranslations("SaveAnswer");
+  // One key for one mail: the same press again is the same delivery.
+  const keys = useRef(new Map<string, string>());
+  // A send from here, or from this draft before, that got no answer: other words after it would be a second mail, so the person is asked.
+  const unanswered = useRef<Unanswered | null>(seed.draftRef ? unansweredDrafts.get(seed.draftRef) ?? null : null), [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
   async function send() {
     const lists = takeRecipients();
     if (!lists) return;
     if (!lists.to.length) return fail(c("needRecipient"), "to");
     if (!subject.trim()) return fail(c("needSubject"), "subject");
     if (!text.trim() && !files.length && link.mode !== "forward") return fail(c("needBody"), "body");
+    const mail = JSON.stringify(content(lists)), before = unanswered.current;
+    if (before && before.mail !== mail) {
+      const again = await new Promise<boolean>((resolve) => setAsking(() => resolve));
+      setAsking(null);
+      if (!again) return;
+    }
     setStatus("sending"); setError(null);
+    const reused = before?.mail === mail;
+    const key = reused ? before.key : keys.current.get(mail) ?? crypto.randomUUID();
+    keys.current.set(mail, key);
+    // Whether the mail itself was asked to leave: a check that fails before that sent nothing.
+    let left = false;
     try {
       const outgoing = { ...content(lists), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
       const review = await api.reviewMail(connectionId, outgoing);
       if (review.state === "reconnect_needed") return onReconnect();
       if (review.state !== "available") return setStatus("sendFailed");
-      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, once.key(content(lists)));
+      left = true;
+      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken, key);
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setStatus("sendFailed");
-      once.answered({ ok: true });
+      keys.current.delete(mail); unanswered.current = null;
+      if (ref) unansweredDrafts.delete(ref);
       // The saved draft has become the message; taking the message back makes a draft again.
       if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
       setDirty(false); onSent(result.data);
     } catch (failure) {
-      if (once.answered({ ok: false, status: failure instanceof OfficeApiError ? failure.status : 0 })) { setStatus("idle"); setError(errors("maybeSavedSafe")); }
-      else setStatus("sendFailed");
+      const status = failure instanceof OfficeApiError ? failure.status : 0;
+      if (left && (status === 0 || status >= 500)) {
+        unanswered.current = { key, mail };
+        if (ref) unansweredDrafts.set(ref, unanswered.current);
+        setStatus("idle"); setError(errors("maybeSavedSafe"));
+      } else if (left && reused && failure instanceof OfficeApiError && failure.conflict) {
+        // The mailbox will not take that key again (it may keep a draft its own way): it is dropped, and the person is asked.
+        keys.current.delete(mail);
+        unanswered.current = { key: "", mail: "" };
+        if (ref) unansweredDrafts.set(ref, unanswered.current);
+        setStatus("idle");
+        await send();
+      } else setStatus("sendFailed");
     }
   }
 
@@ -275,5 +309,6 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     </footer>
     {discardDialog}
     {leaveDialog}
+    <ConfirmDialog tone="neutral" centered open={asking !== null} onOpenChange={(next) => { if (!next) asking?.(false); }} title={c("maybeSent")} confirmLabel={c("sendAgain")} cancelLabel={t("account.cancel")} onConfirm={() => { asking?.(true); }} />
   </form>;
 }

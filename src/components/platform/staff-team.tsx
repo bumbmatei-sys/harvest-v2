@@ -98,7 +98,8 @@ export function StaffTeam({ me, origin, members, invitations }: { me: string; /*
     <StaffTitle title={t("title")} actionInHeader action={<Button type="button" aria-label={t("add")} onClick={() => setOpen({ kind: "add" })}
       className="rounded-full max-lg:hidden lg:min-h-11 lg:bg-foreground lg:px-5 lg:text-[15px] lg:font-semibold lg:text-background lg:hover:bg-foreground/90">
       {t("add")}</Button>} />
-    <StaffSection label={t("members")} className="lg:[&>h2]:hidden" data-staff-team=""><StaffCard>{members.map(memberRow)}</StaffCard></StaffSection>
+    {/* The page is already named: by the phone's header, or the title on a computer. */}
+    <StaffSection aria-label={t("members")} data-staff-team=""><StaffCard>{members.map(memberRow)}</StaffCard></StaffSection>
     {invitations.length > 0 && <StaffSection label={t("invited")} data-staff-invited=""><StaffCard>{invitations.map(inviteRow)}</StaffCard></StaffSection>}
     {open && (phone
       ? <Sheet open onOpenChange={(next) => { if (!next && !busy) close(); }}>

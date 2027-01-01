@@ -9579,7 +9579,9 @@
       "unavailable": "Drafts are not available for this mailbox.",
       "discardTitle": "Discard this message?",
       "discardBody": "Unsaved changes are lost.",
-      "discard": "Discard"
+      "discard": "Discard",
+      "maybeSent": "This mail may already be sent. Send again?",
+      "sendAgain": "Send again"
     },
     "folderPicker": "Folders: {name}"
   },

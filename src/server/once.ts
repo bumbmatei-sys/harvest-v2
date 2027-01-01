@@ -13,7 +13,7 @@ import { withUser } from "./tenancy";
  * the first is still saving waits for it. The same key with other details is refused.
  */
 export async function once<T extends { id: string }>(tx: Transaction, scope: { tenantId: string; userId: string; kind: string; key: unknown; input: Record<string, unknown> },
-  make: () => Promise<T>): Promise<T> {
+  make: () => Promise<T>, /** Whether what an earlier press made is still there; one deleted meanwhile is made again. */ stands?: (id: string) => Promise<boolean>): Promise<T> {
   if (scope.key === null || scope.key === undefined) return make();
   const key = z.uuid().safeParse(scope.key);
   if (!key.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -24,10 +24,10 @@ export async function once<T extends { id: string }>(tx: Transaction, scope: { t
   const { rows: [claimed] } = await tx.execute(sql`insert into request_repeats (tenant_id, user_id, key, kind, fingerprint)
     values (${scope.tenantId}, ${scope.userId}, ${key.data}, ${scope.kind}, ${fingerprint}) on conflict do nothing returning key`);
   if (!claimed) {
-    const [first] = await tx.select({ fingerprint: repeats.fingerprint, resultId: repeats.resultId }).from(repeats).where(own);
+    const [first] = await tx.select({ fingerprint: repeats.fingerprint, resultId: repeats.resultId }).from(repeats).where(own).for("update");
     if (!first?.resultId || first.fingerprint !== fingerprint) throw new AccessError(409, message("SaveAnswer.alreadySavedWithOtherDetails"));
     // A repeat carries the id only, which is all a form needs.
-    return { id: first.resultId } as T;
+    if (!stands || await stands(first.resultId)) return { id: first.resultId } as T;
   }
   const made = await make();
   await tx.update(repeats).set({ resultId: made.id }).where(own);
