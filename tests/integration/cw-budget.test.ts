@@ -165,6 +165,8 @@ describe("budget lines and expenses", () => {
     expect((await getCampaignBudget(f.db, "b-owner", tenantA, plain)).currency).toBe("USD");
     const unsupported = await getCampaignBudget(f.db, "b-owner", tenantA, yen);
     expect(unsupported).toMatchObject({ currency: null, manage: false });
+    // The same for someone who may only look, and cannot see the draft itself.
+    for (const user of ["b-viewer", "b-member", "b-collab"]) expect([user, (await getCampaignBudget(f.db, user, tenantA, yen)).currency]).toEqual([user, null]);
     expect(await status(createBudgetLine(f.db, "b-owner", tenantA, yen, { category: "venue", plannedCents: "100" }))).toBe(409);
     expect(await status(createExpense(f.db, "b-owner", tenantA, yen, { spentOn: "2027-01-01", amountCents: "100", category: "venue", description: "No" }))).toBe(409);
     // A row in another currency (written around the server) blocks further writes instead of mixing currencies.

@@ -52,8 +52,9 @@ export async function campaignOf(tx: Transaction, tenantId: string, campaignId: 
   const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
     .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
   if (line) return budgetCurrencyOf(line.currency);
-  // Asked of the totals definer: it reads the expenses and giving records that this person may not see.
-  return budgetCurrencyOf(null, (await totalsViaDefiner(tx, tenantId, campaignId)).unit);
+  // Asked of the totals definer: it reads the draft, expenses and giving records that this person may not see. A draft's currency may be one we do not
+  // support, so what comes back is checked like any other.
+  return budgetCurrencyOf((await totalsViaDefiner(tx, tenantId, campaignId)).unit);
 }
 
 /** Writes need a supported currency, and every row already recorded must be in it (one currency per campaign). */
