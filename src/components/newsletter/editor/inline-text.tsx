@@ -1,10 +1,10 @@
 /** Harvest-owned: a text part of the email edited where it stands. Same Tiptap formats as the shared rich-text editor; the editor's one small toolbar drives it. */
 "use client";
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { EditorContent, Extension, useEditor, type Editor } from "@tiptap/react";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, Selection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { richTextExtensions } from "@/components/rich-text/rich-text-editor";
+import { richTextExtensions, useShownDoc } from "@/components/rich-text/rich-text-editor";
 import type { RichDoc } from "@/lib/rich-text";
 
 const tag = /\{\{(firstName|ministryName)\}\}/g;
@@ -34,17 +34,110 @@ const mergePills = (names: TagNames) => Extension.create({
   } })],
 });
 
-export default function InlineText({ value, names, onChange, onEditor, label }: { value: RichDoc; names: TagNames; onChange: (doc: RichDoc) => void; onEditor: (editor: Editor | null) => void; label: string }) {
+export type InlineFocusRequest = { where: "start" | "end"; seq: number };
+
+export default function InlineText({
+  value,
+  names,
+  onChange,
+  onEditor,
+  label,
+  onRemoveEmpty,
+  onArrowEdge,
+  onSlashInsert,
+  focusRequest,
+  onFocusRequestHandled,
+}: {
+  value: RichDoc;
+  names: TagNames;
+  onChange: (doc: RichDoc) => void;
+  onEditor: (editor: Editor | null) => void;
+  label: string;
+  onRemoveEmpty?: () => boolean;
+  onArrowEdge?: (direction: -1 | 1) => boolean;
+  onSlashInsert?: (paragraphIndex: number) => void;
+  focusRequest?: InlineFocusRequest | null;
+  onFocusRequestHandled?: (seq: number) => void;
+}) {
+  const namesKey = `${names.firstName ?? ""}\0${names.ministryName ?? ""}`;
+  const extensions = useMemo(() => [...richTextExtensions(), mergePills(names)], // eslint-disable-next-line react-hooks/exhaustive-deps
+    [namesKey]);
+  const onChangeRef = useRef(onChange);
+  const onRemoveEmptyRef = useRef(onRemoveEmpty);
+  const onArrowEdgeRef = useRef(onArrowEdge);
+  const onSlashInsertRef = useRef(onSlashInsert);
+  const onFocusRequestHandledRef = useRef(onFocusRequestHandled);
+  const handledFocusSeqRef = useRef(0);
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onRemoveEmptyRef.current = onRemoveEmpty;
+    onArrowEdgeRef.current = onArrowEdge;
+    onSlashInsertRef.current = onSlashInsert;
+    onFocusRequestHandledRef.current = onFocusRequestHandled;
+  }, [onChange, onRemoveEmpty, onArrowEdge, onSlashInsert, onFocusRequestHandled]);
+  const lastEmittedRef = useRef<RichDoc | null>(value);
   const editor = useEditor({
-    immediatelyRender: false, extensions: [...richTextExtensions(), mergePills(names)], content: value,
-    editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true",
-      class: "outline-none [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_a]:underline [&_p]:my-1" } },
-    onUpdate: ({ editor: current }) => onChange(current.getJSON() as RichDoc),
+    immediatelyRender: false, extensions, content: value,
+    editorProps: {
+      attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true",
+        class: "outline-none [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_a]:underline [&_p]:my-1" },
+      handleKeyDown(view, event) {
+        if (event.isComposing || view.composing) return false;
+        const { selection, doc } = view.state;
+        if (!selection.empty || event.metaKey || event.ctrlKey || event.altKey) return false;
+        if (event.key === "Backspace" && onRemoveEmptyRef.current) {
+          if (doc.childCount === 1 && doc.firstChild?.type.name === "paragraph" && doc.firstChild.content.size === 0) {
+            if (onRemoveEmptyRef.current()) {
+              event.preventDefault();
+              return true;
+            }
+          }
+        }
+        if ((event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey && onArrowEdgeRef.current) {
+          const { $from } = selection;
+          if (event.key === "ArrowUp") {
+            const atStart = Selection.atStart(doc).$from;
+            if ($from.sameParent(atStart) && view.endOfTextblock("up") && onArrowEdgeRef.current(-1)) {
+              event.preventDefault();
+              return true;
+            }
+          } else {
+            const atEnd = Selection.atEnd(doc).$from;
+            if ($from.sameParent(atEnd) && view.endOfTextblock("down") && onArrowEdgeRef.current(1)) {
+              event.preventDefault();
+              return true;
+            }
+          }
+        }
+        return false;
+      },
+      handleTextInput(view, _from, _to, text) {
+        if (text !== "/" || view.composing || !onSlashInsertRef.current) return false;
+        const { selection } = view.state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+        if ($from.depth === 1 && $from.parent.type.name === "paragraph" && $from.parent.textContent.length === 0 && $from.parentOffset === 0) {
+          const paragraphIndex = $from.index(0);
+          queueMicrotask(() => onSlashInsertRef.current?.(paragraphIndex));
+        }
+        return false;
+      },
+    },
+    onUpdate: ({ editor: current }) => {
+      const next = current.getJSON() as RichDoc;
+      lastEmittedRef.current = next;
+      onChangeRef.current(next);
+    },
   });
   useEffect(() => { onEditor(editor); return () => onEditor(null); }, [editor, onEditor]);
-  // Undo and templates change the text from outside: show it, without moving the cursor while the person types.
   useEffect(() => {
-    if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(value)) editor.commands.setContent(value, { emitUpdate: false });
-  }, [editor, value]);
+    if (!editor || editor.isDestroyed || !focusRequest) return;
+    if (handledFocusSeqRef.current === focusRequest.seq) return;
+    handledFocusSeqRef.current = focusRequest.seq;
+    onFocusRequestHandledRef.current?.(focusRequest.seq);
+    editor.commands.focus(focusRequest.where);
+  }, [editor, focusRequest]);
+  // Undo, templates and the box beside the email change the text from outside.
+  useShownDoc(editor, value, lastEmittedRef);
   return <EditorContent editor={editor} />;
 }

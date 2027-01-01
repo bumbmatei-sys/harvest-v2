@@ -15,7 +15,7 @@ export type ClickFacts = {
 
 /** The pathname the click leads to when it starts an in-app page change, else null. */
 export function pendingTarget(click: ClickFacts): string | null {
-  if (click.button !== 0 || click.modifier || click.download || click.inOwnPlaceholder || !click.href) return null;
+  if (click.button !== 0 || click.modifier || click.defaultPrevented || click.download || click.inOwnPlaceholder || !click.href) return null;
   if (click.target && click.target !== "_self") return null;
   let url: URL, current: URL;
   try { url = new URL(click.href, click.currentHref); current = new URL(click.currentHref); } catch { return null; }

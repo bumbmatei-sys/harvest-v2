@@ -45,7 +45,7 @@ export default async function CatalogItemPage({ params, searchParams }: { params
   const sales = landing ? JSON.parse(JSON.stringify({ landing: landing.landing, reviews: landing.reviews, images: images ?? [] })) as SalesData : null;
   const everPublished = writable && item.kind === "course" ? await wasEverPublished(db, session.user.id, tenantId, itemId).catch(denied) : false;
   const { community } = await searchParams;
-  return <CatalogEditor fromCommunity={typeof community === "string" ? community : undefined} everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
+  return <CatalogEditor key={item.id} viewer={session.user.id} fromCommunity={typeof community === "string" ? community : undefined} everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
     initial={JSON.parse(JSON.stringify(item)) as CatalogItem} communities={(communities ?? []).map(({ id, name }) => ({ id, name }))}
     files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} sales={sales} />;
 }

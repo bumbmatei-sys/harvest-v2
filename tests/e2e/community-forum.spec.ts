@@ -1,4 +1,5 @@
 import { editorSaved, openPart } from "./helpers/community-editor";
+import { loseAnswer, saidLost } from "./helpers/lose-answer";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -189,6 +190,31 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await expect(a.getByRole("heading", { name: "Romans reading plan (updated)", level: 2 })).toBeVisible();
     await shoot(a, "post");
 
+    // The same post open in two tabs: the second save does not take the first one's words away without a word.
+    const other = await a.context().newPage();
+    await stubEmbeds(other);
+    await other.goto(postUrl);
+    const openEdit = async (tab: Page) => {
+      await tab.getByRole("button", { name: /^More actions for / }).click();
+      await tab.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      return tab.getByRole("dialog", { name: "Edit post" });
+    };
+    await a.reload();
+    const firstTab = await openEdit(a), secondTab = await openEdit(other);
+    await secondTab.getByLabel("Title", { exact: true }).fill("Romans reading plan (second tab)");
+    await clickAndRefreshPost(secondTab.getByRole("button", { name: "Save", exact: true }), "PATCH", `/api${postUrl}`);
+    await firstTab.getByLabel("Title", { exact: true }).fill("Romans reading plan (first tab)");
+    await firstTab.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(firstTab.getByRole("alert")).toHaveText("This post changed since you opened it.");
+    await expect(firstTab.getByLabel("Title", { exact: true })).toHaveValue("Romans reading plan (first tab)");
+    // Pressing again is refused again: the page behind has the newer words, this window has not.
+    await firstTab.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(firstTab.getByRole("alert")).toHaveText("This post changed since you opened it.");
+    await other.reload();
+    await expect(other.getByRole("heading", { name: "Romans reading plan (second tab)", level: 2 })).toBeVisible();
+    await other.close();
+    await a.reload();
+
     // The host pins the post and removes the reply.
     await page.goto(postUrl);
     const moderationPath = `/api/communities/${slug}/moderation`;
@@ -242,6 +268,39 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
       await expect(outsider.page).toHaveURL(new RegExp(`/communities/${slug}$`));
       expect((await outsider.page.request.get(`/api/communities/${slug}/files/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`, { maxRedirects: 0 })).status()).toBe(404);
     } finally { await outsider.context.close(); }
+    // A post, and a reply on it, whose answers are lost: pressing again makes each once (done-twice).
+    const lossy = reader.page;
+    await lossy.goto(`/communities/${slug}/forum`);
+    await lossy.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
+    const again = lossy.getByRole("dialog", { name: "New post" });
+    await again.getByLabel("Title", { exact: true }).fill("Lost and found");
+    await again.getByLabel("Category", { exact: true }).click();
+    await lossy.getByRole("option", { name: "General", exact: true }).click();
+    await again.getByRole("textbox", { name: "Post", exact: true }).click();
+    await lossy.keyboard.type("Posted once.");
+    await loseAnswer(lossy, /\/posts$/);
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(again.getByText(saidLost)).toBeVisible();
+    await again.getByRole("button", { name: "Post", exact: true }).click();
+    await lossy.waitForURL(/\/posts\/[0-9a-f-]{36}$/);
+    await loseAnswer(lossy, /\/comments$/);
+    await lossy.getByLabel("Reply", { exact: true }).fill("See you there.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByText(saidLost)).toBeVisible();
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
+    await expect(lossy.getByText("See you there.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    // Other words after a lost answer are another reply.
+    await loseAnswer(lossy, /\/comments$/);
+    await lossy.getByLabel("Reply", { exact: true }).fill("Bring a chair.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByText(saidLost)).toBeVisible();
+    await lossy.getByLabel("Reply", { exact: true }).fill("Parking is behind the hall.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
+    await expect(lossy.getByText("Parking is behind the hall.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    await lossy.goto(`/communities/${slug}/forum`);
+    await expect(lossy.getByRole("heading", { name: "Lost and found" }).filter({ visible: true })).toHaveCount(1);
   } finally { await author.context.close(); await reader.context.close(); }
   expect(errors).toEqual([]);
 });

@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { EventCard } from "@/components/events/event-card";
 import { EventsPhoneRows } from "@/components/events/events-phone-rows";
 import { MonthCalendar } from "@/components/events/month-calendar";
+import { CalendarMonthBar } from "@/components/calendar/calendar-month-bar";
+import { CalendarWeekStrip } from "@/components/calendar/calendar-week-strip";
 import { WeekView } from "@/components/calendar/week-view";
 import { Button } from "@/components/ui/button";
 import { joinParts } from "@/lib/social/join";
@@ -40,7 +42,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   phone?: { filter: EventsFilter | "all"; past: EventItem[]; /** Past only: the address that also loads the next older events. */ olderHref?: string; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
 }) {
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
-  const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
+  const [selected, setSelected] = useState<Date | null>(null), [prevMonth, setPrevMonth] = useState(month), hydrated = useHydrated();
+  if (month !== prevMonth) { setPrevMonth(month); setSelected(null); }
   const day = parseDate(date, new Date(now)), [query, setQuery] = useRemembered<string>("search", "");
   const phoneList = usePhoneList(), menu = useUnifiedMenu(), unified = useNarrow() && menu, [recent, setRecent] = useState(false);
   // "all" is the unified phone's alone: until it is known to be one (and on desktop) the list is the upcoming one.
@@ -97,12 +100,47 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     <span className={cn("truncate font-medium", event.status === "cancelled" && "line-through")}>{event.title}</span>
     <span className={cn("truncate text-muted-foreground", isOverlapLead && "max-sm:sr-only")}>{time(event.start)}</span>
   </>;
+  const phoneStripDays = (anchor: Date, active: Date) => {
+    const start = weekStart(anchor);
+    const activeKey = dateKey(active);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = shiftDays(start, i);
+      const key = dateKey(d);
+      return {
+        key,
+        ariaLabel: new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(d),
+        weekday: new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(d),
+        dayNumber: d.getDate(),
+        hasItems: getAllEventsForDay(calendarEvents, d).length > 0,
+        selected: key === activeKey,
+      };
+    });
+  };
   const grid = () => {
     const first = view === "week" ? weekStart(day) : day, step = view === "week" ? 7 : 1;
     const title = view === "week" ? weekTitle(first, shiftDays(first, 6), locale, hydrated)
       : new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(first);
+    const monthHeading = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(day);
     return <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Phone: matches Personal Calendar with shared month bar and 7-day strip. */}
+      <div className="space-y-3 lg:hidden">
+        <CalendarMonthBar
+          heading={monthHeading}
+          previousLabel={t(view === "week" ? "previousWeek" : "previousDay")}
+          todayLabel={t("today")}
+          nextLabel={t(view === "week" ? "nextWeek" : "nextDay")}
+          onPrevious={() => router.push(href(view, dateKey(shiftDays(first, -step))))}
+          onToday={() => router.push(href(view, dateKey(new Date(now))))}
+          onNext={() => router.push(href(view, dateKey(shiftDays(first, step))))}
+        />
+        <CalendarWeekStrip
+          label={t("weekGrid")}
+          days={phoneStripDays(day, day)}
+          onSelect={(key) => router.push(href(view, key))}
+        />
+      </div>
+      {/* Desktop: existing toolbar. */}
+      <div className="flex flex-wrap items-center gap-2 max-lg:hidden">
         <Button asChild variant="outline" size="icon" className="size-11 lg:size-9"><Link href={href(view, dateKey(shiftDays(first, -step)))} prefetch={false} aria-label={t(view === "week" ? "previousWeek" : "previousDay")}><ChevronLeft aria-hidden="true" /></Link></Button>
         <Button asChild variant="outline" size="icon" className="size-11 lg:size-9"><Link href={href(view, dateKey(shiftDays(first, step)))} prefetch={false} aria-label={t(view === "week" ? "nextWeek" : "nextDay")}><ChevronRight aria-hidden="true" /></Link></Button>
         <Button asChild variant="outline" className="min-h-11 lg:min-h-9"><Link href={href(view, dateKey(new Date(now)))} prefetch={false}>{t("today")}</Link></Button>
@@ -113,7 +151,12 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
           renderChip={line} onEventSelect={(event) => router.push(`${detail}/${event.id}`)} allDay={{ label: t("allDay"), render: (event) => <span className="truncate">{event.title}</span> }}
           overlap={{ moreLabel: (count) => t("moreAtTime", { count }), moreText: (count) => `+${count}`, title: t("sameTime"), renderRow: (event) => <span className="flex min-w-0 flex-col">{line(event)}</span> }} />
       </div></div>
-      {events.length === 0 && <p className="text-sm text-muted-foreground">{t(view === "week" ? "emptyWeek" : "emptyDay")}</p>}
+      {events.length === 0 && (view === "day"
+        ? <>
+            <EmptyState illustration="emptyEvents" title={t("emptyDay")} className="lg:hidden" />
+            <p className="text-sm text-muted-foreground max-lg:hidden">{t("emptyDay")}</p>
+          </>
+        : <p className="text-sm text-muted-foreground">{t("emptyWeek")}</p>)}
     </div>;
   };
   // Desktop: the phone's search and Upcoming / Drafts / Past, with the same words, on one row (the views stay above it).
@@ -126,6 +169,14 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const clearSearch = needle ? <Button type="button" variant="outline" className="min-h-11" onClick={() => setQuery("")}>{t("clearSearch")}</Button> : undefined;
   const desktopEmpty = noneOfFilter ? <EmptyState illustration="emptyEvents" solid title={t(noneOfFilter)} action={clearSearch} />
     : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />;
+  const phoneCalDay = selected ?? (dateKey(day).slice(0, 7) === month ? day : currentDate);
+  const selectPhoneCalDay = (next: Date) => {
+    setSelected(next);
+    const nextMonth = dateKey(next).slice(0, 7);
+    if (nextMonth !== month) router.push(`${base}?view=calendar&month=${nextMonth}&date=${dateKey(next)}`);
+  };
+  const phoneCalIds = new Set(getAllEventsForDay(calendarEvents, phoneCalDay).map((event) => event.id));
+  const phoneCalList = events.filter((event) => phoneCalIds.has(event.id));
   return <div {...(phone ? phoneListFlat : {})} className="min-w-0 space-y-4">
     {phoneHead}
     {switcher}
@@ -139,12 +190,38 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
           <ul className="space-y-2">{group.events.map(card)}</ul></section>)}</div>)
       : view === "calendar" ? <div className="space-y-4">
-        <MonthCalendar currentDate={currentDate} events={calendarEvents} selectedDay={selected} onDaySelect={setSelected}
-          monthHref={(m) => href("calendar", m)} />
-        <section aria-live="polite" aria-labelledby="selected-day" className="space-y-2">
-          <h2 id="selected-day" className="text-sm font-medium text-muted-foreground">{selected ? format(selected, "EEEE, MMMM d") : t("selectDay")}</h2>
-          {selected && (dayList.length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="space-y-2">{dayList.map(card)}</ul>)}
-        </section>
+        {/* Phone: matches Personal Calendar with shared month bar, 7-day strip, and calm empty state. */}
+        <div className="space-y-3 lg:hidden">
+          <CalendarMonthBar
+            heading={new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(phoneCalDay)}
+            previousLabel={t("previousWeek")}
+            todayLabel={t("today")}
+            nextLabel={t("nextWeek")}
+            onPrevious={() => selectPhoneCalDay(shiftDays(phoneCalDay, -7))}
+            onToday={() => selectPhoneCalDay(new Date(now))}
+            onNext={() => selectPhoneCalDay(shiftDays(phoneCalDay, 7))}
+          />
+          <CalendarWeekStrip
+            label={t("weekGrid")}
+            days={phoneStripDays(phoneCalDay, phoneCalDay)}
+            onSelect={(key) => selectPhoneCalDay(parseDate(key, new Date(now)))}
+          />
+          <section aria-live="polite" className="space-y-2">
+            <h2 className="text-sm font-medium text-muted-foreground">{format(phoneCalDay, "EEEE, MMMM d")}</h2>
+            {phoneCalList.length === 0
+              ? <EmptyState illustration="emptyEvents" title={t("emptyDay")} />
+              : <ul className="space-y-2">{phoneCalList.map(card)}</ul>}
+          </section>
+        </div>
+        {/* Desktop: existing month calendar grid. */}
+        <div className="space-y-4 max-lg:hidden">
+          <MonthCalendar currentDate={currentDate} events={calendarEvents} selectedDay={selected} onDaySelect={setSelected}
+            monthHref={(m) => href("calendar", m)} />
+          <section aria-live="polite" aria-labelledby="selected-day" className="space-y-2">
+            <h2 id="selected-day" className="text-sm font-medium text-muted-foreground">{selected ? format(selected, "EEEE, MMMM d") : t("selectDay")}</h2>
+            {selected && (dayList.length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="space-y-2">{dayList.map(card)}</ul>)}
+          </section>
+        </div>
       </div> : grid()}
     {view === "list" && filter === "past" && phone?.olderHref && <Button asChild variant="outline" className="min-h-11 w-full lg:w-auto">
       <Link href={phone.olderHref} scroll={false} data-events-older="">{t("loadOlder")}</Link></Button>}

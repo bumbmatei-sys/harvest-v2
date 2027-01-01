@@ -154,10 +154,10 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   const charts = page.locator("[data-campaign-charts]");
   await expect(charts.getByRole("heading", { name: "Project charts" })).toBeVisible();
   const budget = charts.locator('[data-campaign-card="budget"]');
-  await expect(budget).toContainText("$1,250.00");
-  await expect(budget).toContainText("of $5,000.00 planned");
+  await expect(budget).toContainText("€1,250.00");
+  await expect(budget).toContainText("of €5,000.00 planned");
   await expect(budget.getByRole("img", { name: "25% of the planned budget spent" })).toBeVisible();
-  await expect(budget).toContainText("Remaining$3,750.00");
+  await expect(budget).toContainText("Remaining€3,750.00");
   const department = charts.locator('[data-campaign-department="general"]');
   await expect(department).toContainText("Whole project");
   await expect(department.getByRole("img", { name: "5 done, 6 open" })).toBeVisible();

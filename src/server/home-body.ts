@@ -15,7 +15,7 @@ import { withTenant } from "./tenancy";
  * The ministry Home body's own reads (UI rework R2). Each one checks the member's permission for its module and answers `null` when the member may
  * not read it (or the module is off), so the Home shows only what they can open. Nothing here writes.
  */
-/** A project of the Projects screen: `done`/`total` is the same planning checklist its row shows there, `tasks` its task count. */
+/** A project of the Projects screen: `done`/`total` is its completed and live non-milestone task counts, `tasks` its task count. */
 export type HomeProject = { id: string; name: string; done: number; total: number; tasks: number };
 /** `messages.source` is where the Messages card opens: the social inbox when the member can read it, else the communities' messages. */
 export type MinistryHomeBody = { followUps: number | null; messages: { count: number; source: "social" | "community" } | null; upcomingEvents: number | null; projects: HomeProject[] | null; pinned: FavoriteLink[] | null };
@@ -83,7 +83,7 @@ export async function ministryHomeBody(db: Database, userId: string, workspace: 
     unreadMessages(db, userId, workspace),
     orNull(() => upcomingEventCount(db, userId, workspace)),
     orNull(async () => (await listCampaigns(db, userId, workspace, 1, { ongoing: true })).campaigns
-      .map(({ id, name, progress, tasks }) => ({ id, name, tasks, done: progress?.done ?? 0, total: progress?.total ?? 0 }))),
+      .map(({ id, name, taskProgress, tasks }) => ({ id, name, tasks, done: taskProgress?.done ?? 0, total: taskProgress?.total ?? 0 }))),
     orNull(() => listPinnedDocs(db, userId, workspace)),
   ]);
   return { followUps, messages, upcomingEvents, projects, pinned };

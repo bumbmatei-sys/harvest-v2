@@ -59,6 +59,23 @@ it("validates rich text and video links before saving", async () => {
   expect((await f.admin.query("select body_text from community_posts where id = $1", [saved.id])).rows[0].body_text).toBe("Title\nWelcome all");
 });
 
+it("refuses an edit made over a newer one, and keeps the newer words", async () => {
+  const id = (await post("g-one", { title: "Two windows" })).id!;
+  const edit = (title: string, editedAt: string | null) => savePost(f.db, "g-one", "grace-forum", { categoryId: general, title, body: body("Welcome all"), editedAt }, id);
+  const opened = async () => (await getPost(f.db, "g-one", "grace-forum", id)).post.editedAt?.toISOString() ?? null;
+  // Both windows opened the post before anyone edited it.
+  const both = await opened();
+  expect(both).toBeNull();
+  await edit("From the second window", both);
+  await expect(edit("From the first window", both)).rejects.toMatchObject({ status: 409, message: "This post changed since you opened it." });
+  expect((await getPost(f.db, "g-one", "grace-forum", id)).post.title).toBe("From the second window");
+  // Opened again, the same person may edit; and of two saves sent together from there, one wins and one is told.
+  const again = await opened();
+  const together = await Promise.allSettled([edit("Left", again), edit("Right", again)]);
+  expect(together.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect(together.find((r) => r.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+});
+
 it("lists pinned posts first for New, by likes this week for Best, and hides removed posts", async () => {
   const first = await post("g-one", { title: "First" }), second = await post("g-two", { title: "Second" }), third = await post("g-one", { title: "Third" });
   await moderate(f.db, "g-owner", "grace-forum", { action: "pin", targetId: first.id });

@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { newsletterEnabled } from "@/server/newsletter";
+import { audienceOverview } from "@/server/newsletter-audience";
 import { analyticsUnavailable, newsletterAnalyticsOverview, newsletterDashboardSummary } from "@/server/newsletter-campaigns/analytics-overview";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -32,9 +33,11 @@ export default async function NewsletterDashboardPage({ params }: { params: Prom
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "newsletter:analytics")) return <Alert><AlertDescription>{t("noAccess")}</AlertDescription></Alert>;
   const unavailable = (error: unknown) => { if (analyticsUnavailable(error)) return null; throw error; };
+  let audienceRead: ReturnType<typeof audienceOverview> | undefined;
+  const audience = () => (audienceRead ??= audienceOverview(db, session.user.id, tenantId));
   const [overview, summary] = await Promise.all([
-    newsletterAnalyticsOverview(db, session.user.id, tenantId, 30).catch(unavailable),
-    newsletterDashboardSummary(db, session.user.id, tenantId).catch(unavailable),
+    newsletterAnalyticsOverview(db, session.user.id, tenantId, 30, undefined, { audience }).catch(unavailable),
+    newsletterDashboardSummary(db, session.user.id, tenantId, undefined, { audience }).catch(unavailable),
   ]);
   if (!overview || !summary) return <Alert><AlertDescription>{t("unavailable")}</AlertDescription></Alert>;
   return <NewsletterDashboardScreen tenantId={tenantId} overview={overview} recent={summary.recentCampaigns} desktop={<AnalyticsView tenantId={tenantId} overview={overview} />} />;

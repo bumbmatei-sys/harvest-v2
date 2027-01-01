@@ -46,14 +46,14 @@ test("past events in the month view meet AA contrast on desktop and phone", asyn
       }, [theme, mode]);
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        await page.reload();
+        await page.goto(width === 1280 ? monthView : `${monthView}&date=${day}`);
         await expect(page.locator("html")).toHaveAttribute("data-brand-theme", theme);
         await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-        await expect(page.locator(chip)).toContainText(title);
-        if (width === 390) {
-          // The phone grid uses dots. Selecting the day reveals the event text in its card.
-          await expect(page.locator(chip)).toBeHidden();
-          await page.locator(cell).getByRole("button").click();
+        if (width === 1280) {
+          await expect(page.locator(chip)).toContainText(title);
+        } else {
+          // Phone renders the shared week strip instead of the desktop month grid.
+          await expect(page.locator(`[data-calendar-week] [data-day="${day}"]`)).toHaveAttribute("aria-pressed", "true");
           await expect(page.locator(card)).toContainText(title);
         }
         const target = width === 1280 ? chip : card;

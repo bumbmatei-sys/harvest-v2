@@ -11,6 +11,12 @@
 @custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }
 /* Every other page on a phone with the phone menu on (data-phone-shell="page": detail, editor and settings pages): the prototype's full-screen detail views. */
 @custom-variant phone-page { @media (width < 64rem) { [data-phone-shell="page"] & { @slot; } } }
+/* The phone's bottom bar is really under this element: it is on the page, the screen is not a full screen that hides it, and no sheet or dialog
+   covers it. A bottom control lifts itself over the bar only here; anywhere else the lift and its fill show as an empty white bar. */
+@custom-variant over-dock {
+  @media (width < 48rem) { :root:has([data-phone-dock]):not(:has([data-builder-screen])) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+  @media (48rem <= width < 64rem) { :root:has([data-phone-dock]):not(:has([data-tablet-screen]:not([data-tablet-screen="list"]))) &:not([role="dialog"] *, [role="alertdialog"] *) { @slot; } }
+}
 
 :root, .theme-preview {
   --background: var(--surface); --foreground: var(--text-strong);
@@ -152,10 +158,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
   /* A list with buttons and no search (Follow-up) has no row of its own for them: its ••• is in the top header (`HeaderMore`). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="header-actions"] { display: none; }
-  /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
   /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
@@ -178,6 +182,14 @@
   /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { background: var(--hv-filter-on); color: var(--primary); }
+  /* In dark the brand blue on its own tint is too faint: the theme's lighter blue. */
+  :is([data-theme="dark"], .dark) [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-phone-more][data-active="true"] { color: var(--hv-link); }
+  /* One gap: search, filter and + stand equally apart. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { gap: 7px; margin-left: 0; }
+  /* Search, filter, then the list's own + last and in the brand's primary (founder, 30 Dec 2026; replaces the hidden list add of 20 Dec). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add] { order: 1; color: var(--primary-foreground); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-list-add][data-round]::before { inset: 0; border-radius: 13px; border-color: transparent; background: var(--primary); box-shadow: none; }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
   /* The People list's selection bar pins under the header band (the pinned search and its curve), never over it. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-selection-bar] { top: calc(var(--phone-list-top, 0px) + 73px); z-index: 4; }
@@ -201,7 +213,7 @@
         radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
     /* Headers that stay while their page scrolls. Nothing here applies with the earlier menus: the root carries `data-phone-curve` only with the unified menu. */
     :root[data-phone-curve] .phone-header-pin { position: sticky; top: 0; z-index: 20; }
-    :root[data-phone-curve] [data-book-picker] > .phone-header-curve { margin-bottom: 12px; }
+    :root[data-phone-curve] :is([data-book-picker], [data-version-picker], [data-language-picker]) > .phone-header-curve { margin-bottom: 12px; }
     :root[data-phone-curve] [data-reader-spacer] { height: 84px; }
     /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
        fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
@@ -264,7 +276,7 @@
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 2.75rem; height: 2.75rem; min-width: 2.75rem; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
   /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
@@ -619,12 +631,15 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* The phone page builder is its own screen: no app header and no bottom bar over it (founder, 23 Dec 2026). */
 @media (max-width: 767px) {
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+  /* A hidden bar takes no room: the space the content keeps free for it goes back to the usual page margin (the white bar, 30 Dec). */
+  :root:has([data-builder-screen]):has([data-phone-dock]) { --phone-dock-space: 1rem; }
 }
 /* A screen with its own header below a computer's width (missing screens, tablet pattern): never a second header. Two kinds, one rule: a "list" keeps the
    bottom bar on a tablet, with its own bottom button lifted above it; an "editor" (or one with no kind) hides the bar, as on a phone. */
 @media (max-width: 1023px) {
   :root:has([data-tablet-screen]) [data-shell-header] { display: none; }
   :root:has([data-tablet-screen]:not([data-tablet-screen="list"])) :is([data-phone-dock], [data-phone-dock-fade]) { display: none; }
+  :root:has([data-tablet-screen]:not([data-tablet-screen="list"])):has([data-phone-dock]) { --phone-dock-space: 1rem; }
 }
 @media (48rem <= width < 64rem) {
   [data-tablet-screen="list"] .fixed.bottom-0 { bottom: calc(5.75rem + env(safe-area-inset-bottom)); padding-bottom: 12px; }
@@ -656,14 +671,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
 [data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }
 
-/* Buttons as light glass (founder, 22 Dec 2026): each keeps its own colour and size; a lit top edge, and on the see-through ones a soft frost of what is
-   behind. Text links, ghost buttons and list rows stay plain. The real Glisse material is kept for the bars, switchers and round + (it costs more). 
-   The edge is a background image, never a box-shadow: these rules are unlayered and would take the focus ring and the buttons' own shadows with them. */
+/* Ordinary buttons stay plain (no light-glass glint or backdrop frost; founder, Point 44). */
 @media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
-  /* A compact button (44px target) draws its pill on ::before, so the glass goes there; elsewhere on the button itself. */
-  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]) { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)); }
-  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="secondary"], [data-variant="outline"]) { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
-  [data-density="compact"] [data-button]:is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]):not([data-chip], .h-auto, [data-round])::before { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px); }
   /* Joined header buttons: the light glass on each segment, both halves one piece with their thin gap. CSS, not the library's material: that one
      bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
   :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
@@ -682,4 +691,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   body:has([data-own-bar]) [data-shell-header] { display: none; }
   /* The public frame's own top space, which the page's cover pulls itself up by. */
   body:has([data-own-bar]) [data-shell-content] { padding-top: .25rem; }
+}
+
+/* Touch phones show no scroll bars (founder, 26 Dec 2026): the grey line at the screen's edge, on pages and in drawers alike. Scrolling is unchanged. */
+@media (pointer: coarse) and (max-width: 767px) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
 }

@@ -13,7 +13,6 @@ const screens: readonly [path: string, step: string | null][] = [
   ["/account/events", "Discover events"],
   ["/account/activity", "Discover"],
   ["/account/communities", "Discover communities"],
-  ["/account/prayer", "Add a prayer"],
   ["/account/serving", null],
   ["/account/churches", null],
   ["/account/notes", null],
@@ -47,7 +46,7 @@ test("each empty screen offers its next step, on a phone and a computer", async 
     }
     // A chip that leaves the list empty: the way back to every church.
     await page.goto("/account/churches?show=following");
-    const all = page.getByRole("button", { name: "Show all churches", exact: true }).filter({ visible: true });
+    const all = page.getByRole("button", { name: "Clear filters", exact: true }).filter({ visible: true });
     if (await all.count()) { await all.first().click(); await expect(page).not.toHaveURL(/show=following/); }
     // A search with no result: the way back is one tap.
     await page.goto("/discover?q=zzqxnothing");

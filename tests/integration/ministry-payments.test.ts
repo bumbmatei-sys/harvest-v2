@@ -30,6 +30,7 @@ const send = async (eventId: string, type: string, object: object, opts: { signe
 const outcome = async (...args: Parameters<typeof send>) => (await send(...args)).json();
 
 beforeAll(async () => {
+  vi.stubEnv("HARVEST_SYNTHETIC_MINISTRY_PAYMENTS", "1");
   f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values([owner, admin, donor, outsider].map(id => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, owner, "Missionary team", "evangelist_missionary")).tenantId;
@@ -38,7 +39,7 @@ beforeAll(async () => {
   item = id();
   await f.admin.query("insert into catalog_items(tenant_id,id,kind,slug,title,state,visibility) values($1,$2,'course','synthetic-course','Course','published','listed')", [tenant, item]);
 }, 120_000);
-afterAll(async () => { await f?.close(); });
+afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
 it("keeps finance roles and connections scoped to the ministry", async () => {
   expect(await paymentAccount(f.db, admin, tenant)).toMatchObject({ account: { status: "not_connected" }, canManageAccount: false });
@@ -119,10 +120,11 @@ it("builds idempotent direct charges with canonical server-side course pricing",
   const provider = { ...fakePaymentProvider, createDirectCharge: vi.fn(fakePaymentProvider.createDirectCharge) };
   const request = { kind: "sale", requestKey: "sale-1", itemId: item };
   const checkout = await startMinistryCheckout(f.db, donor, tenant, request, provider);
-  expect(checkout).toMatchObject({ amountMinor: "10001", applicationFeeMinor: "300" });
+  // Approved PRD commercial sales fee on the free plan is 8% (800 bps): floor(10001 * 800 / 10000) = 800.
+  expect(checkout).toMatchObject({ amountMinor: "10001", applicationFeeMinor: "800" });
   expect(await startMinistryCheckout(f.db, donor, tenant, request, provider)).toEqual(checkout);
   expect(provider.createDirectCharge).toHaveBeenCalledWith(expect.objectContaining({ accountId: fakeConnectedAccountId(tenant),
-    idempotencyKey: checkout.id, amountMinor: 10001n, applicationFeeMinor: 300n }));
+    idempotencyKey: checkout.id, amountMinor: 10001n, applicationFeeMinor: 800n }));
   await expect(startMinistryCheckout(f.db, donor, tenant, { ...request, amountMinor: "1" })).rejects.toThrow();
   expect((await f.admin.query("select count(*)::int as n from ministry_payment_intents where kind='sale'")).rows[0].n).toBe(1);
 });

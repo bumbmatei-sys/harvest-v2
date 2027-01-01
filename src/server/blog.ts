@@ -5,8 +5,8 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, blogAlbumPhotos, blogPosts, blogSettings, campaigns, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
-  publishProblems, sanitizeBlogBody, slugFromTitle, type ArticleKind, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
-import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
+  publishProblems, sanitizeBlogBody, slugFromTitle, type ArticleKind, type BlogBody, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
+import { DocContentError, emptyContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { blogEnabled } from "./blog-mode";
@@ -40,7 +40,7 @@ const randomSuffix = () => randomBytes(3).toString("hex").slice(0, 4);
 // ---- Owner ------------------------------------------------------------------------------------------------------------------------------------------------
 export type BlogOwnerSettings = { handle: string; title: string; intro: string | null; version: number; handleLocked: boolean; timeZone: string };
 export type BlogListRow = { id: string; title: string; slug: string; status: BlogStatus; publishAt: string | null; publishedAt: string | null; updatedAt: string; author: string | null };
-export type BlogOwnerPost = { id: string; version: number; title: string; slug: string; slugLocked: boolean; excerpt: string | null; body: DocContent;
+export type BlogOwnerPost = { id: string; version: number; title: string; slug: string; slugLocked: boolean; excerpt: string | null; body: BlogBody;
   kind: "article" | "report"; showProject: boolean; reactions: boolean; harvestPage: boolean; coverFileId: string | null; shareFileId: string | null; seoTitle: string | null; seoDescription: string | null; status: BlogStatus;
   publishAt: string | null; publishedAt: string | null; updatedAt: string };
 
@@ -117,9 +117,9 @@ export async function saveBlogSettings(db: Database, user: string, workspace: st
 }
 
 /** A new draft with a temporary address (replaced from the title until the first publish): empty, or seeded with a title and a body (a copy of a doc page). */
-export async function createBlogPost(db: Database, user: string, workspace: string, seed?: { title: string; body: DocContent; source?: string }, /** The trip project a mission report is written from. */ campaignId?: string): Promise<BlogOwnerPost> {
+export async function createBlogPost(db: Database, user: string, workspace: string, seed?: { title: string; body: BlogBody; source?: string }, /** The trip project a mission report is written from. */ campaignId?: string): Promise<BlogOwnerPost> {
   requireBlogEnabled();
-  let body = emptyContent();
+  let body: BlogBody = emptyContent();
   if (seed) { try { body = sanitizeBlogBody(seed.body); } catch (error) { refusedBody(error); } }
   // A mission report starts with a line to write on and the place for its album.
   else if (campaignId) body = { type: "doc", content: [{ type: "paragraph" }, { type: "blogAlbum" }] };
@@ -158,7 +158,10 @@ export async function getBlogPost(db: Database, user: string, workspace: string,
 }
 
 function refusedBody(error: unknown): never {
-  if (error instanceof BlogBodyError) throw new AccessError(400, message(error.reason === "IMAGES" ? "Errors.blogTooManyImages" : "Errors.checkTheSuppliedDetails"), { reason: "body" });
+  if (error instanceof BlogBodyError) {
+    const key = error.reason === "IMAGES" ? "Errors.blogTooManyImages" : error.reason === "SIZE" ? "Errors.blogBodyTooLarge" : "Errors.checkTheSuppliedDetails";
+    throw new AccessError(400, message(key), { reason: "body" });
+  }
   if (error instanceof DocContentError) throw new AccessError(400, message(error.reason === "SIZE" ? "Errors.blogBodyTooLarge" : "Errors.checkTheSuppliedDetails"), { reason: "body" });
   throw error;
 }
@@ -186,7 +189,7 @@ async function writePost(tx: Transaction, tenantId: string, id: string, version:
 export async function saveBlogPost(db: Database, user: string, workspace: string, postId: string, raw: unknown): Promise<BlogOwnerPost> {
   requireBlogEnabled();
   const id = uuid.parse(postId), input = blogPostInput.parse(raw);
-  let body: DocContent | undefined;
+  let body: BlogBody | undefined;
   try { body = input.body === undefined ? undefined : sanitizeBlogBody(input.body); } catch (error) { refusedBody(error); }
   return withTenant(db, user, uuid.parse(workspace), "blog:manage", async (tx, tenantId, _role, access) => {
     const [current] = await tx.select().from(blogPosts).where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.id, id))).for("update");
@@ -305,11 +308,11 @@ export async function publicBlogIndex(db: Database, handle: string, page = 1, ki
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
 export async function publicBlogPost(db: Database, handle: string, slug: string): Promise<BlogPostView | null> {
   if (!blogEnabled() || !handleOk(handle) || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: (RawCard & { writer: string | null })[];
+  const raw = await definer<RawCard & { body: BlogBody; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: (RawCard & { writer: string | null })[];
     writer: BlogPostView["writer"]; closing: BlogPostView["closing"] }>(db,
     sql`select public.blog_public_post(${handle}, ${slug}) as v`);
   if (!raw) return null;
-  let body: DocContent;
+  let body: BlogBody;
   try { body = sanitizeBlogBody(raw.body); } catch { body = emptyContent(); }
   return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, summary: raw.excerpt, more: raw.more.map((other) => ({ ...card(other), writer: other.writer })),
     writer: raw.writer, closing: givePageEnabled() ? raw.closing : null };
@@ -321,7 +324,7 @@ export async function publicBlogFeed(db: Database, handle: string): Promise<{ ha
   const raw = await definer<{ handle: string; title: string; intro: string | null; items: (Omit<BlogFeedItem, "excerpt"> & { excerpt: string | null })[] }>(db, sql`select public.blog_public_feed(${handle}, ${blogLimits.feedItems}) as v`);
   if (!raw) return null;
   return { handle: raw.handle, title: raw.title, intro: raw.intro, items: raw.items.map((item) => {
-    let body: DocContent;
+    let body: BlogBody;
     try { body = sanitizeBlogBody(item.body); } catch { body = emptyContent(); }
     return { slug: item.slug, title: item.title, excerpt: derivedExcerpt(item.excerpt, body), publishedAt: iso(item.publishedAt)!, updatedAt: iso(item.updatedAt)!, body };
   }) };

@@ -32,6 +32,7 @@ const view = (type: DiscoverType, id: string, name: string, published: boolean, 
   review: { state: c?.reviewState ?? "not_requested" as const, reason: c?.reviewState === "rejected" || c?.reviewState === "suspended" ? c.reviewReason : null },
   // Whether the item is in the directory projection right now (published, listed, opted in). Public visibility also needs an approved review.
   listed, version: c?.version ?? 0,
+  materialChange: Boolean(c?.reviewedHash && c.currentHash && c.reviewedHash !== c.currentHash),
 });
 
 /** The ministry's own view: every community, course and download with its Discover state. */

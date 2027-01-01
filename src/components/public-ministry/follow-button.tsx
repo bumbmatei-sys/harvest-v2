@@ -20,7 +20,7 @@ export function FollowButton({ handle, signInHref, plain = false }: { handle: st
       .then((result) => { if (live && result.ok) setFollowing(result.data.following); });
     return () => { live = false; };
   }, [handle, signInHref]);
-  if (signInHref) return <div className="mt-3"><Button asChild variant="outline" className="min-h-11 min-w-32"><a href={signInHref}>{!plain && <Plus aria-hidden="true" />}{t("follow")}</a></Button></div>;
+  if (signInHref) return <div className="mt-3"><Button asChild size="sm" variant={plain ? "outline" : "default"} className="h-11 rounded-full px-4 sm:h-9"><a href={signInHref}>{!plain && <Plus aria-hidden="true" />}{t("follow")}</a></Button></div>;
   if (following === null) return null;
   async function toggle() {
     setBusy(true); setFailed(false);
@@ -29,7 +29,7 @@ export function FollowButton({ handle, signInHref, plain = false }: { handle: st
     setBusy(false);
   }
   return <div className="mt-3 grid justify-items-start gap-1">
-    <Button type="button" variant={following ? "secondary" : "outline"} className="min-h-11 min-w-32" aria-pressed={following} disabled={busy} onClick={() => void toggle()}>
+    <Button type="button" size="sm" variant={following ? "secondary" : plain ? "outline" : "default"} className="h-11 rounded-full px-4 sm:h-9" aria-pressed={following} disabled={busy} onClick={() => void toggle()}>
       {!plain && (following ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />)}{t(following ? "following" : "follow")}
     </Button>
     {failed && <p role="alert" className="text-sm text-destructive">{t("followFailed")}</p>}

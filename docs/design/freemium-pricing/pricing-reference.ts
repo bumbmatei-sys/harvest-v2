@@ -40,7 +40,7 @@ export const plans = {
     label: "Free", monthlyCents: 0, annualCents: 0, commercialFeeBps: 800,
     limits: { admins: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1,
       activeCommunityMembers: 50, courses: 1, digitalProducts: 1, activeEvents: 1,
-      activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageMB: 500,
+      activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageMB: 250,
       externalConnections: 0, monthlyNewsletterSends: 0, monthlyNotificationEmails: 0, automations: 0, monthlySocialMessages: 0, monthlyAutomationRuns: 0, managedAds: 0 },
     aiBudgetMicroUsd: 0, templates: "basic", analytics: "basic", publicPage: "basic",
     websiteBuilder: false, customDomain: false, officeIntegrations: false,
@@ -49,8 +49,8 @@ export const plans = {
   },
   starter: {
     label: "Starter", monthlyCents: 1_900, annualCents: 20_400, commercialFeeBps: 400,
-    limits: { admins: 3, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
-      communities: 5, activeCommunityMembers: 500, courses: 10, digitalProducts: 10,
+    limits: { admins: 2, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
+      communities: 3, activeCommunityMembers: 500, courses: 6, digitalProducts: 6,
       activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageMB: 10_000,
       externalConnections: 2, monthlyNewsletterSends: 5_000, monthlyNotificationEmails: 1_000, automations: 5,
       monthlySocialMessages: 1_000, monthlyAutomationRuns: 100, managedAds: 10 },
@@ -61,11 +61,11 @@ export const plans = {
   },
   pro: {
     label: "Pro", monthlyCents: 4_900, annualCents: 52_800, commercialFeeBps: 200,
-    limits: { admins: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
-      communities: "unlimited", activeCommunityMembers: 5_000, courses: "unlimited",
+    limits: { admins: 5, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
+      communities: 12, activeCommunityMembers: 5_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
       qrCodes: "unlimited", activeFundraisers: "unlimited", storageMB: 25_000,
-      externalConnections: 4, monthlyNewsletterSends: 10_000, monthlyNotificationEmails: 2_000, automations: 25,
+      externalConnections: 4, monthlyNewsletterSends: 15_000, monthlyNotificationEmails: 2_000, automations: 50,
       monthlySocialMessages: 2_500, monthlyAutomationRuns: 250, managedAds: 25 },
     aiBudgetMicroUsd: 1_250_000, templates: "all", analytics: "advanced", publicPage: "full",
     websiteBuilder: true, customDomain: true, officeIntegrations: true,
@@ -74,12 +74,12 @@ export const plans = {
   },
   organization: {
     label: "Max", monthlyCents: 9_900, annualCents: 106_800, commercialFeeBps: 0,
-    limits: { admins: 50, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
+    limits: { admins: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
       communities: "unlimited", activeCommunityMembers: 20_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
       qrCodes: "unlimited", activeFundraisers: "unlimited", storageMB: 50_000,
-      externalConnections: 8, monthlyNewsletterSends: 11_000, monthlyNotificationEmails: 3_000, automations: 100,
-      monthlySocialMessages: 5_000, monthlyAutomationRuns: 500, managedAds: 50 },
+      externalConnections: 8, monthlyNewsletterSends: 30_000, monthlyNotificationEmails: 3_000, automations: 200,
+      monthlySocialMessages: 5_000, monthlyAutomationRuns: 1_000, managedAds: 100 },
     aiBudgetMicroUsd: 1_500_000, templates: "all", analytics: "advanced", publicPage: "full",
     websiteBuilder: true, customDomain: true, officeIntegrations: true,
     customRoles: true, multiCampus: true, advancedOrganizationPermissions: true,
@@ -94,7 +94,7 @@ export const allMinistryPlans = {
 } as const;
 /** Paid plans only. `directCostUsd` is the provider cost at the rates in `rates`, before card fees, infrastructure and support. */
 export const addOns = {
-  adminSeat: { cents: 300, quantity: 1, kind: "monthly", directCostUsd: null },
+  adminSeat: { cents: 500, quantity: 1, kind: "monthly", directCostUsd: null },
   storage25GB: { cents: 200, quantity: 25_000, kind: "monthly", directCostUsd: 0.4625 },
   storage50GB: { cents: 400, quantity: 50_000, kind: "monthly", directCostUsd: 0.925 },
   storage100GB: { cents: 800, quantity: 100_000, kind: "monthly", directCostUsd: 1.85 },
@@ -122,6 +122,9 @@ export function illustrativeCommercialTotalCents(plan: PlanId, eligibleVolumeCen
 }
 
 // ---- Provider rates checked 24 December 2026 (sources in unit-economics.md) ----
+// Amazon SES note (verified Dec 2026; NOT added to directCostUsd/rate math below yet):
+// - Tenant Management à la carte: $0.005/month/tenant + $0.005/1,000 emails.
+// - Old 3,000/month SES free tier ended July 21, 2026 for new AWS accounts (replaced by general AWS Free Tier credits).
 export const rates = {
   newsletterPer1k: { flat: 0.10, newAccountDefault: 0.16 },
   notificationPer1k: 0.35,

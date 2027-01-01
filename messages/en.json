@@ -276,6 +276,7 @@
     "createSearchPlaceholder": "Search actions…",
     "createNoMatch": "Nothing matches",
     "phoneSuggested": "Suggested",
+    "phoneSuggestedHere": "Suggested here",
     "phoneNotificationsUnread": "Notifications, {count} unread",
     "createDescriptions": {
       "gift": "Record financial support",
@@ -394,6 +395,9 @@
     "navSections": "In this section",
     "navChoosePage": "{page}, choose a page",
     "phoneMoreActions": "More actions",
+    "phoneFilters": "Filters",
+    "phoneFiltersOn": "Filters, on",
+    "phoneMoreGroup": "More",
     "toolRows": {
       "all": "All",
       "recent": "Recent",
@@ -403,6 +407,7 @@
     },
     "phoneApps": {
       "browser": "Browser",
+      "booking": "Booking",
       "home": "Home",
       "inbox": "Inbox",
       "people": "People",
@@ -431,7 +436,7 @@
       "saved": "Saved",
       "serving": "Serving",
       "prayer": "Prayer",
-      "churches": "Churches",
+      "churches": "Directory",
       "myCommunities": "My communities",
       "settings": "Settings",
       "more": "More",
@@ -441,7 +446,7 @@
     "phoneAppsOpen": "Open applications",
     "phoneSwitchAccount": "{name}, switch account",
     "phoneSwitchAccountTitle": "Switch account",
-    "phoneSwitchAccountHint": ", switch account",
+    "phoneAccountHint": ", your account",
     "phoneSearchPill": "Search",
     "phoneSwitcherPersonal": "Personal",
     "phoneSwitcherPersonalDetail": "Personal · Free",
@@ -455,7 +460,6 @@
     "phonePersonalAccount": "Personal account",
     "phoneSwitcherMinistries": "Ministries",
     "phoneYourAccount": "Your account",
-    "phoneSwitchDetail": "Personal or ministry",
     "phoneSettingsDetail": "Manage your preferences",
     "phoneCustomizeHome": "Customize Home",
     "phoneCustomizeHomeDetail": "Favorites and sections",
@@ -614,18 +618,12 @@
     }
   },
   "ComponentsFilesUploadControl": {
-    "requestFailedPleaseTryAgain": "Request failed. Please try again.",
-    "uploadFailedChooseTheFileAndTryAgain": "Upload failed. Choose the file and try again.",
-    "uploadConnectionFailedPleaseTryAgain": "Upload connection failed. Please try again.",
     "fileQuarantinedItIsUnavailableForDownloadOr": "File quarantined. It is unavailable for download or sharing.",
     "fileUploadedAndReady": "File uploaded and ready.",
     "fileUploadedAndBeingChecked": "File uploaded. It is being checked.",
-    "chooseAJPEGPNGWebPPDFOrText": "Choose a JPEG, PNG, WebP, PDF or text file between 1 byte and 10 MiB.",
     "preparingUpload": "Preparing upload…",
     "uploading": "Uploading…",
     "verifyingFile": "Verifying file…",
-    "couldNotUploadPleaseTryAgain": "Could not upload. Please try again.",
-    "fileVerificationFailedPleaseTryAgain": "File verification failed. Please try again.",
     "yourViewerRoleCanDownloadFilesAskA": "Your viewer role can download files. Ask a ministry member to upload.",
     "chooseFile": "Choose file",
     "jPEGJpgJpegPNGPngWebPWebpPDF": "JPEG (.jpg, .jpeg), PNG (.png), WebP (.webp), PDF (.pdf) or text (.txt). Up to 10 MiB per file.",
@@ -990,7 +988,9 @@
       "storageBytes": "storage",
       "socialAccounts": "connected social accounts",
       "newsletterSends": "newsletter emails this month",
-      "automations": "active automations"
+      "automations": "active automations",
+      "autoDmRuns": "auto-DM runs this month",
+      "managedAds": "managed ad campaigns"
     },
     "features": {
       "websiteBuilder": "The website builder",
@@ -1001,6 +1001,8 @@
       "socialAccounts": "Connected social accounts",
       "newsletterSends": "Newsletter sends",
       "automations": "Automations",
+      "autoDmRuns": "Auto-DM runs",
+      "managedAds": "Managed ads",
       "externalBlogs": "External blog connections"
     },
     "names": {
@@ -1034,6 +1036,8 @@
     },
     "dialog": {
       "title": "You've reached your limit",
+      "featureTitle": "Not included in your plan",
+      "featureDescription": "Upgrade your plan to use this.",
       "seePlans": "See plans",
       "askOwner": "Ask an owner",
       "used": "{used} of {limit}",
@@ -1046,7 +1050,7 @@
     "upgrade": "Upgrade",
     "lines": {
       "freeBasics": "{admins, plural, one {# admin} other {# admins}}, {people, number} people, {tasks, number} tasks",
-      "freeOne": "{count, number} project, event, course and form",
+      "freeOne": "{count, number} project, event, course, form and product",
       "communities": "{count, plural, one {# community} other {# communities}}, {members, number} members",
       "communitiesUnlimited": "Unlimited communities, {members, number} members",
       "freeGiving": "Giving records and church directory",
@@ -1055,10 +1059,10 @@
       "rolesAdmins": "{count, number} admins, each with their own role",
       "campusAdmins": "{count, number} admins, several church locations",
       "unlimited": "Unlimited people, tasks and projects",
-      "content": "{count, number} events, courses, forms and products",
-      "contentUnlimited": "Unlimited events, courses and forms",
+      "content": "{events, number} events and forms, {courses, number} courses and products",
+      "contentUnlimited": "Unlimited events, courses, forms and products",
       "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
+      "social": "{accounts, plural, one {# external connection} other {# external connections}}, {automations, number} automations",
       "websiteSoon": "Website builder: Coming soon",
       "domainSoon": "Custom domain: Coming soon",
       "adsSoon": "Managed ads: Coming soon"
@@ -1088,7 +1092,7 @@
       "title": "Extras",
       "foot": "Extras come with a paid plan.",
       "admin": "One more admin",
-      "connection": "One more social account",
+      "connection": "One more external connection",
       "storage": "{size} more for files",
       "newsletter": "{count, number} newsletter emails",
       "once": "once, good for {months} months"
@@ -1150,6 +1154,7 @@
     "requestOriginDenied": "Request origin denied.",
     "homePinsFull": "You can pin up to 20 items to Home. Unpin one first.",
     "checkTheSuppliedDetails": "Check the supplied details.",
+    "tooLargeToSave": "This is too large to save. Make it shorter or split it.",
     "workspaceAccessDenied": "Ministry access denied.",
     "somethingWentWrongPleaseTryAgain": "Something went wrong. Please try again.",
     "paymentsAreNotAvailableYet": "Payments are not available yet.",
@@ -1168,6 +1173,8 @@
     "invalidCode": "Check your code and try again.",
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
+    "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
+    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes} minutes.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
@@ -1189,6 +1196,8 @@
     "assistantLimitReached": "You have reached the assistant limit for now. Try again later.",
     "planLimitReached": "Your ministry’s plan allows {limit} {meter}. Remove one, or upgrade to add more.",
     "planFeatureUnavailable": "{feature} is not included in your ministry’s plan.",
+    "tooManyRequests": "Too many requests. Try again later.",
+    "stagingRecipientNotAllowed": "This email address is not approved for staging test sends.",
     "assistantRunBusy": "Another answer in this conversation is still being written. Try again when it finishes.",
     "assistantToolUnavailable": "This assistant action is not available.",
     "assistantSearchTooBroad": "Too many records match. Use a more specific search.",
@@ -1210,6 +1219,7 @@
     "checkTheFieldValue": "Check the value for this field.",
     "thisFieldIsRequired": "This field is required and cannot be cleared.",
     "anOptionIsStillInUse": "An option you removed is still used by some records. Change those records first.",
+    "correctionsWaiting": "This ministry already has five requests from you waiting. Try again once one is answered.",
     "thisViewIsNotAvailable": "This view is not available. The default view is shown instead.",
     "churchLinkNeedsYourPublicName": "Publish your ministry profile with a public name before asking another church to link.",
     "churchLinkRequesterHasNoPublicName": "This request can't be accepted because the requesting ministry has no published public name.",
@@ -1311,6 +1321,7 @@
     "categoryLimit": "A community can have up to 30 categories.",
     "categoryLast": "A community needs at least one category.",
     "forumMuted": "You can't post here right now.",
+    "forumPostChanged": "This post changed since you opened it.",
     "reportDuplicate": "You've already reported this.",
     "appealDuplicate": "You've already sent an appeal.",
     "bannedWordsInvalid": "Banned words can be up to 40 characters each, 100 in total.",
@@ -1540,7 +1551,7 @@
     "moreFiltersRow": "More filters",
     "starredOnly": "Starred only",
     "phoneAll": "All",
-    "phoneSearchPlaceholder": "{type, select, organization {Search organizations…} other {Search people…}}",
+    "phoneSearchPlaceholder": "Search",
     "phoneViews": "Saved lists",
     "phoneCount": "{type, select, organization {{count, plural, one {# organization} other {# organizations}}} other {{count, plural, one {# person} other {# people}}}}",
     "starred": "Starred",
@@ -1901,7 +1912,8 @@
     "changedToMeanwhile": "Someone else changed this to “{value}”.",
     "clearedMeanwhile": "Someone else cleared this.",
     "saveMine": "Save mine",
-    "keepTheirs": "Keep theirs"
+    "keepTheirs": "Keep theirs",
+    "alreadyChosen": "Already chosen"
   },
   "ListSelection": {
     "select": "Select",
@@ -2177,6 +2189,7 @@
     "deleteTask": "Delete task",
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
+    "completedNoNext": "Task completed. The project is full, so no next one was made.",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
@@ -4420,9 +4433,12 @@
     "formerMember": "Former member",
     "defaultCategory": "General",
     "videoTitle": "Video: {title}",
+    "uploadNotAdded": "{name} could not be added. {reason}",
+    "uploadLeftOut": "Not added, the post is full: {names}",
+    "uploadClosed": "{count, plural, one {# file was} other {# files were}} not added: the post was closed.",
     "uploadErrors": {
+      "checking": "It is still being checked.",
       "type": "This file type is not allowed.",
-      "size": "Files can be up to 10 MB.",
       "failed": "Upload failed. Please try again.",
       "unverified": "The file could not be verified."
     },
@@ -7490,7 +7506,7 @@
     },
     "thisWeek": "This week",
     "freeDay": "A free day",
-    "freeDayDescription": "Add an event or reminder.",
+    "freeDayDescription": "Add a reminder.",
     "onlyYou": "Only you see your reminders.",
     "loadFailed": "Your calendar could not be loaded.",
     "retry": "Try again",
@@ -7507,6 +7523,9 @@
     "searchPlaceholder": "Search calendar…",
     "results": "Results",
     "noMatch": "Nothing matches",
+    "newReminder": "New reminder",
+    "newReminderTitle": "New reminder",
+    "addReminder": "Add reminder",
     "newEvent": "New event",
     "newEventTitle": "Personal event",
     "eventName": "Event name",
@@ -7994,6 +8013,7 @@
       "plan": "Plan and usage",
       "members": "Members and access",
       "connections": "Connections",
+      "domains": "Domains",
       "modules": "Module setup",
       "data": "Data management",
       "purchases": "Purchases and receipts",
@@ -8151,6 +8171,7 @@
         "plan": "billing usage seats limits subscription",
         "members": "people team invite roles admin access",
         "connections": "social accounts channels inbox",
+        "domains": "domains domain dns email sender newsletter dkim spf dmarc verify",
         "modules": "crm pipelines fields newsletter giving receipts social setup",
         "data": "export import csv records migration",
         "purchases": "receipts orders courses payments",
@@ -8172,6 +8193,18 @@
         "help/issues": "known issues"
       },
       "results": "Matching settings"
+    },
+    "correction": {
+      "title": "Request a correction",
+      "ownDetails": "Change my account details",
+      "ministry": "Ministry",
+      "choose": "Choose a ministry",
+      "wrong": "What is wrong",
+      "shouldBe": "What it should be",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Sent",
+      "none": "You don’t belong to a ministry yet."
     },
     "panels": {
       "communityNotices": "Community notifications",
@@ -8241,6 +8274,7 @@
       "members": "Members and access",
       "modules": "Module setup",
       "connections": "Connections",
+      "domains": "Domains",
       "plan": "Plan and usage",
       "data": "Data management",
       "profile": "Profile",
@@ -8365,7 +8399,6 @@
       "reportProblem": "Report a problem",
       "emailFrequency": "Email frequency",
       "timeFormat": "Time format",
-      "requestCorrection": "Request a correction",
       "churchDirectory": "List in church directory",
       "referralNotifications": "Referral notifications",
       "acceptReferrals": "Accept referrals",
@@ -8830,6 +8863,7 @@
       },
       "count": "{count, plural, one {# form} other {# forms}}",
       "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
+      "placeholder": "Search",
       "search": "Search forms…",
       "favorite": "Favorite"
     },
@@ -10420,6 +10454,7 @@
         "file": "File",
         "camera": "Camera",
         "picture": "Picture",
+        "album": "Add album",
         "video": "Video"
       }
     },
@@ -10439,7 +10474,9 @@
     "sharedShare": "Share",
     "sharedMore": "More",
     "sharedDone": "Done",
-    "sharedNotDone": "Not done"
+    "sharedNotDone": "Not done",
+    "coverNotUsed": "{name} could not be used as the cover. Ask someone who can open it to choose it again.",
+    "chosenFile": "That file"
   },
   "NewsletterCampaigns": {
     "pageTitle": "Newsletter",
@@ -10576,6 +10613,13 @@
       "saveFailed": "Not saved",
       "conflict": "Changed elsewhere. Reload to continue.",
       "fixFields": "Fix the highlighted fields to save.",
+      "notSavedPart": "Not saved: check {part}",
+      "notSavedPicture": "Not saved: describe the picture in {part}",
+      "notSavedLink": "Not saved: check the link in {part}",
+      "notSavedTooMany": "Not saved: 50 parts at most",
+      "notSavedTooLong": "Not saved: the email is too long",
+      "coverName": "Cover",
+      "fix": "Fix",
       "undo": "Undo",
       "redo": "Redo",
       "addBlock": "Add block",
@@ -10585,6 +10629,7 @@
       "design": "Design",
       "sendTest": "Send me a test",
       "testSent": "Test sent to the test inbox.",
+      "testSentStaging": "Test email sent via SES staging.",
       "testFailed": "Could not send the test.",
       "editBlock": "Edit {label}",
       "drag": "Drag {label}",
@@ -10941,7 +10986,7 @@
     "images": {
       "label": "Image",
       "drop": "Drop an image here",
-      "limits": "JPG, PNG or WebP, up to {mb} MB, at most {px} px",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
       "upload": "Upload",
       "library": "Library",
       "link": "Link",
@@ -10964,9 +11009,12 @@
       },
       "problems": {
         "type": "Use a JPG, PNG or WebP image.",
-        "size": "The image must be at most {mb} MB.",
         "dimensions": "The image is larger than {px} px on a side.",
         "rejected": "This image was not accepted. Choose another.",
+        "decode": "Could not read this image in your browser. Try a JPG, PNG, or WebP file.",
+        "canvas": "Your browser could not prepare this image for upload.",
+        "encode": "Could not convert this image to a safe format.",
+        "unsupported_output": "This image format could not be saved safely.",
         "interrupted": "The upload was interrupted. Try again.",
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another."
@@ -11078,8 +11126,13 @@
       "test": "Test send",
       "testNone": "No test sent yet.",
       "testSent": "Test sent to the test inbox at {time}.",
+      "testSentStaging": "Test email sent via SES staging at {time}.",
       "testFailed": "The last test could not be sent.",
       "sendTest": "Send me a test",
+      "configureDomain": "Configure your domain",
+      "domainMissing": "Set up your sending domain to send emails",
+      "domainReady": "Sending domain ready",
+      "domainReadyNamed": "{domain} is verified",
       "schedule": "Schedule",
       "confirmTitle": "Schedule for {count, plural, one {# person} other {# people}}?",
       "confirmBody": "{eligible} of {selected} people, {when} ({zone}). Sending is off, so nobody receives it yet.",
@@ -11132,6 +11185,7 @@
         "drafts": "Drafts"
       },
       "count": "{count, plural, one {# newsletter} other {# newsletters}}",
+      "placeholder": "Search",
       "search": "Search newsletters"
     },
     "one": {
@@ -11436,6 +11490,13 @@
     "removeDomain": "Remove domain",
     "removeDomainTitle": "Remove {domain}?",
     "removeDomainBody": "The domain and its DNS records are removed from Harvest. Nothing changes at your DNS host.",
+    "revokeDomain": "Revoke domain",
+    "revokeDomainTitle": "Revoke {domain}?",
+    "revokeDomainBody": "Verification is cleared and sending stops for this domain.",
+    "tenantPausedTitle": "Newsletter sending is paused for this ministry.",
+    "tenantSuspendedTitle": "Newsletter sending is suspended for this ministry.",
+    "domainPaused": "Sending is paused for this domain.",
+    "domainSuspended": "Sending is suspended for this domain.",
     "add": "Add",
     "cancel": "Cancel",
     "exists": "This address is already added.",
@@ -11447,6 +11508,7 @@
     "testCode": "Test mode: no email is sent.",
     "useCode": "Use test code",
     "domains": "Sending domains",
+    "manageDomains": "Manage domains",
     "domain": "Domain",
     "domainPlaceholder": "mail.example.org",
     "addDomain": "Add domain",
@@ -11456,7 +11518,8 @@
     "domainStatus": {
       "pending": "Not checked",
       "verified": "Verified",
-      "failed": "Not verified"
+      "failed": "Not verified",
+      "revoked": "Revoked"
     },
     "verify": "Verify",
     "lastChecked": "Last checked {when}",
@@ -12333,7 +12396,8 @@
       "galleryRemove": "Remove photo {position}",
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
-      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "galleryNotAdded": "{name} could not be added. {reason}",
+      "galleryLeftOut": "{count, plural, one {# picture was} other {# pictures were}} not added: up to {max}. {names}",
       "locations": "Locations",
       "contacts": "Contact",
       "text": "Text",
@@ -13039,7 +13103,8 @@
         "lessonTitle": "Give every lesson a title.",
         "videoLink": "Use a video link from a supported site.",
         "label": "Keep each name to 24 characters.",
-        "outline": "Keep each outline to 30 points of 200 characters."
+        "outline": "Keep each outline to 30 points of 200 characters.",
+        "lessonLength": "Not saved: “{lesson}” is too long. Move part of it to another lesson."
       },
       "saved": "Saved.",
       "done": {
@@ -13139,6 +13204,18 @@
         "photo": "Photo",
         "noPhoto": "No photo",
         "photoHint": "Ready images from Files.",
+        "faqHalf": "Not saved until it has both a question and an answer.",
+        "liveNote": "The public page stays as it is until you press Publish changes.",
+        "publishChanges": "Publish changes",
+        "discard": "Discard changes",
+        "discardTitle": "Discard your unpublished changes?",
+        "keep": "Keep editing",
+        "older": "The page changed since you wrote your unpublished words.",
+        "showMine": "Show my words",
+        "notSaved": "The sales page is not saved.",
+        "published": "Published",
+        "notPublished": "Changes not published yet",
+        "tryAgain": "Try again",
         "faqTitle": "Questions",
         "question": "Question {number}",
         "answer": "Answer {number}",
@@ -13240,6 +13317,8 @@
       "addTextLesson": "Add text {label}"
     },
     "files": {
+      "savedToFiles": "{name} is saved in Files.",
+      "notAdded": "{name} could not be added. {reason}",
       "chosen": "Files in this download",
       "noneChosen": "No files chosen",
       "library": "Your files",
@@ -13258,7 +13337,6 @@
       "add": "Add {name}",
       "addShort": "Add",
       "problems": {
-        "type": "Choose a JPEG, PNG, WebP, PDF or text file up to the size limit.",
         "rejected": "The file was rejected and cannot be used.",
         "scanning": "The file is still being checked. Add it when it is ready.",
         "failed": "The upload failed. Choose the file and try again.",
@@ -13285,7 +13363,6 @@
       "replace": "Replace cover image",
       "remove": "Remove cover image",
       "problems": {
-        "type": "Choose a JPEG, PNG or WebP image up to {size} MB.",
         "rejected": "The image was rejected and cannot be used.",
         "scanning": "The image is still being checked. Try again in a moment.",
         "failed": "The upload failed. Choose the image and try again.",
@@ -14519,7 +14596,11 @@
       "resubmit": "Send for review again",
       "communityManaged": "Turn this on or off in the community settings.",
       "openSettings": "Open community settings",
-      "needsPublished": "Publish it as Listed to list it in Discover.",
+      "needsPublished": "Publish and set visibility to Listed first.",
+      "optedOut": "Opted out of Discover.",
+      "materialPending": "A material edit sent this back for Harvest review. It is not public until approved again.",
+      "materialWaiting": "Material edit sent it back for review",
+      "notSynced": "Approved, but not yet listed in Discover. Save again or wait for it to sync.",
       "conflict": "This changed elsewhere. Reload and try again.",
       "reload": "Reload",
       "failed": "Could not save. Try again.",
@@ -15610,7 +15691,40 @@
     "moreActions": "More actions",
     "phoneAll": "All",
     "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
-    "pledges": "Pledges"
+    "pledges": "Pledges",
+    "already": {
+      "gift": "This gift may already be recorded.",
+      "pledge": "This pledge may already be recorded.",
+      "expense": "This expense may already be recorded.",
+      "fundraiser": "This fundraiser may already be created.",
+      "recurring": "This recurring gift may already be recorded.",
+      "correction": "This correction may already be recorded."
+    },
+    "recordAnother": "Record another",
+    "createAnother": "Create another"
+  },
+  "Uploads": {
+    "tryAgain": "Try again",
+    "problems": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This picture is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This picture could not be made small enough. Choose another.",
+      "type": "Use a JPG, PNG or WebP image.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This picture could not be opened. Choose another.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
+    },
+    "files": {
+      "empty": "This file is empty. If it is only in the cloud, download it to your device first.",
+      "sourceTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "tooManyPixels": "This photo has too many pixels. Choose or share a smaller copy.",
+      "outputTooLarge": "This file is larger than {mb} MB. Choose a smaller one.",
+      "type": "Choose a JPG, PNG, WebP, PDF or text (.txt) file.",
+      "heic": "This is a HEIC photo. Save it as a JPG, then choose it again.",
+      "unreadable": "This file could not be opened. Choose it again.",
+      "moving": "Moving pictures are not supported here. Use a still JPG, PNG or WebP."
+    }
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -16089,6 +16203,9 @@
     "results": "Ministers",
     "profile": "Profile",
     "empty": "No ministers found",
+    "none": "No ministers listed yet",
+    "noneDescription": "Ministers who join Harvest show up here.",
+    "clearFilters": "Clear filters",
     "choose": "Choose a minister",
     "more": "Show more",
     "role": "Role",
@@ -16725,7 +16842,7 @@
       "done": "Done",
       "edit": "Edit album, {count, plural, one {# photo} other {# photos}}",
       "uploading": "Adding {position} of {count}",
-      "refused": "{name} could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "refused": "{name} could not be added. {reason}",
       "full": "An album holds up to {count} photos.",
       "asks": "This report has names and {count, plural, one {# photo} other {# photos}}.",
       "back": "Back to the article",
@@ -16789,7 +16906,9 @@
       "removeConsequence": "It also leaves the published report.",
       "cancel": "Cancel",
       "ended": "This trip has ended. You can still see and remove your photos."
-    }
+    },
+    "docBlocks": "Document",
+    "paragraph": "Paragraph"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",
@@ -17950,7 +18069,10 @@
   "SignOutConfirm": {
     "title": "{count, plural, one {# check-in hasn't been sent yet. Sign out anyway?} other {# check-ins haven't been sent yet. Sign out anyway?}}",
     "confirm": "Sign out",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "unpublished": "You have changes that are not published.",
+    "unpublishedBody": "Your unpublished changes to the sales page will be deleted from this device.",
+    "stay": "Stay"
   },
   "ManualGiving": {
     "anonymous": "Anonymous",
@@ -18068,6 +18190,8 @@
     "noPerson": "No person chosen",
     "searchPeople": "Search people",
     "noPeople": "No people found",
+    "createPersonNamed": "Create person “{name}”",
+    "personNameTooLong": "Use a name of up to 100 characters.",
     "change": "Change",
     "choose": "Choose",
     "campaignOrFund": "Choose a campaign or a fund, not both.",
@@ -19708,7 +19832,10 @@
       "title": "Tell us who you are",
       "name": "Name",
       "city": "City, optional",
-      "saveFailed": "We couldn’t save your profile. Please try again."
+      "saveFailed": "We couldn’t save your profile. Please try again.",
+      "photo": "your picture",
+      "photoFailed": "Could not save the picture.",
+      "photoUnreadable": "That file is not a picture we can read."
     },
     "type": {
       "title": "What describes you best?",
@@ -20035,7 +20162,8 @@
     "follow": "Follow church",
     "unfollow": "Unfollow",
     "empty": "No churches listed yet",
-    "emptyDescription": "Verified churches that choose to be listed appear here.",
+    "emptyDescription": "Churches that join Harvest show up here.",
+    "clearFilters": "Clear filters",
     "emptyFollowing": "You are not following any church",
     "emptyFiltered": "No churches found",
     "ministryTitle": "Ministry",
@@ -20080,7 +20208,6 @@
     "vertical": "Up and down",
     "uploading": "Uploading {percent}%",
     "working": "Checking…",
-    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
     "unreadable": "This picture could not be opened here. Upload it again.",
     "failed": "The picture could not be uploaded."
   },
@@ -20130,8 +20257,7 @@
     "openStorage": "Open Harvest Files",
     "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
-    "uploading": "Uploading…",
-    "wrongPicture": "Use a JPEG, PNG or WebP picture."
+    "uploading": "Uploading…"
   },
   "MyServing": {
     "requestSent": "Request sent",
@@ -20753,7 +20879,7 @@
     "more": "More",
     "changeCover": "Change cover",
     "uploading": "Uploading…",
-    "coverFailed": "The cover could not be used. Try another picture.",
+    "coverChecking": "The picture is still being checked. Choose it again in a moment.",
     "titleField": "Title",
     "untitled": "Untitled",
     "add": "Add",
@@ -21044,7 +21170,9 @@
     "eventLine": "Event: {title}, {day}",
     "eventChoice": "{title}, {day}",
     "noEvent": "No event",
-    "linkedServices": "Services"
+    "linkedServices": "Services",
+    "fileNotPutBack": "{name} could not be put back. Ask someone who can open it to attach it again.",
+    "fileUnnamed": "A file"
   },
   "HostedForm": {
     "tabTitle": "{form} · {ministry}",
@@ -21379,6 +21507,9 @@
       "objection": "Object to how it is used",
       "portability": "Move my data elsewhere"
     },
+    "sentBy": "Sent from their Harvest account, {email}",
+    "wrong": "What is wrong",
+    "shouldBe": "What it should be",
     "askedOn": "{kind}, asked {date}",
     "answerBy": "Answer by {date}",
     "inPeople": "In People",
@@ -21662,6 +21793,9 @@
     "fixedLately": "Fixed lately",
     "when": "{day}, {time}"
   },
+  "StaffEntry": {
+    "team": "Harvest team"
+  },
   "StaffHelp": {
     "title": "Problems and ideas",
     "skip": "Skip to content",
@@ -21712,7 +21846,8 @@
       "listings": "Listings",
       "churches": "Churches",
       "reports": "Reports",
-      "back": "Back"
+      "back": "Back",
+      "app": "Back to the app"
     },
     "back": "Back to the list",
     "more": "More for this message",
@@ -22157,5 +22292,165 @@
   "SaveAnswer": {
     "maybeSavedSafe": "No answer came back, so this may already be saved. Saving again here is safe: nothing is made twice.",
     "alreadySavedWithOtherDetails": "An earlier try was saved with other details. Check the list before saving again."
+  },
+  "StaffScreens": {
+    "back": "Back",
+    "ministry": "Ministry",
+    "menu": {
+      "home": "Home",
+      "ministries": "Ministries",
+      "team": "Team",
+      "history": "History"
+    },
+    "home": {
+      "title": "Home",
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "waitingLine": "{count, plural, =0 {Nothing is waiting for you} =1 {1 thing is waiting for you} other {# things are waiting for you}}",
+      "waiting": "Waiting",
+      "problems": "Problems and ideas",
+      "stuck": "{count, plural, =1 {1 person is stuck} other {# people are stuck}}",
+      "communities": "Reported communities",
+      "churches": "Churches to check",
+      "giving": "Reported giving pages",
+      "plans": "Reading plans to check",
+      "ministries": "Ministries",
+      "ministriesLine": "{count, plural, =1 {ministry} other {ministries}}, {new} new this week",
+      "harvest": "Harvest",
+      "open": "{count} open",
+      "lastNews": "Last one {date}",
+      "people": "{count, plural, =1 {1 person} other {# people}}"
+    },
+    "ministries": {
+      "failed": "That search did not work. Try again.",
+      "title": "Ministries",
+      "search": "Search ministries",
+      "all": "All, {count}",
+      "paying": "Paying",
+      "closing": "Closing",
+      "hidden": "Hidden",
+      "since": "Since {date}",
+      "planClosing": "{plan}, closing",
+      "planHidden": "{plan}, page hidden",
+      "open": "Open",
+      "stateClosing": "Closing",
+      "stateHidden": "Page hidden",
+      "none": "No ministries found.",
+      "limited": "Too many searches. Try again in a few minutes.",
+      "more": "Show more",
+      "filters": "Show"
+    },
+    "detail": {
+      "line": "{plan}, since {date}",
+      "publicPage": "Public page",
+      "open": "Open",
+      "closing": "Closing",
+      "hidden": "Hidden",
+      "noPage": "None",
+      "problems": "Problems they sent",
+      "openCount": "{count} open",
+      "none": "None",
+      "reports": "Reports about them",
+      "contact": "Contact",
+      "note": "Their people, gifts, messages and notes can’t be opened from here."
+    },
+    "team": {
+      "changeRole": "Change role",
+      "cancel": "Cancel",
+      "ask": {
+        "owner": "Make {name} an Owner?",
+        "admin": "Make {name} an Admin?",
+        "helper": "Make {name} a Helper?"
+      },
+      "askBody": "They will be asked for the second check again.",
+      "askOwnerBody": "An Owner can do everything, including adding and removing people, you too. They will be asked for the second check again.",
+      "revokeTitle": "Take back the invitation for {email}?",
+      "revokeBody": "The link stops working.",
+      "title": "Team",
+      "add": "Add someone",
+      "addTitle": "Add to the team",
+      "email": "Email",
+      "can": "What they can do",
+      "invite": "Invite",
+      "owner": "Owner",
+      "admin": "Admin",
+      "helper": "Helper",
+      "ownerCan": "Everything, and changes the team",
+      "adminCan": "Can hide and restore pages, and publish news",
+      "helperCan": "Answers problems and looks at reports",
+      "you": "You",
+      "today": "Signed in today",
+      "yesterday": "Signed in yesterday",
+      "on": "Signed in {date}",
+      "never": "Not signed in yet",
+      "until": "Until {date}",
+      "members": "Team",
+      "invited": "Invited",
+      "since": "In the team since {date}",
+      "did": "What {name} did",
+      "reset": "Set up the second check again",
+      "resetTitle": "Set up {name}’s second check again?",
+      "resetBody": "They are signed out and set it up again with a link you send them.",
+      "resetConfirm": "Reset",
+      "remove": "Remove from the team",
+      "removeTitle": "Remove {name} from the team?",
+      "removeBody": "They lose access right away.",
+      "removeConfirm": "Remove",
+      "revoke": "Take back the invitation",
+      "linkTitle": "Send them this link",
+      "linkBody": "It works once, for that address, for 7 days. No email is sent.",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "close": "Close",
+      "failed": "That didn’t work. Try again.",
+      "lastOwner": "The team needs an owner."
+    },
+    "history": {
+      "title": "History",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "empty": "Nothing yet.",
+      "older": "Show older",
+      "line": "{who}, {time}",
+      "actions": {
+        "giving_standing_hide": "Hid a giving page",
+        "giving_standing_restore": "Restored a giving page",
+        "help_answer": "Answered a problem",
+        "help_open": "Opened a problem",
+        "help_picture": "Opened a picture",
+        "help_state": "Changed a problem",
+        "help_publish": "Published news",
+        "help_remove": "Removed news",
+        "church_directory_verify": "Checked {target}",
+        "church_directory_unverify": "Took back the check of {target}",
+        "church_referral_pause": "Paused invitations",
+        "church_referral_resume": "Resumed invitations",
+        "community_takedown_hide": "Hid a community page",
+        "community_takedown_restore": "Restored a community page",
+        "community_appeal_declined": "Declined an appeal",
+        "discover_standing_suspend": "Took down a listing",
+        "discover_standing_restore": "Restored a listing",
+        "minister_directory_suspend": "Took down a directory page",
+        "minister_directory_restore": "Restored a directory page",
+        "reading_plan_published": "Approved a reading plan",
+        "ministries_search": "Searched ministries",
+        "ministries_open": "Opened {target}",
+        "staff_invite": "Invited someone",
+        "staff_invite_revoke": "Took back an invitation",
+        "staff_join": "Joined the team",
+        "staff_grant": "Added {target} to the team",
+        "staff_revoke": "Removed {target} from the team",
+        "staff_role": "Changed the role of {target}",
+        "staff_check_added": "Added a way to check",
+        "staff_check_codes": "Made new recovery codes",
+        "staff_check_failed": "A second check failed",
+        "staff_check_recovery": "Used a recovery code",
+        "staff_check_removed": "Removed a way to check",
+        "staff_check_reset": "Reset the second check of {target}",
+        "other": "Did something"
+      },
+      "someone": "someone"
+    }
   }
 }

@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo } from "react";
+import { Church, UserRound } from "lucide-react";
 import { resolveFreePhoneNavigation, type FreeCreateOptions, type FreeDiscoverLinks, type FreeTabId, type PhoneTab } from "@/lib/navigation";
 import { useTranslations } from "next-intl";
 import { FreeAccountMenu } from "./free-account-menu";
 import { PersonalHeaderRow } from "./personal-header";
-import { PhoneHomeSearchRow } from "./phone-header";
+import { PhoneHomeSearchRow, type PhonePage } from "./phone-header";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { PersonalPhoneDock } from "./personal-dock";
 import { PhoneSearch } from "./search";
@@ -24,7 +25,8 @@ import { FollowSystemTheme } from "@/components/theme-controls";
 export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
   /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
   discover?: FreeDiscoverLinks; create?: FreeCreateOptions;
-  /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
+  /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string;
+  /** Both Churches and Ministers directories are enabled: the header title opens the Directory sheet switching between them. */ directorySwitch?: boolean };
 
 function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true, apps }: FreePhoneProps) {
   const tools = apps?.tools === true;
@@ -35,7 +37,7 @@ function useFreeNavigation({ tab, page, signedIn, discover, create, unified = tr
  * plain underline tabs (`freeTabRow`) under it. The page's frame supplies the rule, the header colour and the padding (`freePhoneHeaderClass`).
  */
 export function FreePhoneHeader(props: FreePhoneProps) {
-  const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell");
+  const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell"), directories = useTranslations("Directories");
   if (props.unified === false) return <div data-free-phone-header="" className="flex w-full items-center gap-[9px] lg:hidden">
     <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} notes={props.apps?.tools === true} /></div>
     {nav.tab && <PhoneSectionPills tab={nav.tab} />}
@@ -45,11 +47,17 @@ export function FreePhoneHeader(props: FreePhoneProps) {
   const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
   // The open app's own label.
   const drawn = personalApps(model, props.returnTo, props.apps);
-  // A screen outside the menu's own pages (Churches, Prayer, Calendar, Connect) is named by the app it belongs to, so the header is never just the arrow.
+  // A screen outside the menu's own pages (Churches, Calendar, Connect) is named by the app it belongs to, so the header is never just the arrow.
   const label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active ?? [...drawn.fixed, ...drawn.apps].find((app) => app.active)?.label;
-  const pages = group?.pages ?? [];
+  const directoryPages: PhonePage[] | null = props.directorySwitch && (props.returnTo.startsWith("/account/churches") || props.returnTo.startsWith("/account/ministers"))
+    ? [
+        { id: "churches", href: "/account/churches", icon: Church, active: props.returnTo.startsWith("/account/churches"), label: directories("churches") },
+        { id: "ministers", href: "/account/ministers", icon: UserRound, active: props.returnTo.startsWith("/account/ministers"), label: directories("ministers") },
+      ]
+    : null;
+  const pages: PhonePage[] = directoryPages ?? (active === "discover" ? [] : (group?.pages ?? []).map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) })));
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    <PersonalHeaderRow notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
     {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
 }

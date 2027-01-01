@@ -5,8 +5,9 @@ import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import { useCrmRequest } from "@/components/crm/request";
 import type { CoverChange } from "@/components/events/event-cover-picker";
+import { useCoverSentence } from "@/components/events/use-cover-sentence";
 import { ImageSlot } from "@/components/image-slot";
-import { confirmEventCover, uploadEventCover, coverMaxMb, type CoverUploadResult } from "@/lib/event-cover";
+import { confirmEventCover, uploadEventCover, type CoverUploadResult } from "@/lib/event-cover";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/lib/public-ministry";
 
@@ -16,7 +17,9 @@ export function BioPictureHeader({ tenantId, endpoint, version, cover, photo, sh
   tenantId: string; endpoint: string; version: number; cover: Picture; photo: Picture; /** The page shows a cover at all. */ showCover: boolean;
   name: string; bio: string; /** The ministry profile has this picture, so taking the page's own off goes back to it. */ fromProfile: { cover: boolean; photo: boolean }; onEdit: () => void; onShowCover: () => void; onBusyChange: (busy: boolean) => void;
 }) {
-  const t = useTranslations("LinkInBio"), problems = useTranslations("Events.cover.problems"), request = useCrmRequest();
+  const t = useTranslations("LinkInBio"), problems = useTranslations("Events.cover.problems"), sentence = useCoverSentence(), request = useCrmRequest();
+  // What a failed try of a picture left to do, so "Try again" with the same picture does not send it twice.
+  const held = useRef(new WeakMap<File, { resume?: string; fileId?: string }>());
   // The Undo of a removal runs later, when the page's version has moved on.
   const latest = useRef(version);
   useEffect(() => { latest.current = version; }, [version]);
@@ -32,14 +35,15 @@ export function BioPictureHeader({ tenantId, endpoint, version, cover, photo, sh
   async function upload(kind: "banner" | "photo", file: File, onProgress: (percent: number) => void) {
     onBusyChange(true);
     try {
-      let done: CoverUploadResult = await uploadEventCover(`${endpoint}/${kind}`, file, { onPhase: () => undefined, onProgress });
+      const left = held.current.get(file);
+      let done: CoverUploadResult = left?.fileId ? await confirmEventCover(`${endpoint}/${kind}`, left.fileId) : await uploadEventCover(`${endpoint}/${kind}`, file, { onProgress, resume: left?.resume });
       // A picture still being checked is asked about a few times; the page only takes a checked one.
       for (let tries = 0; done.ok && done.state === "scanning" && tries < 5; tries += 1) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
         done = await confirmEventCover(`${endpoint}/${kind}`, done.fileId);
       }
-      if (!done.ok) return done.message ?? problems(done.problem, { mb: coverMaxMb });
-      if (done.state === "scanning") return problems("scan");
+      if (!done.ok) { held.current.set(file, { resume: done.resume, fileId: done.retry === "confirm" ? done.fileId : undefined }); return sentence(done); }
+      if (done.state === "scanning") { held.current.set(file, { fileId: done.fileId }); return problems("scan"); }
       return await set(kind, done.fileId);
     } finally { onBusyChange(false); }
   }

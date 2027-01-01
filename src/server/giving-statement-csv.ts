@@ -21,10 +21,22 @@ export type StatementPayment = { giftDate: string; amountCents: string; currency
 
 export const statementLayout = (headers: string[]) => workFingerprint("giving.statement.layout", { headers: headers.map(normalizeName) });
 
-export function paymentFingerprint(tenantId: string, value: StatementPayment) {
-  return workFingerprint("giving.statement.row.v1", {
+export function paymentFingerprint(tenantId: string, value: StatementPayment, occurrence = 0) {
+  const base = workFingerprint("giving.statement.row.v1", {
     ...value, tenantId, reference: value.reference?.normalize("NFC") ?? null,
     counterpartyName: value.counterpartyName ? normalizeName(value.counterpartyName.normalize("NFC")) : null,
+  });
+  return occurrence === 0 ? base : workFingerprint("giving.statement.row.v2", { base, occurrence });
+}
+
+/** Assign deterministic within-statement occurrence indices so distinct identical-looking rows do not collapse. */
+export function statementCandidates(tenantId: string, payments: StatementPayment[]) {
+  const seen = new Map<string, number>();
+  return payments.map((row) => {
+    const base = paymentFingerprint(tenantId, row);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return { ...row, fingerprint: occurrence === 0 ? base : workFingerprint("giving.statement.row.v2", { base, occurrence }) };
   });
 }
 

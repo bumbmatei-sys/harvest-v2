@@ -89,6 +89,7 @@ export const CONSENT_GATE_EXEMPTIONS: Record<string, string> = {
   "src/server/auth.ts": "Sends the sign-in code only: authentication, not a consent purpose.",
   "src/server/community-email-sender.ts": "Community notification adapter for opted-in members and explicitly allowed staging recipients.",
   "src/server/newsletter-campaigns/ses-adapter.ts": "Newsletter worker checks subscription and suppression before submission; the transport only accepts allowed staging recipients.",
+  "src/server/newsletter-campaigns/staging-self-test.ts": "Owner-only staging self-test to the owner's own verified allowlisted email address; transport refuses non-allowlisted recipients and production.",
   "scripts/ses-staging-test.ts": "Explicit operator request for one allowed staging test recipient.",
   "src/server/community-email.ts": "Member-preference community notification worker (fixed templates); preference and eligibility are re-checked at claim in SQL.",
   "scripts/send-community-email.ts": "Operator script for the same worker, local test mailbox only.",
@@ -217,6 +218,31 @@ export function inspectSonnerBoundary(file: string, source: string): BoundaryVio
 export function checkSonnerBoundary(directories: string[] = ["src", "scripts"]): BoundaryViolation[] {
   return directories.flatMap((directory) => sourceFiles(directory)).filter((file) => /\.tsx?$/.test(file) && file.replaceAll("\\", "/") !== "scripts/source-guards.ts")
     .flatMap((file) => inspectSonnerBoundary(file, readFileSync(file, "utf8")));
+}
+
+// ---- Harvest staff screens stay with Harvest staff. The build check (check-build-hygiene.mjs) sees the built pages; this sees an import that
+// the bundler would fold into an ordinary page's own file, where no build manifest names it.
+const STAFF_FILE = /^src\/(?:components\/platform\/|components\/(?:.*\/)?staff-[a-z0-9-]+\.tsx$|app\/platform\/|server\/)/;
+export function inspectStaffBoundary(file: string, source: string): BoundaryViolation[] {
+  const norm = file.replaceAll("\\", "/");
+  if (STAFF_FILE.test(norm)) return [];
+  const code = source.replace(/^\s*import type [^;]+;/gm, "");
+  const staff = specifiers(code).some((specifier) => /(?:^@\/|\/)components\/platform\//.test(specifier) || /(?:^@\/|\/)components\/(?:.*\/)?staff-[a-z0-9-]+(?:\.tsx?)?$/.test(specifier)
+    || norm.startsWith("src/components/") && /^\.\.?\/(?:.*\/)?(?:platform\/|staff-[a-z0-9-]+(?:\.tsx?)?$)/.test(specifier));
+  return staff ? [{ file, rule: "Harvest staff screens may only be imported by staff screens (src/app/platform, components/platform, staff-*.tsx)" }] : [];
+}
+export function checkStaffBoundary(): BoundaryViolation[] {
+  return sourceFiles("src").filter((file) => /\.tsx?$/.test(file)).flatMap((file) => inspectStaffBoundary(file, readFileSync(file, "utf8")));
+}
+
+// ---- Browser specs take `test` from tests/e2e/helpers/test.ts, which waits for streamed pages and fails on a missing message. ----
+export function inspectSpecImports(file: string, source: string): BoundaryViolation[] {
+  const taken = [...source.matchAll(/^import\s+(?!type\b)([^;]*?)\s+from\s+["']@playwright\/test["']/gm)].some(([, clause]) =>
+    !clause!.startsWith("{") || clause!.replace(/[{}]/g, "").split(",").some((name) => name.trim().split(/\s+/)[0] === "test"));
+  return taken ? [{ file, rule: "browser specs import `test` from ./helpers/test, not from @playwright/test (types may come from there)" }] : [];
+}
+export function checkSpecImports(): BoundaryViolation[] {
+  return sourceFiles("tests/e2e").filter((file) => file.endsWith(".spec.ts")).flatMap((file) => inspectSpecImports(file, readFileSync(file, "utf8")));
 }
 
 /** Catalogue keys may name internal providers; displayed leaf values must remain neutral. */

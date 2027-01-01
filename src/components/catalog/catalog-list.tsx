@@ -24,6 +24,7 @@ import { StatusBadge } from "@/components/status-badge";
 import { CatalogCover } from "@/components/catalog/catalog-cover";
 import { useRequest } from "@/hooks/use-request";
 import { editorCoverSrc, publicPath, stateTone, type CatalogKind, type CatalogRow } from "@/lib/catalog";
+import { useOnNewServerData, useServerRows } from "@/hooks/use-server-rows";
 
 type KindFilter = "all" | CatalogKind;
 const pageSize = 50;
@@ -35,7 +36,10 @@ const pageSize = 50;
  */
 export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
   const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), menu = useUnifiedMenu(), narrow = useNarrow();
-  const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
+  const firstPage = useMemo(() => ({ rows: initial, more: initial.length === pageSize }), [initial]);
+  const [page, setPage] = useServerRows(firstPage);
+  const { rows, more } = page;
+  const [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
   const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
   const root = `/workspaces/${tenantId}/products`;
@@ -56,6 +60,8 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const kindChips = useOneRowChips((["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) })), view, setView, ["recent"]);
   const [latest, setLatest] = useState<{ tab: KindFilter; rows: CatalogRow[] } | null>(null);
   const recent = view === "recent";
+  // The page was read again (something was saved): take the new first page, and ask for Recent again.
+  useOnNewServerData(initial, () => setLatest(null));
   useEffect(() => {
     if (!recent || !more) return;
     let stale = false;
@@ -64,7 +70,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     return () => { stale = true; };
     // `request` is a new function on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recent, more, tab, tenantId]);
+  }, [recent, more, tab, tenantId, initial]);
   const source = recent && latest?.tab === tab ? latest.rows.filter((row) => !query.trim() || `${row.title} ${row.slug}`.toLowerCase().includes(query.trim().toLowerCase())) : shown;
   const phoneRows = toolView(source, view, (row) => row.updatedAt);
   /** "Digital resource · $9" or "Free resource": the price is the configured one; nothing here offers a payment. */
@@ -81,7 +87,9 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     const result = await request<CatalogRow[]>(`/api/workspaces/${tenantId}/catalog?after=${rows.at(-1)?.id ?? ""}${kind === "all" ? "" : `&kind=${kind}`}`, { method: "GET" });
     setLoading(false);
     if (!result.ok) { setError(result.error); return; }
-    setRows((current) => [...current, ...result.data]); setMore(result.data.length === pageSize);
+    setPage((current) => current === page
+      ? { rows: [...current.rows, ...result.data], more: result.data.length === pageSize }
+      : current);
   }
 
   const columns: DataTableColumn[] = [

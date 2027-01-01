@@ -114,28 +114,29 @@ describe("paid plans allow more", () => {
 
   it("allows the higher Starter limits and the Starter features", async () => {
     await expect(createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-two", name: "Synthetic community two" })).resolves.toBeDefined();
-    await expect(capacity("owner-a", tenantA, "communities", 1)).resolves.toMatchObject({ limit: 5, state: "ok" });
-    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 1, state: "full" });
+    await expect(capacity("owner-a", tenantA, "communities", 1)).resolves.toMatchObject({ limit: 3, state: "full" });
+    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 2, state: "ok" });
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "websiteBuilder"))).resolves.toBeUndefined();
     await expect(withTenant(fixture.db, "owner-a", tenantA, "plan:read", (tx, id) => requireFeature(tx, id, "customRoles"))).rejects.toMatchObject({ status: 403, details: { reason: "plan_feature" } });
   });
 
-  it("allows a third owner or admin on Starter and refuses a fourth", async () => {
-    // Seats are owner-a and admin-a (promoted here); the third takes the last Starter seat; the fourth is refused and never becomes a member.
+  it("allows a second owner or admin on Starter and refuses a third", async () => {
+    // Seats are owner-a and admin-a (promoted here); the third is refused and never becomes a member.
     await putMember(fixture.db, "owner-a", tenantA, "admin-a@example.invalid", "admin");
-    await putMember(fixture.db, "owner-a", tenantA, "outsider@example.invalid", "admin");
-    await expect(putMember(fixture.db, "owner-a", tenantA, "extra@example.invalid", "admin")).rejects.toMatchObject({
-      status: 403, details: { reason: "plan_limit", meter: "seats", limit: 3 },
+    await expect(putMember(fixture.db, "owner-a", tenantA, "outsider@example.invalid", "admin")).rejects.toMatchObject({
+      status: 403, details: { reason: "plan_limit", meter: "seats", limit: 2 },
     });
-    expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.seats).toMatchObject({ used: 3, limit: 3, state: "full" });
+    expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.seats).toMatchObject({ used: 2, limit: 2, state: "full" });
   });
 
   it("counts a person in two communities once toward community members", async () => {
-    const first = await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-three", name: "Synthetic community three" });
-    const second = await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-four", name: "Synthetic community four" });
+    // Starter allows 3 communities; two were created above, so use the first two here.
+    const third = await createCommunity(fixture.db, "owner-a", tenantA, { slug: "synthetic-community-three", name: "Synthetic community three" });
+    const existing = await fixture.admin.query("select id from communities where tenant_id = $1 and slug = 'synthetic-community-two'", [tenantA]);
+    const secondId = existing.rows[0].id as string;
     const before = (await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used;
-    await grantCommunityAccess(fixture.db, "owner-a", tenantA, first.id, { userId: "member-a" });
-    await grantCommunityAccess(fixture.db, "owner-a", tenantA, second.id, { userId: "member-a" });
+    await grantCommunityAccess(fixture.db, "owner-a", tenantA, third.id, { userId: "member-a" });
+    await grantCommunityAccess(fixture.db, "owner-a", tenantA, secondId, { userId: "member-a" });
     expect((await getMinistryUsage(fixture.db, "owner-a", tenantA)).meters.communityMembers.used).toBe(before + 1);
   });
 
@@ -162,8 +163,8 @@ describe("tenant isolation and counting", () => {
     await expect(capacity("owner-b", tenantB, "socialAccounts", 1_000)).resolves.toMatchObject({ limit: "unlimited", state: "ok" });
     await expect(capacity("owner-b", tenantB, "contacts", 1_000_000)).resolves.toMatchObject({ limit: "unlimited" });
     await expect(withTenant(fixture.db, "owner-b", tenantB, "plan:read", (tx, id) => requireFeature(tx, id, "multiCampus"))).resolves.toBeUndefined();
-    // Tenant A is still on its own plan (Organization by this point in the suite, so six social accounts).
-    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 6 });
+    // Tenant A is still on its own plan (Organization by this point in the suite, so eight social accounts).
+    await expect(capacity("owner-a", tenantA, "socialAccounts", 1)).resolves.toMatchObject({ limit: 8 });
   });
 
   it("does nothing when the enforcement switch is off, so production stays unchanged until it is turned on", async () => {
@@ -236,19 +237,20 @@ describe("external blog connections are not social networks", () => {
     });
     await changeMinistryPlan(fixture.db, "owner-d", tenantD, { plan: "starter" });
     await expect(withTenant(fixture.db, "owner-d", tenantD, "plan:read", (tx, id) => requireFeature(tx, id, "externalBlogs"))).resolves.toBeUndefined();
-    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(0);
-    await connect("instagram", "synthetic-account");
     expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
-    // Off, add another, on again must not pass Starter's one place; a blog switched on again takes none.
+    await connect("instagram", "synthetic-account");
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(2);
+    // Off, fill Starter's two places, on again must not pass Starter's limit for social or external blog connections.
     const deps = depsFor(newFake());
     const rows = await fixture.admin.query("select id, platform from social_connections where tenant_id = $1", [tenantD]);
     const of = (platform: string) => rows.rows.find((row) => row.platform === platform)!.id as string;
     await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), false, deps);
     await setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), false, deps);
     await connect("facebook", "synthetic-second");
+    await connect("linkedin", "synthetic-third");
     await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("instagram"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
-    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).resolves.toMatchObject({ connection: { status: "active" } });
-    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(1);
+    await expect(setConnectionEnabled(fixture.db, "owner-d", tenantD, of("wordpress"), true, deps)).rejects.toMatchObject({ status: 403, details: { reason: "plan_limit" } });
+    expect((await getMinistryUsage(fixture.db, "owner-d", tenantD)).meters.socialAccounts.used).toBe(2);
   });
 });
 
@@ -278,7 +280,7 @@ describe("storage and newsletter limits, at and above", () => {
     ["storageBytes", "files", `insert into files (tenant_id, id, name, mime, size, checksum, key, owner_id, social_upload, status, media_metadata)
       select $1::uuid, id, 'x', 'video/mp4', case when n <= 6 then 4000000000 else 1000000000 end, repeat('a', 64), 'workspaces/' || ($1::uuid)::text || '/files/' || id, 'owner-limits', true, 'ready', '{"width":1,"height":1,"durationMs":1}'::jsonb from (select n, gen_random_uuid() as id from generate_series(1, 7) n) f`],
     ["newsletterSends", "newsletter_deliveries", `insert into newsletter_deliveries (tenant_id, campaign_id, revision, state)
-      select $1, gen_random_uuid(), 1, 'accepted' from generate_series(1, 10000)`],
+      select $1, gen_random_uuid(), 1, 'accepted' from generate_series(1, 15000)`],
   ] as const)("%s: fills to the limit, then refuses one more; above a smaller plan's limit keeps everything", async (meter, table, rows) => {
     await seed(rows);
     const kept = await count(table);

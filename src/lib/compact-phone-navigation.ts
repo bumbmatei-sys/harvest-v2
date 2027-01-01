@@ -15,10 +15,11 @@ const ministry = {
   social: ["socialPublish", "planner", "ads", "autoDm", "content"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
   forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],
-  store: ["products", "storeDashboard", "storeAccess"], events: ["events"],
-  docs: ["documents"], files: ["files", "browser"],
+  store: ["products", "storeDashboard", "storeAccess"], events: ["events", "livestream"],
+  docs: ["documents"], files: ["files"],
   website: ["websiteHub", "publishPages", "linkInBio", "churchProfile", "articles", "discover"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],
+  booking: ["bookings"], browser: ["browser"],
 };
 const personal = {
   home: ["dashboard", "activity"],
@@ -67,11 +68,27 @@ const priority: Partial<Record<CompactId, string[]>> = {
   finance: ["gift", "expense"], giving: ["gift", "fundraiser"], calendar: ["event"], events: ["event"],
   docs: ["document"], files: ["upload"], social: ["socialPost", "adCampaign", "autoDm"],
   website: ["linkInBio", "article"], newsletter: ["newsletter", "automation"],
-  courses: ["course"], store: ["digitalProduct"], forms: ["form"], communities: ["community"],
+  courses: ["course"], readingPlans: ["course"], store: ["digitalProduct"], forms: ["form"], communities: ["community"],
+  reports: ["document"], booking: ["event"], browser: ["linkInBio"],
   bible: ["note", "bookmark"], notes: ["note"], inbox: ["message"], connect: ["message"],
 };
 
-/** The create kinds the open app suggests first (the Create sheet tags them "Suggested"): the same list `contextualCreate` orders by. */
+/** The row each personal screen suggests first in the + sheet (navigation reference, `create()`): the open tool or dock destination. */
+export const personalSuggestedHere: Partial<Record<string, readonly string[]>> = {
+  connect: ["newMessage"],
+  calendar: ["personalReminder"],
+  notes: ["personalNote"],
+};
+
+/** Keys in the ministry dock/grid map (for tests and coverage checks). */
+export const ministryCompactIds = Object.keys(ministry) as CompactId[];
+
+/** Whether a compact app id has an explicit create-priority entry. */
+export function hasCreatePriority(id: CompactId): boolean {
+  return Object.prototype.hasOwnProperty.call(priority, id);
+}
+
+/** The create kinds the open app suggests first (the Create sheet highlights them at the top): the same list `contextualCreate` orders by. */
 export function suggestedCreateKinds(active?: CompactId): ReadonlySet<string> {
   return new Set(active ? priority[active] ?? [] : []);
 }

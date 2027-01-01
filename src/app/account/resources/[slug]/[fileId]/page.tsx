@@ -25,7 +25,7 @@ export default async function MyResourcePage({ params, searchParams }: { params:
   if (!resource) notFound();
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<ResourceDetailHeader resource={resource} />}
-    headerClassName="max-lg:border-b-0 max-lg:[&>div]:p-0" mainClassName="pt-2 pb-10 lg:py-16">
+    headerClassName="max-lg:border-b-0 max-lg:[&>div]:p-0" mainClassName="pt-3 pb-10 lg:py-16">
     <div className="mx-auto w-full space-y-4 lg:max-w-3xl">
       <Button asChild variant="ghost" className="-ms-3 min-h-11 max-lg:hidden"><Link href="/account/resources" prefetch={false}><ArrowLeft aria-hidden="true" />{t("resourcesTitle")}</Link></Button>
       <ResourceDetail resource={resource} user={session.user.id} />

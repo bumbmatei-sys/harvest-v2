@@ -89,7 +89,7 @@ test("a project's money stands per currency: the other one where its own has not
   await picture(page, "money-one-currency");
   await gift("5000", "USD", "Synthetic neighbour");
   await page.reload();
-  await expect(stat(0).locator("span")).toHaveText(["$50", "\u20ac375"]);
+  await expect(stat(0).locator("span")).toHaveText(["\u20ac375", "$50"]);
   await expect(list).toHaveCount(2);
   await picture(page, "money-two-currencies");
 });

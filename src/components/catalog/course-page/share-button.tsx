@@ -5,6 +5,7 @@ import { ChevronLeft, Share } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Button } from "@/components/ui/button";
+import { goUp } from "@/lib/go-up";
 
 /** Over the cover a card circle with a soft lift; in the header band the band's own circle, flat like every phone header's. */
 export const circle = "shadow-soft size-11 rounded-full bg-[var(--hv-segment,var(--card))] hover:bg-[var(--hv-segment,var(--card))] [.phone-header-curve_&]:shadow-none";
@@ -22,7 +23,7 @@ export function CourseShareButton({ link, title, label, round }: { link: string;
 export function CourseBackButton({ label, fallback }: { label: string; fallback: string }) {
   const router = useRouter();
   return <Button type="button" variant="secondary" size="icon" data-round="" data-testid="phone-detail-back" aria-label={label} className={circle}
-    onClick={() => (window.history.length > 1 ? router.back() : router.push(fallback))}>
+    onClick={() => goUp(router, fallback)}>
     <ChevronLeft aria-hidden="true" />
   </Button>;
 }

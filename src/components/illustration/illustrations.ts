@@ -63,6 +63,8 @@ import { MinistryOpen } from "./art/ministry-open";
 import { MinistryWaiting } from "./art/ministry-waiting";
 import { MinistryYours } from "./art/ministry-yours";
 import { TeamCheck } from "./art/team-check";
+import { EmptyChurches } from "./art/empty-churches";
+import { EmptyMinisters } from "./art/empty-ministers";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
@@ -102,6 +104,8 @@ export const illustrations = {
   helpAllWell: HelpAllWell,
   emptyBookings: EmptyBookings,
   emptyTimes: EmptyTimes,
+  emptyChurches: EmptyChurches,
+  emptyMinisters: EmptyMinisters,
   successBooked: SuccessBooked,
   success: Success,
   error: ErrorArt,
@@ -141,7 +145,7 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
-  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting", "emptyBookings", "emptyTimes"],
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts", "emptyWaiting", "emptyBookings", "emptyTimes", "emptyChurches", "emptyMinisters"],
   status: ["success", "successBooked", "error", "noAccess", "teamCheck", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],

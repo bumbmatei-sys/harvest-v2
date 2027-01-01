@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, categoryIcons, clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, parseFilters, publicHref, reviewTone, saveKey } from "../../src/lib/discover-ui";
+import { activeFilterCount, categoryIcons, clearFilters, discoverListingStatus, filtersToParams, hasAnyFilter, languageName, listingPrice, parseFilters, publicHref, reviewTone, saveKey, syncDiscoverItems } from "../../src/lib/discover-ui";
 import { discoverCategories, discoverSorts, discoverTypes, reviewStates } from "../../src/lib/discover-taxonomy";
 import { parseSearch } from "../../src/server/discover/public";
 
@@ -82,4 +82,28 @@ describe("discover screen helpers", () => {
     expect(languageName("es")).toBe("Spanish");
     expect(languageName("zz-not-a-code!")).toBeTruthy();
   });
+  it("reports the truthful owner-facing Discover listing status for every missing requirement", () => {
+    expect(discoverListingStatus({ eligible: false, optIn: true, listed: false, reviewState: "approved" })).toEqual({ badge: "not_requested", message: "needsPublished" });
+    expect(discoverListingStatus({ eligible: true, optIn: false, listed: false, reviewState: "approved" })).toEqual({ badge: "not_requested", message: "optedOut" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: true, reviewState: "pending", materialChange: true })).toEqual({ badge: "pending", message: "materialPending" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: true, reviewState: "approved", materialChange: true })).toEqual({ badge: "pending", message: "materialPending" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: true, reviewState: "pending", materialChange: false })).toEqual({ badge: "pending", message: "pending" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: true, reviewState: "not_requested" })).toEqual({ badge: "not_requested", message: "pending" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: true, reviewState: "approved", materialChange: false })).toEqual({ badge: "approved", message: "approved" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: false, reviewState: "approved" })).toEqual({ badge: "not_requested", message: "notSynced" });
+    expect(discoverListingStatus({ eligible: true, optIn: true, listed: false, reviewState: "rejected" })).toEqual({ badge: "rejected", message: "rejected" });
+    expect(discoverListingStatus({ eligible: false, optIn: false, listed: false, reviewState: "suspended" })).toEqual({ badge: "suspended", message: "suspended" });
+  });
+  it("merges a refreshed first page without clobbering appended pagination or reviving removed items", () => {
+    const a1 = { type: "community" as const, id: "a", name: "Old A" };
+    const b1 = { type: "course" as const, id: "b", name: "B" };
+    const c2 = { type: "product" as const, id: "c", name: "C" };
+    const a2 = { type: "community" as const, id: "a", name: "New A" };
+    const d1 = { type: "course" as const, id: "d", name: "D" };
+    // Page 1 only: replaces with refreshed page 1 (renames A, removes B, adds D)
+    expect(syncDiscoverItems([a1, b1], [a2, d1], [a1, b1])).toEqual([a2, d1]);
+    // With page 2 appended (C): updates A, removes B, adds D, preserves C without duplicating D if it moved onto page 1
+    expect(syncDiscoverItems([a1, b1], [a2, d1], [a1, b1, c2, d1])).toEqual([a2, d1, c2]);
+  });
 });
+

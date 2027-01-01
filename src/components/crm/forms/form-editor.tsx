@@ -1,7 +1,7 @@
 "use client";
 import { SignInAgainLine } from "@/components/sign-in-again";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Inbox, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
@@ -29,8 +29,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
-import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
-import { signupPath } from "@/lib/newsletter-signup";
+import { commit, formDefinitionSchema, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
+import { sameJson } from "@/lib/same-json";
+import { signupPath, stampNewsletterForm } from "@/lib/newsletter-signup";
 import { NewsletterSharePanel, NewsletterSignupsPanel, type NewsletterEditorData } from "@/components/newsletter/signup-form-panels";
 
 export type Publication = { slug: string; state: "published" | "retired"; versionId: string | null };
@@ -93,18 +94,42 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   useEffect(() => { publicationRef.current = publication; }, [publication]);
 
   const saved = useRef(savedJson);
+  const formRef = useRef(form);
+  useLayoutEffect(() => { formRef.current = form; }, [form]);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  /** The stored form is what `body` asked for, read the way the server reads it. */
+  const holds = (stored: FormDefinition, body: string) => {
+    // `body` carries no revision or time; they are taken from the stored form, which the schema needs and the comparison leaves out.
+    const asked = formDefinitionSchema.safeParse({ ...JSON.parse(body) as object, revision: stored.revision, updatedAt: stored.updatedAt });
+    // A sign-up form's consent words are written by the server, so both sides get the same ones before they are compared.
+    return asked.success && sameJson(strip(stampNewsletterForm(stored, "")), strip(stampNewsletterForm(asked.data, "")));
+  };
   const persist = async (definition: FormDefinition): Promise<AutosaveResult> => {
     const body = JSON.stringify(strip(definition));
-    if (body === saved.current) return true;
+    // Taken back to what is stored: nothing is left to send, and a failure to send it no longer matters.
+    if (body === saved.current && !sent.current.length) { setSave((current) => current === "error" ? "saved" : current); return true; }
     if (save === "conflict" || save === "rejected") return false;
     setSave("saving");
-    const result = await request<{ revision: number }>(`/api/workspaces/${tenantId}/crm/forms/${formId}`, { method: "PUT", body: { definition, revision: rev.current } });
-    if (result.ok) { rev.current = result.data.revision; saved.current = body; setSavedJson(body); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true); return true; }
-    else if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
+    const url = `/api/workspaces/${tenantId}/crm/forms/${formId}`;
+    /** What `text` holds is now stored at `revision`, whether the save said so itself or the stored form showed it. */
+    function acknowledged(revision: number, text: string) {
+      sent.current = []; rev.current = revision; saved.current = text; setSavedJson(text); setSave("saved"); if (publicationRef.current?.state === "published") setPending(true);
+    }
+    const result = await request<{ revision: number }>(url, { method: "PUT", body: { definition, revision: rev.current } });
+    if (result.ok) { acknowledged(result.data.revision, body); return true; }
+    if (unanswered(result.status)) sent.current.push(body);
+    if (result.status === 409) {
+      const own = await ownSave(sent.current, async () => { const read = await request<{ definition: FormDefinition }>(url, { method: "GET" }); return read.ok ? read.data.definition : null; }, holds);
+      // Ours after all: then anything newer is sent on top of it.
+      if (own) { acknowledged(own.stored.revision, own.body); return body === own.body || persist(definition); }
+    }
+    if (result.status === 400 && result.details?.reason === "too_large") setSave("rejected"); else setSave(result.status === 409 ? "conflict" : "error");
     return result.status === 0 ? "retry" : false;
   };
   const canAutosave = save !== "conflict" && save !== "rejected";
   const { schedule, flush, cancel } = useAutosave(() => persist(form), AUTOSAVE_MS, canAutosave);
+  const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(strip(formRef.current)) !== saved.current, leave);
 
   useEffect(() => {
     if (!canAutosave) return;
@@ -162,7 +187,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
-    {/* The page's name for screen readers; the phone top bar has no title pill, its room goes to Saved, Undo and Redo (founder, 13 Dec). */}
+    {/* The page's name for screen readers; the phone top bar holds Saved, Undo and Redo without a duplicate header (founder, 13 Dec). */}
     <h1 className="sr-only" data-phone-untitled="">{form.title}</h1>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
@@ -205,7 +230,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     <SignInAgainLine>{save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}</SignInAgainLine>
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-    <div className="sticky top-0 z-20 lg:hidden" data-form-views="">
+    <div className="sticky top-0 z-20 -mx-1 border-b bg-background px-1 py-2 lg:hidden" data-form-views="">
       <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
@@ -276,7 +301,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
             {acting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{dialog === "unpublish" ? t("publish.unpublishConfirm") : t("publish.confirm")}</AlertDialogAction>
         </AlertDialogFooter></AlertDialogContent></AlertDialog>
 
-    <AlertDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}>
+    <AlertDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("leave.title")}</AlertDialogTitle><AlertDialogDescription>{t("leave.body")}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{t("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;

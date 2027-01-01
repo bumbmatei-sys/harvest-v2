@@ -1,8 +1,7 @@
 "use client";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useMoment } from "@/components/reader-zone";
 import { CircleAlert, CircleCheck, Globe, MoreHorizontal, Plus, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -15,46 +14,48 @@ import { Switch } from "@/components/ui/switch";
 import { tapArea } from "@/lib/tap-area";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { CopyButton } from "@/components/copy-button";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
-import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
 import { useCrmRequest } from "@/components/crm/request";
+import { useSettings } from "@/components/settings/settings-context";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { defineStatusTones } from "@/lib/status-tone";
 
 type Identity = SenderSetupData["identities"][number];
-type Domain = SenderSetupData["domains"][number];
 type Purpose = "ownership" | "dkim" | "spf" | "bounce" | "dmarc";
+type SendingStatus = "active" | "paused" | "suspended";
 export type SenderSetupData = {
   identities: { id: string; address: string; purpose: "sender" | "reply-to"; enabled: boolean; ownershipVerified: boolean; displayName: string | null; inUse: boolean; version: number; confirmationPending: boolean; domain: string | null; status: "unverified" | "pending" | "verified" | "failed" }[];
-  domains: { id: string; domain: string; version: number; senderCount: number; status: "pending" | "verified" | "failed"; checkedAt: string | null;
+  domains: { id: string; domain: string; version: number; senderCount: number; status: "pending" | "verified" | "failed" | "revoked"; checkedAt: string | null;
+    provider?: "synthetic" | "ses"; sendingStatus?: SendingStatus; revokedAt?: string | null; lastErrorCode?: string | null;
     records: { purpose: Purpose; type: string; name: string; value: string }[]; checks: Record<Purpose, boolean> }[];
   mailingAddress: { address: string; version: number };
   readiness: { domain: boolean; sender: boolean; replyTo: boolean; mailingAddress: boolean; unsubscribe: boolean; ready: boolean };
+  tenantSendingStatus?: SendingStatus;
 };
-const tone = defineStatusTones({ verified: "success", pending: "pending", unverified: "neutral", failed: "danger" });
-const purposes: Purpose[] = ["ownership", "dkim", "spf", "bounce", "dmarc"];
+const tone = defineStatusTones({ verified: "success", pending: "pending", unverified: "neutral", failed: "danger", revoked: "danger" });
 
-/** Sender setup: sender addresses, sending-domain verification, mailing address and a readiness summary. Sending itself is off. */
+/** Sender setup: sender addresses, mailing address, click tracking and a readiness summary. Sending domains live in Settings → Domains. */
 export type ClickSettingsData = { clickTracking: boolean; since: string | null; version: number; canEdit: boolean };
 
 export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { tenantId: string; initial: SenderSetupData; clickSettings: ClickSettingsData; /** Inside a drawer that already has the title. */ embedded?: boolean }) {
-  const t = useTranslations("NewsletterSender"), moment = useMoment(), request = useCrmRequest();
-  const [data, setData] = useState(initial), [error, setError] = useState(""), [busy, setBusy] = useState("");
+  const t = useTranslations("NewsletterSender"), request = useCrmRequest(), settings = useSettings();
+  const [data, setData] = useState(initial), [error, setError] = useState("");
   const [adding, setAdding] = useState(false), [address, setAddress] = useState(""), [purpose, setPurpose] = useState<"sender" | "reply-to">("sender"), [formError, setFormError] = useState("");
   const [confirming, setConfirming] = useState<SenderSetupData["identities"][number] | null>(null), [code, setCode] = useState(""), [testCode, setTestCode] = useState<string | null>(null), [codeError, setCodeError] = useState("");
   const [naming, setNaming] = useState<Identity | null>(null), [nameValue, setNameValue] = useState(""), [nameError, setNameError] = useState("");
-  const [deleting, setDeleting] = useState<Identity | null>(null), [removing, setRemoving] = useState<Domain | null>(null), [reissuing, setReissuing] = useState<Domain | null>(null);
-  const [domain, setDomain] = useState(""), [domainError, setDomainError] = useState("");
+  const [deleting, setDeleting] = useState<Identity | null>(null);
   const [mailing, setMailing] = useState(initial.mailingAddress.address), [mailingState, setMailingState] = useState<"idle" | "saved" | "error" | "changed">("idle");
   // What the box was filled from. A newer address only replaces words the person has not changed; otherwise the save says so first.
   const [mailingFrom, setMailingFrom] = useState(initial.mailingAddress);
   const newest = data.mailingAddress;
   if (newest.version > mailingFrom.version && (mailing === mailingFrom.address || mailing.trim() === newest.address)) { setMailingFrom(newest); setMailing(newest.address); }
   const base = `/api/workspaces/${tenantId}/newsletter`;
+  const openDomains = (target?: HTMLElement | null) => {
+    if (settings) settings.open("domains", target ?? null, embedded);
+  };
   // A typed address that is not saved yet is not thrown away by leaving without a question.
   const { destination, setDestination, leave } = useUnsavedChangesGuard(mailing.trim() !== mailingFrom.address);
   const [clicks, setClicks] = useState(clickSettings), [clicksState, setClicksState] = useState<"idle" | "saving" | "error">("idle");
@@ -72,11 +73,20 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
     if (result.ok) setData(result.data);
   }, [base, request]);
 
-  async function run(key: string, call: () => Promise<{ ok: boolean; error?: string }>) {
-    setBusy(key); setError("");
+  useEffect(() => {
+    const onDomainsChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ tenantId?: string }>).detail;
+      if (detail?.tenantId === tenantId) void reload();
+    };
+    window.addEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+    return () => window.removeEventListener("harvest:newsletter-domains-changed", onDomainsChanged);
+  }, [reload, tenantId]);
+
+  async function run(call: () => Promise<{ ok: boolean; error?: string }>) {
+    setError("");
     const result = await call();
     if (!result.ok) setError(result.error ?? t("failed"));
-    await reload(); setBusy("");
+    await reload();
     return result.ok;
   }
 
@@ -88,11 +98,13 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   }
   async function openConfirm(row: SenderSetupData["identities"][number]) {
     setConfirming(row); setCode(""); setCodeError(""); setTestCode(null);
+    const matchedDomain = data.domains.find((d) => d.domain === row.domain);
+    if (matchedDomain?.provider === "ses") return;
     const result = await request<{ code: string | null }>(`${base}/sender-identities/${row.id}/test-code`, { method: "GET" });
     if (result.ok) setTestCode(result.data.code);
   }
   async function requestCode(row: SenderSetupData["identities"][number]) {
-    const ok = await run("code-" + row.id, () => request(`${base}/sender-identities/${row.id}`, { method: "PATCH", body: { version: row.version, action: "request-code" } }));
+    const ok = await run(() => request(`${base}/sender-identities/${row.id}`, { method: "PATCH", body: { version: row.version, action: "request-code" } }));
     if (ok) { const fresh = await request<SenderSetupData>(`${base}/sender-setup`, { method: "GET" }); const next = fresh.ok ? fresh.data.identities.find((i) => i.id === row.id) : null; if (next) void openConfirm(next); }
   }
   async function confirm() {
@@ -115,12 +127,6 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
     if (!result.ok) return result.error ?? t("failed");
     await reload();
   }
-  async function addDomain() {
-    setDomainError("");
-    const result = await request(`${base}/sender-domains`, { method: "POST", body: { domain } });
-    if (!result.ok) { setDomainError(result.status === 409 ? t("domainExists") : t("domainInvalid")); return; }
-    setDomain(""); await reload();
-  }
   async function saveMailing() {
     setMailingState("idle");
     const result = await request<SenderSetupData["mailingAddress"]>(`${base}/mailing-address`, { method: "PUT", body: { address: mailing, ...(mailingFrom.version ? { version: mailingFrom.version } : {}) } });
@@ -132,7 +138,7 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
   }
 
   const readyItems: { key: keyof Omit<SenderSetupData["readiness"], "ready">; href: string }[] = [
-    { key: "domain", href: "#sender-domains" }, { key: "sender", href: "#sender-addresses" }, { key: "replyTo", href: "#sender-addresses" },
+    { key: "domain", href: "?settings=domains" }, { key: "sender", href: "#sender-addresses" }, { key: "replyTo", href: "#sender-addresses" },
     { key: "mailingAddress", href: "#sender-mailing" }, { key: "unsubscribe", href: "#sender-readiness" }];
   const columns: DataTableColumn[] = [
     { id: "address", header: t("columns.address"), card: "title" }, { id: "kind", header: t("columns.kind") }, { id: "status", header: t("columns.status") },
@@ -148,15 +154,21 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
         {row.enabled && !row.ownershipVerified && <DropdownMenuItem className="min-h-11" onSelect={() => (row.confirmationPending ? void openConfirm(row) : void requestCode(row))}>{row.confirmationPending ? t("enterCode") : t("sendCode")}</DropdownMenuItem>}
         {row.enabled && !row.ownershipVerified && row.confirmationPending && <DropdownMenuItem className="min-h-11" onSelect={() => void requestCode(row)}>{t("newCode")}</DropdownMenuItem>}
         {row.purpose === "sender" && <DropdownMenuItem className="min-h-11" onSelect={() => { setNaming(row); setNameValue(row.displayName ?? ""); setNameError(""); }}>{t("editName")}</DropdownMenuItem>}
-        <DropdownMenuItem className="min-h-11" onSelect={() => void run("toggle-" + row.id, () => request(`${base}/sender-identities/${row.id}`, { method: "PATCH", body: { version: row.version, enabled: !row.enabled } }))}>{row.enabled ? t("turnOff") : t("turnOn")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" onSelect={() => void run(() => request(`${base}/sender-identities/${row.id}`, { method: "PATCH", body: { version: row.version, enabled: !row.enabled } }))}>{row.enabled ? t("turnOff") : t("turnOn")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setDeleting(row)}>{t("delete")}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>,
   } }));
-  const checked = (value: string | null) => value ? t("lastChecked", { when: moment(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
 
   return <div className="min-w-0 space-y-8" data-sender-setup>
     {!embedded && <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    {data.tenantSendingStatus && data.tenantSendingStatus !== "active" && (
+      <Alert variant="destructive" data-tenant-sending-status={data.tenantSendingStatus}>
+        <AlertDescription>
+          {data.tenantSendingStatus === "suspended" ? t("tenantSuspendedTitle") : t("tenantPausedTitle")}
+        </AlertDescription>
+      </Alert>
+    )}
 
     <section id="sender-readiness" aria-labelledby="sender-readiness-title" className="space-y-3 rounded-lg border bg-card p-4 sm:p-6" data-readiness={data.readiness.ready ? "ready" : "missing"}>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="sender-readiness-title" className="text-base font-semibold">{data.readiness.ready ? t("ready") : t("notReady")}</h2>
@@ -164,7 +176,9 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
       <ul className="grid gap-1 sm:grid-cols-2">{readyItems.map(({ key, href }) => { const ok = data.readiness[key];
         return <li key={key} data-ready-item={key} data-ok={ok}>{ok
           ? <span className="flex min-h-11 items-center gap-2 text-sm"><CircleCheck className="size-4 text-primary" aria-hidden="true" />{t(`readiness.${key}.ok`)}</span>
-          : <a href={href} className="flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline"><CircleAlert className="size-4 text-destructive" aria-hidden="true" />{t(`readiness.${key}.missing`)}</a>}</li>; })}</ul>
+          : key === "domain" && settings
+            ? <button type="button" onClick={(event) => openDomains(event.currentTarget)} className="flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline"><CircleAlert className="size-4 text-destructive" aria-hidden="true" />{t(`readiness.${key}.missing`)}</button>
+            : <a href={href} className="flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline"><CircleAlert className="size-4 text-destructive" aria-hidden="true" />{t(`readiness.${key}.missing`)}</a>}</li>; })}</ul>
     </section>
 
     <section id="sender-addresses" aria-labelledby="sender-addresses-title" className="scroll-mt-20 space-y-3">
@@ -174,32 +188,14 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
         : <DataTable label={t("addresses")} columns={columns} rows={rows} />}
     </section>
 
-    <section id="sender-domains" aria-labelledby="sender-domains-title" className="scroll-mt-20 space-y-4">
-      <h2 id="sender-domains-title" className="text-lg font-semibold">{t("domains")}</h2>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void addDomain(); }}>
-        <div className="min-w-52 flex-1 space-y-2 sm:max-w-sm"><Label htmlFor="sender-domain">{t("domain")}</Label>
-          <Input id="sender-domain" className="min-h-11" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder={t("domainPlaceholder")} autoComplete="off" aria-invalid={domainError ? true : undefined} aria-describedby={domainError ? "sender-domain-error" : undefined} /></div>
-        <Button type="submit" className="min-h-11" disabled={!domain.trim()}><Plus aria-hidden="true" />{t("addDomain")}</Button>
-        {domainError && <p id="sender-domain-error" role="alert" className="w-full text-sm text-destructive">{domainError}</p>}
-      </form>
-      {data.domains.length === 0 ? <EmptyState icon={Globe} size="compact" title={t("domainsEmpty")} />
-        : <div className="space-y-6">{data.domains.map((d) => <FormSection key={d.id} title={d.domain} as="section" actions={<><StatusBadge tone={tone(d.status)} label={t(`domainStatus.${d.status}`)} />
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy === "verify-" + d.id} onClick={() => void run("verify-" + d.id, () => request(`${base}/sender-domains/${d.id}/verify`, { method: "POST", body: {} }))}>{t("verify")}</Button>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("domainMenu", { domain: d.domain })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => setReissuing(d)}>{t("reissue")}</DropdownMenuItem>
-              <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setRemoving(d)}>{t("removeDomain")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></>}>
-          <p className="text-sm text-muted-foreground" data-last-checked>{checked(d.checkedAt)}</p>
-          {purposes.map((p) => { const records = d.records.filter((r) => r.purpose === p); if (!records.length) return null;
-            return <div key={p} className="space-y-2" data-record-group={p}>
-              <h4 className="flex items-center gap-2 text-sm font-medium">{t(`purpose.${p}`)}{d.checkedAt && (d.checks[p]
-                ? <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><CircleCheck className="size-3.5 text-primary" aria-hidden="true" />{t("found")}</span>
-                : <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground"><CircleAlert className="size-3.5 text-destructive" aria-hidden="true" />{t("notFound")}</span>)}</h4>
-              <DataTable label={t(`purpose.${p}`)} columns={[{ id: "type", header: t("columns.type"), className: "w-24" }, { id: "host", header: t("columns.host") }, { id: "value", header: t("columns.value") }]}
-                rows={records.map((r, i) => ({ id: p + i, label: r.name, cells: {
-                  type: r.type,
-                  host: <span className="flex items-center gap-1"><code className="min-w-0 break-all text-xs">{r.name}</code><CopyButton value={r.name} label={t("copyHost", { host: r.name })} /></span>,
-                  value: <span className="flex items-center gap-1"><code className="min-w-0 break-all text-xs">{r.value}</code><CopyButton value={r.value} label={t("copyValue", { host: r.name })} /></span> } }))} /></div>; })}
-        </FormSection>)}</div>}
+    <section id="sender-domains" aria-labelledby="sender-domains-title" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4 sm:px-6">
+      <div className="flex items-center gap-2">
+        <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
+        <h2 id="sender-domains-title" className="text-base font-semibold">{t("domains")}</h2>
+      </div>
+      {settings
+        ? <Button type="button" variant="outline" className="min-h-11" onClick={(event) => openDomains(event.currentTarget)}>{t("manageDomains")}</Button>
+        : <Button asChild variant="outline" className="min-h-11"><a href="?settings=domains">{t("manageDomains")}</a></Button>}
     </section>
 
     <section id="sender-mailing" aria-labelledby="sender-mailing-title" className="scroll-mt-20 space-y-3">
@@ -241,10 +237,6 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
 
     <ConfirmDialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null); }} title={t("deleteTitle", { address: deleting?.address ?? "" })} description={t("deleteBody")}
       confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={() => deleting ? confirmed(() => request(`${base}/sender-identities/${deleting.id}`, { method: "DELETE", body: { version: deleting.version } })) : undefined} />
-    <ConfirmDialog open={!!removing} onOpenChange={(open) => { if (!open) setRemoving(null); }} title={t("removeDomainTitle", { domain: removing?.domain ?? "" })} description={t("removeDomainBody")}
-      confirmLabel={t("removeDomain")} cancelLabel={t("cancel")} onConfirm={() => removing ? confirmed(() => request(`${base}/sender-domains/${removing.id}`, { method: "DELETE", body: { version: removing.version } })) : undefined} />
-    <ConfirmDialog tone="neutral" open={!!reissuing} onOpenChange={(open) => { if (!open) setReissuing(null); }} title={t("reissueTitle", { domain: reissuing?.domain ?? "" })} description={t("reissueBody")}
-      confirmLabel={t("reissue")} cancelLabel={t("cancel")} onConfirm={() => reissuing ? confirmed(() => request(`${base}/sender-domains/${reissuing.id}/reissue`, { method: "POST", body: { version: reissuing.version } })) : undefined} />
 
     <Dialog open={!!confirming} onOpenChange={(open) => { if (!open) setConfirming(null); }}><DialogContent><DialogHeader><DialogTitle>{t("confirmTitle")}</DialogTitle><DialogDescription>{confirming?.address}</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void confirm(); }}>

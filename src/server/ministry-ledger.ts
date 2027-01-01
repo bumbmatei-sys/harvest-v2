@@ -1,9 +1,10 @@
+import { campaignArchiveLock } from "../lib/campaign-wizard";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
-import { budgetCurrencyOf } from "../lib/campaign-budget";
+import { budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { can } from "../lib/permissions";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
@@ -16,6 +17,7 @@ import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { giftDonorNames, giftDonorSearch } from "./giving-history";
+import { currencyOrder } from "./giving-people";
 import { mayRead } from "./may-read";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { zonedIsoDate } from "../lib/time-zone";
@@ -94,18 +96,26 @@ function conflict() {
 }
 
 async function checkCampaign(tx: Transaction, tenantId: string, campaignId: string | null | undefined) {
-  if (!campaignId) return;
-  const [campaign] = await tx.select({ id: campaigns.id }).from(campaigns)
+  if (!campaignId) return false;
+  // The shared lock makes an archive wait for this write, as for a project's tasks.
+  await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtextextended(${campaignArchiveLock(campaignId)}, 0))`);
+  const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns)
     .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId))).for("key share");
   if (!campaign) throw new AccessError(404, message("Campaigns.notFound"));
+  return campaign.archivedAt !== null;
 }
+/** An archived project is read only: nothing new is recorded on it, and what is there can still be corrected. */
+const archived = () => new AccessError(409, message("Errors.thisProjectIsArchived"));
 
 export function createMinistryExpense(db: Database, userId: string, workspace: string, raw: unknown, key: unknown) {
   return asFinance(db, userId, workspace, async (tx, tenantId) => {
     const { amountCents, date, category, currency, campaignId = null, note = null } = expenseInput.parse(raw);
     const idempotencyKey = idempotencyKeyInput.parse(key);
     const fingerprint = workFingerprint("giving.expense.create", { amountCents, date, category, currency, campaignId, note });
-    await checkCampaign(tx, tenantId, campaignId);
+    const closed = await checkCampaign(tx, tenantId, campaignId);
+    const sameKey = and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey));
+    // A retry of what was saved while the project was open is answered below; nothing new is.
+    if (closed && !(await tx.select({ id: ministryExpenses.id }).from(ministryExpenses).where(sameKey)).length) throw archived();
     const [inserted] = await tx.insert(ministryExpenses).values({
       tenantId, recordedBy: userId, campaignId, spentOn: date, category, currency, note, amountCents: BigInt(amountCents), idempotencyKey, fingerprint,
     }).onConflictDoNothing({ target: [ministryExpenses.tenantId, ministryExpenses.idempotencyKey] })
@@ -117,10 +127,10 @@ export function createMinistryExpense(db: Database, userId: string, workspace: s
       return inserted;
     }
 
-    const [existing] = await tx.select({ id: ministryExpenses.id, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
-      .where(and(eq(ministryExpenses.tenantId, tenantId), eq(ministryExpenses.idempotencyKey, idempotencyKey)));
+    const [existing] = await tx.select({ id: ministryExpenses.id, version: ministryExpenses.version, fingerprint: ministryExpenses.fingerprint }).from(ministryExpenses)
+      .where(sameKey);
     if (existing?.fingerprint !== fingerprint) throw new AccessError(409, message("Fundraising.idempotencyConflict"));
-    return { id: existing.id, version: 1 };
+    return { id: existing.id, version: existing.version };
   });
 }
 
@@ -140,7 +150,7 @@ export function changeMinistryExpense(db: Database, userId: string, workspace: s
       spentOn: input.date, campaignId: input.campaignId, category: input.category, note: input.note, currency: input.currency,
     } : undefined;
     const changes = edits ?? { voidedAt: sql`now()` };
-    if (input.action === "edit") await checkCampaign(tx, tenantId, input.campaignId);
+    if (input.action === "edit" && await checkCampaign(tx, tenantId, input.campaignId) && input.campaignId !== current.campaignId) throw archived();
     const [row] = await tx.update(ministryExpenses).set({ ...changes, version: nextVersion })
       .where(and(expenseScope, eq(ministryExpenses.version, input.version), isNull(ministryExpenses.voidedAt)))
       .returning({ id: ministryExpenses.id, version: ministryExpenses.version });
@@ -254,6 +264,7 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     // Gifts are searched by who gave only by someone who may see that.
     const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
     const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
+    const primaryCurrency = firstBudgetCurrency(await currencyOrder(tx, tenantId));
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
@@ -282,7 +293,11 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         from filtered where entry_type = 'expense' and "voidedAt" is null group by currency, category
       ),
       campaign_currency as (
-        select c.id, coalesce(d.budget->>'currency', ${budgetCurrencyOf(null)}) as currency
+        select c.id, coalesce(
+          d.budget->>'currency',
+          (select l.currency from public.campaign_budget_lines l where l.tenant_id = c.tenant_id and l.campaign_id = c.id limit 1),
+          ${budgetCurrencyOf(null, primaryCurrency)}
+        ) as currency
         from public.campaigns c
         left join public.campaign_drafts d on d.tenant_id = c.tenant_id and d.campaign_id = c.id
         where c.tenant_id = ${tenantId} ${campaignFilter}

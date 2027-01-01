@@ -39,8 +39,15 @@ test("the newsletter list on a phone, a tablet and a computer, light and dark", 
     }
     if (width === 390) await expect(sent).toHaveCount(0);
     else {
-      const search = (await page.getByRole("searchbox").filter({ visible: true }).boundingBox())!, chip = (await sent.boundingBox())!;
-      expect(Math.abs(chip.y + chip.height / 2 - (search.y + search.height / 2))).toBeLessThan(12);
+      if (width === 820) {
+        const search = (await page.getByRole("searchbox").filter({ visible: true }).boundingBox())!, chip = (await sent.boundingBox())!;
+        expect(Math.abs(chip.y + chip.height / 2 - (search.y + search.height / 2))).toBeLessThan(12);
+      } else {
+        // From 1024px search sits in the page header; status filtering lives in the chip row without a duplicate Filters popover.
+        const pageHeader = page.locator("[data-campaigns-list] header");
+        await expect(pageHeader.getByRole("searchbox").filter({ visible: true })).toBeVisible();
+        await expect(pageHeader.getByRole("button", { name: "Filters", exact: true })).toHaveCount(0);
+      }
       await expect(rows.filter({ hasText: "Sunday recap" }).getByRole("button", { name: "Actions for Sunday recap" })).toBeVisible();
       // The chips are on top and work: Sent leaves the two sent rows, All brings the draft back.
       await sent.click();

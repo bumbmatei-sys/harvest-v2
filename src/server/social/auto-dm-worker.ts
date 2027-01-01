@@ -3,11 +3,18 @@ import { autoDmCapabilities, autoDmOpen, autoDmRuleInput, matchAutoDm, renderAut
 import { FakeProvider } from "./fake-provider";
 import { credentialBinding, openCredential } from "./credential-envelope";
 import type { InboxMedia, InboxReplyQuery } from "./inbox-contract";
+import { exceedsLimit, planLimit, type PlanId } from "../../lib/plan-catalog";
+import { planEnforcementEnabled } from "../plans";
 import { SocialProviderError, type SocialProvider, type SocialSender } from "./port";
 import type { SocialCredential } from "./types";
 
 export const SOCIAL_AUTO_DM_SENDER_ENABLED = false;
-type Pool = { query<R extends Record<string, unknown>>(query: string, values: unknown[]): Promise<{ rows: R[] }> };
+type Queryable = { query<R extends Record<string, unknown>>(query: string, values: unknown[]): Promise<{ rows: R[] }> };
+type PoolClient = Queryable & { release(): void };
+type Pool = Queryable & {
+  connect?: () => Promise<PoolClient>;
+  transaction?: <T>(fn: (client: Queryable) => Promise<T>) => Promise<T>;
+};
 type Job = {
   tenant_id: string; id: string; connection_id: string; lease: string; state: "leased" | "unknown";
   event_type: "message.received" | "comment.received"; subject_ref: string; activity_ref: string; occurred_at: string;
@@ -20,6 +27,27 @@ type Job = {
 type ResultState = "queued" | "sent" | "unknown" | "skipped" | "handed_off";
 type Options = { fake: SocialProvider & SocialSender & { id: "fake" }; recipientKey: Buffer; limit?: number;
   now?: () => Date; media?: (key: string, mime: string) => Promise<{ url: string; expiresAt: Date }> };
+
+async function withTransaction<T>(pool: Pool, fn: (client: Queryable) => Promise<T>): Promise<T> {
+  if (pool.transaction) {
+    return pool.transaction(fn);
+  }
+  if (pool.connect) {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN", []);
+      const value = await fn(client);
+      await client.query("COMMIT", []);
+      return value;
+    } catch (error) {
+      await client.query("ROLLBACK", []).catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  throw new Error("AUTO_DM_POOL_TRANSACTION_REQUIRED");
+}
 
 /** Uses the separate inbox sender port only after the worker role reserves dispatch. */
 export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 5, now = () => new Date(), media }: Options) {
@@ -71,7 +99,13 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
         recipient = createHmac("sha256", recipientKey).update(JSON.stringify([job.tenant_id, job.connection_id, evidence.recipientRef])).digest("hex");
         conversation = evidence.conversationRef;
         const matched = matchAutoDm(config.match, evidence.text);
-        if (matched !== "matched") { await finish("skipped", matched === "stop" ? "suppressed" : "ineligible"); continue; }
+        if (matched === "stop") {
+          await withTransaction(pool, (client) =>
+            client.query("select public.social_auto_dm_opt_out($1,$2,$3)", [job.tenant_id, job.connection_id, recipient]));
+          await finish("skipped", "suppressed");
+          continue;
+        }
+        if (matched !== "matched") { await finish("skipped", "ineligible"); continue; }
         const instant = now();
         const outside = config.hours !== "ignore" && job.timezone && job.hours && !autoDmOpen(instant, { timezone: job.timezone, hours: job.hours });
         if (outside && (config.hours !== "away" || !job.away_template || job.step !== "primary")) {
@@ -116,9 +150,29 @@ export async function runSocialAutoDm(pool: Pool, { fake, recipientKey, limit = 
         const requestHash = createHmac("sha256", recipientKey).update(JSON.stringify([
           idempotencyKey, recipient, rendered, attachment ? job.file_id : null, quickReplies,
         ])).digest("hex");
-        const { rows: [{ state }] } = await pool.query<{ state: string }>(
-          "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
-          [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
+        let state: string;
+        if (planEnforcementEnabled()) {
+          const checkAndBegin = async (client: Queryable) => {
+            await client.query("select pg_advisory_xact_lock(hashtext('ministry_plan_meter'), hashtext($1::text || ':autoDmRuns'))", [job.tenant_id]);
+            const { rows: [planStatus] } = await client.query<{ plan: string; staff_override: string | null; exempt: boolean; used: string | number }>(
+              "select plan, staff_override, exempt, used from public.ministry_auto_dm_plan_status($1)", [job.tenant_id]);
+            if (planStatus && !planStatus.exempt && planStatus.staff_override !== "all_features") {
+              const limit = planLimit(planStatus.plan as PlanId, "autoDmRuns");
+              if (exceedsLimit(Number(planStatus.used ?? 0), 1, limit)) return "plan_limit";
+            }
+            const { rows: [begun] } = await client.query<{ state: string }>(
+              "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
+              [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
+            return begun.state;
+          };
+          state = await withTransaction(pool, checkAndBegin);
+          if (state === "plan_limit") { await finish("skipped", "limit"); continue; }
+        } else {
+          const { rows: [begun] } = await pool.query<{ state: string }>(
+            "select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,$7,$8,$9) as state",
+            [...params, recipient, conversation, expiry, job.policy_revision ?? 0, outside ? "away" : "rule", requestHash]);
+          state = begun.state;
+        }
         if (state !== "dispatch") { await finish("skipped", state); continue; }
         try {
           const sent = await fake.dispatchInboxReply(credential, { ...query, idempotencyKey,

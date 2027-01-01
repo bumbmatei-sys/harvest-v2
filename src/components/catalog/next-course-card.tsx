@@ -53,6 +53,6 @@ export function NextCourseList({ next }: { next: NextCourse }) {
       <button type="button" role="radio" aria-checked={on} disabled={next.busy} onClick={() => void next.choose(course.id || null)}
         className="flex min-h-12 w-full items-center gap-3 py-2 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <span className="min-w-0 flex-1 break-words">{course.title}</span>{on && <Check aria-hidden="true" className="size-4 shrink-0" />}</button></li>; })}</ul>
-    <SheetClose asChild><Button type="button" className="h-12 w-full rounded-full bg-foreground text-background hover:bg-foreground/90">{t("done")}</Button></SheetClose>
+    <SheetClose asChild><Button type="button" className="h-12 w-full rounded-full">{t("done")}</Button></SheetClose>
   </div>;
 }

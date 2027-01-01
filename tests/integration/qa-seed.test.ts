@@ -4,7 +4,13 @@ import { seedQaData } from "../../scripts/qa-seed-data";
 
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => { fixture = await testDatabase({ migrationOwner: true }); });
-afterAll(async () => { await fixture?.close(); });
+afterAll(async () => {
+  if (fixture?.migrationOwner) {
+    await fixture.admin.query("reset role").catch(() => {});
+    await fixture.admin.query(`revoke harvest_app from ${fixture.migrationOwner}`).catch(() => {});
+  }
+  await fixture?.close();
+});
 
 it("seeds deterministic fixtures twice, resets only seed data, and rejects non-synthetic accounts", async () => {
   await fixture.admin.query(`grant harvest_app to ${fixture.migrationOwner}`);

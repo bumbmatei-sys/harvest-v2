@@ -1,29 +1,22 @@
+import { signAwsSigV4 } from "./newsletter-campaigns/ses-sigv4";
+import { stagingEmailEnabled } from "./staging-email-flags";
+
+export { stagingEmailEnabled };
+
 type Env = Record<string, string | undefined>;
 
 const sendPath = "/v2/email/outbound-emails";
-const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
-const encode = new TextEncoder();
-const hex = (data: ArrayBuffer) => Array.from(new Uint8Array(data), (byte) => byte.toString(16).padStart(2, "0")).join("");
 const addressPattern = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
 
-export function stagingEmailEnabled(env: Env) {
-  return env.HARVEST_ENV === "staging" && env.VERCEL_ENV !== "production" && env.EMAIL_LIVE_STAGING === "1";
-}
-
-function allowedAddress(env: Env, value: string) {
+export function allowedAddress(env: Env, value: string) {
   const address = value.trim();
   const allowlist = (env.EMAIL_STAGING_ALLOWLIST ?? "").split(/[\s,]+/);
   return address.length <= 254 && addressPattern.test(address) && allowlist.includes(address) ? address : null;
 }
 
-async function hmac(key: ArrayBuffer | Uint8Array<ArrayBuffer>, text: string) {
-  const imported = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return crypto.subtle.sign("HMAC", imported, encode.encode(text));
-}
-
 type Mail = {
   to: string; subject: string; text: string; html?: string; replyTo?: string;
-  headers: Record<string, string>; deliveryId: string; signal?: AbortSignal;
+  headers: Record<string, string>; deliveryId: string; signal?: AbortSignal; tenantName?: string;
 };
 
 export function stagingEmailPayload(mail: Mail, from: string, configurationSet: string) {
@@ -33,6 +26,7 @@ export function stagingEmailPayload(mail: Mail, from: string, configurationSet: 
     Destination: { ToAddresses: [mail.to] },
     ReplyToAddresses: mail.replyTo ? [mail.replyTo] : undefined,
     ConfigurationSetName: configurationSet,
+    ...(mail.tenantName ? { TenantName: mail.tenantName } : {}),
     // Delivery correlation for the existing newsletter verifier and community feedback when #322 lands.
     EmailTags: [{ Name: "harvest_delivery_id", Value: mail.deliveryId }],
     Content: { Simple: {
@@ -59,22 +53,21 @@ export async function submitStagingEmail(env: Env, mail: Mail, transport: typeof
 
   const host = `email.${region}.amazonaws.com`;
   const body = JSON.stringify(stagingEmailPayload({ ...mail, to }, from, configurationSet));
-  const timestamp = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
-  const day = timestamp.slice(0, 8);
-  const digest = hex(await crypto.subtle.digest("SHA-256", encode.encode(body)));
-  const canonicalHeaders = `content-type:application/json\nhost:${host}\nx-amz-content-sha256:${digest}\nx-amz-date:${timestamp}\n`;
-  const canonical = ["POST", sendPath, "", canonicalHeaders, signedHeaders, digest].join("\n");
-  const scope = `${day}/${region}/ses/aws4_request`;
-  const canonicalHash = hex(await crypto.subtle.digest("SHA-256", encode.encode(canonical)));
-  const signingKey = await hmac(await hmac(await hmac(await hmac(encode.encode("AWS4" + secret), day), region), "ses"), "aws4_request");
-  const signature = hex(await hmac(signingKey, ["AWS4-HMAC-SHA256", timestamp, scope, canonicalHash].join("\n")));
-  const response = await transport(`https://${host}${sendPath}`, {
-    method: "POST", body, redirect: "error",
+  const signed = await signAwsSigV4({
+    method: "POST",
+    host,
+    path: sendPath,
+    body,
+    contentType: "application/json",
+    credentials: { accessKeyId: key, secretAccessKey: secret, region, service: "ses" },
+    now,
+  });
+  const response = await transport(signed.url, {
+    method: signed.method,
+    body: signed.body,
+    redirect: "error",
     signal: mail.signal ?? AbortSignal.timeout(15_000),
-    headers: {
-      "Content-Type": "application/json", "X-Amz-Date": timestamp, "X-Amz-Content-Sha256": digest,
-      Authorization: `AWS4-HMAC-SHA256 Credential=${key}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`,
-    },
+    headers: signed.headers,
   });
   if (!response.ok) {
     await response.body?.cancel();

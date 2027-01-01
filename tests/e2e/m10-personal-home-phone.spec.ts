@@ -164,9 +164,10 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await scheme(member, "light");
   await member.evaluate(() => window.scrollTo(0, 0));
 
-  // The personal Home draws one picture, on the left; it opens the one "Your account" sheet: the person, their ministries and the short list.
+  // The personal Home shows a plain title on the left and one picture on the right; it opens the one "Your account" sheet: the person, their ministries and the short list.
   const menu = await openAccountMenu(member);
-  await expect(member.locator("[data-free-phone-header] [data-free-account]")).toHaveCount(0);
+  await expect(member.locator("[data-free-phone-header] [data-phone-account] [data-free-account]")).toHaveCount(1);
+  await expect(member.locator("[data-free-phone-header] [data-phone-identity] [data-online]")).toHaveCount(0);
   await expect(menu.locator("[data-account-identity]")).toContainText("@");
   await expect(menu.locator("[data-account-identity]")).toHaveAttribute("href", "/account/welcome");
   await expect(menu.getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
@@ -194,7 +195,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(failing.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
   await member.keyboard.press("Escape");
   // Another personal page shows its title on the left and keeps the picture on the right: the same sheet, with Customize Home and Notifications.
-  await member.goto("/account/prayer");
+  await member.goto("/account/notes");
   const elsewhere = await openAccountMenu(member);
   await expect(elsewhere.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
   for (const name of ["Settings", "Customize Home", "Notifications"]) await expect(elsewhere.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();

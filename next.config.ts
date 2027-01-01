@@ -50,6 +50,10 @@ export default function config(phase: string): NextConfig {
     env: { NEXT_PUBLIC_HARVEST_APP_VERSION: appVersionFor(process.env), NEXT_PUBLIC_HARVEST_ROUTE_SEGMENTS: routeSegments() },
     ...(localE2eBuild ? { distDir: ".next/e2e" } : {}),
     poweredByHeader: false,
+    outputFileTracingIncludes: {
+      "/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt": ["./src/server/fonts/**/*"],
+      "/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]": ["./src/server/fonts/**/*"],
+    },
     // Resolve after proxy so the legacy /l redirect never runs on the internal destination.
     async rewrites() {
       return { beforeFiles: [
@@ -60,7 +64,8 @@ export default function config(phase: string): NextConfig {
     // Phase 8 speed: kit components import primitives from the all-in-one "radix-ui" package. Webpack kept every primitive it re-exports
     // (navigation menu, toast, one-time password field and more, about 99 kB unpacked) on 35 ministry pages; this rewrites each import to the
     // single @radix-ui/react-* package it names. Same components, less code.
-    experimental: { optimizePackageImports: ["radix-ui"] },
+    // Above the largest cap in src/lib/request-caps.ts: past this the server would cut a body short before the proxy counts it.
+    experimental: { optimizePackageImports: ["radix-ui"], proxyClientMaxBodySize: "15mb" },
     devIndicators: false,
     // The type check inside the build needs more memory than webpack and is a duplicate on the hosted machines: the required GitHub Actions
     // `typecheck` job runs the same tsc on every PR head. scripts/next-build.mjs skips it there (preview builds and Actions) and nowhere else.

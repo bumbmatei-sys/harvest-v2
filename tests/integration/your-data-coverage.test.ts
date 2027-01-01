@@ -75,6 +75,8 @@ const exported = {
     notification_mutes: "user_id",
     // What ministries asked the person from a follow-up, and their answers (0352).
     followup_offers: "user_id",
+    // The words of a correction the person asked a ministry for, while it is open (0427).
+    crm_correction_notes: "user_id",
     services: "created_by",
     service_orders: "created_by",
     community_points_hidden_members: "user_id",
@@ -457,6 +459,8 @@ const tablesWithoutClassifiedUserColumns = [
   "outbox_events",
   "retention_contact_reviews",
   "social_auto_dm_jobs",
+  // HMAC-SHA256 recipient hashes per (tenant_id, connection_id) for STOP opt-out suppression (0433); no user_id or raw PII/handles.
+  "social_auto_dm_opt_outs",
   "social_inbox_hours",
   "social_inbox_saved_replies",
   // A removed ministry account still to be taken off the network: no person in it.
@@ -483,6 +487,8 @@ const tablesWithoutClassifiedUserColumns = [
   "automation_steps",
   "bio_clicks",
   "bio_gallery_cleanup_runs",
+  "cleanup_file_queue",
+  "cleanup_task_status",
   "bio_page_views",
   "bio_quotas",
   "bio_receipts",
@@ -548,6 +554,8 @@ const tablesWithoutClassifiedUserColumns = [
   "newsletter_connections",
   "newsletter_growth_scans",
   "newsletter_retention_runs",
+  "newsletter_sender_rate_limits",
+  "newsletter_ses_tenants",
   "newsletter_settings",
   "newsletter_templates",
   "retention_rule_runs",

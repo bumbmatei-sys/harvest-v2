@@ -16,6 +16,7 @@ import { PlanRow, planHref, type PlanCard } from "./plan-rows";
 import { useSavedPlans } from "./save-plan";
 import { useSharePlan } from "./share-plan";
 import { firstCharacter } from "@/lib/initials";
+import { goUp } from "@/lib/go-up";
 
 export type PlanPagePlan = { title: string; description: string; ministry: string; days: number; cover: string | null; handle: string | null; logo: boolean; readers: number | null };
 
@@ -27,7 +28,7 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
   const t = useTranslations("ReadingPlans"), router = useRouter();
   const { saved, toggle } = useSavedPlans(initial ? [planId] : [], signedIn);
   const share = useSharePlan(), [open, setOpen] = useState(false);
-  const back = () => router.push("/bible/plans");
+  const back = () => goUp(router, "/bible/plans");
   const overview = `${planHref(planId)}/overview`, start = `${planHref(planId)}/start`;
   const bar = following ? { href: overview, label: t("continue") } : plan ? { href: signedIn ? start : `/sign-in?next=${encodeURIComponent(start)}`, label: t("start") } : null;
   const long = (plan?.description.length ?? 0) > 140;

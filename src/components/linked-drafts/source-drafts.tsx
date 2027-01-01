@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, ClipboardList, FilePenLine, Mail, MessagesSquare, Newspaper, NotebookPen, Plus, Share2 } from "lucide-react";
+import { BookOpen, ClipboardList, FilePenLine, Mail, Newspaper, NotebookPen, Plus, Share2 } from "lucide-react";
+import { ForumIcon } from "@/lib/phone-icons";
 import { SourceChanged } from "@/components/linked-drafts/source-changed";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { Button } from "@/components/ui/button";
@@ -64,7 +65,7 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
           {data.targets.map((target) => { const Icon = icons[target]; return <DropdownMenuItem key={target} className="min-h-11 lg:min-h-8"
             onSelect={() => { if (target === "lesson") setLesson(true); else void make(target); }}><Icon aria-hidden="true" />{t(`targets.${target}`)}</DropdownMenuItem>; })}
           {data.communities.map((community) => <DropdownMenuItem key={community.slug} asChild className="min-h-11 lg:min-h-8">
-            <Link href={`/communities/${community.slug}/forum?from=${discussionQuery(source, sourceId)}`} prefetch={false}><MessagesSquare aria-hidden="true" />
+            <Link href={`/communities/${community.slug}/forum?from=${discussionQuery(source, sourceId)}`} prefetch={false}><ForumIcon aria-hidden="true" />
               <span className="min-w-0 break-words">{data.communities.length > 1 ? t("discussionIn", { community: community.name }) : t("targets.discussion")}</span></Link></DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>

@@ -17,7 +17,7 @@ export type PlanId = (typeof planIds)[number];
 // Counted by the usage service in src/server/plans.ts. Each meter counts canonical records once (see that file's contract).
 export const meterIds = [
   "seats", "contacts", "activeProjects", "tasks", "communities", "communityMembers", "courses", "digitalProducts", "activeEvents",
-  "activeForms", "qrCodes", "activeFundraisers", "storageBytes", "socialAccounts", "newsletterSends", "automations",
+  "activeForms", "qrCodes", "activeFundraisers", "storageBytes", "socialAccounts", "newsletterSends", "automations", "autoDmRuns", "managedAds",
 ] as const;
 export type MeterId = (typeof meterIds)[number];
 
@@ -36,47 +36,48 @@ export type PlanState = "open" | "coming_soon" | "hidden";
 /** `yearlyCents` is the whole year's price: twelve times a whole-dollar month (founder, 24 December 2026). */
 export type PlanPrice = { monthlyCents: number; yearlyCents: number };
 
-type PlanDefinition = { label: string; state: PlanState; price: PlanPrice; limits: Record<MeterId, Limit>; features: Record<FeatureId, boolean> };
+type PlanDefinition = { label: string; state: PlanState; price: PlanPrice; commercialFeeBps: number; limits: Record<MeterId, Limit>; features: Record<FeatureId, boolean> };
 
 export const recommendedPlan: PlanId = "pro";
 
 export const planCatalog: Record<PlanId, PlanDefinition> = {
   free: {
     label: "Free",
-    state: "open", price: { monthlyCents: 0, yearlyCents: 0 },
+    state: "open", price: { monthlyCents: 0, yearlyCents: 0 }, commercialFeeBps: 800,
     limits: {
       seats: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1, communityMembers: 50, courses: 1, digitalProducts: 1,
-      activeEvents: 1, activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageBytes: 500 * MB, socialAccounts: 0, newsletterSends: 0, automations: 0,
+      activeEvents: 1, activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageBytes: 250 * MB, socialAccounts: 0, newsletterSends: 0, automations: 0,
+      autoDmRuns: 0, managedAds: 0,
     },
     features: { websiteBuilder: false, customDomain: false, officeIntegrations: false, customRoles: false, multiCampus: false, externalBlogs: false },
   },
   starter: {
     label: "Starter",
-    state: "coming_soon", price: { monthlyCents: 1_900, yearlyCents: 20_400 },
+    state: "coming_soon", price: { monthlyCents: 1_900, yearlyCents: 20_400 }, commercialFeeBps: 400,
     limits: {
-      seats: 3, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 5, communityMembers: 500, courses: 10,
-      digitalProducts: 10, activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageBytes: 10 * GB, socialAccounts: 1,
-      newsletterSends: 5_000, automations: 5,
+      seats: 2, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 3, communityMembers: 500, courses: 6,
+      digitalProducts: 6, activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageBytes: 10 * GB, socialAccounts: 2,
+      newsletterSends: 5_000, automations: 5, autoDmRuns: 100, managedAds: 10,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: false, multiCampus: false, externalBlogs: true },
   },
   pro: {
     label: "Pro",
-    state: "coming_soon", price: { monthlyCents: 4_900, yearlyCents: 52_800 },
+    state: "coming_soon", price: { monthlyCents: 4_900, yearlyCents: 52_800 }, commercialFeeBps: 200,
     limits: {
-      seats: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 5_000,
+      seats: 5, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: 12, communityMembers: 5_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
-      activeFundraisers: "unlimited", storageBytes: 25 * GB, socialAccounts: 3, newsletterSends: 10_000, automations: 25,
+      activeFundraisers: "unlimited", storageBytes: 25 * GB, socialAccounts: 4, newsletterSends: 15_000, automations: 50, autoDmRuns: 250, managedAds: 25,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: false, externalBlogs: true },
   },
   organization: {
     label: "Max",
-    state: "coming_soon", price: { monthlyCents: 9_900, yearlyCents: 106_800 },
+    state: "coming_soon", price: { monthlyCents: 9_900, yearlyCents: 106_800 }, commercialFeeBps: 0,
     limits: {
-      seats: 50, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 20_000,
+      seats: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 20_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
-      activeFundraisers: "unlimited", storageBytes: 50 * GB, socialAccounts: 6, newsletterSends: 11_000, automations: 100,
+      activeFundraisers: "unlimited", storageBytes: 50 * GB, socialAccounts: 8, newsletterSends: 30_000, automations: 200, autoDmRuns: 1_000, managedAds: 100,
     },
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: true, externalBlogs: true },
   },
@@ -89,7 +90,7 @@ export type PaidPlanId = (typeof paidPlanIds)[number];
 
 /** What paid plans will be able to add later (pricing PRD section 4). Shown with a price and no button: nothing can be bought. */
 export const planExtras = [
-  { id: "admin", cents: 300, once: false },
+  { id: "admin", cents: 500, once: false },
   { id: "connection", cents: 800, once: false },
   { id: "storage", cents: 200, once: false, bytes: 25 * GB },
   { id: "newsletter", cents: 400, once: true, emails: 10_000 },
@@ -111,6 +112,10 @@ export function yearlyDiscountPercent(): number {
 
 export function planLimit(plan: PlanId, meter: MeterId): Limit {
   return planCatalog[plan].limits[meter];
+}
+
+export function planCommercialFeeBps(plan: PlanId): number {
+  return planCatalog[plan].commercialFeeBps;
 }
 
 export function planAllowsFeature(plan: PlanId, feature: FeatureId): boolean {

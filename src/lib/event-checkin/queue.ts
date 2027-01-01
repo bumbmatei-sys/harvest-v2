@@ -132,3 +132,31 @@ export function memoryStore(): QueueStore & { size(): number } {
     size: () => rows.size,
   };
 }
+
+/**
+ * Computes the optimistic checked-in count delta from queued actions still waiting to send.
+ * Multiple waiting actions for the same person collapse to their latest action, and duplicate
+ * waiting QR scans for the same pass token are counted only once.
+ */
+export function waitingCheckInDelta(
+  entries: readonly QueuedAction[],
+  records: readonly { userId: string; checkedIn: boolean }[],
+): number {
+  const latestByUser = new Map<string, QueuedAction>();
+  const latestByPass = new Map<string, QueuedAction>();
+  for (const entry of entries) {
+    if (entry.state !== "waiting") continue;
+    if ("userId" in entry.target) latestByUser.set(entry.target.userId, entry);
+    else latestByPass.set(entry.target.passToken, entry);
+  }
+  let delta = 0;
+  for (const [userId, entry] of latestByUser) {
+    const record = records.find((item) => item.userId === userId);
+    if (record) delta += entry.action === "check_in" ? (record.checkedIn ? 0 : 1) : (record.checkedIn ? -1 : 0);
+  }
+  for (const entry of latestByPass.values()) {
+    delta += entry.action === "check_in" ? 1 : 0;
+  }
+  return delta;
+}
+

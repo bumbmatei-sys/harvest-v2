@@ -14,7 +14,7 @@
 | Cloudflare R2 | $0.0185 per GB-month from 1 January 2027 (15 March 2027 for an existing subscription), $0.015 until then; operations extra | Cloudflare documentation | Confirmed |
 | Cloudflare Email Service | 3,000 a month free per account, then $0.35 per 1,000 | Cloudflare documentation | Confirmed |
 | Dodo Payments | 4% + $0.40, +0.5% on subscriptions and add-ons, +1.5% for cards from outside the US; **charged on the total including tax**; payouts cost extra | Dodo documentation and price page | Confirmed |
-| Amazon SES | $0.16 per 1,000 for our account; the older rate is $0.10 | Founder, from the account's billing page, 24 December 2026 | Confirmed. In table 2 the upper rows use $0.10; the rows with the newer rate are ours |
+| Amazon SES | $0.16 per 1,000 for our account; the older rate is $0.10. **Tenant Management (à la carte, not yet in tables):** $0.005/month/tenant + $0.005/1,000 emails; old 3,000/mo free tier ended **July 21, 2026** for new accounts (replaced by general AWS Free Tier credits) | Founder, from the account's billing page, 24 December 2026; AWS SES pricing & free-tier docs | Confirmed. In table 2 the upper rows use $0.10; the rows with the newer rate are ours |
 | Composio | $0.0003 per call with our own sign-in app; per-app price on their shared app: $0.002 (mail, calendar, chat), $0.0005 (most), $0.01 (some sales, ads and social apps) | Search results only | **To confirm** on the provider's page before the add-on is sold |
 
 ## 1. The founder's table holds
@@ -22,28 +22,30 @@
 | Plan | Metered | Card fee | Infrastructure (rest) | Month margin | Year price | Year margin |
 |---|---|---|---|---|---|---|
 | Starter | $3.58 | $1.25 | $0.69 | 70.9% | $204 | 70.2% |
-| Pro | $7.41 | $2.60 | $2.81 | 73.8% | $528 | 72.2% |
-| Max | $12.57 | $4.86 | $9.61 | 72.7% | $1,068 | 70.5% |
+| Pro | $7.91 | $2.60 | $2.31 | 73.8% | $528 | 72.2% |
+| Max | $14.48 | $4.86 | $7.71 | 72.7% | $1,068 | 70.5% |
 
 "Metered" is every included allowance fully used, with connections at $1. "Infrastructure" is what is left of the founder's cost estimate; it is an assumption nobody has measured. Support, development, refunds and payout fees are not in it.
+
+*(Original 24 December 2026 baseline before Point 57L raised Pro/Max newsletter emails to 15,000/30,000, Max Auto-DM runs to 1,000, and Max managed ads to 100: Starter metered $3.58 / rest $0.69, Pro metered $7.41 / rest $2.81, Max metered $12.57 / rest $9.61.)*
 
 ## 2. What moves it
 
 | Case | Starter month | Starter year | Pro month | Pro year | Max month | Max year |
 |---|---|---|---|---|---|---|
 | Founder's model | 70.9% | 70.2% | 73.8% | 72.2% | 72.7% | 70.5% |
-| + included social messages, runs and ads | 68.8% | 67.8% | 71.8% | 69.9% | 70.7% | 68.3% |
-| + card from outside the US | 67.3% | 66.3% | 70.3% | 68.4% | 69.2% | 66.8% |
-| + 20% sales tax on top | 66.1% | 65.1% | 69.1% | 67.2% | 68.0% | 65.6% |
-| + newer newsletter rate (worst case) | 64.5% | 63.3% | 67.9% | 65.8% | 67.3% | 64.8% |
-| Half the allowances used, newer rate | 78.5% | 78.6% | 79.7% | 78.8% | 77.7% | 76.1% |
-| Same, outside the US with 20% tax | 75.8% | 75.9% | 77.0% | 76.1% | 75.0% | 73.4% |
-| Connections at $3 (all used, newer rate) | 46.2% | 42.5% | 54.2% | 50.4% | 53.8% | 49.6% |
-| Connections at $6 (all used, newer rate) | 14.6% | 7.2% | 29.7% | 23.1% | 29.6% | 22.6% |
+| + included social messages, runs and ads | 68.8% | 67.8% | 71.8% | 69.9% | 69.2% | 66.6% |
+| + card from outside the US | 67.3% | 66.3% | 70.3% | 68.4% | 67.7% | 65.1% |
+| + 20% sales tax on top | 66.1% | 65.1% | 69.1% | 67.2% | 66.5% | 63.9% |
+| + newer newsletter rate (worst case) | 64.5% | 63.3% | 67.2% | 65.2% | 64.6% | 61.9% |
+| Half the allowances used, newer rate | 78.5% | 78.6% | 80.0% | 79.0% | 77.3% | 75.7% |
+| Same, outside the US with 20% tax | 75.8% | 75.9% | 77.3% | 76.3% | 74.6% | 73.0% |
+| Connections at $3 (all used, newer rate) | 46.2% | 42.5% | 53.6% | 49.7% | 51.2% | 46.6% |
+| Connections at $6 (all used, newer rate) | 14.6% | 7.2% | 29.1% | 22.4% | 26.9% | 19.6% |
 
-The first five rows add up. The founder's estimate did not hold the included social messages, automation runs and managed ads approved on 24 December; at full use they cost $0.40, $1.00 and $2.00 a month, about 2 points.
+The first five rows add up. The founder's estimate did not hold the included social messages, automation runs and managed ads approved on 24 December (and expanded for Max in Point 57L); at full use they now cost $0.40, $1.00 and $3.50 a month.
 
-**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.3% by the year, Max 64.8% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.1%). A ministry that uses half is far above it.
+**The floor of 65% is missed in the worst case — notably on Max at 100% use.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.3% by the year; Pro 67.2% / 65.2%; **Max 64.6% by the month and 61.9% by the year** (3.1 points under the 65% floor, and 63.9% by the year even at $0.10 per 1,000). A ministry that uses half stays well above it (74.6%–80.0% across all plans and billing intervals).
 
 ## 3. The early-stage price has a ceiling
 
@@ -65,13 +67,13 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 
 | Paying ministries | 60% used | Everything used | 60% used, 19 free each at $0.10 | 60% used, 19 free each at $0.50 |
 |---|---|---|---|---|
-| 10 | 59.8% | 44.7% | 53.5% | 28.6% |
-| 25 | 63.5% | 48.3% | 57.3% | 32.4% |
-| 50 | 64.7% | 54.7% | 58.5% | 33.5% |
-| 100 | 69.7% | 61.9% | 63.5% | 38.6% |
-| 200 | 73.3% | 65.4% | 67.1% | 42.2% |
-| 500 | 75.5% | 67.6% | 69.2% | 44.3% |
-| 1,000 | 76.2% | 68.3% | 69.9% | 45.0% |
+| 10 | 59.7% | 44.1% | 53.4% | 28.5% |
+| 25 | 63.4% | 47.6% | 57.2% | 32.2% |
+| 50 | 64.6% | 54.0% | 58.3% | 33.4% |
+| 100 | 69.6% | 61.2% | 63.4% | 38.5% |
+| 200 | 73.2% | 64.8% | 67.0% | 42.1% |
+| 500 | 75.3% | 66.9% | 69.1% | 44.2% |
+| 1,000 | 76.1% | 67.6% | 69.8% | 44.9% |
 
 "19 free each" is one ministry in twenty paying. **What a free ministry really costs matters more than any allowance**: at $0.50 a month the 70% target is out of reach at any size. Free includes no connection, newsletter, notification email or AI, so its cost is the database and hosting. That must be measured in the pilot.
 
@@ -112,10 +114,8 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 
 The founder's goal: **70% or more at measured normal use, and never under 65%.**
 
-- Normal use: every plan is far above 70% once Harvest has a few hundred connections. As a whole, Harvest passes 70% between 100 and 200 paying ministries at 60% use, before the cost of free ministries.
-- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 the worst case is 0.2 to 1.7 points under it for Starter (by the month and by the year) and Max (by the year).
+- Normal use: every plan is far above 70% once Harvest has a few hundred connections (73.0%–80.0% at half use, even outside the US with 20% tax and the newer newsletter rate). As a whole, Harvest passes 70% between 100 and 200 paying ministries at 60% use, before the cost of free ministries.
+- Floor caveat (Max at 100% use): under Point 57L allowances (Pro/Max newsletters 15,000/30,000, Max Auto-DM runs 1,000, Max managed ads 100), the worst case (100% use, paid yearly from Europe with 20% tax) lands at Starter 64.5%/63.3%, Pro 67.2%/65.2%, and **Max 64.6% month / 61.9% year** at $0.16 per 1,000 newsletter emails (Max year is **63.9%** even at $0.10 per 1,000). Original 24 December 2026 approval covered up to 1.7 points under the 65% floor; re-evaluate Max allowances/costs with measured pilot numbers before opening paid billing.
 - While Harvest is small, connections push every plan lower (the last two rows of table 2). The founder accepted no price change for that; the extra is capped at $218 a month in total.
-
-So no price or allowance changes. The founder looked up the newsletter rate of our own account on 24 December 2026: $0.16 per 1,000. The founder accepted up to 1.7 points under the floor in this rare case; prices and included amounts stay. Look at it again with the pilot's real numbers.
 
 The levers, cheapest first: ask Amazon for the older $0.10 rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.

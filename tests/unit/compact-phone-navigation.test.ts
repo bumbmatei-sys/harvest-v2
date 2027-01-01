@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { freeTabIds, resolveFreePhoneNavigation, type NavFeature, type PhoneTab } from "../../src/lib/navigation";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
-import { compactKey, nextOverlay, resolveCompactPhone, suggestedCreateKinds } from "../../src/lib/compact-phone-navigation";
+import { compactKey, hasCreatePriority, ministryCompactIds, nextOverlay, personalSuggestedHere, resolveCompactPhone, suggestedCreateKinds } from "../../src/lib/compact-phone-navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter",
   "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -87,10 +87,10 @@ it("limits Personal creation to eligible community composers and preserves encod
     const model = resolveCompactPhone({ mode: "personal", ...result });
     expect(model.active).toBe("communities");
     expect(model.create.flatMap(group => group.items.map(item => item.href))).toEqual(
-      signedIn ? ["/account/notes", "/account/prayer", "/account/calendar", "/account/calendar?new=1", "/communities/test%20team/forum?new=a%26b"] : [],
+      signedIn ? ["/account/notes", "/account/calendar", "/communities/test%20team/forum?new=a%26b"] : [],
     );
     const home = resolveFreePhoneNavigation({ tab: "home", signedIn, create });
-    // Elsewhere too (navigation reference, 19 Dec 2026): the person can always add a reminder or a prayer.
+    // Elsewhere too (navigation reference, 19 Dec 2026): the person can always add a note or reminder.
     expect(resolveCompactPhone({ mode: "personal", ...home }).create.length > 0).toBe(signedIn);
   }
 });
@@ -113,5 +113,23 @@ describe("suggested create kinds", () => {
     expect(suggestedCreateKinds("people").has("person")).toBe(true);
     expect(suggestedCreateKinds("people").has("gift")).toBe(false);
     expect(suggestedCreateKinds(undefined).size).toBe(0);
+  });
+
+  it("gives every ministry app except home an explicit priority entry", () => {
+    for (const id of ministryCompactIds) {
+      if (id === "home") {
+        expect(hasCreatePriority(id), "home stays intentionally empty").toBe(false);
+        expect(suggestedCreateKinds(id).size, "home suggests nothing").toBe(0);
+      } else {
+        expect(hasCreatePriority(id), `${id} should have an explicit priority entry`).toBe(true);
+        expect(suggestedCreateKinds(id).size, `${id} should suggest at least one action`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("keeps personal calendar suggesting personalReminder rather than personalEvent", () => {
+    expect(personalSuggestedHere.calendar).toEqual(["personalReminder"]);
+    expect(personalSuggestedHere.notes).toEqual(["personalNote"]);
+    expect(personalSuggestedHere.connect).toEqual(["newMessage"]);
   });
 });

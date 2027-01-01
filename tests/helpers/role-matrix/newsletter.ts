@@ -220,11 +220,15 @@ export const newsletterCases = areaCases<Records>("/newsletter", [
   { path: "/sender-setup", method: "GET", ...manage, prepare: own, verify: showsLocal },
   {
     path: "/sender-domains", method: "POST", ...manage, tables: [newsletterConnections],
-    prepare: () => ({ body: { domain: `${randomUUID()}.example.invalid` } }),
+    prepare: async ({ admin, people }) => {
+      await admin.query("DELETE FROM public.newsletter_sender_rate_limits WHERE tenant_id = $1", [people.tenant]);
+      return { body: { domain: `${randomUUID()}.example.invalid` } };
+    },
   },
   {
     path: "/sender-domains/[domainId]", method: "DELETE", ...manage, tables: [newsletterConnections, newsletterIdentities],
-    prepare: async ({ db, people }) => {
+    prepare: async ({ admin, db, people }) => {
+      await admin.query("DELETE FROM public.newsletter_sender_rate_limits WHERE tenant_id = $1", [people.tenant]);
       const domain = await addDomain(db, people.owner, people.tenant, { domain: `${randomUUID()}.example.invalid` });
       return { params: { domainId: domain.id }, body: { version: domain.version } };
     },

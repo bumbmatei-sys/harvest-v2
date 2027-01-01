@@ -18,7 +18,7 @@ export function NamesQuestion({ open, onOpenChange, title, description, confirm,
     className="[&_[data-slot=sheet-header]]:pt-5 [&_[data-slot=sheet-header]]:pb-2">
     <div role="group" aria-label={question} className="grid gap-3 px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]" data-density="comfortable">
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      <Button type="button" className="h-12 w-full rounded-full bg-foreground text-background hover:bg-foreground/90" disabled={busy} onClick={() => void yes()}>{confirm}</Button>
+      <Button type="button" className="h-12 w-full rounded-full" disabled={busy} onClick={() => void yes()}>{confirm}</Button>
       <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={busy} onClick={() => onOpenChange(false)}>{notYet}</Button>
     </div>
   </PhoneDrawer>;

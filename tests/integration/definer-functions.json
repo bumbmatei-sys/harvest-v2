@@ -432,6 +432,7 @@
   "newsletter_confirm_mailbox": "newsletter-click-tracking.test.ts via updateIdentity",
   "newsletter_current_eligibility": "newsletter-analytics.test.ts",
   "newsletter_delete_identity": "newsletter-sender.test.ts",
+  "newsletter_domain_verify_ses_state": "newsletter-sender.test.ts via verifyDomain",
   "newsletter_form_archive": "newsletter-signup-forms.test.ts",
   "newsletter_form_counts_clicks": "newsletter-click-tracking.test.ts",
   "newsletter_form_signup_confirm": "newsletter-signup-forms.test.ts",
@@ -442,8 +443,17 @@
   "newsletter_reissue_domain": "newsletter-sender.test.ts",
   "newsletter_remove_domain": "newsletter-sender.test.ts",
   "newsletter_reschedule_campaign": "newsletter-nl08-end-to-end.test.ts",
+  "newsletter_revoke_domain": {
+    "none": "SES domain revocation route is covered by the role matrix and mocked unit tests while SES_DOMAIN_API_ENABLED stays off."
+  },
+  "newsletter_sender_rate_check": {
+    "none": "Atomic rate-limit RPC exercised through mocked unit tests in tests/unit/newsletter-rate-limits.test.ts."
+  },
   "newsletter_signup_confirm": "newsletter-automations.test.ts via confirmNewsletterSignup",
   "newsletter_signup_start": "newsletter-nl02.test.ts via startNewsletterSignup",
+  "newsletter_tenant_set_sending_status": {
+    "none": "Worker/admin SES tenant status update RPC; SES_TENANT_MANAGEMENT_ENABLED stays hard-off in code."
+  },
   "newsletter_unsubscribe": "newsletter-nl02.test.ts via unsubscribeNewsletter",
   "newsletter_verify_domain": "newsletter-sender.test.ts",
   "notification_announcement_since": "community-joining-definer-owner.test.ts",
@@ -484,10 +494,14 @@
   "platform_giving_reports": "ways-to-give.test.ts via staffGivingReports",
   "platform_giving_resolve_report": "ways-to-give.test.ts via staffResolveGivingReport",
   "platform_giving_standing": "public-give.test.ts",
+  "platform_history": "platform-screens.test.ts via staffHistory",
+  "platform_home_counts": "platform-screens.test.ts via homeCounts",
   "platform_inquiry_reports": "inquiries.test.ts",
   "platform_inquiry_resolve": "inquiries.test.ts",
   "platform_minister_decide": "minister-directory.test.ts via staffDecideMinister",
   "platform_minister_reports": "minister-directory.test.ts via staffMinisterReports",
+  "platform_ministry_detail": "platform-screens.test.ts via ministryDetail",
+  "platform_ministry_list": "platform-screens.test.ts via ministryList",
   "platform_reading_plan_decide": "reading-plans.test.ts via decideReadingPlan",
   "platform_reading_plan_published": "reading-plans.test.ts via publishedReadingPlansForStaff",
   "platform_reading_plan_queue": "reading-plans.test.ts via readingPlanQueue",
@@ -518,6 +532,8 @@
   "resolve_connect_landing_community": "c20-recommendations.test.ts",
   "resolve_connect_landing_ministry": "connect-landing-ministry.test.ts",
   "resolve_connect_link": "hc03-connect-links.test.ts",
+  "rights_correction_ministries": "correction-requests.test.ts via correctionMinistries",
+  "rights_correction_send": "correction-requests.test.ts via sendCorrectionRequest",
   "rollback_crm_import": "crm-imports.test.ts",
   "service_file": "service-planning.test.ts via openServiceFile",
   "service_for_volunteer": "service-planning.test.ts via serviceForVolunteer",

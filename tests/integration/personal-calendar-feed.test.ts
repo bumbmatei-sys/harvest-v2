@@ -50,7 +50,7 @@ it("normalizes and orders the user's dated items across both inclusive boundarie
     id: id(n), kind: "reminder", date, time, title, href: "/account/calendar",
   });
   const prayer = (n: number, date: string, title: string) => ({
-    id: id(n), kind: "prayer", date, time: null, title, href: "/account/prayer",
+    id: id(n), kind: "prayer", date, time: null, title, href: "/account/communities",
   });
 
   await expect(listPersonalCalendarFeed(fixture.db, a, range)).resolves.toEqual([

@@ -80,6 +80,6 @@ export function seriesIndex(text: string): number {
 /** Up to two initials of a name, for a tinted tile when there is no picture. */
 export const nameInitials = (name: string) => initials(name);
 
-/** Where a person's own prayer or reminder opens: its sheet on Prayer, or its day and sheet on Calendar. */
-export const personalItemHref = (type: "prayer" | "reminder", id: string, dueOn: string | null) => type === "prayer" ? `/account/prayer?open=${encodeURIComponent(id)}`
+/** Where a person's own reminder opens: its day and sheet on Calendar. Prayer left the personal app for launch (communities). */
+export const personalItemHref = (type: "prayer" | "reminder", id: string, dueOn: string | null) => type === "prayer" ? "/account/communities"
   : `/account/calendar?open=${encodeURIComponent(id)}${dueOn ? `&day=${dueOn}` : ""}`;

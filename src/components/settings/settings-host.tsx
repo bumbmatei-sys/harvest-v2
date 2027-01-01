@@ -7,7 +7,7 @@ import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
 import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
 import { settingsStackKey, settingsStep } from "@/lib/settings-history";
-import { backLayers } from "@/lib/back-layers";
+import { backLayers, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
@@ -43,10 +43,10 @@ function goBack(count: number) {
   window.history.go(-count);
 }
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
-function writeSection(next: string | null, over = false): boolean {
-  if (travel) { travel.after = () => writeSection(next, over); return true; }
+function writeSection(next: string | null, over = false, alone = false): boolean {
+  if (travel) { travel.after = () => writeSection(next, over, alone); return true; }
   const stack = stackNow() ?? pushed.stack;
-  const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
+  const step = settingsStep(stack, next, !alone && window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
     pushed.stack = step.rest;
     goBack(step.count + (backLayers().onStaleEntry() ? 1 : 0));
@@ -55,8 +55,13 @@ function writeSection(next: string | null, over = false): boolean {
   if (step.kind === "replace") {
     pushed.stack = step.key === null ? [] : stack.length ? [...stack.slice(0, -1), step.key] : [];
     // An entry a closed layer left behind keeps its mark, so closing still counts it.
-    const mark = window.history.state?.harvestLayer;
-    window.history.replaceState(pushed.stack.length ? { [settingsStackKey]: pushed.stack, ...(mark ? { harvestLayer: mark } : {}) } : null, "", sectionUrl(step.key));
+    window.history.replaceState(
+      pushed.stack.length
+        ? mergedHistoryState(window.history.state, { [settingsStackKey]: pushed.stack })
+        : withoutHistoryKey(window.history.state, settingsStackKey),
+      "",
+      sectionUrl(step.key),
+    );
     backLayers().sync();
     return false;
   }
@@ -65,7 +70,7 @@ function writeSection(next: string | null, over = false): boolean {
   let take = !over && Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
   for (const key of step.keys) {
     keys = [...keys, key];
-    window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
+    window.history[take ? "replaceState" : "pushState"](mergedHistoryState(withoutHarvestMarks(window.history.state), { [settingsStackKey]: keys }), "", sectionUrl(key));
     take = false;
   }
   pushed.stack = keys;
@@ -75,11 +80,11 @@ function writeSection(next: string | null, over = false): boolean {
 /** An address that arrived with the pop-up already named (a saved link, a redirect, a plain link): puts the closed page under it, so Back closes it first. */
 function adopt(key: string) {
   if (stackNow() || pushed.stack.at(-1) === key) return;
-  window.history.replaceState(null, "", sectionUrl(null));
+  window.history.replaceState(withoutHistoryKey(window.history.state, settingsStackKey), "", sectionUrl(null));
   pushed.stack = [];
   writeSection(key);
 }
-function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null> }) {
+function Host({ shell, returnRef, alone }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null>; alone: string | null }) {
   const params = useSearchParams();
   const sections = useMemo(() => resolveSettingsSections(settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId), features: shell.features, settings: shell.settings })), [shell.role, shell.tenantId, shell.features, shell.settings]);
   const fromUrl = params.get(settingsParam);
@@ -125,7 +130,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   if (section !== null && !opened) setOpened(true);
   useIdlePreload(loadDialog);
   if (!opened && section === null) return null;
-  return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
+  return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell} alone={alone}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => {
       const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); }
@@ -138,14 +143,16 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const returnRef = useRef<HTMLElement | null>(null);
   // Desktop opens on the first section of the view it starts in: the ministry's for those who run one.
   const first = settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId) }).staff ? "ministry" : "profile";
-  const open = useCallback<SettingsOpener["open"]>((section, from, over) => {
+  const [alone, setAlone] = useState<string | null>(null);
+  const open = useCallback<SettingsOpener["open"]>((section, from, over, byItself = false) => {
+    setAlone(byItself && section ? section : null);
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over);
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over, byItself);
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>
     {children}
-    <Suspense fallback={null}><Host shell={shell} returnRef={returnRef} /></Suspense>
+    <Suspense fallback={null}><Host shell={shell} returnRef={returnRef} alone={alone} /></Suspense>
   </SettingsContext.Provider>;
 }

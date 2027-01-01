@@ -66,17 +66,23 @@ export async function measureMeter(tx: Scope, tenantId: string, meter: MeterId):
 /** Every meter of the ministry, with the plan's limit (or unlimited under a staff override). Reading does not refuse anything. */
 export async function ministryUsage(tx: Scope, tenantId: string): Promise<MinistryUsage> {
   const { plan, override } = await ministryPlan(tx, tenantId);
+  const meterList = sql.join(meterIds.map((m) => sql`${m}`), sql`, `);
+  const { rows } = await tx.execute<{ meter: string; n: string | number | null }>(sql`
+    select m.meter, public.ministry_plan_count(${tenantId}::uuid, m.meter) as n
+    from unnest(array[${meterList}]::text[]) as m(meter)
+  `);
+  const counts = new Map(rows.map((row) => [row.meter, Number(row.n ?? 0)]));
   const meters = {} as Record<MeterId, MeterUsage>;
   for (const meter of meterIds) {
     const limit: Limit = override ? "unlimited" : planLimit(plan, meter);
-    const used = await measureMeter(tx, tenantId, meter);
+    const used = counts.get(meter) ?? 0;
     meters[meter] = { meter, used, limit, state: meterState(used, limit) };
   }
   return { plan, override, enforced: planEnforcementEnabled(), meters };
 }
 
 // Meters Free includes at zero: a paid-only feature, refused as a feature rather than as a count.
-const paidOnlyMeters = new Set<MeterId>(["socialAccounts", "newsletterSends", "automations"]);
+const paidOnlyMeters = new Set<MeterId>(["socialAccounts", "newsletterSends", "automations", "autoDmRuns", "managedAds"]);
 function refusal(meter: MeterId, limit: number, used: number) {
   if (limit === 0 && paidOnlyMeters.has(meter)) {
     return new AccessError(403, message("Errors.planFeatureUnavailable", { feature: message(`Plans.features.${meter}` as MessageKey) }), { reason: "plan_feature", meter });

@@ -29,7 +29,7 @@ export function AccessDialog({ open, onOpenChange, value, onApply, canDraft, com
   const choices = accessChoices.filter((entry) => entry !== "draft" || canDraft);
   return <>
     <Dialog open={open} onOpenChange={(next) => { if (next) setChoice(value); onOpenChange(next); }}>
-      <DialogContent className="grid-cols-[minmax(0,1fr)] content-start overflow-y-auto max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[90dvh] sm:max-w-lg" data-access-dialog="">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] content-start overflow-y-auto max-sm:top-0 max-sm:left-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none sm:max-h-[90dvh] sm:max-w-lg" data-access-dialog="">
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription className={choice === "community" ? undefined : "sr-only"}>{t("communityRule")}</DialogDescription>

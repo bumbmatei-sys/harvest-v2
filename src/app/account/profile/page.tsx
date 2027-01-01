@@ -12,12 +12,11 @@ import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { YourData } from "@/components/your-data";
 import { ShownAsAuthor } from "@/components/account/shown-as-author";
 import { listMyAuthorChoices } from "@/server/authors";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { memberInitials } from "@/lib/community-members";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { listWorkspaces } from "@/server/workspaces";
-import { ministryLogo } from "@/server/ministry-profile";
 import { ministryHref } from "@/lib/ministry-switcher";
 import { MinistryMark } from "@/components/phone-nav/phone-header";
 export const dynamic = "force-dynamic";
@@ -33,14 +32,13 @@ export default async function PersonalProfile() {
   // One failing read must not take the profile page down: the list says so and offers another try.
   const authorChoices = await listMyAuthorChoices(getDb(), session.user.id).catch(() => null);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
-  const ministries = await Promise.all((await listWorkspaces(getDb(), session.user.id)).map(async (ministry) =>
-    ({ tenantId: ministry.tenantId, name: ministry.name, logoUrl: await ministryLogo(getDb(), session.user.id, ministry.tenantId).catch(() => null) })));
+  const ministries = await listWorkspaces(getDb(), session.user.id);
   return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
     <div className="mx-auto max-w-xl space-y-6 max-lg:space-y-5 lg:max-w-2xl" data-account-screen="profile">
       <AccountPhoneHeader title={t("profileTitle")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-3xl font-semibold max-lg:sr-only">{t("profileTitle")}</h1>
       <div className="flex flex-col items-center gap-1 text-center lg:hidden" data-account-profile-card="">
-        <Avatar aria-hidden="true" className="mb-2 size-20"><AvatarFallback className="bg-accent-sage-soft text-accent-sage text-2xl font-semibold">{memberInitials(profile.name || profile.email)}</AvatarFallback></Avatar>
+        <Avatar aria-hidden="true" className="mb-2 size-20">{profile.image && <AvatarImage src={profile.image} alt="" className="object-cover" />}<AvatarFallback className="bg-accent-sage-soft text-accent-sage text-2xl font-semibold">{memberInitials(profile.name || profile.email)}</AvatarFallback></Avatar>
         {profile.name && <p className="max-w-full truncate text-base font-semibold">{profile.name}</p>}
         <p className="max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">{profile.email}</p>
       </div>
@@ -54,7 +52,7 @@ export default async function PersonalProfile() {
       {ministries.length > 0 && <section aria-labelledby="your-ministries" className="max-w-xl space-y-2" data-profile-ministries="">
         <h2 id="your-ministries" className="text-sm font-medium text-muted-foreground">{screens("yourMinistries")}</h2>
         {ministries.map((ministry) => <Button key={ministry.tenantId} asChild variant="outline" className="h-auto min-h-12 w-full justify-between py-1.5"><Link href={ministryHref(ministry.tenantId)}>
-          <span className="flex min-w-0 items-center gap-3"><MinistryMark logoUrl={ministry.logoUrl} /><span className="truncate">{ministry.name}</span></span><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>)}
+          <span className="flex min-w-0 items-center gap-3"><MinistryMark name={ministry.name} logoUrl={ministry.logoUrl} /><span className="truncate">{ministry.name}</span></span><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>)}
       </section>}
       <div className="max-w-xl"><AccountProfileForm mode="profile" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} /></div>
       <ShownAsAuthor initial={authorChoices} />

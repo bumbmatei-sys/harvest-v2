@@ -8,6 +8,7 @@ import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { useOnce } from "@/hooks/use-once";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { mergedHistoryState } from "@/lib/back-layers";
 import { cn } from "@/lib/utils";
 import type { BudgetCategory, CampaignBudgetView } from "@/lib/campaign-budget";
 import { dayDate } from "@/lib/ministry-ledger";
@@ -22,6 +23,7 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
+import { useOnNewServerData } from "@/hooks/use-server-rows";
 
 export type MoneyProject = { id: string; name: string };
 export type MoneyData = { view: CampaignBudgetView; transactions: MoneyTransaction[] | null };
@@ -80,6 +82,8 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     setData({ view: budget.data, transactions: list && list.ok ? list.data.transactions : null });
     setState("ready");
   }, [api, request]);
+  // Something was saved outside these sheets, such as an expense from Create: read this project's money again.
+  useOnNewServerData(initialData, () => void load(projectId));
   const changeProject = (id: string) => { setProjectId(id); setFilter("all"); setMessage(""); void load(id); syncUrl(tab, id); };
   const changeTab = (next: "finance" | "budget") => { setTab(next); setFilter("all"); setMessage(""); syncUrl(next, projectId); window.scrollTo(0, 0); };
   const done = (text: string, removed = false) => { if (removed) opener.current = null; setSheet(null); setMessage(text); void load(projectId); window.scrollTo(0, 0); };
@@ -281,6 +285,6 @@ function syncUrl(tab: string, project: string) {
     const url = new URL(window.location.href), base = url.pathname.replace(/\/budget\/?$/, "").replace(/\/$/, "");
     url.pathname = tab === "budget" ? `${base}/budget` : base;
     url.search = ""; url.searchParams.set("project", project);
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(mergedHistoryState(window.history.state), "", url);
   } catch { /* the URL is a convenience only */ }
 }

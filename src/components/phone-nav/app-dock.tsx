@@ -12,6 +12,7 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
+import { AppIconArt, hasAppIcon } from "./app-icon";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
 
@@ -22,7 +23,7 @@ const toneBg: Record<PhoneTone, string> = {
   orange: "bg-[var(--hv-tile-orange)]", gold: "bg-[var(--hv-tile-gold)]", slate: "bg-[var(--hv-tile-slate)]", green: "bg-[var(--hv-tile-green)]",
   fuchsia: "bg-[var(--hv-tile-fuchsia)]", sky: "bg-[var(--hv-tile-sky)]", lime: "bg-[var(--hv-tile-lime)]", indigo: "bg-[var(--hv-tile-indigo)]",
 };
-/** The coloured app tile (28px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
+/** The coloured app tile (36px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
 export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone">; className?: string }) {
   const Icon = app.icon;
   return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
@@ -87,14 +88,17 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-1 pb-[13px]">
+          <ul data-app-grid="" aria-label={title} className={cn("grid max-h-[66dvh] grid-cols-4 gap-x-0.5 overflow-y-auto pt-1", mode === "ministry" ? "gap-y-1.5 px-[9px] pb-[9px]" : "gap-y-3 px-1 pb-[13px]")}>
             {apps.filter((app) => !app.offGrid).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
-              const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
-                <AppTile app={app} className="size-7 rounded-lg" />
+              // The ministry menu draws the founder's approved icons (27 December 2026): the icon is the tile, with no card behind it.
+              const icon = mode === "ministry" && hasAppIcon(app.id);
+              const slot = <span className={cn("relative grid place-items-center", icon ? "size-[52px] rounded-[18px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
+                (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", icon && (on || selected) && "outline-[2.5px] outline-offset-2")}>
+                {icon ? <AppIconArt id={app.id} className="size-[52px]" /> : <AppTile app={app} className="size-9 rounded-[10px] [&_svg]:size-5" />}
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45";
+              const cls = cn(mode === "ministry" ? "text-[var(--hv-tab-active)]" : "text-[var(--hv-tab)]", "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
               // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
               const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
               return <li key={app.id} className="flex justify-center">
@@ -108,7 +112,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
           </ul>
         </>}
         <nav ref={row} aria-label={t("phoneMenu")} data-phone-tabs="" className={dockRowClass}>
-          <GlassSelection items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
+          <GlassSelection scrub items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {fixed.map((app) => {
             const Icon = app.icon, cls = dockTabClass(app.active && !expanded);
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className={dockDotClass} />}</>;
@@ -117,9 +121,9 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} data-dock-chosen={app.active && !expanded ? "" : undefined} className={cls}>{body}</Link>;
           })}
           <EarlyTap><button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
-            className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            className={cn("relative flex h-full min-w-0 flex-[1.3] items-center justify-center gap-1 rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               (current?.active || expanded) && dockChosenClass)}>
-            <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[13px]" /> : <ArrowDownIcon className="size-[13px]" />}
+            <CurrentIcon aria-hidden="true" className="size-[27px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />}
           </button></EarlyTap>
         </nav>
       </div>

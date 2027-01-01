@@ -1,7 +1,8 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { artIds, blockTypes, partOf, defaultBrand, emailDocumentSchema, httpsUrl, moveBlock, newBlock, type EmailDocument } from "@/lib/email/blocks";
-import { inboxCheck, inboxReady } from "@/lib/email/inbox-check";
+import { blockToFix, inboxCheck, inboxReady } from "@/lib/email/inbox-check";
+import { amount } from "@/lib/email/parts/giving";
 import { contrast, onColor, renderEmail } from "@/lib/email/render";
 import { rowIconFiles } from "@/lib/email/rows";
 import { blankDocument, templateDocument, templateIds } from "@/lib/email/templates";
@@ -496,9 +497,97 @@ describe("the blocks that lead to an answer", () => {
 
   it("keeps a long number whole", () => {
     const numbers = (value: string) => render([{ id: "b-num", type: "numbers", heading: "", items: [{ number: value, meaning: "meals" }, { number: "9", meaning: "baptisms" }] } as EmailDocument["blocks"][number]]).html;
-    const rows = (html: string) => (html.match(/white-space:nowrap">(?:9|1,000,000,000|640)<\/p><p[^>]*>[a-z]+<\/p><\/td><\/tr>/g) ?? []).length;
+    const rows = (html: string) => (html.match(/white-space:nowrap;[^"]*">(?:9|1,000,000,000|640)<\/p><p[^>]*>[a-z]+<\/p><\/td><\/tr>/g) ?? []).length;
     // One row each when long; one row for all when short.
     expect(rows(numbers("1,000,000,000"))).toBe(2);
     expect(rows(numbers("640"))).toBe(1);
+  });
+
+  it("renders numbers strictly larger than their labels and heading (point 42)", () => {
+    const html = render([{ id: "b-num-hier", type: "numbers", heading: "This month", items: [{ number: "640", meaning: "meals shared" }] } as EmailDocument["blocks"][number]]).html;
+    const numberSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>640</)?.[1]);
+    const headingSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>This month</)?.[1]);
+    const labelSize = Number(html.match(/font-size:(\d+(?:\.\d+)?)px;[^>]*>meals shared</)?.[1]);
+    expect(numberSize).toBeGreaterThan(headingSize);
+    expect(headingSize).toBeGreaterThan(labelSize);
+  });
+
+  it("renders independent pictures for each team member with initials fallback (point 41)", () => {
+    const html = render([{
+      id: "b-team-pics",
+      type: "team",
+      heading: "Our team",
+      items: [
+        { name: "Daniel Park", role: "Pastor", imageUrl: "https://example.org/daniel.jpg", alt: "Daniel" },
+        { name: "Ana Mendes", role: "Welcome", imageUrl: "https://example.org/ana.jpg", alt: "Ana" },
+        { name: "Tom Silva", role: "Hospitality" },
+      ],
+    } as EmailDocument["blocks"][number]]).html;
+    expect(html).toContain('src="https://example.org/daniel.jpg"');
+    expect(html).toContain('src="https://example.org/ana.jpg"');
+    expect(html).toContain(">TS<");
+  });
+});
+
+describe("pictures of people", () => {
+  const fileId = "3b241101-e2bb-4255-8caf-4136c566a962", images = new Map([[fileId, "https://files.example.org/ana.jpg"]]);
+  const sign = { id: "b-sign", type: "signoff", name: "Ana", role: "Pastor", imageUrl: "", alt: "" };
+  const team = (item: object) => [{ id: "b-team", type: "team", heading: "", items: [{ role: "", imageUrl: "", alt: "", ...item }] }] as EmailDocument["blocks"];
+  const valid = (blocks: unknown[]) => emailDocumentSchema.safeParse(doc(blocks as EmailDocument["blocks"])).success;
+  const missing = (blocks: unknown[]) => inboxCheck({ subject: "S", preheader: "P", doc: doc(blocks as EmailDocument["blocks"]) }).find((check) => check.id === "imageAlt")?.count;
+
+  it("saves an uploaded signature picture without asking for words the email never carries", () => {
+    expect(valid([{ ...sign, fileId }])).toBe(true);
+    expect(missing([{ ...sign, fileId }])).toBe(0);
+    expect(render([{ ...sign, fileId }] as EmailDocument["blocks"], { images }).html).toContain('src="https://files.example.org/ana.jpg" alt=""');
+    // Uploaded before the name is typed: it shows.
+    expect(render([{ ...sign, name: "", role: "", fileId }] as EmailDocument["blocks"], { images }).html).toContain("https://files.example.org/ana.jpg");
+    expect(render([{ ...sign, name: "", role: "" }] as EmailDocument["blocks"]).html).not.toContain('class="em-letter"');
+  });
+
+  it("lets a team member's name describe their picture, and still asks where there is no name", () => {
+    expect(valid(team({ name: "Ana", fileId }))).toBe(true);
+    expect(missing(team({ name: "Ana", fileId }))).toBe(0);
+    expect(render(team({ name: "Ana", fileId }), { images }).html).toContain('src="https://files.example.org/ana.jpg" alt="Ana"');
+    expect(valid(team({ name: " ", fileId }))).toBe(false);
+    expect(valid([{ id: "b-photos", type: "photos", items: [{ imageUrl: "", fileId, alt: "" }], more: "" }])).toBe(false);
+    expect(valid([{ id: "b-image", type: "image", imageUrl: "", fileId, alt: "", linkUrl: "" }])).toBe(false);
+  });
+
+  it("marks the place of the initials in the editor only, so a tap there can change the picture", () => {
+    expect(render([sign] as EmailDocument["blocks"], { editing: true }).html).toContain("data-face");
+    expect(render([sign] as EmailDocument["blocks"]).html).not.toContain("data-face");
+  });
+});
+
+it("opens the block whose link is missing, whatever its type", () => {
+  const words = { id: "b-words", type: "title", text: "Hello" }, offer = { kicker: "", title: "T", line: "", buttonLabel: "Open", url: "http://example.org", imageUrl: "", alt: "" };
+  const event = { month: "", day: "", weekday: "", title: "T", line: "", buttonLabel: "Open", url: "http://example.org" };
+  const broken = [
+    ...["course", "community", "live", "ebook"].map((type) => ({ ...offer, type })),
+    { ...event, type: "saveDate" }, { ...event, type: "coming", declineLabel: "", imageUrl: "", alt: "" },
+    { type: "place", title: "T", line: "", buttonLabel: "Open", url: "http://example.org" },
+    { type: "button", label: "Open", url: "" },
+    { type: "sideBySide", title: "T", text: "", buttonLabel: "Open", buttonUrl: "", imageUrl: "", alt: "" },
+    { type: "serve", heading: "H", items: [], buttonLabel: "Open", url: "http://example.org" },
+    { type: "social", links: [{ label: "Us", url: "" }] },
+    { type: "giving", heading: "H", text: "", buttonLabel: "Give", buttonUrl: "" },
+  ].map((block) => ({ ...block, id: "b-broken" }));
+  for (const block of broken) {
+    const blocks = [words, block] as EmailDocument["blocks"];
+    expect(inboxCheck({ subject: "S", preheader: "P", doc: doc(blocks) }).find((check) => check.id === "links")?.level, block.type).toBe("fail");
+    expect(blockToFix(blocks)?.id, block.type).toBe("b-broken");
+  }
+  expect(blockToFix([words] as EmailDocument["blocks"])).toBeUndefined();
+});
+
+describe("giving goal amounts", () => {
+  it.each([["1500", 1500], ["$1,500", 1500], ["1.500 €", 1500], ["1.500.000", 1_500_000], ["1,500,000.50", 1_500_000.5], ["1.500,50 €", 1500.5], ["1 500,5", 1500.5], ["CHF 1'500.00", 1500],
+    ["750", 750], ["12.5", 12.5], ["12,50", 12.5], ["0.125", 0.125], ["500.-", 500], ["$100 2026", 100], ["", 0], ["soon", 0]])("reads %s", (typed, value) => { expect(amount(typed)).toBe(value); });
+
+  it.each([["750", "1.500", 50], ["500.000", "1.500.000", 33], ["$6,800", "$10,000", 68], ["1.500", "3000", 50], ["€1.500,50", "€3.001", 50]])("draws %s of %s as %i%%", (raised, goal, share) => {
+    const html = render([{ id: "b-give", type: "giving", heading: "Goal", text: "", raised, goal, buttonLabel: "", buttonUrl: "" }] as EmailDocument["blocks"]).html;
+    expect(html).toContain(`width="${share}%" height="9"`);
+    expect(html).toContain(`>${raised}</strong> of ${goal} on`);
   });
 });

@@ -7,6 +7,8 @@ import { auditLogs, files, serviceOrders, serviceParts, services, volunteerAssig
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
 import { eventsEnabled, getEvent, listComingEvents } from "./events";
+import { mayReadAll } from "./files/read-right";
+import { once } from "./once";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -14,8 +16,8 @@ const uuid = z.uuid();
 const missing = () => new AccessError(404, message("Errors.fileNotFound"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
 /** Planning is for whoever manages volunteers, a collaborator with that grant included; the database's own row rule (volunteer_role) asks the same. */
-const planning = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
-  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", (tx, tenantId) => run(tx, tenantId));
+const planning = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string, access: string) => Promise<T>) =>
+  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", (tx, tenantId, _role, access) => run(tx, tenantId, access));
 
 const columns = { id: services.id, title: services.title, startsAt: services.startsAt, arriveMinutes: services.arriveMinutes, version: services.version, sharedAt: services.sharedAt, sharedVersion: services.sharedVersion };
 /** A service stays "coming" until a day after it starts. */
@@ -83,26 +85,28 @@ async function checkRoles(tx: Transaction, tenantId: string, parts: readonly Ser
 const writeParts = (tx: Transaction, tenantId: string, serviceId: string, parts: readonly ServicePart[]) => parts.length
   ? tx.insert(serviceParts).values(parts.map((part, position) => ({ ...part, tenantId, serviceId, position }))) : Promise.resolve();
 
-export function createService(db: Database, user: string, tenant: string, raw: unknown) {
+export function createService(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newServiceInput.parse(raw);
-    let parts: ServicePart[] = [];
-    if (input.from && "orderId" in input.from) {
-      const [order] = await tx.select({ parts: serviceOrders.parts }).from(serviceOrders).where(and(eq(serviceOrders.tenantId, tenantId), eq(serviceOrders.id, input.from.orderId)));
-      if (!order) throw missing();
-      parts = z.array(partInput).parse(order.parts);
-    } else if (input.from) parts = (await read(tx, tenantId, input.from.serviceId)).parts;
-    // A role archived or removed since the order was saved is left off, not refused.
-    const roles = new Set((await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(eq(volunteerRoles.tenantId, tenantId))).map((role) => role.id));
-    parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
-    // The same for a file that has left Files since.
-    const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
-    const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept), ne(files.status, "deleted")))).map((file) => file.id) : []);
-    parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
-    const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
-    await writeParts(tx, tenantId, made!.id, parts);
-    await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
-    return { id: made!.id };
+    return once(tx, { tenantId, userId: user, kind: "services.service", key, input }, async () => {
+      let parts: ServicePart[] = [];
+      if (input.from && "orderId" in input.from) {
+        const [order] = await tx.select({ parts: serviceOrders.parts }).from(serviceOrders).where(and(eq(serviceOrders.tenantId, tenantId), eq(serviceOrders.id, input.from.orderId)));
+        if (!order) throw missing();
+        parts = z.array(partInput).parse(order.parts);
+      } else if (input.from) parts = (await read(tx, tenantId, input.from.serviceId)).parts;
+      // A role archived or removed since the order was saved is left off, not refused.
+      const roles = new Set((await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(eq(volunteerRoles.tenantId, tenantId))).map((role) => role.id));
+      parts = parts.map((part) => part.roleId && !roles.has(part.roleId) ? { ...part, roleId: null } : part);
+      // The same for a file that has left Files since.
+      const kept = parts.map((part) => part.fileId).filter((file): file is string => file !== null);
+      const there = new Set(kept.length ? (await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, kept), ne(files.status, "deleted")))).map((file) => file.id) : []);
+      parts = parts.map((part) => part.fileId && !there.has(part.fileId) ? { ...part, fileId: null } : part);
+      const [made] = await tx.insert(services).values({ tenantId, title: input.title, startsAt: new Date(input.startsAt), createdBy: user }).returning({ id: services.id });
+      await writeParts(tx, tenantId, made!.id, parts);
+      await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.create", targetId: made!.id });
+      return { id: made!.id };
+    });
   });
 }
 
@@ -127,17 +131,21 @@ async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, se
   }
 }
 
-/** A file newly put on a part must be one of this ministry's ready private files. Ones already on the service stay as they are. */
-async function checkFiles(tx: Transaction, tenantId: string, parts: readonly ServicePart[], had: ReadonlySet<string> = new Set()) {
+/** A file newly put on a part must be one of this ministry's ready private files that the planner may open. Ones already on the service stay as they are. */
+async function checkFiles(tx: Transaction, tenantId: string, access: string, user: string, parts: readonly ServicePart[], had: ReadonlySet<string> = new Set()) {
   const wanted = [...new Set(parts.map((part) => part.fileId).filter((id): id is string => id !== null && !had.has(id)))];
   if (!wanted.length) return;
   const found = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, wanted), eq(files.status, "ready"), eq(files.visibility, "private"), eq(files.socialUpload, false)));
-  if (found.length !== wanted.length) throw missing();
+  const ready = new Set(found.map((file) => file.id));
+  const refused: string[] = [];
+  for (const id of wanted) if (!ready.has(id.toLowerCase()) || !await mayReadAll(tx, tenantId, access, user, [id])) refused.push(id);
+  // Only ids the person sent, so the editor can leave those out and save the rest. Nothing is stored by this request.
+  if (refused.length) throw new AccessError(404, message("Errors.fileNotFound"), { reason: "files", files: refused.join(",") });
 }
 
 /** Saves the whole order at once, from the version the person was looking at. */
 export function saveService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return planning(db, user, tenant, async (tx, tenantId) => {
+  return planning(db, user, tenant, async (tx, tenantId, access) => {
     const input = serviceInput.parse(raw), serviceId = uuid.parse(id);
     // The same lock as the roster's own changes, taken first so the two can't wait on each other.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
@@ -146,7 +154,7 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
     if (current.version !== input.version) throw conflict();
     await checkRoles(tx, tenantId, input.parts);
     const had = await tx.select({ fileId: serviceParts.fileId }).from(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
-    await checkFiles(tx, tenantId, input.parts, new Set(had.map((part) => part.fileId).filter((file): file is string => file !== null)));
+    await checkFiles(tx, tenantId, access, user, input.parts, new Set(had.map((part) => part.fileId).filter((file): file is string => file !== null)));
     await tx.update(services).set({ title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes, version: input.version + 1, updatedAt: new Date() })
       .where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId)));
     await tx.delete(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
@@ -173,12 +181,15 @@ export function deleteService(db: Database, user: string, tenant: string, id: st
   });
 }
 
-export function saveServiceOrder(db: Database, user: string, tenant: string, raw: unknown) {
+export function saveServiceOrder(db: Database, user: string, tenant: string, raw: unknown, key?: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = newOrderInput.parse(raw);
+    // The parts are part of what is compared: a changed order is never answered with the one saved before.
     const { parts } = await read(tx, tenantId, input.serviceId);
-    const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
-    return { id: made!.id };
+    return once(tx, { tenantId, userId: user, kind: "services.order", key, input: { ...input, parts } }, async () => {
+      const [made] = await tx.insert(serviceOrders).values({ tenantId, name: input.name, parts, createdBy: user }).returning({ id: serviceOrders.id });
+      return { id: made!.id };
+    });
   });
 }
 
@@ -196,6 +207,8 @@ export type ShareResult = { notified: number; others: string[] };
 export function shareService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
   const serviceId = uuid.parse(id);
   return planning(db, user, tenant, async (tx, tenantId) => {
+    // Match saveService, deleteService and changeVolunteerRoster so sharing cannot race or deadlock with roster changes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
     const { version } = z.strictObject({ version: z.number().int().min(1) }).parse(raw);
     const { rows: [row] } = await tx.execute<{ result: ShareResult & { outcome: string } }>(sql`select public.service_share(${tenantId}::uuid, ${serviceId}::uuid, ${version}::integer) as result`);
     if (row!.result.outcome === "conflict") throw conflict();

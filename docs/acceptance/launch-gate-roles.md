@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1055 |
-| Role matrix | 894 |
-| Not covered by ministry roles | 161 |
+| Explicit API methods | 1059 |
+| Role matrix | 897 |
+| Not covered by ministry roles | 162 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -116,6 +116,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/community-applications/[applicationId]` | PATCH | PATCH |
 | `/api/account/community-calendar` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/community-invites/[inviteId]` | DELETE | DELETE |
+| `/api/account/correction-requests` | GET, POST | GET, POST |
 | `/api/account/data` | POST | POST |
 | `/api/account/delete` | GET, POST | GET, POST |
 | `/api/account/devices` | GET, DELETE | GET, DELETE |
@@ -340,6 +341,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/platform/join` | POST | — |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | — |
 | `/api/platform/ministers/reports` | GET | — |
+| `/api/platform/ministries/search` | POST | — |
 | `/api/platform/reading-plans` | GET | — |
 | `/api/platform/reading-plans/[planId]/decision` | POST | — |
 | `/api/platform/second-check` | GET, POST | — |
@@ -758,6 +760,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/newsletter/sender-domains` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/reissue` | POST | POST |
+| `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/revoke` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-domains/[domainId]/verify` | POST | POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/newsletter/sender-identities/[identityId]` | PATCH, DELETE | PATCH, DELETE |
@@ -938,6 +941,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/platform/join` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/[ministerId]/suspension` | PUT | Platform staff and platform-scoped authorization |
 | `/api/platform/ministers/reports` | GET | Platform staff and platform-scoped authorization |
+| `/api/platform/ministries/search` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/appeals/[id]/decline` | POST | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports` | GET | Platform staff and platform-scoped authorization |
 | `/api/platform/communities/reports/[id]/resolve` | POST | Platform staff and platform-scoped authorization |

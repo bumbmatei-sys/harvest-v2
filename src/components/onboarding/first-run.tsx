@@ -6,8 +6,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Camera, Check, ChevronLeft, ChevronRight, Church, Globe, UserRound } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight, Church, Globe } from "lucide-react";
 
+import { refreshMyPhoto } from "@/hooks/use-my-photo";
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
 import { forgetBibleDataAfterSignIn } from "@/lib/bible/device-store";
@@ -15,13 +16,14 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { prepareMedia, pictureSourceMaxBytes, publicPicturePolicy } from "@/lib/media-upload";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
-import { firstRunKey } from "@/lib/first-run-storage";
+import { firstRunKey, forgetTypedEmail, keepTypedEmail, typedEmail } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
 import { SignInSteps } from "@/components/sign-in/sign-in-steps";
 import { requestError } from "@/i18n/errors";
@@ -30,6 +32,9 @@ import { LegalSignUpLine } from "@/components/legal/legal-sign-up-line";
 import type { BillingInterval } from "@/lib/plan-catalog";
 import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";
 import { StepPicture, type Picture } from "./step-picture";
+import { ImageSlot } from "@/components/image-slot";
+import { encodeProfilePhoto, PhotoEncodeError, photoFailure } from "@/lib/photo-encode";
+import { useStepSwipe } from "./use-step-swipe";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
 import { initials } from "@/lib/initials";
@@ -40,6 +45,7 @@ type Props = {
   /** The signed-in person: what the tab keeps is theirs alone. */ userId?: string;
   /** The ministry answers left halfway, from any device. */ resume?: Resume;
   email?: string; name?: string;
+  /** Their own picture, when they have one already. */ image?: string | null;
   /** Where a personal account goes after setup (a safe source path, else the free Home). */
   home?: string;
   /** Set when the person came from somewhere (a QR claim, an invitation): saving or skipping the profile returns there at once, never into the ministry steps. */
@@ -56,7 +62,7 @@ type Kept = { step: Step; work: boolean; slide: number; email: string; name: str
 function Top({ back, dot, dots, skip }: { back?: () => void; dot?: number; dots?: number; skip?: () => void }) {
   const t = useTranslations("Onboarding");
   return <header className="ob-top">
-    {back ? <Button type="button" variant="ghost" size="icon" className="ob-round" aria-label={t("back")} onClick={back}><ChevronLeft aria-hidden="true" /></Button> : <span className="size-11" />}
+    {back ? <Button type="button" variant="ghost" size="icon" className="ob-round" aria-label={t("back")} onClick={back} data-swipe-back=""><ChevronLeft aria-hidden="true" /></Button> : <span className="size-11" />}
     {dots ? <div className="ob-dots" role="img" aria-label={t("step", { n: dot! + 1, total: dots })}>{Array.from({ length: dots }, (_, i) => <span key={i} data-on={i === dot || undefined} data-past={i < dot! || undefined} />)}</div> : <span />}
     {skip ? <Button type="button" variant="ghost" className="ob-skip" onClick={skip}>{t("skip")}</Button> : <span className="size-11" />}
   </header>;
@@ -79,13 +85,15 @@ const Main = ({ children, ...props }: React.ComponentProps<typeof Button>) => <B
 const Problem = ({ error }: { error: string }) => error ? <p role="alert" className="ob-alert">{error}</p> : null;
 /** Storage can be full or blocked: the first run then simply starts over after a reload. */
 const keepInTab = (value: object | null) => { try { if (value) sessionStorage.setItem(firstRunKey, JSON.stringify(value)); else sessionStorage.removeItem(firstRunKey); } catch { /* blocked storage */ } };
+/** What is kept while nobody is signed in: the place in the screens, never what was typed, which the next visitor in this tab would be offered. */
+const withoutTyped = <T extends { email?: string; name?: string }>(value: T): T => { const rest = { ...value }; delete rest.email; delete rest.name; return rest; };
 const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
 const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
 /** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
 const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
 
-export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo, resume }: Props) {
-  const t = useTranslations("Onboarding"), request = useRequest(), limit = useSignInLimit();
+export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", image: knownImage = null, home = personalHomePath, returnTo, resume }: Props) {
+  const t = useTranslations("Onboarding"), pictureProblems = useTranslations("Uploads.problems"), request = useRequest(), limit = useSignInLimit();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
   const keep = useCallback((change: Partial<Kept>) => setKept((current) => ({ ...current, ...change })), []);
@@ -96,8 +104,11 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   // What the code step's "Try again" does after the server could not be reached: the same check, or asking for the new code.
   const [retry, setRetry] = useState<"check" | "send" | null>(null);
   const [fromInbox, setFromInbox] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null), [logoProblem, setLogoProblem] = useState("");
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
+  const [photo, setPhoto] = useState(knownImage);
+  /** A picture still on its way: Continue waits for it, so that leaving the page does not cut it off. */
+  const sendingPhoto = useRef<Promise<unknown>>(Promise.resolve());
   const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
   useEffect(() => () => { if (logoUrl) URL.revokeObjectURL(logoUrl); }, [logoUrl]);
   const sending = useRef(false);
@@ -117,6 +128,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined, interval: resume.wishInterval ?? undefined };
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
+    if (!saved.owner) saved = withoutTyped(saved);
+    if (userId) forgetTypedEmail(); else saved.email = typedEmail() || undefined;
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
@@ -124,7 +137,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     setKept((current) => ({ ...current, ...saved, step: (resume && saved.work && saved.step === resume.step ? resume.step : step) ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
     setReady(true);
   }, [start, userId, home, resume]);
-  useEffect(() => { if (ready) keepInTab({ ...kept, owner: owner.current }); }, [ready, kept]);
+  useEffect(() => { if (ready) keepInTab({ ...(owner.current ? kept : withoutTyped(kept)), owner: owner.current }); }, [ready, kept]);
 
   // The browser's or phone's Back is the round arrow: each step is one history entry.
   const fromHistory = useRef(false), shown = useRef<string | null>(null);
@@ -217,23 +230,49 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const signedInAs = result.data.user.id;
       await Promise.all([forgetOthersAfterSignIn(signedInAs), forgetBibleDataAfterSignIn(signedInAs)]);
       owner.current = signedInAs;
+      forgetTypedEmail();
       setSignedIn(true);
       // Only someone who has not finished their profile and has no ministry goes on (the rule of /welcome). Anyone else, and anyone whose account could not
       // be read, goes where signing in always takes them: the step is never shown on a guess.
       const read = <T,>(url: string) => fetch(url, { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<T> : null).catch(() => null);
-      const [profile, ministries] = await Promise.all([read<{ onboarding?: string; name?: string }>("/api/account/profile"), read<unknown[]>("/api/workspaces")]);
+      const [profile, ministries] = await Promise.all([read<{ onboarding?: string; name?: string; image?: string | null }>("/api/account/profile"), read<unknown[]>("/api/workspaces")]);
       if (profile?.onboarding !== "pending" || !ministries || ministries.length > 0) { keepInTab(null); window.location.replace(signInDestination(new URLSearchParams(window.location.search))); return; }
       if (profile.name && !name) keep({ name: profile.name });
+      setPhoto(profile.image ?? null);
       go("profile");
     } catch { setError(t("email.connectionFailed")); setRetry("check"); }
     finally { sending.current = false; setBusy(false); }
   }
   function codeChanged(value: string) { setCode(value); setInvalid(false); setError(""); setRetry(null); }
 
+  /** The person's own picture, through the same route as in Settings: made a small WebP here (nothing else of the file, its location included, leaves the device). */
+  function sendPhoto(file: File) {
+    const sent = (async () => {
+      let blob: Blob;
+      try { blob = await encodeProfilePhoto(file); } catch (problem) { return t(problem instanceof PhotoEncodeError && problem.reason === photoFailure.unreadable ? "profile.photoUnreadable" : "profile.photoFailed"); }
+      const response = await fetch("/api/account/photo", { method: "PUT", headers: { "Content-Type": "image/webp" }, body: blob, signal: AbortSignal.timeout(30_000) }).catch(() => null);
+      const saved = response?.ok ? await response.json().catch(() => null) as { image?: string } | null : null;
+      if (!saved?.image) return t("profile.photoFailed");
+      setPhoto(saved.image);
+      refreshMyPhoto();
+      return null;
+    })();
+    sendingPhoto.current = sent;
+    return sent;
+  }
+  async function removePhoto() {
+    const response = await fetch("/api/account/photo", { method: "DELETE" }).catch(() => null);
+    if (!response?.ok) return t("profile.photoFailed");
+    setPhoto(null);
+    refreshMyPhoto();
+    return null;
+  }
+
   async function saveProfile(skip: boolean) {
     if (sending.current) return;
     sending.current = true; setBusy(true); setError("");
     try {
+      if (!skip) await sendingPhoto.current.catch(() => undefined);
       const response = await fetch("/api/account/onboarding", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(skip ? { action: "skip" } : { action: "save", name: name.trim(), cityRegion: city.trim() || null }) });
       if (!response.ok) { setError(t("profile.saveFailed")); return; }
@@ -251,6 +290,13 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return list.find((ministry) => ministry.role === "owner" && ministry.name === org.trim())?.tenantId ?? null;
   }
 
+  /** A picture that cannot be used is said at once, not after the ministry is made. */
+  async function chooseLogo(file: File) {
+    // Opened here, so a broken file is refused now and not after the ministry is made.
+    const checked = await prepareMedia(file, publicPicturePolicy);
+    setLogoProblem(checked.ok ? "" : pictureProblems(checked.problem, { mb: pictureSourceMaxBytes / (1024 * 1024) }));
+    if (checked.ok) setLogo(file);
+  }
   /** Creates the ministry once, then adds what can fail without losing it: its address and logo. What was not saved is said on its Home. */
   async function createMinistry() {
     if (sending.current || !org.trim()) return;
@@ -270,7 +316,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       const taken = address?.handle === handle && address.open && !address.available;
       if (handle && address?.open !== false && !taken) missed = !(await request(`/api/workspaces/${tenant}/link-in-bio`, { method: "PUT", body: { version: 0, handle } })).ok;
       if (logo) {
-        const file = await uploadCatalogFile(request, tenant, logo, { accept: ["image/jpeg", "image/png", "image/webp"], publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
+        const file = await uploadCatalogFile(request, tenant, logo, { publicPicture: true });
         missed = !(file.ok && (await request(`/api/workspaces/${tenant}/profile`, { method: "PUT", body: { version: 0, fields: { logo: { value: file.id, visibility: "public" } } } })).ok) || missed;
       }
       keepInTab(null);
@@ -278,6 +324,9 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     } catch { setError(t("plan.createFailed")); sending.current = false; setBusy(false); }
   }
 
+  const checked = address && address.handle === handle ? address : null;
+  /** What the name step's Continue asks: a name, and where an address is wanted, a free one. */
+  const nameReady = Boolean(org.trim()) && !(Boolean(handle) && address?.open === true && !checked?.available);
   const dots = (at: typeof ministrySteps[number]) => work ? { dot: ministrySteps.indexOf(at), dots: ministrySteps.length } : {};
   let screen: ReactNode, picture: Picture | null = null;
   switch (step) {
@@ -300,18 +349,18 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       picture = work ? { tour: tourPictures[id as keyof typeof tourPictures] } : { personal: personalPictures[id as keyof typeof personalPictures] };
       screen = <>
         <Top back={() => slide ? keep({ slide: slide - 1 }) : go("welcome")} dot={slide} dots={slides.length} skip={() => go(signedIn ? "profile" : "email")} />
-        <div className="ob-copy"><h1 tabIndex={-1}>{t(`${key}.title`)}</h1><p>{t(`${key}.body`)}</p><Main type="button" onClick={nextTour}>{t(slide < slides.length - 1 ? "next" : "getStarted")}</Main></div></>;
+        <div className="ob-copy"><h1 tabIndex={-1}>{t(`${key}.title`)}</h1><p>{t(`${key}.body`)}</p><Main type="button" data-swipe-next="" onClick={nextTour}>{t(slide < slides.length - 1 ? "next" : "getStarted")}</Main></div></>;
       break;
     }
     case "profile":
       screen = <form className="ob-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void saveProfile(false); }}>
         <Top dot={0} dots={work ? ministrySteps.length : undefined} skip={() => void saveProfile(true)} />
         <h1 tabIndex={-1}>{t("profile.title")}</h1>
-        <span className="ob-avatar" data-empty={!initials(name) || undefined} aria-hidden="true">{initials(name) || <UserRound />}</span>
+        <ImageSlot shape="circle" tenantId="" label={t("profile.photo")} url={photo} bytes={photo ?? undefined} onFile={sendPhoto} onRemove={removePhoto} className="ob-face" />
         <Field id="ob-name" label={t("profile.name")}><Input id="ob-name" maxLength={100} value={name} autoComplete="name" onChange={(event) => keep({ name: event.target.value })} /></Field>
         <Field id="ob-city" label={t("profile.city")}><Input id="ob-city" maxLength={200} value={city} autoComplete="address-level2" onChange={(event) => keep({ city: event.target.value })} /></Field>
         <Problem error={error} />
-        <div className="ob-foot"><Main disabled={busy || !name.trim()}>{t("continue")}</Main></div></form>;
+        <div className="ob-foot"><Main data-swipe-next="" disabled={busy || !name.trim()}>{t("continue")}</Main></div></form>;
       break;
     case "type":
       picture = { choice: typePictures[type ?? "church"] };
@@ -319,7 +368,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         <Top back={() => go("profile")} {...dots("type")} skip={() => { keep({ type: null }); go("goal"); }} />
         <div className="ob-copy"><h1 id="ob-type" tabIndex={-1}>{t("type.title")}</h1>
           <div className="ob-grid" role="radiogroup" aria-labelledby="ob-type" onKeyDown={onArrows}>{typeIds.map((id, index) => <Choice key={id} tile={typeTiles[index]} tabStop={type ? type === id : index === 0} label={t(`type.types.${id}`)} selected={type === id} onSelect={() => keep({ type: id })} />)}</div>
-          <Main type="button" disabled={!type} onClick={() => go("goal")}>{t("continue")}</Main></div></>;
+          <Main type="button" data-swipe-next="" disabled={!type} onClick={() => go("goal")}>{t("continue")}</Main></div></>;
       break;
     case "goal":
       picture = { choice: goalPictures[goal ?? "connect"] };
@@ -327,10 +376,9 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         <Top back={() => go("type")} {...dots("goal")} skip={() => { keep({ goal: null }); go("name"); }} />
         <div className="ob-copy"><h1 id="ob-goal" tabIndex={-1}>{t("goal.title")}</h1>
           <div className="ob-list" role="radiogroup" aria-labelledby="ob-goal" onKeyDown={onArrows}>{goalIds.map((id, index) => <Choice key={id} tile={goalTiles[index]} tabStop={goal ? goal === id : index === 0} label={t(`goal.goals.${id}`)} selected={goal === id} onSelect={() => keep({ goal: id })} />)}</div>
-          <Main type="button" disabled={!goal} onClick={() => go("name")}>{t("continue")}</Main></div></>;
+          <Main type="button" data-swipe-next="" disabled={!goal} onClick={() => go("name")}>{t("continue")}</Main></div></>;
       break;
     case "name": {
-      const checked = address && address.handle === handle ? address : null;
       screen = <form className="ob-form" onSubmit={(event: FormEvent) => { event.preventDefault(); go("plan"); }}>
         <Top back={() => go("goal")} {...dots("name")} />
         <h1 tabIndex={-1}>{t("name.title")}</h1>
@@ -338,7 +386,8 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picture just chosen, not yet uploaded.
             ? <img className="ob-preview" src={logoUrl} alt="" />
             : <span aria-hidden="true">{initials(org) || <Church />}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void chooseLogo(file); }} /></label>
+        {logoProblem && <p role="alert" className="ob-small ob-warn text-center">{logoProblem}</p>}
         <Field id="ob-org" label={t("name.name")}><Input id="ob-org" maxLength={100} value={org} autoComplete="organization" onChange={(event) => keep({ org: event.target.value })} /></Field>
         {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><span className="ob-address">
           <span className="ob-tile ob-globe" aria-hidden="true"><Globe /></span>
@@ -346,7 +395,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
             <span className={cn("ob-small", checked && (checked.available ? "ob-ok" : "ob-warn"))} role="status">{!handle || !checked ? "" : checked.available ? t("name.free") : t("name.taken")}</span></span>
           {handle && checked?.available && <Check aria-hidden="true" className="ob-ok-mark" />}
         </span></Field>}
-        <div className="ob-foot"><Main disabled={!org.trim() || Boolean(handle) && address?.open === true && !(checked?.available)}>{t("continue")}</Main></div></form>;
+        <div className="ob-foot"><Main data-swipe-next="" disabled={!nameReady}>{t("continue")}</Main></div></form>;
       break;
     }
     case "plan":
@@ -360,16 +409,19 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       break;
   }
 
+  // Sideways swipes press this screen's own Back and Next (marked data-swipe-*). The plan has no marked Next: a ministry is made by its button only.
+  const swipe = useStepSwipe(`${step}:${slide}`);
+
   if (start === "ministry" && !ready) return null;
   // The email and the code are the sign-in's own two steps, drawn the same way as on /sign-in; the landscape stays in place between them.
-  if (step === "email" || step === "verify") return <div data-onboarding={step} data-ready={ready || undefined}>
-    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => keep({ email: value })} onSend={() => void sendCode()} code={code} onCode={codeChanged}
-      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => go("email")} onBack={() => go("welcome")}
+  if (step === "email" || step === "verify") return <div ref={swipe} data-onboarding={step} data-ready={ready || undefined}>
+    <SignInSteps step={step === "email" ? "email" : "code"} email={email} onEmail={(value) => { keep({ email: value }); if (!owner.current) keepTypedEmail(value); }} onSend={() => void sendCode()} code={code} onCode={codeChanged}
+      onComplete={(digits) => void verify(digits)} onResend={() => void sendCode(true)} onChangeEmail={() => { forgetTypedEmail(); go("email"); }} onBack={() => go("welcome")}
       legal={<LegalSignUpLine />} resendAt={resendAt} fromInbox={fromInbox} onRetry={retry === "check" ? () => void verify(code) : retry === "send" ? () => void sendCode(true) : undefined} busy={busy} invalid={invalid} error={error} />
   </div>;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
     <main id="main-content" tabIndex={-1} className="ob-app">
-      <section className={cn("ob-screen", picture && "ob-pictured")} key={step}>
+      <section ref={swipe} className={cn("ob-screen", picture && "ob-pictured")} key={step}>
         {picture && <div className="ob-picture"><StepPicture picture={picture} /></div>}
         {screen}
       </section>

@@ -29,6 +29,7 @@ import { tapArea } from "@/lib/tap-area";
 import { cn } from "@/lib/utils";
 import { isLegacyTabId, type BioView } from "@/lib/link-in-bio";
 import type { GivingMethod, GivingStanding } from "@/server/ways-to-give";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 const detail = (m: GivingMethod) => m.iban ? `${formatIban(m.iban).slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? shortGivingUrl(m.url) : "");
 
@@ -60,7 +61,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
   const t = useTranslations("WaysToGive");
   const request = useRequest(), router = useRouter();
   const endpoint = `/api/workspaces/${tenantId}/giving/methods`;
-  const [methods, setMethods] = useState(initial);
+  const [methods, setMethods] = useServerRows(initial);
   const [editing, setEditing] = useState<GivingMethod | "new" | null>(null);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const enabled = methods.filter((m) => m.enabled);

@@ -93,17 +93,22 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
     const progressRows = rows.length ? await tx.execute<{ id: string; done: number }>(sql`
       select * from public.campaign_list_progress(${tenantId}::uuid, ${sql.param(rows.map((row) => row.id))}::uuid[], ${eventsEnabled()})
     `) : { rows: [] };
-    const taskRows = rows.length ? await tx.select({ id: crmTasks.campaignId, total: count() }).from(crmTasks)
+    const taskRows = rows.length ? await tx.select({
+      id: crmTasks.campaignId,
+      total: count(),
+      done: sql<number>`count(*) filter (where ${crmTasks.status} = 'done')`.mapWith(Number),
+    }).from(crmTasks)
       .where(and(eq(crmTasks.tenantId, tenantId), inArray(crmTasks.campaignId, rows.map((row) => row.id)), eq(crmTasks.isMilestone, false), isNull(crmTasks.archivedAt)))
       .groupBy(crmTasks.campaignId) : [];
-    const tasksOf = new Map(taskRows.map((row) => [row.id, row.total]));
+    const tasksOf = new Map(taskRows.map((row) => [row.id, { total: row.total, done: row.done }]));
     const byCampaign = new Map(progressRows.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
     return {
-      campaigns: rows.flatMap((row): (typeof row & { tasks: number; progress: { done: number; total: number } | null })[] => {
+      campaigns: rows.flatMap((row): (typeof row & { tasks: number; progress: { done: number; total: number } | null; taskProgress: { done: number; total: number } | null })[] => {
         const progress = byCampaign.get(row.id);
         // An archive committed between the list and progress reads removes the card; the Archived list keeps them, without a checklist bar.
-        const tasks = tasksOf.get(row.id) ?? 0;
-        return progress ? [{ ...row, tasks, progress }] : archived ? [{ ...row, tasks, progress: null }] : [];
+        const counts = tasksOf.get(row.id) ?? { total: 0, done: 0 };
+        const taskProgress = counts.total > 0 ? { done: counts.done, total: counts.total } : null;
+        return progress ? [{ ...row, tasks: counts.total, progress, taskProgress }] : archived ? [{ ...row, tasks: counts.total, progress: null, taskProgress }] : [];
       }),
       total, page, pageSize: CAMPAIGN_PAGE_SIZE,
     };

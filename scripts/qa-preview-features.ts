@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { and, eq, inArray } from "drizzle-orm";
+import { volunteerSlots } from "../src/db/schema";
+import { withTenant } from "../src/server/tenancy";
 import type { Database } from "../src/db/request";
 import { emptyBioDefinition, type BioDefinition } from "../src/lib/link-in-bio";
 import { getLanding, publicLanding, saveLanding, saveReview } from "../src/server/catalog-landing";
@@ -12,6 +15,7 @@ import { createCatalogItem, enrolInCatalogItem, listCatalog, setCatalogState } f
 import { getBioPage, saveBioDraft, transitionBioPage } from "../src/server/link-in-bio";
 import { createBioPhotoUpload, confirmBioPhotoUpload, setBioPhoto } from "../src/server/link-in-bio-photo";
 import { readMinistryProfile, saveMinistryProfile } from "../src/server/ministry-profile";
+import { syntheticMinistryPayments } from "../src/server/ministry-payments/provider";
 import { changePaymentAccount, paymentAccount } from "../src/server/ministry-payments/service";
 import { changeVolunteerRoster, getVolunteerRoster } from "../src/server/volunteer-roster";
 import { createGivingMethod, listGivingMethods } from "../src/server/ways-to-give";
@@ -47,7 +51,12 @@ export async function preparePreviewPoints(db: Database, church: Church) {
 }
 
 async function seedVolunteerRoster(db: Database, { owner, member, tenant }: Church) {
-  const roster = await getVolunteerRoster(db, owner, tenant, { from: "2026-01-01", to: "2099-12-31" });
+  const titles = ["QA Preview Sunday welcome", "QA Preview Midweek welcome"];
+  // One roster read covers a little over a year, so ask for the days the demo shifts are on: the ones made earlier, however long ago, else from today.
+  const made = await withTenant(db, owner, tenant, "volunteers:manage", (tx, scope) => tx.select({ day: volunteerSlots.serviceDate }).from(volunteerSlots)
+    .where(and(eq(volunteerSlots.tenantId, scope), inArray(volunteerSlots.title, titles))).orderBy(volunteerSlots.serviceDate));
+  const from = made[0]?.day ?? dateIn(0).slice(0, 10);
+  const roster = await getVolunteerRoster(db, owner, tenant, { from, to: made.at(-1)?.day ?? from });
   const welcome = "QA Preview Welcome Team";
   const role = roster.roles.find((row) => row.name === welcome) ?? await changeVolunteerRoster(db, owner, tenant, {
     action: "role", name: welcome, department: "volunteers", description: "Greet guests and point families to check-in.",
@@ -56,7 +65,7 @@ async function seedVolunteerRoster(db: Database, { owner, member, tenant }: Chur
   if (!roster.roles.some((row) => row.name === hospitality)) {
     await changeVolunteerRoster(db, owner, tenant, { action: "role", name: hospitality, department: "volunteers" });
   }
-  for (const [index, title] of ["QA Preview Sunday welcome", "QA Preview Midweek welcome"].entries()) {
+  for (const [index, title] of titles.entries()) {
     const slot = roster.slots.find((row) => row.title === title) ?? await changeVolunteerRoster(db, owner, tenant, {
       action: "slot", roleId: role.id, title, startsAt: dateIn(7 + index * 3), endsAt: dateIn(7.125 + index * 3), needed: 3, open: true,
     });
@@ -82,11 +91,13 @@ async function seedProfileAndGiving(db: Database, { owner, tenant }: Church) {
       { name: "Riverside Hall", address1: "42 Fictional Road", city: "Sampleton", country: "US", primary: false, visibility: "public" },
     ] });
   }
-  const { account } = await paymentAccount(db, owner, tenant);
-  if (account.status === "not_connected") {
-    await changePaymentAccount(db, owner, tenant, { action: "connect", requestKey: "qa-preview-account", legalName: "QA Preview Church", country: "US", currency: "USD" });
+  if (syntheticMinistryPayments()) {
+    const { account } = await paymentAccount(db, owner, tenant);
+    if (account.status === "not_connected") {
+      await changePaymentAccount(db, owner, tenant, { action: "connect", requestKey: "qa-preview-account", legalName: "QA Preview Church", country: "US", currency: "USD" });
+    }
+    if (account.status !== "disconnected") await changePaymentAccount(db, owner, tenant, { action: "disconnect" });
   }
-  if (account.status !== "disconnected") await changePaymentAccount(db, owner, tenant, { action: "disconnect" });
   const methods = await listGivingMethods(db, owner, tenant);
   if (!methods.some((row) => row.kind === "paypal")) {
     await createGivingMethod(db, owner, tenant, { kind: "paypal", label: "PayPal (synthetic)",

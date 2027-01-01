@@ -2,6 +2,7 @@
 import { startTransition, useOptimistic } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { mergedHistoryState } from "@/lib/back-layers";
 import { cn } from "@/lib/utils";
 
 export type ProjectTab = { id: string; label: string };
@@ -10,7 +11,7 @@ export type ProjectTab = { id: string; label: string };
 export function openProjectTab(id: string, first = "overview") {
   const url = new URL(window.location.href);
   if (id === first) url.searchParams.delete("tab"); else url.searchParams.set("tab", id);
-  window.history.replaceState(null, "", url);
+  window.history.replaceState(mergedHistoryState(window.history.state), "", url);
 }
 
 /**

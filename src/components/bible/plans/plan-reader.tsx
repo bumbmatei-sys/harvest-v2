@@ -28,6 +28,7 @@ import { PlanMenu } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { useSharePlan } from "./share-plan";
 import { usePlanRequest } from "./use-plan-request";
+import { goUp } from "@/lib/go-up";
 
 export type ReaderPlan = { id: string; title: string; cover: string | null; total: number; day: number; content: PlanDay; read: string[]; done: number[]; stars: number | null };
 
@@ -130,7 +131,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     scroller.current?.focus({ preventScroll: true });
   }, [settings, parts, startPart]);
 
-  const back = () => router.push(sample ? planHref(plan.id) : `${planHref(plan.id)}/overview`);
+  const back = () => goUp(router, sample ? planHref(plan.id) : `${planHref(plan.id)}/overview`);
   const style = settings ? { fontFamily: readingFontFamily[settings.font], fontSize: `${settings.fontSize}px`, lineHeight: LINE_HEIGHT[settings.lineSpacing] } : undefined;
   const complete = done.includes(plan.day), last = plan.day >= plan.total, planDone = !sample && done.filter((day) => day <= plan.total).length === plan.total;
   const partName = (index: number) => index >= parts.length ? t("dayComplete", { day: plan.day }) : parts[index] === DEVOTIONAL_PART ? t("devotional")

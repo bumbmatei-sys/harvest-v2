@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterPhoneCreate, freeCreateGroups, freeTabRow, freeTabs, phoneDockRow, resolveFreePhoneNavigation, type NavLabelKey } from "../../src/lib/navigation";
+import { ForumIcon } from "@/lib/phone-icons";
 import messages from "../../messages/en.json";
 
 // Free (personal) app phone menu (Harvest Mobile M2, founder 4 Dec 2026; prototype freeNavs).
@@ -89,6 +90,7 @@ describe("free app phone menu (FA-1, FA-3)", () => {
       ["Grace Youth", "/communities/grace-youth/forum?new=11111111-1111-4111-8111-111111111111"],
       ["Prayer Room", "/communities/prayer-room/forum?new=22222222-2222-4222-8222-222222222222"],
     ]);
+    expect(group.items.every((item) => item.icon === ForumIcon)).toBe(true);
     expect(filterPhoneCreate([group], "prayer", label)[0].items.map((item) => item.text)).toEqual(["Prayer Room"]);
     expect(filterPhoneCreate([group], "community post", label)[0].items).toHaveLength(2);
     expect(freeCreateGroups({ communities: [] })).toEqual([]);
@@ -98,10 +100,10 @@ describe("free app phone menu (FA-1, FA-3)", () => {
       expect(dock(tab, page).create, `${tab} ${page}`).toBe(true);
     expect(dock("home", "yours", false).create).toBe(false);
   });
-  it("offers the person's own rows: Note, Prayer, Reminder and Personal event always, New message only with a community to message in", () => {
+  it("offers the person's own rows: Note and Reminder always, New message only with a community to message in", () => {
     const rows = (options?: Parameters<typeof resolveFreePhoneNavigation>[0]["create"]) => resolveFreePhoneNavigation({ tab: "home", signedIn: true, create: options }).nav.create.flatMap((group) => group.items);
-    expect(rows().map((item) => [item.id, item.quick?.kind])).toEqual([["personalNote", "myNote"], ["prayer", "prayer"], ["personalReminder", "myReminder"], ["personalEvent", undefined]]);
-    expect(rows({ communities: [], message: [{ slug: "grace-youth", name: "Grace Youth" }] }).map((item) => item.id)).toEqual(["personalNote", "newMessage", "prayer", "personalReminder", "personalEvent"]);
+    expect(rows().map((item) => [item.id, item.quick?.kind])).toEqual([["personalNote", "myNote"], ["personalReminder", "myReminder"]]);
+    expect(rows({ communities: [], message: [{ slug: "grace-youth", name: "Grace Youth" }] }).map((item) => item.id)).toEqual(["personalNote", "newMessage", "personalReminder"]);
     for (const item of rows()) expect(label(item.label), item.id).toBeTruthy();
     // The earlier menu (flag off) has no + on Discover or Library > Resources, even with something to create.
     const off = (tab: "discover" | "library", page?: string) => resolveFreePhoneNavigation({ tab, page, signedIn: true, unified: false, create,

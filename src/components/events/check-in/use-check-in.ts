@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { notify } from "@/lib/toast";
 import { listCheckIns, retryable, sendCheckIn, sendGoing } from "@/lib/event-checkin/client";
 import { matchesAction, type CheckInAction, type CheckInRecord, type CheckInRejection, type CheckInRequest, type SendOutcome } from "@/lib/event-checkin/contract";
-import { backoff, deviceTime, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, type CheckInQueue, type PendingConflict, type QueuedAction } from "@/lib/event-checkin/queue";
+import { backoff, deviceTime, flushQueue, memoryStore, openQueue, pendingConflicts, pickConflict, waitingCheckInDelta, type CheckInQueue, type PendingConflict, type QueuedAction } from "@/lib/event-checkin/queue";
 import { idbStore } from "@/lib/event-checkin/idb-store";
 
 export type RowBadge = "waiting" | "sent" | "conflict" | "rejected";
@@ -97,12 +97,15 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
       if (!result) return; // the device store was deleted (signed out)
       result.sent.forEach(({ record }) => applyRecord(record));
       markSent(result.sent.map(({ record }) => record.userId));
-      if (result.sent.length) notify.success(t("sentToast", { count: result.sent.length }), { id: `checkin-sent-${eventId}` });
+      if (result.sent.length) {
+        notify.success(t("sentToast", { count: result.sent.length }), { id: `checkin-sent-${eventId}` });
+        if (isOnline()) void refreshLive();
+      }
       if (result.retryLater) { attempt.current += 1; if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => void flush(), backoff(attempt.current)); }
       else attempt.current = 0;
       await refreshEntries();
     } finally { flushing.current = false; }
-  }, [applyRecord, eventId, markSent, queue, refreshEntries, t, tenantId]);
+  }, [applyRecord, eventId, markSent, queue, refreshEntries, refreshLive, t, tenantId]);
 
   const handle = useCallback((first: QueuedAction, firstOutcome: SendOutcome): Promise<ActResult> => {
     const settle = async (entry: QueuedAction, outcome: SendOutcome, rebased: boolean): Promise<ActResult> => {
@@ -216,13 +219,7 @@ export function useCheckIn({ tenantId, eventId, userId }: { tenantId: string; ev
   const waiting = entries.length;
   const shownCounts = useMemo(() => {
     if (!counts) return null;
-    let delta = 0;
-    for (const entry of entries) {
-      if (entry.state !== "waiting") continue;
-      const user = targetUser(entry), record = user ? records.find((item) => item.userId === user) : null;
-      if (!user) delta += entry.action === "check_in" ? 1 : 0;
-      else if (record) delta += entry.action === "check_in" ? (record.checkedIn ? 0 : 1) : (record.checkedIn ? -1 : 0);
-    }
+    const delta = waitingCheckInDelta(entries, records);
     return { ...counts, checkedIn: Math.max(0, counts.checkedIn + delta) };
   }, [counts, entries, records]);
 

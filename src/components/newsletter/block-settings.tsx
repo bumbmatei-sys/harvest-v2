@@ -16,7 +16,7 @@ import { ImagePicker } from "@/components/newsletter/image-picker";
 import { RowList } from "@/components/newsletter/editor/row-list";
 import { GoesTo } from "@/components/newsletter/editor/goes-to";
 import { fit, maxLength } from "@/lib/email/limits";
-import { httpsUrl, partOf, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
+import { blockPictures, httpsUrl, partOf, pictureNeedsAlt, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
 import type { Field } from "@/lib/email/parts/define";
 
 const rowGlyphs: Record<RowIcon, LucideIcon> = { check: Check, pin: MapPin, person: User, people: Users, heart: Heart, book: BookOpen, bowl: Soup, box: Package, home: Home, clock: Clock, car: Car, calendar: Calendar };
@@ -25,16 +25,22 @@ function RowGlyph({ icon }: { icon: RowIcon }) {
   return <Glyph aria-hidden="true" className="size-5" />;
 }
 const merge = ["{{firstName}}", "{{ministryName}}"];
-type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; imageUrl?: string; title?: string; detail?: string; passage?: string };
+type ListRow = string | { name?: string; role?: string; number?: string; meaning?: string; front?: string; day?: string; icon?: RowIcon; color?: RowColor; art?: ArtId; fileId?: string; imageUrl?: string; title?: string; detail?: string; passage?: string };
 /** What stands in front of a row, as the email draws it. */
-function RowFront({ item }: { item: ListRow }) {
+function RowFront({ item, tenantId, circular = false }: { item: ListRow; tenantId?: string; circular?: boolean }) {
   if (typeof item === "string") return null;
   const box = "grid h-[52px] w-12 shrink-0 place-items-center overflow-hidden rounded-[14px] text-center";
   if (item.front === "date") { const { day, weekday } = readDay(item.day ?? "");
     return <span aria-hidden="true" className={box} style={{ background: emailColors.day, color: emailColors.white }}><span className="leading-tight font-bold uppercase">{weekday && <span className="block text-xs">{weekday}</span>}<span className="block text-xl">{day}</span></span></span>; }
   if (item.front === "icon") return <span aria-hidden="true" className={box} style={{ background: rowColours[item.color ?? "teal"], color: emailColors.white }}><RowGlyph icon={item.icon ?? "check"} /></span>;
+  // Team members have their own optional circular picture independent of `front`.
+  if (circular && (item.fileId || item.imageUrl)) {
+    const picture = item.fileId && tenantId ? `/api/files/public/${tenantId}/${item.fileId}` : item.imageUrl || "";
+    // eslint-disable-next-line @next/next/no-img-element -- the team member's own picture, shown small
+    return picture ? <img src={picture} alt="" className="size-12 shrink-0 rounded-full object-cover" /> : null;
+  }
   if (item.front !== "picture") return null;
-  const picture = item.imageUrl || (item.art ? `/email/${item.art}.jpg` : "");
+  const picture = item.fileId && tenantId ? `/api/files/public/${tenantId}/${item.fileId}` : item.imageUrl || (item.art ? `/email/${item.art}.jpg` : "");
   // eslint-disable-next-line @next/next/no-img-element -- the row's own picture, shown small
   return picture ? <img src={picture} alt="" className="h-[52px] w-12 shrink-0 rounded-[14px] object-cover" /> : null;
 }
@@ -93,7 +99,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (kind === "picture") return <ImagePicker key={key} row tenantId={tenantId} id={id} label={t(block.type === "video" ? "thumbnail" : "picture")} urlKey={key} url={String(value ?? "")}
       fileId={record.fileId as string | undefined} alt={String(record.alt ?? "")} decorative={record.decorative === true} onChange={(patch, k) => onChange(patch, k ? `${block.id}-${k}` : undefined)}
       art={record.art as ArtId | undefined} onArt={hasArt ? (art) => onChange({ art, fileId: undefined, [key]: "" }) : undefined}
-      videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} requireAlt={block.type === "image"} />;
+      videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} needsAlt={blockPictures(block).some((one) => pictureNeedsAlt(one, block.type === "image"))} described={block.type !== "signoff"} />;
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
     if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} origin={origin} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
@@ -121,14 +127,21 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
   const shownFields = fields.flatMap((one) => one[0] === "buttonLabel" && hasSwitch ? [buttonSwitch, field(one)] : [field(one)]);
   /** Rows that are pictures are set where they stand, one under the other. */
   const pictureRows = block.type === "photos" || block.type === "beforeAfter";
+  const teamRows = block.type === "team";
   const rows = part.rows, items = (record.items ?? []) as unknown[];
+  const rowArtField = rows?.fields.find(([name]) => name === "art");
+  const rowArtOptions = rowArtField && typeof rowArtField[1] === "object" ? rowArtField[1].select as readonly ArtId[] : undefined;
   const setRow = (index: number, patch: Record<string, unknown> | string, key?: string) => onChange({ items: items.map((item, i) => i === index ? typeof patch === "string" ? patch : { ...item as object, ...patch } : item) }, key);
   const rowField = (item: unknown, index: number, [key, kind]: Field) => {
     const id = `${uid}-${index}-${key}`, row = (typeof item === "string" ? { value: item } : item) as Record<string, unknown>, value = String(row[key] ?? ""), name = `${block.id}-${index}-${key}`;
-    // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture.
-    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || ((key === "art" || key === "imageUrl") && !pictureRows && row.front !== "picture")) return null;
+    // Ready pictures are chosen inside ImagePicker's thumbnail grid, never as a cramped row of ToggleGroup pills.
+    if (key === "art") return null;
+    // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture. Team members always have their own picture.
+    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || (key === "imageUrl" && !pictureRows && !teamRows && row.front !== "picture")) return null;
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
-      decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)} suggestions={suggestions} requireAlt={block.type === "photos"} />;
+      decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)}
+      art={row.art as ArtId | undefined} artOptions={rowArtOptions} onArt={rowArtOptions ? (art) => setRow(index, { art, fileId: undefined, imageUrl: "" }, name) : undefined}
+      suggestions={suggestions} needsAlt={blockPictures({ ...block, items: [item] } as EmailBlock).some((one) => pictureNeedsAlt(one, block.type === "photos"))} />;
     if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-semibold">{t(key)}</span>
       <ToggleGroup type="single" aria-labelledby={id} value={String(row[key] ?? drawnAs[key] ?? "")} onValueChange={(v) => { if (v) setRow(index, { [key]: v }); }} spacing={key === "front" ? 0 : 1}
         className={key === "front" ? "grid w-full grid-cols-4 rounded-3xl bg-muted p-1" : key === "icon" ? "grid w-full grid-cols-6 gap-2" : "grid w-full grid-cols-7 gap-0"}>
@@ -153,7 +166,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       {rows.fields.map((f) => rowField(item, index, f))}</fieldset>)}
       {items.length < rows.max && <Button type="button" variant="outline" className="min-h-11" onClick={() => onChange({ items: [...items, rows.empty] })}><Plus aria-hidden="true" />{t("addRow")}</Button>}</div>}
     {rows && !pictureRows && <RowList tenantId={tenantId} items={items as ListRow[]} max={rows.max} empty={rows.empty as ListRow} events={block.type === "events" || block.type === "facts"}
-      onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} />}
+      onItems={(next) => onChange({ items: next })} front={(item) => <RowFront item={item} tenantId={tenantId} circular={teamRows} />}
       words={(item) => typeof item === "string" ? { title: read(item), detail: "" } : { title: read(item.title ?? item.name ?? item.number ?? item.passage ?? ""), detail: read(item.detail ?? item.role ?? item.meaning ?? item.day ?? "") }} onOpenRow={onRowOpen}
       editor={(item, index) => <div className="space-y-3">{rows.fields.map((f) => rowField(item, index, f))}</div>} />}
     {block.type === "text" && <RichTextEditor label={t("richText")} value={block.doc} onChange={(doc) => onChange({ doc }, `${block.id}-doc`)} />}

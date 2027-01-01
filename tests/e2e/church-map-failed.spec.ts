@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { publishListedChurch } from "./helpers/listed-church";
 import { expect, test } from "./helpers/test";
 import { signIn } from "./helpers/session";
 
@@ -9,6 +10,8 @@ test("a map that cannot be downloaded leaves the Churches screen in place and ca
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
+  // There is a map only when a church is listed, so this test lists one of its own.
+  await publishListedChurch(page);
   await page.route("**/map-dev/city.pmtiles", (route) => {
     const [, start, end] = /bytes=(\d+)-(\d+)/.exec(route.request().headers()["range"] ?? "") ?? [];
     if (!start) return route.fulfill({ status: 416 });

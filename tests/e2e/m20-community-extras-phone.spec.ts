@@ -133,7 +133,8 @@ test("M20 on phones: here now, community menu, Your answers, event replay and re
       await audit(phone, `answers-${width}`);
     }
     await phone.getByRole("button", { name: "Back to the community" }).click();
-    await expect(phone).toHaveURL(new RegExp(`${root}/forum$`));
+    // Up is the forum the person came from, with the sort they chose.
+    await expect(phone).toHaveURL(new RegExp(`${root}/forum\\?sort=best$`));
 
     // A past event: no replay for a member until a host adds one; the host's full-screen form, then the member sees the replay and recap.
     const eventId = randomUUID(), eventsApi = `/api/workspaces/${tenant}/events/${eventId}`, now = Date.now(), hour = 3_600_000;

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Client } from "pg";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { createContact, recordConsent } from "../../src/server/contacts";
 import { setContactRestriction } from "../../src/server/crm-restrictions";
@@ -40,6 +41,16 @@ async function inbound(word: string, recipient = randomUUID(), ref = randomUUID(
   expect((await receiveSocialWebhook(f.db,signedRequest(payload),"fake",deps)).status).toBe(202);
   await drainJobs(f.db,p.owner,p.tenant,"test-worker");
   return payload;
+}
+type ClaimedJob = { tenant_id: string; id: string; lease: string; rule_id: string };
+/** Every enabled rule in this file queues a job for each message, more than one batch in all, so claim the way the worker does: batch after batch. */
+async function claimFor(ruleId: string): Promise<ClaimedJob> {
+  for (;;) {
+    const batch: ClaimedJob[] = (await f.workerPool.query("select public.social_auto_dm_claim(20) as claim")).rows[0].claim;
+    const job = batch.find((row) => row.rule_id === ruleId);
+    if (job) return job;
+    if (!batch.length) throw new Error("The rule's job was never claimed");
+  }
 }
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner:true }); p=await seedPeople(f,"automation"); useTestKeys(); spy=noNetwork();
@@ -259,9 +270,7 @@ it("refuses a worker-supplied conversation that is not the signed event subject"
   const r=await enable(draft("subject-bind"));
   const ref=randomUUID();
   await inbound("subject-bind",randomUUID(),ref);
-  const { rows:[{ claim }] }=await f.workerPool.query("select public.social_auto_dm_claim(20) as claim");
-  const job=(claim as Array<{ tenant_id:string; id:string; lease:string; rule_id:string }>).find(row=>row.rule_id===r.id)!;
-  expect(job).toBeTruthy();
+  const job=await claimFor(r.id);
   const hex=(ch:string)=>ch.repeat(64);
   const begin=(conversation:string|null)=>f.workerPool.query("select public.social_auto_dm_begin($1,$2,$3,$4,$5,$6,0,'rule',$7) as state",
     [job.tenant_id,job.id,job.lease,hex("a"),conversation,new Date(Date.now()+60_000),hex("b")]);
@@ -298,4 +307,136 @@ it("claims what is due as a job from the shared job list, once per scheduled tim
   expect(await jobs.run(dispatch)).toBe("done");
   expect(await queued()).toBeLessThan(before);
   expect(await jobs.run(dispatch)).toBe("duplicate");
+});
+
+it("enforces forced RLS, least-privilege grants, and cross-tenant isolation on social_auto_dm_opt_outs (0433)", async () => {
+  const { rows: [rls] } = await f.admin.query(
+    "select relrowsecurity, relforcerowsecurity from pg_class where oid = 'public.social_auto_dm_opt_outs'::regclass",
+  );
+  expect(rls).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+
+  const { rows: [pub] } = await f.admin.query(
+    "select has_table_privilege('public', 'public.social_auto_dm_opt_outs', 'SELECT') as s, has_table_privilege('public', 'public.social_auto_dm_opt_outs', 'INSERT') as i, has_table_privilege('public', 'public.social_auto_dm_opt_outs', 'UPDATE') as u, has_table_privilege('public', 'public.social_auto_dm_opt_outs', 'DELETE') as d",
+  );
+  expect(pub).toEqual({ s: false, i: false, u: false, d: false });
+
+  const hash = "e".repeat(64);
+  expect((await f.workerPool.query("select public.social_auto_dm_opt_out($1, $2, $3) as added", [p.tenant, c, hash])).rows[0].added).toBe(true);
+
+  const client = await f.pool.connect();
+  try {
+    // Owner with social:auto_dm in the owning tenant can SELECT its row.
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.tenant, p.owner]);
+    expect((await client.query("select recipient_hash from public.social_auto_dm_opt_outs")).rows.map((r) => r.recipient_hash)).toContain(hash);
+    await client.query("rollback");
+
+    // Member without social:auto_dm sees no rows.
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.tenant, p.member]);
+    expect((await client.query("select recipient_hash from public.social_auto_dm_opt_outs")).rows).toEqual([]);
+    await client.query("rollback");
+
+    // Outsider in another tenant cannot see this tenant's rows.
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.other, p.outsider]);
+    expect((await client.query("select recipient_hash from public.social_auto_dm_opt_outs where recipient_hash = $1", [hash])).rows).toEqual([]);
+    await client.query("rollback");
+
+    // harvest_app cannot INSERT, UPDATE, or DELETE on social_auto_dm_opt_outs.
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.tenant, p.owner]);
+    await expect(client.query("insert into public.social_auto_dm_opt_outs (tenant_id, connection_id, recipient_hash) values ($1, $2, $3)", [p.tenant, c, "f".repeat(64)])).rejects.toMatchObject({ code: "42501" });
+    await client.query("rollback");
+
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.tenant, p.owner]);
+    await expect(client.query("update public.social_auto_dm_opt_outs set created_at = now() where recipient_hash = $1", [hash])).rejects.toMatchObject({ code: "42501" });
+    await client.query("rollback");
+
+    await client.query("begin");
+    await client.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [p.tenant, p.owner]);
+    await expect(client.query("delete from public.social_auto_dm_opt_outs where recipient_hash = $1", [hash])).rejects.toMatchObject({ code: "42501" });
+    await client.query("rollback");
+  } finally {
+    await client.query("rollback").catch(() => {});
+    client.release();
+  }
+});
+
+it("validates hashes, is idempotent, and denies harvest_app on social_auto_dm_opt_out (0433)", async () => {
+  const valid = "1".repeat(64);
+  // harvest_app is denied EXECUTE.
+  await expect(f.pool.query("select public.social_auto_dm_opt_out($1, $2, $3)", [p.tenant, c, valid])).rejects.toMatchObject({ code: "42501" });
+  // PUBLIC is denied EXECUTE.
+  const { rows: [pubExec] } = await f.admin.query(
+    "select has_function_privilege('public', 'public.social_auto_dm_opt_out(uuid, uuid, text)', 'EXECUTE') as allowed",
+  );
+  expect(pubExec.allowed).toBe(false);
+
+  // Invalid hashes are rejected (non-hex, short, uppercase, null).
+  for (const bad of ["not-a-hash", "g".repeat(64), "a".repeat(63), "A".repeat(64), null]) {
+    await expect(f.workerPool.query("select public.social_auto_dm_opt_out($1, $2, $3)", [p.tenant, c, bad])).rejects.toThrow("invalid auto-dm opt-out");
+  }
+
+  // Idempotent: first insert returns true, second returns false.
+  expect((await f.workerPool.query("select public.social_auto_dm_opt_out($1, $2, $3) as added", [p.tenant, c, valid])).rows[0].added).toBe(true);
+  expect((await f.workerPool.query("select public.social_auto_dm_opt_out($1, $2, $3) as added", [p.tenant, c, valid])).rows[0].added).toBe(false);
+});
+
+it("serializes concurrent social_auto_dm_opt_out and social_auto_dm_begin via advisory lock 713 on two connections (0433)", async () => {
+  const r = await enable(draft("optout-race"));
+  const ref = randomUUID();
+  await inbound("optout-race", randomUUID(), ref);
+  const job = await claimFor(r.id);
+
+  const recipientHash = "c".repeat(64);
+  const eventKey = "d".repeat(64);
+  const optOutClient = new Client({ connectionString: f.workerURL });
+  const beginClient = new Client({ connectionString: f.workerURL });
+  let beginPromise: Promise<unknown> | undefined;
+  try {
+    await Promise.all([optOutClient.connect(), beginClient.connect()]);
+    const beginPid = (await beginClient.query("select pg_backend_pid() as pid")).rows[0].pid as number;
+
+    // Connection A acquires advisory lock 713 and inserts the opt-out without committing yet.
+    await optOutClient.query("begin");
+    expect((await optOutClient.query("select public.social_auto_dm_opt_out($1, $2, $3) as added", [job.tenant_id, c, recipientHash])).rows[0].added).toBe(true);
+
+    // Connection B calls social_auto_dm_begin and must block on the same advisory lock.
+    await beginClient.query("begin");
+    const pendingBegin = beginClient.query(
+      "select public.social_auto_dm_begin($1, $2, $3, $4, $5, $6, 0, 'rule', $7) as state",
+      [job.tenant_id, job.id, job.lease, recipientHash, ref, new Date(Date.now() + 60_000), eventKey],
+    );
+    beginPromise = pendingBegin;
+
+    // Wait deterministically until Connection B is visibly blocked on the advisory lock.
+    let waiting = false;
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const { rows: [activity] } = await f.admin.query(
+        "select wait_event_type, wait_event from pg_stat_activity where pid = $1",
+        [beginPid],
+      );
+      if (activity?.wait_event_type === "Lock" && activity?.wait_event === "advisory") {
+        waiting = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(waiting).toBe(true);
+
+    // Once Connection A commits, Connection B unblocks and observes the committed opt-out.
+    await optOutClient.query("commit");
+    const beginResult = await pendingBegin;
+    expect(beginResult.rows[0].state).toBe("suppressed");
+    await beginClient.query("commit");
+  } finally {
+    await optOutClient.query("rollback").catch(() => {});
+    if (beginPromise) await beginPromise.catch(() => {});
+    await beginClient.query("rollback").catch(() => {});
+    await Promise.all([optOutClient.end().catch(() => {}), beginClient.end().catch(() => {})]);
+    await f.workerPool.query("select public.social_auto_dm_finish($1, $2, $3, 'cancelled', 'suppressed', null, 0, null, null)", [job.tenant_id, job.id, job.lease]).catch(() => {});
+  }
 });

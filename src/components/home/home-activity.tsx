@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import type { ActivityKind, ActivityPage, ActivityRow } from "@/server/home-activity";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /** Each kind sits in its own app's coloured tile. */
 const apps: Record<ActivityKind, string> = { member_joined: "communities", newsletter_sent: "newsletter", gift_recorded: "giving", doc_updated: "docs", article_updated: "website", task_completed: "tasks" };
@@ -26,8 +27,8 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
   const t = useTranslations("MinistryHome.activity");
   const format = useFormatter(), locale = useLocale();
   const request = useRequest();
-  const [rows, setRows] = useState(initial.rows);
-  const [next, setNext] = useState(initial.next);
+  const [page, setPage] = useServerRows(initial);
+  const { rows, next } = page;
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   async function more() {
@@ -36,8 +37,9 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
     const result = await request<ActivityPage>(`/api/workspaces/${tenantId}/home/activity?cursor=${encodeURIComponent(next)}`, { method: "GET" });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
-    setRows((current) => [...current, ...result.data.rows]);
-    setNext(result.data.next);
+    setPage((current) => current === page
+      ? { ...current, rows: [...current.rows, ...result.data.rows], next: result.data.next }
+      : current);
   }
 
   const { today, yesterday } = initial;

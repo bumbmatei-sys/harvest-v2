@@ -2,6 +2,8 @@ import { StagingEmailRefused, stagingEmailPayload, submitStagingEmail } from "..
 import { createVerify } from "node:crypto";
 import { z } from "zod";
 import { callbackClockSkewMs, callbackTimestampValid, type NewsletterProvider, type NewsletterSubmission } from "./port";
+import { sesDomainApiEnabled } from "./ses-credentials";
+import { getDomainIdentity } from "./ses-domains";
 
 export const LIVE_NEWSLETTER_ENABLED = false;
 const tag = "harvest_delivery_id";
@@ -13,6 +15,19 @@ export function buildSesSend(message: NewsletterSubmission, configurationSet: st
 const notification = z.object({
   Type: z.literal("Notification"), Message: z.string(), MessageId: z.uuid(), Subject: z.string().optional(),
   Timestamp: z.iso.datetime(), TopicArn: z.string(), SignatureVersion: z.literal("2"), Signature: z.base64(),
+  SigningCertURL: z.string(),
+});
+
+const subscriptionConfirmation = z.object({
+  Type: z.literal("SubscriptionConfirmation"),
+  Message: z.string(),
+  MessageId: z.uuid(),
+  SubscribeURL: z.string().url(),
+  Timestamp: z.iso.datetime(),
+  Token: z.string().min(1),
+  TopicArn: z.string(),
+  SignatureVersion: z.literal("2"),
+  Signature: z.base64(),
   SigningCertURL: z.string(),
 });
 
@@ -31,17 +46,20 @@ export type TrustedSns = {
   certificates: ReadonlyMap<string, string>;
 };
 
+function verifySnsCertAndRegion(config: TrustedSns, signingCertUrl: string, topicArn: string, timestamp: string, now: Date): string | null {
+  const topic = /^arn:aws:sns:([a-z0-9-]+):\d{12}:[A-Za-z0-9_-]+$/.exec(config.topicArn);
+  if (!topic || topicArn !== config.topicArn || !callbackTimestampValid(Date.parse(timestamp), now)) return null;
+  const prefix = "https://sns." + topic[1] + ".amazonaws.com/";
+  if (!signingCertUrl.startsWith(prefix) ||
+      !/^SimpleNotificationService-[a-fA-F0-9]+\.pem$/.test(signingCertUrl.slice(prefix.length))) return null;
+  return config.certificates.get(signingCertUrl) ?? null;
+}
+
 function verifiedSnsEvent(config: TrustedSns, body: Uint8Array, now: Date) {
   if (body.byteLength > 8192) return null;
   try {
     const envelope = notification.parse(JSON.parse(Buffer.from(body).toString("utf8")));
-    const topic = /^arn:aws:sns:([a-z0-9-]+):\d{12}:[A-Za-z0-9_-]+$/.exec(config.topicArn);
-    if (!topic || envelope.TopicArn !== config.topicArn ||
-        !callbackTimestampValid(Date.parse(envelope.Timestamp), now)) return null;
-    const prefix = "https://sns." + topic[1] + ".amazonaws.com/";
-    if (!envelope.SigningCertURL.startsWith(prefix) ||
-        !/^SimpleNotificationService-[a-fA-F0-9]+\.pem$/.test(envelope.SigningCertURL.slice(prefix.length))) return null;
-    const cert = config.certificates.get(envelope.SigningCertURL);
+    const cert = verifySnsCertAndRegion(config, envelope.SigningCertURL, envelope.TopicArn, envelope.Timestamp, now);
     if (!cert) return null;
     const fields = ["Message", "MessageId", "Subject", "Timestamp", "TopicArn", "Type"] as const;
     const signed = fields.flatMap(name => envelope[name] === undefined ? [] : [name, envelope[name]]).join("\n") + "\n";
@@ -49,6 +67,33 @@ function verifiedSnsEvent(config: TrustedSns, body: Uint8Array, now: Date) {
 
     return { envelope, event: eventPayload.parse(JSON.parse(envelope.Message)) };
   } catch { return null; }
+}
+
+/**
+ * Verifies an SNS `SubscriptionConfirmation` payload using preloaded certs and region pinning.
+ * Returns `{ topicArn, subscribeUrl, token }` strictly for operator review — performs NO network fetch.
+ */
+export function verifySnsSubscriptionConfirmation(
+  config: TrustedSns,
+  body: Uint8Array,
+  now: Date,
+): { topicArn: string; subscribeUrl: string; token: string } | null {
+  if (body.byteLength > 8192) return null;
+  try {
+    const envelope = subscriptionConfirmation.parse(JSON.parse(Buffer.from(body).toString("utf8")));
+    const cert = verifySnsCertAndRegion(config, envelope.SigningCertURL, envelope.TopicArn, envelope.Timestamp, now);
+    if (!cert) return null;
+    const fields = ["Message", "MessageId", "SubscribeURL", "Timestamp", "Token", "TopicArn", "Type"] as const;
+    const signed = fields.map(name => `${name}\n${envelope[name]}`).join("\n") + "\n";
+    if (!createVerify("RSA-SHA256").update(signed).verify(cert, envelope.Signature, "base64")) return null;
+    return {
+      topicArn: envelope.TopicArn,
+      subscribeUrl: envelope.SubscribeURL,
+      token: envelope.Token,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function verifyCommunityEmailFeedback(config: TrustedSns, body: Uint8Array, now: Date) {
@@ -90,7 +135,25 @@ export function sesAdapter(config: TrustedSns, submission?: {
       if (!timestamp || Date.parse(timestamp) > now.getTime() + callbackClockSkewMs) return null;
       return { messageId: envelope.MessageId, signedAt: new Date(envelope.Timestamp), deliveryId: event.mail.tags[tag][0], reference: event.mail.messageId, type, at: new Date(timestamp) };
     },
-    // Live registration, DNS lookup and quota provisioning remain outside this hard-off adapter.
-    async domain() { return null; },
+    // Fails closed when SES_DOMAIN_API_ENABLED is off; never falls back to synthetic checks.
+    async domain(domain) {
+      if (!submission || !sesDomainApiEnabled(submission.env)) return null;
+      try {
+        const identity = await getDomainIdentity(submission.env, domain, { transport: submission.transport });
+        const dkimOk = identity.dkimAttributes.status === "SUCCESS";
+        const ownershipOk = identity.verifiedForSendingStatus || identity.verificationStatus === "SUCCESS";
+        const bounceOk = identity.mailFromAttributes?.mailFromDomainStatus === "SUCCESS";
+        return {
+          ownership: ownershipOk,
+          spf: bounceOk,
+          dkim: dkimOk,
+          bounce: bounceOk,
+          // DMARC cannot be verified from SES identity status alone; DNS verifier owns it.
+          dmarc: false,
+        };
+      } catch {
+        return null;
+      }
+    },
   };
 }

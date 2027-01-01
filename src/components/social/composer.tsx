@@ -39,14 +39,15 @@ import { PhoneComposer } from "@/components/social/phone/phone-composer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
+import { goUp } from "@/lib/go-up";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
-export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
+export function Composer({ tenantId, userId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; userId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const locale = useLocale(), leave = useTranslations("ComponentsStickySaveBar"), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
-    const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, from)?.connectionId : null;
+    const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, userId, from)?.connectionId : null;
     return { ...emptyComposer(), content: initialText, ...(account ? { connectionIds: [account] } : {}) };
   }), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
@@ -65,7 +66,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const [schedule, setSchedule] = useState(params.get("schedule") ?? ""), [autoDm, setAutoDm] = useState<ComposerAutoDm>(emptyComposerAutoDm);
   // Opened to fill a gap (an Auto-DM rule or a boost with no post): say so, start on the rule's account, and go back once the post is in.
   const back = parseBack(params.get("back"));
-  const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, back)?.connectionId ?? null : null;
+  const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, userId, back)?.connectionId ?? null : null;
   // "Write for this day" in the planner: the day is already chosen when the time is asked for.
   const on = params.get("on"), onDay = on && /^\d{4}-\d{2}-\d{2}$/.test(on) && !Number.isNaN(Date.parse(`${on}T09:00`)) ? on : null;
   // The computer's When row: a chosen time, or (null) the next free slot of the chosen schedule.
@@ -263,7 +264,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   async function doSchedule(target: Target) {
     if (await heldForApproval(target)) { setScheduleOpen(false); return; }
     await run("schedule", async () => { const saved = await persist(); await sayYesMyself(saved); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
-      notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
+      notify.success(t("scheduledToast")); if (back) router.replace(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
     if (await heldForApproval(null)) return;
@@ -306,13 +307,14 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const guard = useUnsavedChangesGuard(unsaved);
   const { destination: leavingTo, setDestination: setLeavingTo } = guard;
   // The guard holds back in-app addresses only, so the path of the one it held is enough.
-  const goTo = useCallback((href: string) => { const url = new URL(href, window.location.href); router.push(url.pathname + url.search + url.hash); }, [router]);
+  // The composer is not kept under the destination, so the phone's Back cannot return to the post just left (src/lib/go-up.ts).
+  const goTo = useCallback((href: string) => { const url = new URL(href, window.location.href); goUp(router, url.pathname + url.search + url.hash, { saved: true, exact: true }); }, [router]);
   const keep = useRef<() => Promise<void>>(async () => undefined);
   useEffect(() => { keep.current = async () => {
     if (uploading(stateRef.current)) { setError(t("blockedUploading")); setAskLeave(true); return; }
     try { await persist(); } catch (cause) { setError(describe(cause)); setAskLeave(true); return; }
     notify.success(t("savedNotice"));
-    if (leavingTo) goTo(leavingTo);
+    if (leavingTo) { guard.release(); goTo(leavingTo); }
     setLeavingTo(null);
   }; });
   useEffect(() => { if (leavingTo) void keep.current(); }, [leavingTo]);
@@ -357,7 +359,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       try { await run("save", async () => { await persist(); }); } catch { return; }
       notify.success(t("savedNotice"));
     }
-    router.push(backHref(tenantId, back, result ? postFor(result.deliveries) : null));
+    guard.release();
+    router.replace(backHref(tenantId, back, result ? postFor(result.deliveries) : null));
   }
   const backView = back && <Alert role="status" data-testid="composer-back" className="mb-3 lg:mb-0"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t(`back.${back.kind}`)}
     <Button type="button" variant="outline" size="responsive" aria-disabled={busy !== "" || undefined} onClick={() => { if (!busy) void goBack(); }}>{t(`back.${back.kind}Link`)}</Button></AlertDescription></Alert>;

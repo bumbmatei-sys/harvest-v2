@@ -136,7 +136,7 @@ function call(row: MatrixRow, actor: Actor, body = row.body?.(), contactId = rec
   }), { params: Promise.resolve({ tenantId, contactId, campaignId }) });
 }
 
-it("matches every API route and explicit method to the checked-in acceptance inventory", () => {
+it("matches every API route and explicit method to the checked-in acceptance inventory", async () => {
   const [inventoryDoc, exclusionDoc] = contract.split("\n## Not covered\n");
   const tableRows = (section: string) => [...section.matchAll(/^\| `(\/api[^\s`]*)` \| ([A-Z, ]+) \| (.+) \|$/gm)];
   const documented = tableRows(inventoryDoc);
@@ -169,7 +169,7 @@ it("matches every API route and explicit method to the checked-in acceptance inv
   expect(contract).toContain(`| Route methods fixed | ${fixed.length} |`);
 });
 
-it("enforces the configured origin at ingress for every inventoried browser mutation", () => {
+it("enforces the configured origin at ingress for every inventoried browser mutation", async () => {
   const delegated = new Set([
     "/api/auth/[...all]", "/api/communities/email-feedback", "/api/communities/unsubscribe", "/api/integrations/ads/webhook/[provider]",
     "/api/integrations/social/webhook/[provider]", "/api/integrations/webhook/[provider]", "/api/newsletter/callback",
@@ -182,10 +182,10 @@ it("enforces the configured origin at ingress for every inventoried browser muta
     for (const { path, http } of inventory) {
       const url = `${origin}${path.replaceAll(/\[[^\]]+\]/g, "fixture")}`;
       for (const method of http.filter((value) => ["POST", "PATCH", "PUT", "DELETE"].includes(value))) {
-        const own = proxy(new NextRequest(url, { method, headers: { origin } }));
+        const own = await proxy(new NextRequest(url, { method, headers: { origin } }));
         expect(own.headers.get("x-middleware-next"), `${method} ${path}`).toBe("1");
         for (const foreign of [null, "https://foreign.example.test"]) {
-          const denied = proxy(new NextRequest(url, { method, headers: foreign ? { origin: foreign } : {} }));
+          const denied = await proxy(new NextRequest(url, { method, headers: foreign ? { origin: foreign } : {} }));
           expect(denied.status, `${method} ${path}`).toBe(method === "POST" && delegated.has(path) ? 200 : 403);
         }
       }

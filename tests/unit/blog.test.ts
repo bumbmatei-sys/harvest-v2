@@ -37,7 +37,7 @@ describe("body", () => {
   it("keeps Docs blocks and the picture node, refuses unknown nodes and a picture without a file", () => {
     const body = sanitizeBlogBody({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello" }] },
       { type: "blogImage", attrs: { fileId: picture.toUpperCase(), alt: " Candles ", onload: "x" } }, { type: "blogImage", attrs: { fileId: picture } }] });
-    expect(body.content?.[1]).toEqual({ type: "blogImage", attrs: { fileId: picture, alt: "Candles" } });
+    expect("content" in body ? body.content?.[1] : undefined).toEqual({ type: "blogImage", attrs: { fileId: picture, alt: "Candles" } });
     expect(blogImageIds(body)).toEqual([picture]);
     expect(() => sanitizeBlogBody({ type: "doc", content: [{ type: "image", attrs: { src: "https://example.invalid/x.png" } }] })).toThrow(DocContentError);
     expect(() => sanitizeBlogBody({ type: "doc", content: [{ type: "blogImage", attrs: { fileId: "not-a-uuid" } }] })).toThrow();

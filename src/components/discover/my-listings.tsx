@@ -6,13 +6,14 @@ import { Compass, ExternalLink, GraduationCap, Package, UsersRound } from "lucid
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
 import { discoverTypeOrder, type DiscoverType } from "@/lib/discover-taxonomy";
-import { languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
+import { discoverListingStatus, languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { ListInDiscover } from "./list-in-discover";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 type Tab = "all" | DiscoverType;
 const typeIcons = { community: UsersRound, course: GraduationCap, product: Package } as const;
@@ -22,7 +23,7 @@ const typeIcons = { community: UsersRound, course: GraduationCap, product: Packa
  * Courses and products are also listed from the Publish step of their editor (the same card). A community's switch lives in its own settings and the panel links there.
  */
 export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; initial: OwnListing[]; canEdit: boolean }) {
-  const t = useTranslations("DiscoverScreens"), [items, setItems] = useState(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
+  const t = useTranslations("DiscoverScreens"), [items, setItems] = useServerRows(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
   const counts = { all: items.length, ...Object.fromEntries(discoverTypeOrder.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
   const visible = tab === "all" ? items : items.filter((item) => item.type === tab);
   const columns: DataTableColumn[] = [
@@ -33,10 +34,14 @@ export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; i
     { id: "language", header: t("owner.language"), showFrom: "@lg" },
     { id: "actions", header: t("owner.actions"), srOnlyHeader: true, align: "end", card: "actions" },
   ];
+  const statusBadge = (item: OwnListing) => {
+    const { badge } = discoverListingStatus({ eligible: item.published, optIn: item.optIn, listed: item.listed, reviewState: item.review.state, materialChange: item.materialChange });
+    return <StatusBadge tone={reviewTone(badge)} label={t(`card.status.${badge}`)} dot />;
+  };
   const rows: DataTableRow[] = visible.map((item) => ({ id: `${item.type}:${item.id}`, label: item.name, cells: {
     name: <span className="break-words font-medium">{item.name}</span>,
     type: t(`typeNames.${item.type}`),
-    status: <StatusBadge tone={reviewTone(item.review.state)} label={t(`card.status.${item.review.state}`)} dot />,
+    status: statusBadge(item),
     category: item.category ? t(`categories.${item.category as DiscoverCategory}`) : <span className="text-muted-foreground">{t("owner.none")}</span>,
     language: item.language ? languageName(item.language) : <span className="text-muted-foreground">{t("owner.none")}</span>,
     actions: <Button type="button" variant="outline" size="responsive" aria-label={t("owner.manageNamed", { name: item.name })} onClick={() => setOpen(item)}>{t("owner.manage")}</Button>,
@@ -50,7 +55,7 @@ export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; i
       <ChipRow label={t("owner.tabsLabel")} labelHidden className="mx-0 px-0" chips={tabs.map((item) => ({ ...item, active: tab === item.id, onSelect: () => setTab(item.id as Tab) }))} />
       {visible.length === 0 ? empty : <PhoneItemList flat label={t("owner.tableLabel")} items={visible.map((item) => { const Icon = typeIcons[item.type];
         return { id: `${item.type}:${item.id}`, icon: <Icon aria-hidden="true" />, title: item.name, onOpen: () => setOpen(item), openLabel: t("owner.manageNamed", { name: item.name }),
-          badge: <StatusBadge tone={reviewTone(item.review.state)} label={t(`card.status.${item.review.state}`)} dot />, meta: t(`typeNames.${item.type}`) }; })} />}
+          badge: statusBadge(item), meta: t(`typeNames.${item.type}`) }; })} />}
     </div>
     <div className="max-lg:hidden"><DataTable label={t("owner.tableLabel")} columns={columns} rows={rows}
       tabs={{ label: t("owner.tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", ...discoverTypeOrder] as const).map((value) => ({ value, label: t(`owner.tabs.${value}`), count: counts[value] })) }}

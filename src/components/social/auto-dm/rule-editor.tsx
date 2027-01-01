@@ -30,6 +30,7 @@ import { blankRule, ruleFlags, steps, stepIssues, withTrigger, type StepId } fro
 import { platformLabels } from "@/lib/social/labels";
 import { acceptsMime, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
+import { goUp } from "@/lib/go-up";
 
 const ruleOf = (view: AutoDmRuleView): AutoDmRule => ({ name: view.name, trigger: view.trigger, postId: view.postId, postRef: view.postRef, entryKey: view.entryKey, match: view.match,
   response: view.response, purpose: view.purpose, serviceOnly: view.serviceOnly, cooldownMinutes: view.cooldownMinutes, recipientDaily: view.recipientDaily, ruleDaily: view.ruleDaily, hours: view.hours, handoffUserId: view.handoffUserId });
@@ -50,13 +51,13 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
   const [initial, setInitial] = useState<{ rule: AutoDmRule; connectionId: string }>(() => ({ rule: existing ? ruleOf(existing) : blankRule(), connectionId: existing?.connectionId ?? accounts[0]?.id ?? "" }));
   // Work set aside while a post was being written (New post), with the new post picked. It is used once.
   const back = useMemo<ComposeBack>(() => ({ kind: "rule", ruleId: existing?.id ?? null }), [existing?.id]), params = useSearchParams();
-  const [kept] = useState(() => readWork<KeptRule>(tenantId, back));
+  const [kept] = useState(() => readWork<KeptRule>(tenantId, you.id, back));
   // The version the set-aside work was based on: saving with it lets a colleague's newer version raise the normal conflict instead of being overwritten.
   const [basedOn, setBasedOn] = useState<number | null>(kept?.version ?? null);
   const [rule, setRule] = useState<AutoDmRule>(() => { const post = params.get("post"); const value = kept?.rule ?? initial.rule; return post && value.trigger === "comment" ? { ...value, postId: post, postRef: null } : value; });
   const [connectionId, setConnectionId] = useState(kept?.connectionId ?? initial.connectionId);
   const [attestedFor, setAttestedFor] = useState<string | null>(kept ? kept.attestedFor : initial.rule.serviceOnly ? templateKey(initial.rule) : null);
-  useEffect(() => { dropWork(tenantId, back); }, [tenantId, back]);
+  useEffect(() => { dropWork(tenantId, you.id, back); }, [tenantId, you.id, back]);
   const [current, setCurrent] = useState<StepId>("trigger"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [hoursOpen, setHoursOpen] = useState(false), [reviewing, setReviewing] = useState(false), [testing, setTesting] = useState(false);
   const [mediaName, setMediaName] = useState<string | null>(kept?.mediaName ?? null), [uploading, setUploading] = useState(false), [mediaError, setMediaError] = useState("");
   const account = accounts.find((item) => item.id === connectionId) ?? null;
@@ -80,7 +81,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
   }, []);
 
   function writePost() {
-    keepWork(tenantId, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
+    keepWork(tenantId, you.id, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
     router.push(composeHref(tenantId, back));
   }
   function changeConnection(id: string) {
@@ -110,7 +111,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
       setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
       notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t(phone ? "phone.created" : "editor.created"));
-      if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
+      if (!existing) router.replace(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
     } catch (cause) { setError(reason(cause)); } finally { setBusy(false); }
   }
   async function turnOff() {
@@ -154,7 +155,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged, view 
     return <>
       <RulePhone title={existing ? existing.name : t("phone.newTitle")} state={t(`phone.state.${!existing ? "new" : on ? (dirty ? "onUnsaved" : "on") : dirty ? "offUnsaved" : "offSaved"}`)} menu={menu}
         notice={<><HardOffNotice />{errorAlert}</>} activity={activity} rule={effective} issues={issues} showIssues={!!existing || tried} onPart={setPart} onTry={() => setTesting(true)} main={main}
-        leave={{ onBack: () => { if (!navigationBlocked(listHref)) router.push(listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
+        leave={{ onBack: () => { if (!navigationBlocked(listHref)) goUp(router, listHref); }, open: guard.destination !== null, setOpen: (open) => { if (!open) guard.setDestination(null); }, confirm: guard.leave }} />
       <ResponsivePanel open={part !== null} onOpenChange={(open) => { if (!open) setPart(null); }} title={part ? titles[part] : ""} name="data-rule-panel"
         footer={<Button type="button" data-round="" className="min-h-12 w-full rounded-full font-semibold" onClick={() => setPart(null)}>{t("phone.done")}</Button>}>
         {part && <div className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full" data-testid={`step-${part}`}>{sheets[part]}</div>}

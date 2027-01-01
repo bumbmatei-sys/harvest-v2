@@ -34,3 +34,5 @@ export const placeLine = (cityRegion: string | null, country: string | null) => 
 export const campaignIdempotencyKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._:-]+$/);
 export const campaignPage = z.coerce.number().int().min(1).max(10000).default(1);
 export const CAMPAIGN_PAGE_SIZE = 20;
+/** Share of a project's live non-milestone tasks done, rounded to a whole percent; null when there are no tasks so no misleading 0% is shown. */
+export const taskPercent = (done: number, total: number): number | null => total > 0 ? Math.round((done / total) * 100) : null;

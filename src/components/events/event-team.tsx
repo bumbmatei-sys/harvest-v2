@@ -19,6 +19,7 @@ import { monthlyParts } from "@/lib/event-series";
 import { toLocalInput, type EventItem } from "@/lib/event-view";
 import { cn } from "@/lib/utils";
 import type { SeriesInfo } from "@/server/events";
+import { UpLink } from "@/components/shared/up-link";
 
 type DateRow = { id: string; startsAt: string; cancelled: boolean; going: number };
 
@@ -53,14 +54,14 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
   const time = format.dateTime(new Date(event.startsAt), { hour: "numeric", minute: "2-digit", timeZone: event.timeZone });
   const summary = series ? t("repeatsAt", { frequency: events(`repeat.${series.frequency}`, monthlyParts(toLocalInput(event.startsAt, event.timeZone).slice(0, 10), locale)), time })
     : t("dayAt", { day: format.dateTime(new Date(event.startsAt), { weekday: "long", day: "numeric", month: "long", timeZone: event.timeZone }), time });
-  const back = <PhoneRoundButton asChild className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>;
+  const back = <PhoneRoundButton asChild className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("back")}><UpLink href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></UpLink></PhoneRoundButton>;
   const tiles = [
     { id: "guests", label: t("guests"), icon: Users, href: `${base}/roster`, tone: "text-[var(--hv-tile-green)]" },
     ...(checkIn && !cancelled ? [{ id: "check-in", label: t("checkIn"), icon: SquareCheck, href: `${base}/roster?view=check-in`, tone: "text-[var(--hv-blue)]" }] : []),
   ];
   const edit = !cancelled && <Button asChild data-round="" className={cn(builderMainButton, "w-full")}><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>;
 
-  return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-team="">
+  return <div className={cn("flex min-w-0 flex-col gap-3 lg:pb-6", edit && "pb-24")} data-builder-screen="" data-tablet-screen="editor" data-event-team="">
     <header className="flex items-center justify-between gap-2">{back}
       <div className="flex items-center gap-2">
       <NextStep tenantId={tenantId} actions={nextSteps} className="max-lg:hidden" />

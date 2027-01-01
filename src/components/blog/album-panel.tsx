@@ -66,7 +66,7 @@ export function AlbumPanel({ tenantId, postId, state, coverId, onCover, narrow =
       : state.busy ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{state.busy}</p> : null}
     {state.album?.project && <TeamChooser tenantId={tenantId} postId={postId} state={state} />}
     <p role="status" className="sr-only">{state.busy}</p>
-    {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
+    {state.error && <p role="alert" className="text-sm whitespace-pre-line text-destructive">{state.error}</p>}
     <p className="text-xs text-muted-foreground">{t("location")}</p>
   </div>;
 }
@@ -116,7 +116,7 @@ export function AlbumScreen({ open, onOpenChange, tenantId, postId, state, cover
   const input = useRef<HTMLInputElement>(null);
   const count = state.album?.photos.length ?? 0;
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent showCloseButton={false} className="flex h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top)] sm:max-w-none" data-album-screen>
+    <DialogContent showCloseButton={false} className="flex h-dvh max-h-none w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-background p-0 pt-[env(safe-area-inset-top)] sm:max-w-none" data-album-screen>
       <div className="flex items-center gap-3 p-3">
         <Button type="button" variant="secondary" size="icon" className="size-11 rounded-full" aria-label={t("back")} onClick={() => onOpenChange(false)}><ChevronLeft aria-hidden="true" /></Button>
         <div className="min-w-0 flex-1 text-center"><DialogTitle className="text-base font-semibold">{t("title")}</DialogTitle><DialogDescription className="text-xs">{t("count", { count })}</DialogDescription></div>

@@ -7,4 +7,4 @@ export const drawerCard = "overflow-hidden rounded-2xl border border-transparent
 export const insetLine = "relative not-first:before:absolute not-first:before:start-[4.25rem] not-first:before:end-4 not-first:before:top-0 not-first:before:h-px not-first:before:bg-border not-first:before:content-['']";
 export const drawerHeading = "px-1 text-sm font-semibold";
 /** The blue round main button of the page and its drawers, full size in every density (`data-round`). */
-export const projectButton = cn(builderMainButton, "h-[50px] bg-[var(--hv-blue)] text-[var(--hv-tile-fg)] hover:bg-[var(--hv-blue)] hover:brightness-95");
+export const projectButton = cn(builderMainButton, "h-[50px]");

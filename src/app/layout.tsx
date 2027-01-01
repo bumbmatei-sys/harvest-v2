@@ -8,6 +8,8 @@ import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
 import { earlyTapBootstrap } from "@/lib/early-tap";
 import { historyGuardBootstrap } from "@/lib/history-guard";
+import { ExtraMenuRowProvider } from "@/components/extra-menu-row";
+import { staffEntry } from "@/server/platform/staff-entry";
 import { imeEnterBootstrap } from "@/lib/ime-enter";
 import { titleFallbackBootstrap } from "@/lib/title-fallback";
 import { themeBootstrap } from "@/lib/theme";
@@ -22,6 +24,7 @@ import { getDb } from "@/db/client";
 import { AccessError } from "@/server/permissions";
 import type { BrandTheme } from "@/lib/theme";
 import { unifiedNavEnabled } from "@/server/unified-nav";
+import { FreshPages } from "@/components/fresh-pages";
 import { RegisterServiceWorker } from "@/components/register-service-worker";
 import { OfflineAccessCheck } from "@/components/offline-access-check";
 import { WebVitalsLoader } from "@/components/web-vitals-loader";
@@ -31,6 +34,7 @@ import { SignOutConfirmHost } from "@/components/sign-out-confirm";
 import { SignInAgainHost } from "@/components/sign-in-again";
 import { DevicePerson } from "@/components/device-person";
 import { ThemeRestore } from "@/components/theme-restore";
+import { ThemeColor } from "@/components/theme-color";
 import { themeStyles } from "@/lib/theme-registry";
 import { metadataBase, publicAppBase } from "@/lib/site-address";
 import "./globals.css";
@@ -67,5 +71,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const onWebsite = requestHeaders.get("x-harvest-website") === "1";
   // Whose page this is: what is written on it is only ever saved in that name.
   const signedIn = !onWebsite && await hasSignInCookie() ? (await requestSession().catch(() => null))?.user ?? null : null;
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: imeEnterBootstrap }} /><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} />{!onWebsite && <RegisterServiceWorker />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><DevicePerson id={signedIn?.id ?? null} /><MotionProvider><ReaderZoneProvider initial={await readerZone()} chosen={await chosenZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /><SignInAgainHost person={signedIn ? { id: signedIn.id, email: signedIn.email } : null} /></NextIntlClientProvider></body></html>;
+  // The staff row of the account menus: sent only to someone with a staff role.
+  const staffRow = signedIn ? await staffEntry(signedIn.id) : null;
+  const page = staffRow ? <ExtraMenuRowProvider row={staffRow}>{children}</ExtraMenuRowProvider> : children;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: imeEnterBootstrap }} /><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><ThemeColor />{!onWebsite && <RegisterServiceWorker />}{signedIn && <FreshPages />}{!onWebsite && <OfflineAccessCheck />}{!onWebsite && webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<LegalProvider enabled={legalPagesEnabled()}><InvitationOnlyProvider enabled={signupByInvitation()}><DevicePerson id={signedIn?.id ?? null} /><MotionProvider><ReaderZoneProvider initial={await readerZone()} chosen={await chosenZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{page}</NarrowProvider></ReaderZoneProvider></MotionProvider></InvitationOnlyProvider></LegalProvider><Toaster /><SignOutConfirmHost /><SignInAgainHost person={signedIn ? { id: signedIn.id, email: signedIn.email } : null} /></NextIntlClientProvider></body></html>;
 }

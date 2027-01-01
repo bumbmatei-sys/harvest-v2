@@ -1,7 +1,9 @@
+import { articleBlocksImageIds, isArticleBlocksEnvelope, renderArticleBlocks } from "../lib/article-blocks";
 import { sanitizeBlogBody } from "../lib/blog";
 import { safeDocHref, type DocNode } from "../lib/docs";
 import { parseVideoLink } from "../lib/email/video";
 import type { ExternalBlogPlatform } from "../lib/external-blog";
+import { appOriginIfConfigured } from "../lib/site-address";
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 const element = (tag: string, body: string, attributes = "") => `<${tag}${attributes}>${body}</${tag}>`;
@@ -80,7 +82,30 @@ export function exportBlogHtml(raw: unknown, platform: ExternalBlogPlatform, ima
     warnings.add("editor_block");
     return children();
   };
-  const bodyHtml = (sanitizeBlogBody(raw).content ?? []).map((node) => render(node)).filter((html) => {
+  const sanitized = sanitizeBlogBody(raw);
+  if (isArticleBlocksEnvelope(sanitized)) {
+    const safeImages = new Map<string, string>();
+    for (const id of articleBlocksImageIds(sanitized.doc)) {
+      const value = imageUrl(id);
+      const url = value ? URL.parse(value) : null;
+      if (!url || url.protocol !== "https:" || url.username || url.password) {
+        warnings.add("image_unavailable");
+        continue;
+      }
+      safeImages.set(id, url.href);
+    }
+    // Harvest's own pictures are served by this app; the other site can only load them from a secure address.
+    const origin = appOriginIfConfigured(), assetOrigin = origin?.startsWith("https:") ? origin : null;
+    const { parts } = renderArticleBlocks(sanitized.doc, { images: safeImages, preview: false, assetOrigin });
+    if (!assetOrigin && renderArticleBlocks(sanitized.doc, { allowBlogPaths: true }).bodyHtml.includes('"/email/')) warnings.add("image_unavailable");
+    const bodyHtml = parts.filter((html) => {
+      if (html.length <= maxBlock) return true;
+      warnings.add("wix_block_limit");
+      return false;
+    }).join("");
+    return { bodyHtml, warnings: [...warnings] };
+  }
+  const bodyHtml = (sanitized.content ?? []).map((node) => render(node)).filter((html) => {
     if (html.length <= maxBlock) return true;
     warnings.add("wix_block_limit");
     return false;

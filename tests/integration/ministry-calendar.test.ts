@@ -40,6 +40,14 @@ it("reads more than one list of events across the window, keeps one that crosses
   expect((await ministryCalendar(f.db, owner, tenant, from, to)).truncated).toBe(true);
 }, 120_000);
 
+it("reads the events of every week in one transaction, however long the window", async () => {
+  const transactions = vi.spyOn(f.db, "transaction");
+  const cost = async (end: Date) => { transactions.mockClear(); await ministryCalendar(f.db, owner, tenant, from, end); return transactions.mock.calls.length; };
+  const oneWeek = await cost(new Date(from.getTime() + 7 * day)), sixWeeks = await cost(to);
+  transactions.mockRestore();
+  expect(sixWeeks).toBe(oneWeek);
+});
+
 it.each([
   // The same two instants, as each ministry dates them: 02:00 UTC is still the evening before in New York; 12:00 UTC is already the next day in Auckland.
   ["America/New_York", ["2027-03-09", "2027-03-10"], "2027-03-09T12:00:00Z"],

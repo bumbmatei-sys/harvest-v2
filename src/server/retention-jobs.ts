@@ -4,7 +4,8 @@ import { syntheticReferralsEnabled } from "./church-referral-mode";
 import { churchReferralRetention } from "./church-referral-retention";
 import { requireWorkerRole, workerDatabaseUrl } from "./worker-role";
 
-const rules = [
+/** Also the clean-up schedule's `rule:` tasks (src/server/cleanup/run.ts). */
+export const retentionRules = [
   "connect_responses", "connect_tombstones", "hosted_form_responses", "verified_contact_review", "closed_followup_cases",
   "newsletter_deliveries", "newsletter_clicks", "newsletter_automation_clicks",
   "giving_statement_rows", "community_live_prayers", "community_applications", "community_channel_messages", "community_direct_messages", "event_checkin_actions", "public_address_holds", "minister_reports", "community_reports", "community_harvest_reports", "discover_reports", "giving_reports", "church_listing_reports", "inquiries", "church_listing_facts", "serving_invitations", "audit_logs", "retention_run_logs",
@@ -40,7 +41,7 @@ export async function checkRetentionRules(pool: Pick<Pool, "query">, sendAlert?:
 
 export async function runRetentionRules(pool: Pick<Pool, "query">) {
   const outcomes: Outcome[] = [];
-  for (const rule of rules) {
+  for (const rule of retentionRules) {
     const started = performance.now();
     try {
       const { rows: [{ outcome }] } = await pool.query<{ outcome: Outcome }>("select public.retention_run_rule($1) as outcome", [rule]);
@@ -70,15 +71,30 @@ export async function runRetentionWorker(
     const runs = mode === "run" ? await runRetentionRules(pool) : [];
     // The restore record (0306): removed after 30 days whether or not it was ever exported. Its failure is reported like a rule's and stops nothing else.
     let restoreRecordsRemoved = 0;
+    let restoreExpiryFailed = false;
+    let restoreExpiryAlertFailed = false;
     if (mode === "run") {
       const started = performance.now();
       try {
         restoreRecordsRemoved = (await pool.query<{ n: number }>("select public.restore_journal_expire() as n")).rows[0].n;
       } catch {
+        restoreExpiryFailed = true;
         runs.push({ rule: "restore_journal_expiry", durationMs: Math.round(performance.now() - started), deleted: 0, anonymised: 0, flagged: 0, errorCode: "database_error" });
+        if (sendAlert) {
+          try {
+            await sendAlert({ rule: "restore_journal_expiry", reason: "failed", errorCode: "database_error" });
+          } catch {
+            restoreExpiryAlertFailed = true;
+          }
+        }
       }
     }
     const health = await checkRetentionRules(pool, sendAlert);
+    if (restoreExpiryFailed) {
+      health.healthy = false;
+      health.alertFailed = health.alertFailed || restoreExpiryAlertFailed;
+      health.rules.push({ rule: "restore_journal_expiry", lastRunAt: null, errorCode: "database_error", stale: false, healthy: false });
+    }
     const referrals = syntheticReferralsEnabled({ ...env, DATABASE_URL: databaseUrl }) ? await churchReferralRetention(pool, mode === "run") : null;
     output.log(JSON.stringify({ runs, ...health, restoreRecordsRemoved, ...(referrals && { referrals }) }));
     const referralBacklog = referrals && (referrals.late || referrals.stale || (mode === "run" && referrals.backlog));

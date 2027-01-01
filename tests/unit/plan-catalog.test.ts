@@ -1,32 +1,38 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { socialUploadLimits } from "../../src/lib/social/upload-limits";
-import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
+import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, planCommercialFeeBps, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
 import { planEnforcementEnabled } from "../../src/server/plans";
 
 // The limits are docs/prd/freemium-pricing-business-model.md section 3 (PR #589), copied as written so a change to the catalog shows here.
 describe("plan catalog (PR #589 section 3)", () => {
+  it("matches the agreed commercial transaction fee basis points (PRD section 5)", () => {
+    expect(planIds.map((id) => planCommercialFeeBps(id))).toEqual([800, 400, 200, 0]);
+  });
+
   it("matches the agreed limits for every meter", () => {
     expect(planCatalog.free.label).toBe("Free");
     expect(planCatalog.pro.label).toBe("Pro");
     expect(planCatalog.organization.label).toBe("Max");
     const expected = {
-      seats: [1, 3, 15, 50],
+      seats: [1, 2, 5, 15],
       contacts: [100, "unlimited", "unlimited", "unlimited"],
       activeProjects: [1, "unlimited", "unlimited", "unlimited"],
       tasks: [50, "unlimited", "unlimited", "unlimited"],
-      communities: [1, 5, "unlimited", "unlimited"],
+      communities: [1, 3, 12, "unlimited"],
       communityMembers: [50, 500, 5_000, 20_000],
-      courses: [1, 10, "unlimited", "unlimited"],
-      digitalProducts: [1, 10, "unlimited", "unlimited"],
+      courses: [1, 6, "unlimited", "unlimited"],
+      digitalProducts: [1, 6, "unlimited", "unlimited"],
       activeEvents: [1, 10, "unlimited", "unlimited"],
       activeForms: [1, 10, "unlimited", "unlimited"],
       qrCodes: [1, 10, "unlimited", "unlimited"],
       activeFundraisers: [1, 5, "unlimited", "unlimited"],
-      storageBytes: [500 * MB, 10 * GB, 25 * GB, 50 * GB],
-      socialAccounts: [0, 1, 3, 6],
-      newsletterSends: [0, 5_000, 10_000, 11_000],
-      automations: [0, 5, 25, 100],
+      storageBytes: [250 * MB, 10 * GB, 25 * GB, 50 * GB],
+      socialAccounts: [0, 2, 4, 8],
+      newsletterSends: [0, 5_000, 15_000, 30_000],
+      automations: [0, 5, 50, 200],
+      autoDmRuns: [0, 100, 250, 1_000],
+      managedAds: [0, 10, 25, 100],
     } as const;
     for (const meter of meterIds) {
       const [free, starter, pro, organization] = expected[meter];
@@ -63,7 +69,7 @@ describe("public prices and names", () => {
   });
 
   it("lists the extras' prices and never promises more than a year saves", () => {
-    expect(planExtras.map((extra) => [extra.id, extra.cents])).toEqual([["admin", 300], ["connection", 800], ["storage", 200], ["newsletter", 400]]);
+    expect(planExtras.map((extra) => [extra.id, extra.cents])).toEqual([["admin", 500], ["connection", 800], ["storage", 200], ["newsletter", 400]]);
     expect(yearlyDiscountPercent()).toBe(10);
     expect(monthlyShare("pro", "year")).toBe(4400);
     expect(monthlyShare("pro", "month")).toBe(4900);

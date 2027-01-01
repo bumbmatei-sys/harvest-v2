@@ -4,66 +4,37 @@ import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ArrowDown, ArrowUp, Ellipsis, FileText, Paperclip, Plus, Trash2, Upload } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
-import { FILE_MIME_TYPES, MAX_FILE_SIZE, uploadInput } from "@/lib/files";
-import { PutError, putFile } from "@/lib/put-file";
-import { withoutHiddenData } from "@/lib/public-picture";
+import { UploadAlert, useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { FILE_MIME_TYPES } from "@/lib/files";
+import { uploadCatalogFile, withFile, type StoredUploadOutcome, type UploadStage } from "@/lib/stored-upload";
+import { notify } from "@/lib/toast";
 import { fileSizeFormat, maxFiles, move, type CatalogFile } from "@/lib/catalog";
 import type { StatusTone } from "@/lib/status-tone";
 
 const statusTone: Record<CatalogFile["status"], StatusTone> = { ready: "success", pending: "pending", uploaded: "pending", quarantined: "danger" };
-export type UploadStage = "" | "preparing" | "uploading" | "verifying";
-export type UploadProblem = "type" | "rejected" | "scanning" | "failed" | "interrupted";
-type Requester = ReturnType<typeof useRequest>;
-/** The upload result: a stored file and its checked state, or a message key under `Catalog.files.problems`, or a server message. */
-export type UploadOutcome = { ok: true; id: string; status: CatalogFile["status"] } | { ok: false; problem: UploadProblem } | { ok: false; error: string };
-
-/**
- * Uploads one file to the ministry's private files through the shared file service: a signed slot, the transfer with progress, then the server's check.
- * Shared by the download files, the lesson files and the cover image (which passes the image types as `accept`).
- */
-export async function uploadCatalogFile(request: Requester, tenantId: string, chosen: File,
-  { accept = FILE_MIME_TYPES, publicPicture = false, edge, onStage, onProgress }: { accept?: readonly string[]; /** Longest side of a public picture, when smaller than the usual limit. */ edge?: number; /** A picture meant to be shown publicly: it is re-encoded on the device first. Other files are stored as they are. */ publicPicture?: boolean; onStage: (stage: UploadStage) => void; onProgress: (value: number) => void }): Promise<UploadOutcome> {
-  if (!accept.includes(chosen.type) || chosen.size < 1 || chosen.size > MAX_FILE_SIZE) return { ok: false, problem: "type" };
-  const base = `/api/workspaces/${tenantId}/files`;
-  onStage("preparing"); onProgress(0);
-  try {
-    let file = chosen;
-    if (publicPicture) { try { file = await withoutHiddenData(chosen, edge); } catch { return { ok: false, problem: "type" }; } }
-    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-    const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const parsed = uploadInput.safeParse({ name: file.name, mime: file.type, size: file.size, checksum, visibility: "private" });
-    if (!parsed.success) return { ok: false, problem: "type" };
-    const created = await request<{ file: CatalogFile; upload: { url: string; method: string; headers: Record<string, string> } }>(base, { method: "POST", body: parsed.data });
-    if (!created.ok) return { ok: false, error: created.error };
-    onStage("uploading");
-    await putFile(file, created.data.upload, onProgress);
-    onStage("verifying"); onProgress(100);
-    const confirmed = await request<{ status: CatalogFile["status"] }>(`${base}/${created.data.file.id}/confirm`, { method: "POST" });
-    if (!confirmed.ok) return { ok: false, error: confirmed.error };
-    if (confirmed.data.status !== "ready") return { ok: false, problem: confirmed.data.status === "quarantined" ? "rejected" : "scanning" };
-    return { ok: true, id: created.data.file.id, status: confirmed.data.status };
-  } catch (failure) {
-    return { ok: false, problem: failure instanceof PutError && failure.code === "FAILED" ? "failed" : "interrupted" };
-  } finally { onStage(""); }
-}
-
 /**
  * The protected files of a download, or of one lesson. Files are the ministry's private files from the shared file service (the same scan and storage as Files): only a
  * ready file can be published, and the server hands out a short-lived address per signed-in learner. The picker lists the private files, adds one from the
  * list or from a new upload (a signed slot, then the server verifies and scans), and orders and removes the chosen ones. The chosen ids are the caller's.
  */
-export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, disabled, chosenLabel, limit = maxFiles }: { tenantId: string; value: string[]; onChange: (next: string[]) => void; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; disabled: boolean;
+export function CatalogFilePicker({ tenantId, value, onChange, onAdd, files, onFiles, disabled, chosenLabel, limit = maxFiles }: { tenantId: string; value: string[]; onChange: (next: string[]) => void; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; disabled: boolean;
+  /**
+   * Adds an uploaded file to the list as it is when the upload ends: this window may be closed by then, and another upload may have finished meanwhile.
+   * Without it the file is added only while the window is still open, and otherwise stays in Files.
+   */
+  onAdd?: (id: string, name: string) => void;
   /** The heading of the chosen list (default: the download's files). */ chosenLabel?: string; limit?: number }) {
   const t = useTranslations("Catalog.files"), format = useFormatter(), request = useRequest();
-  const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null), latest = useRef(value);
+  const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [error, setError] = useState(""), [again, setAgain] = useState<{ run: () => Promise<StoredUploadOutcome>; name: string } | null>(null);
+  const sentence = useUploadSentence(false);
+  const input = useRef<HTMLInputElement>(null), latest = useRef(value), open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   useEffect(() => { latest.current = value; }, [value]);
   const base = `/api/workspaces/${tenantId}/files`, byId = new Map(files.map((file) => [file.id, file]));
   const chosen = value.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
@@ -76,19 +47,28 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
     if (result.ok) onFiles(result.data);
     return result.ok ? result.data : null;
   }
-  async function upload(file: File) {
-    setError("");
-    const outcome = await uploadCatalogFile(request, tenantId, file, { onStage: setStage, onProgress: setProgress });
-    if (input.current) input.current.value = "";
-    if (!outcome.ok && "problem" in outcome && outcome.problem === "type") { setError(t("problems.type")); return; }
+  async function settle(work: Promise<StoredUploadOutcome>, name: string) {
+    setError(""); setAgain(null);
+    const outcome = await work;
     await refresh();
-    if (outcome.ok) { if (latest.current.length < limit) onChange([...latest.current, outcome.id]); }
-    else setError("problem" in outcome ? t(`problems.${outcome.problem}`) : outcome.error);
+    if (outcome.ok) {
+      if (onAdd) onAdd(outcome.id, name);
+      else if (open.current) onChange(withFile(latest.current, outcome.id, limit));
+      else notify.success(t("savedToFiles", { name }));
+      return;
+    }
+    // Closed meanwhile: the reason is still said, with the file it is about.
+    if (!open.current) { notify.error(t("notAdded", { name, reason: sentence(outcome) })); return; }
+    setError(sentence(outcome)); setAgain(() => outcome.again ? { run: outcome.again, name } : null);
+  }
+  async function upload(file: File) {
+    if (input.current) input.current.value = "";
+    await settle(uploadCatalogFile(request, tenantId, file, { onStage: setStage, onProgress: setProgress }), file.name);
   }
 
   const busy = stage !== "";
   return <div className="space-y-5">
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {error && <UploadAlert message={error} disabled={stage !== ""} onRetry={again && (() => void settle(again.run(), again.name))} />}
     {/* Nothing chosen and nothing to choose from: the library's one line says it. */}
     {(chosen.length > 0 || available.length > 0) && <section aria-labelledby="catalog-files-chosen" className="space-y-3">
       <h3 id="catalog-files-chosen" className="text-base font-semibold">{heading}</h3>

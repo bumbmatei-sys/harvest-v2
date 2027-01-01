@@ -20,7 +20,7 @@ import { memberInitials } from "@/lib/community-members";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { ChipRow } from "@/components/discover/discover-chips";
+import { ChipRow, type Chip } from "@/components/discover/discover-chips";
 import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
@@ -40,6 +40,16 @@ export type CommunityViews = { created: string; joined: string; /** Offered whil
 function useCommunityChips(views: CommunityViews, view: ToolView, onView: (view: ToolView) => void) {
   const v = useTranslations("ViewPills");
   return useOneRowChips((["created", "joined", "archived"] as const).filter((id) => views[id]).map((id) => ({ id, label: v(id), href: views[id]!, active: views.active === id })), view, onView, views.active === "created" ? ["recent"] : []);
+}
+
+function CommunitiesDesktopBar({ chips, label, query, onQuery, searchLabel }: { chips: Chip[]; label: string; query: string; onQuery: (value: string) => void; searchLabel: string }) {
+  return <div className="flex flex-wrap items-center justify-between gap-2 phone-list:hidden lg:flex-nowrap">
+    <ChipRow label={label} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={chips} />
+    <div className="relative w-full shrink-0 lg:w-64">
+      <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <Input type="search" value={query} onChange={(event) => onQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="min-h-11 rounded-[12px] border-border bg-card ps-9 lg:h-9 lg:min-h-9 lg:rounded-md dark:bg-card" />
+    </div>
+  </div>;
 }
 
 function CommunitiesPhoneHead({ views, query, onQuery, count, add, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; view: ToolView; onView: (view: ToolView) => void }) {
@@ -129,7 +139,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
         </ItemGroup>
       )
     ) : phoneList && empty}</div>
-    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }
@@ -163,7 +173,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
         }))} />
       ) : phoneRows && empty}</div>
     )}
-    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={v("communitiesLabel")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!phoneRows && empty} /></div>
   </>;
 }
@@ -174,7 +184,7 @@ export function ArchivedCommunitiesTable({ tenantId, communities, owner, views }
   const shown = communities.filter((community) => matches(community.name, query));
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shown.length} add={null} view={view} onView={setView} />
-    <ChipRow label={t("title")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
+    <CommunitiesDesktopBar chips={chips} label={t("title")} query={query} onQuery={setQuery} searchLabel={t("search")} />
     {shown.length ? <ItemGroup className="gap-2" aria-label={t("title")} data-archived-communities="">
       {shown.map((community) => <Item key={community.id} role="listitem" variant="outline" className="min-h-16 flex-wrap rounded-2xl bg-card shadow-soft">
         <ItemMedia><Avatar aria-hidden="true" className="size-14 rounded-[12px] border">

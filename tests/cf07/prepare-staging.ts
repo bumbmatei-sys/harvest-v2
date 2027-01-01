@@ -76,7 +76,7 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     // destination list here: the allowed recipients are the Worker secret, checked in the app (src/server/email.ts).
     ...(senders.length ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: senders }] } : {}),
     services: [{ binding: "MAILBOX", service: setting("CF07_STAGING_MAILBOX_SERVICE", /^[a-z0-9][a-z0-9-]+$/), entrypoint: "Mailbox" }],
-    observability: { enabled: true },
+    observability: { enabled: true, logs: { enabled: true, invocation_logs: false } },
     // The OpenNext bundle's source maps are about 62 MiB, above the 60 MiB upload limit (error 10021).
     upload_source_maps: false,
     // Minified, the bundle started in about 620 ms on Cloudflare (26 Nov); by 12 Dec it failed the 1 s startup limit until

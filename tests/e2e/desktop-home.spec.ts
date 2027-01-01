@@ -50,7 +50,7 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   // The sidebar reaches what the phone's app grid reaches, by name (its tooltip); no Serving for a person with no shift.
   const rail = page.locator('[data-slot="sidebar"]:visible');
   for (const [name, href] of [["Home", "/account/welcome"], ["Discover", "/discover"], ["Bible", "/bible"], ["Library", "/account/library"], ["Notes", "/account/notes"], ["Calendar", "/account/calendar"],
-    ["Prayer", "/account/prayer"], ["Churches", "/account/churches"], ["Profile", "/account/profile"]] as const)
+    ["Directory", "/account/churches"], ["Profile", "/account/profile"]] as const)
     await expect(rail.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
   await expect(rail.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(rail.getByRole("link", { name: "Serving", exact: true })).toHaveCount(0);
@@ -111,8 +111,8 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
     expect((await page.request.post(`/api/catalog/${slug}/enrolment`, { headers })).ok()).toBe(true);
   }
   for (const title of ["Peace for family", "Wisdom for work", "Healing for a friend"]) {
-    const prayer = (await (await page.request.post("/api/account/prayers", { headers, data: { action: "create", title, body: "" } })).json()) as { id: string };
-    expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
+    const note = (await (await page.request.post("/api/account/notes", { headers, data: { action: "note", title, body: "" } })).json()) as { id: string };
+    expect((await page.request.post("/api/account/pins", { headers, data: { itemType: "note", itemId: note.id } })).ok()).toBe(true);
   }
   await page.goto("/account/welcome");
   await expect(home.locator("[data-home-serving] a")).toContainText("Welcome team");
@@ -127,7 +127,9 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   expect(Math.abs(learning.y - mine.y)).toBeLessThanOrEqual(24);
   const verse = (await home.locator("[data-home-verse]").boundingBox())!, side = (await home.locator('[data-home-side="stacked"]').boundingBox())!;
   expect(side.x).toBeGreaterThan(verse.x + verse.width);
-  expect(Math.abs(verse.height - side.height)).toBeLessThanOrEqual(2);
+  // Desktop grid items align to start (56.6) so the verse card stays compact instead of stretching to match the side stack.
+  expect(Math.abs(verse.y - side.y)).toBeLessThanOrEqual(2);
+  expect(verse.height).toBeLessThanOrEqual(side.height + 2);
   // On the phone the counts stay as they were: two saved rows, two events, one course.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(home.locator('[data-home-group="recentlySaved"] li:visible')).toHaveCount(2);

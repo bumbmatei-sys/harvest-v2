@@ -55,7 +55,7 @@ export function SignInSteps(props: SignInStepsProps) {
   const root = useVisibleHeight();
   const back = step === "code" ? props.onChangeEmail : props.onBack;
   // On a phone the round button sits on the landscape, on a computer above the title; only one of the two is shown.
-  const backButton = (place: string) => back && <Button type="button" variant="ghost" size="icon" className={`si-back ${place}`} aria-label={t("back")} onClick={back}><ChevronLeft aria-hidden="true" /></Button>;
+  const backButton = (place: string) => back && <Button type="button" variant="ghost" size="icon" className={`si-back ${place}`} aria-label={t("back")} onClick={back} data-swipe-back=""><ChevronLeft aria-hidden="true" /></Button>;
   return <main id="main-content" tabIndex={-1} ref={root} className="si" data-sign-in-step={step}>
     <div className="si-art">
       <CalmCover seed="sign-in" variant="dusk" crop="middle" className="si-land" />
@@ -88,7 +88,7 @@ function EmailStep({ email, onEmail, onSend, busy, ready, error, legal }: SignIn
       <Input id="sign-in-email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} autoFocus required disabled={!ready || busy} value={email}
         aria-describedby={error ? "sign-in-error" : undefined} onChange={(event) => onEmail(event.target.value)} /></span>
     <Problem text={error ?? ""} />
-    <Button className="si-main-button" disabled={!ready || busy || !validEmail(email)}>{busy ? t("pleaseWait") : t("continue")}</Button>
+    <Button className="si-main-button" data-swipe-next="" disabled={!ready || busy || !validEmail(email)}>{busy ? t("pleaseWait") : t("continue")}</Button>
     {legal}
   </form>;
 }

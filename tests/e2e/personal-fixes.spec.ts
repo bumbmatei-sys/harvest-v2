@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { publishListedChurch } from "./helpers/listed-church";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -92,12 +93,12 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   try {
     const early = await bare.newPage();
     await early.goto("/account/calendar");
-    await expect(early.getByRole("button", { name: "New event" })).toHaveCount(0);
+    await expect(early.getByRole("button", { name: "New reminder" })).toHaveCount(0);
   } finally { await bare.close(); }
 
-  // The calendar's own event form, for the eye.
+  // The calendar's own reminder form, for the eye.
   await page.goto("/account/calendar");
-  await page.getByRole("button", { name: "New event" }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: "New reminder" }).filter({ visible: true }).click();
   await expect(page.locator("[data-calendar-form]")).toBeVisible();
   await page.screenshot({ path: `${shots}/event-form-390.png` });
 });
@@ -130,6 +131,7 @@ test("a long address on Profile wraps so its domain stays readable", async ({ pa
 test("Churches keeps the map's place while the page loads", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await signIn(page);
+  await publishListedChurch(page);
   // A map file that answers slowly enough never to fail here: only the frame is measured.
   await page.route("**/*.pmtiles", () => undefined);
   const bare = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });

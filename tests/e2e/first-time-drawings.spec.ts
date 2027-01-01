@@ -37,12 +37,12 @@ test("People, Files and Events show their drawing, with one button size", async 
 });
 
 // The screens that showed only an icon the first time (founder approved the drawings, 24 Dec 2026): phone and computer, light and dark, with axe.
-test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, reports and social accounts each show their drawing", async ({ page }) => {
+test("notes, saved, notifications, calendar, serving, purchases, tasks, reports and social accounts each show their drawing", async ({ page }) => {
   test.setTimeout(900_000);
   await signIn(page);
   await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Grace Member", locale: null, cityRegion: null } });
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
-  const screens = [["/account/notes", "emptyNotes"], ["/account/saved", "emptySaved"], ["/account/prayer", "emptyPrayer"], ["/account/notifications", "emptyNotifications"],
+  const screens = [["/account/notes", "emptyNotes"], ["/account/saved", "emptySaved"], ["/account/notifications", "emptyNotifications"],
     ["/account/calendar", "emptyEvents"], ["/account/serving", "emptyServing"], ["/account/purchases", "emptyPurchases"], [`/workspaces/${tenant}/crm/tasks?assignee=any`, "emptyTasks"],
     [`/workspaces/${tenant}/crm/reports?report=overview`, "emptyChart"], [`/workspaces/${tenant}/social/analytics`, "emptyConnect"]] as const;
   for (const width of [390, 1280]) {
@@ -52,7 +52,7 @@ test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, 
       const picture = page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first();
       await expect(picture, `${path} ${width}`).toBeVisible();
       // On a computer the drawing stands alone: no dashed box around it.
-      if (width === 1280 && ["emptyNotes", "emptyPrayer", "emptyNotifications", "emptyServing", "emptyPurchases", "emptySaved"].includes(drawing))
+      if (width === 1280 && ["emptyNotes", "emptyNotifications", "emptyServing", "emptyPurchases", "emptySaved"].includes(drawing))
         await expect(page.locator('[data-slot="empty"]').filter({ visible: true }).filter({ has: picture }), path).toHaveCSS("border-top-width", "0px");
       if (drawing === "emptyNotes") {
         // Said once; on a phone with its own button under the words.

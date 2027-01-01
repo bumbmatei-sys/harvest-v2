@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- the cover comes from the editor's own private cover route; not optimisable */
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ImagePlusIcon, RefreshCwIcon, Trash2Icon } from "lucide-react";
 
@@ -12,14 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-import { uploadCatalogFile, type UploadStage } from "@/components/catalog/catalog-file-picker";
+import { useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { uploadCatalogFile, type StoredUploadOutcome, type UploadStage } from "@/lib/stored-upload";
 import { useRequest } from "@/hooks/use-request";
-import { MAX_FILE_SIZE } from "@/lib/files";
-import { coverMimes } from "@/lib/forum";
+import { coverAccept, coverMaxMb } from "@/lib/event-cover";
+import { notify } from "@/lib/toast";
 import { editorCoverSrc, type CatalogFile } from "@/lib/catalog";
-
-const ACCEPTED_TYPES: readonly string[] = coverMimes;
-const MAX_FILE_MB = MAX_FILE_SIZE / (1024 * 1024);
 
 export type CoverSaved = { coverFileId: string | null; version: number };
 
@@ -33,10 +31,12 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
   onSaved: (saved: CoverSaved) => void; onFiles: (files: CatalogFile[]) => void; disabled: boolean;
 }) {
   const t = useTranslations("Catalog.cover"), request = useRequest();
-  const [coverError, setCoverError] = useState<string | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null), [again, setAgain] = useState<(() => Promise<StoredUploadOutcome>) | null>(null);
+  const sentence = useUploadSentence(true), common = useTranslations("Uploads");
   const [dragging, setDragging] = useState(false);
   const [stage, setStage] = useState<UploadStage>(""), [progress, setProgress] = useState(0), [saving, setSaving] = useState(false), [failed, setFailed] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null), open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const busy = stage !== "" || saving, locked = disabled || !itemId || busy;
   const name = files.find((file) => file.id === coverFileId)?.name ?? t("current");
 
@@ -46,26 +46,30 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
     const result = await request<{ version: number; coverFileId: string | null }>(`/api/workspaces/${tenantId}/catalog/${itemId}/publication`,
       { method: "PUT", body: { version, coverFileId: next } });
     setSaving(false);
-    if (!result.ok) { setCoverError(result.error); return false; }
+    // Left meanwhile: a cover that could not be set is still said.
+    if (!result.ok) { if (open.current) setCoverError(result.error); else notify.error(result.error); return false; }
     setFailed(false); onSaved({ coverFileId: result.data.coverFileId, version: result.data.version });
     return true;
   }
-  async function pickFile(file: File | undefined) {
-    if (!file || locked) return;
-    if (!ACCEPTED_TYPES.includes(file.type) || file.size > MAX_FILE_SIZE) {
-      setCoverError(t("problems.type", { size: MAX_FILE_MB }));
-      return;
-    }
-    setCoverError(null);
-    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: ACCEPTED_TYPES, publicPicture: true, onStage: setStage, onProgress: setProgress });
-    if (fileRef.current) fileRef.current.value = "";
+  async function settle(work: Promise<StoredUploadOutcome>) {
+    setCoverError(null); setAgain(null);
+    const outcome = await work;
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);
-    if (!outcome.ok) { setCoverError("problem" in outcome ? t(`problems.${outcome.problem}`, { size: MAX_FILE_MB }) : outcome.error); return; }
+    if (!outcome.ok) {
+      if (!open.current) { notify.error(sentence(outcome)); return; }
+      setCoverError(sentence(outcome)); setAgain(() => outcome.again ?? null); return;
+    }
     await save(outcome.id);
   }
+  async function pickFile(file: File | undefined) {
+    // The same file can be chosen again after a refusal.
+    if (fileRef.current) fileRef.current.value = "";
+    if (!file || locked) return;
+    await settle(uploadCatalogFile(request, tenantId, file, { publicPicture: true, onStage: setStage, onProgress: setProgress }));
+  }
   async function clearCover() {
-    setCoverError(null);
+    setCoverError(null); setAgain(null);
     await save(null);
   }
 
@@ -76,7 +80,7 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
         ref={fileRef}
         id="catalog-cover"
         type="file"
-        accept={ACCEPTED_TYPES.join(",")}
+        accept={coverAccept}
         className="hidden"
         disabled={locked}
         onChange={(event) => void pickFile(event.target.files?.[0])}
@@ -148,7 +152,7 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
               {itemId ? t("drop") : t("saveFirst")}
             </span>
             <span className="text-muted-foreground block text-xs text-balance">
-              {t("hint", { size: MAX_FILE_MB })}
+              {t("hint", { size: coverMaxMb })}
             </span>
           </span>
         </Button>
@@ -156,6 +160,7 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
       {stage && <div role="status" className="max-w-md space-y-2"><p className="text-sm text-muted-foreground">{t(`phase.${stage}`)}</p>
         {stage === "uploading" && <Progress value={progress} aria-label={t("phase.uploading")} />}</div>}
       {coverError && <FieldError>{coverError}</FieldError>}
+      {again && <Button type="button" variant="outline" className="min-h-11 w-fit" disabled={locked} onClick={() => void settle(again())}>{common("tryAgain")}</Button>}
     </Field>
   );
 }

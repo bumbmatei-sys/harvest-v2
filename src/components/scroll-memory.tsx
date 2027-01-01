@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { subscribeHistoryChange } from "@/lib/back-layers";
 import { markTraversal } from "@/lib/traversal";
-import { adoptUser, load, reachable, recall, remember, STORAGE_KEY, userKey, type Positions } from "@/lib/scroll-memory";
+import { adoptUser, isClampedRestoreScroll, load, reachable, recall, remember, shouldHandlePop, STORAGE_KEY, userKey, type Positions } from "@/lib/scroll-memory";
 
 const WAIT_MS = 1500, STEP_MS = 50;
 const addressKey = () => window.location.pathname + window.location.search;
@@ -12,41 +14,82 @@ const addressKey = () => window.location.pathname + window.location.search;
  * there, and any touch, wheel or key press by the person ends the wait at once. A new visit by a link is left alone (it starts at the top, as before).
  */
 export function ScrollMemory({ user }: { user?: string }) {
+  const pathname = usePathname();
+  const lastKeyRef = useRef("");
   // Before anything reads what the tab remembered (layout effects run before every passive effect): a different person than last time starts clean.
   useLayoutEffect(() => { adoptUser(window.sessionStorage, userKey(user)); }, [user]);
+  useEffect(() => { lastKeyRef.current = addressKey(); }, [pathname]);
   useEffect(() => {
-    const main = document.getElementById("main-content");
-    if (!main) return;
+    lastKeyRef.current = addressKey();
     let positions: Positions = load(window.sessionStorage), frame = 0, timer: ReturnType<typeof setTimeout> | undefined;
+    let clampedRestore: { key: string; target: number } | null = null;
+    let main: HTMLElement | null = null;
+    let observer: MutationObserver | null = null;
     const save = () => { try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(positions)); } catch { /* storage is a convenience only */ } };
+    const stop = () => { if (timer) clearTimeout(timer); timer = undefined; clampedRestore = null; };
     const onScroll = () => {
+      if (!main) return;
       // A page with nothing to scroll (the next screen's loading rows, still under this address) pulls the position to 0; that is not where the list was left.
       if (main.scrollHeight <= main.clientHeight) return;
       // Read now: by the time the frame runs the page may be empty, or the address the next one.
       const key = addressKey(), top = main.scrollTop;
-      cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, key, top); save(); }); };
-    const stop = () => { if (timer) clearTimeout(timer); timer = undefined; };
+      lastKeyRef.current = key;
+      if (isClampedRestoreScroll(clampedRestore, key, top)) return;
+      clampedRestore = null;
+      cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, key, top); save(); });
+    };
     const restore = () => {
       stop();
+      if (!main) return;
+      const node = main;
       const key = addressKey(), top = recall(positions, key);
       if (top === null) return;
       const started = performance.now();
       const step = () => {
         if (addressKey() !== key) return;
-        if (reachable(top, main.scrollHeight, main.clientHeight) || performance.now() - started > WAIT_MS) { main.scrollTop = top; return; }
+        const canReach = reachable(top, node.scrollHeight, node.clientHeight);
+        if (canReach || performance.now() - started > WAIT_MS) {
+          clampedRestore = canReach ? null : { key, target: top };
+          node.scrollTop = top;
+          return;
+        }
         timer = setTimeout(step, STEP_MS);
       };
       // The route changes after popstate; start on the next frame so the address and the first render are in place.
       timer = setTimeout(step, STEP_MS);
     };
-    const onPop = () => { markTraversal(); restore(); };
-    main.addEventListener("scroll", onScroll, { passive: true });
-    for (const type of ["touchstart", "wheel", "keydown"] as const) main.addEventListener(type, stop, { passive: true });
+    const attach = (element: HTMLElement) => {
+      if (main === element) return;
+      main = element;
+      main.addEventListener("scroll", onScroll, { passive: true });
+      for (const type of ["touchstart", "wheel", "keydown"] as const) main.addEventListener(type, stop, { passive: true });
+    };
+    const initial = document.getElementById("main-content");
+    if (initial) attach(initial);
+    else {
+      observer = new MutationObserver(() => {
+        const found = document.getElementById("main-content");
+        if (found) { observer?.disconnect(); observer = null; attach(found); }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+    const unsubscribeHistory = subscribeHistoryChange(window.history, () => window.location.href, () => { lastKeyRef.current = addressKey(); });
+    const onPop = () => {
+      const nextKey = addressKey();
+      if (!shouldHandlePop(lastKeyRef.current, nextKey)) return;
+      lastKeyRef.current = nextKey;
+      markTraversal();
+      restore();
+    };
     window.addEventListener("popstate", onPop);
     return () => {
-      main.removeEventListener("scroll", onScroll);
-      for (const type of ["touchstart", "wheel", "keydown"] as const) main.removeEventListener(type, stop);
+      observer?.disconnect();
+      if (main) {
+        main.removeEventListener("scroll", onScroll);
+        for (const type of ["touchstart", "wheel", "keydown"] as const) main.removeEventListener(type, stop);
+      }
       window.removeEventListener("popstate", onPop);
+      unsubscribeHistory();
       cancelAnimationFrame(frame); stop();
     };
   }, []);

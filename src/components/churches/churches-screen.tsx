@@ -4,7 +4,7 @@ import { MapBoundary } from "./map-boundary";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, Church, List, LocateFixed, Search, UserRound } from "lucide-react";
+import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
 import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -107,6 +107,14 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
   return { ask, items, next: after };
 }
 
+/** A row's logo, asked for only as the row comes into view (the avatar's own picture part asks for every one at once). The icon stays under it. */
+function ListLogo({ ministryId }: { ministryId: string }) {
+  return <Avatar aria-hidden="true" className="size-10"><AvatarFallback><Church className="size-5" /></AvatarFallback>
+    {/* eslint-disable-next-line @next/next/no-img-element -- a same-origin redirect to a signed picture */}
+    <img src={`/api/public/ministries/${ministryId}/profile/images/logo`} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full bg-card object-cover" onError={(event) => { event.currentTarget.hidden = true; }} ref={(node) => { if (node?.complete && node.naturalWidth === 0) node.hidden = true; }} />
+  </Avatar>;
+}
+
 /**
  * Churches: the street map with every listed church, and the list (a panel beside the map on a wide screen, the shared drawer on a phone). A row is
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
@@ -115,7 +123,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
-  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
+  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
   // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
   const [text, setText] = useState("");
@@ -133,7 +141,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
-  const map = streetsConfigured && !failed && (!style || hasStreets(style));
+  // With no church listed there is nothing to put on a map: the empty screen takes the whole page.
+  const map = initial.length > 0 && streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -278,12 +287,13 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
     : anyFilter && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
     : shown.length === 0 && followedShown.length === 0 && !held?.next
-    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")}
-      action={!choices && (narrowedBy > 0 || radius !== null || filter === "following" || wanted) ? <Button type="button" variant="outline" size="responsive" onClick={() => void everything()}>{t("showAll")}</Button> : undefined} />
+    ? <EmptyState illustration="emptyChurches" title={t(filter === "following" && !wanted && !inArea ? "emptyFollowing" : all.length === 0 && !wanted && !anyFilter && !inArea ? "empty" : "emptyFiltered")}
+      description={all.length === 0 && filter !== "following" && !wanted && !anyFilter && !inArea ? t("emptyDescription") : undefined}
+      action={!choices && (narrowedBy > 0 || radius !== null || filter === "following" || wanted) ? <Button type="button" variant="outline" size="responsive" onClick={() => void everything()}>{t("clearFilters")}</Button> : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}
-        picture={<Avatar aria-hidden="true" className="size-10"><AvatarImage src={`/api/public/ministries/${church.ministryId}/profile/images/logo`} alt="" className="object-cover" /><AvatarFallback><Church className="size-5" /></AvatarFallback></Avatar>}
+        picture={<ListLogo ministryId={church.ministryId} />}
         data={{ "data-testid": "church-row", "data-following": church.following }}
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
     })}
@@ -310,9 +320,9 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={switcher ? [{ id: "ministers", label: directories("ministers"), icon: UserRound, href: "/account/ministers" }] : []} moreTitle={t("title")}>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")}>
+      <div className="flex items-center justify-between gap-3 max-lg:sr-only">
+        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         {switcher && <div className="max-lg:hidden">{switcher}</div>}
       </div>
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
@@ -327,7 +337,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           {further}
         </div>
         {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]"} data-church-map-all="">
-          {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} onRetry={() => setChurchesMap(() => loadMap())}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
+          {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} failed={failed} onRetry={() => { setFailed(false); setChurchesMap(() => loadMap()); }}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
@@ -385,9 +395,9 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <ResponsivePanel open={!!ministry} onOpenChange={(next) => { if (!next) { setOpenMinistry(null); setError(""); } }} title={t("ministryTitle")} name="data-ministry-detail">
       {/* The panel's own bottom padding is enough in the dialog. */}
       {ministry && <div className="flex flex-col gap-3 lg:-mb-2">
-        <SheetPanel>
-          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 rounded-[12px]" /> : <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />}
-          <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+        <SheetPanel className="flex items-center gap-3 space-y-0">
+          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 shrink-0 rounded-[12px]" /> : <AppTile app={tile} className="size-10 shrink-0 rounded-[12px] [&_svg]:size-6" />}
+          <h2 className="min-w-0 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
         </SheetPanel>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}

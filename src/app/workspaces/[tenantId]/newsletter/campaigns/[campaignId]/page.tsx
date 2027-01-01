@@ -14,6 +14,7 @@ import { timeZoneOrDefault } from "@/lib/time-zone";
 import { AccessState } from "@/components/access-state";
 import { appOrigin } from "@/lib/site-address";
 import { thumbnailSuggestionsEnabled } from "@/server/newsletter-campaigns/images";
+import { stagingEmailEnabled } from "@/server/staging-email-flags";
 import { CampaignEditor } from "@/components/newsletter/campaign-editor";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
@@ -33,14 +34,18 @@ export default async function CampaignEditorPage({ params }: { params: Promise<{
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "newsletter:campaigns")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
   const missing = (error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; };
-  const campaign = await getCampaign(db, user, tenantId, campaignId).catch(missing);
+  const [campaign, kit, lists, segments, identities] = await Promise.all([
+    getCampaign(db, user, tenantId, campaignId).catch(missing),
+    getBrandKit(db, user, tenantId),
+    pageNewsletterConfiguration(db, user, tenantId, "lists", { limit: 100 }),
+    pageNewsletterConfiguration(db, user, tenantId, "segments", { limit: 100 }),
+    listIdentities(db, user, tenantId, { limit: 100 }).catch(() => ({ items: [] })),
+  ]);
   if (!campaign) notFound();
-  const [kit, lists, segments, identities] = await Promise.all([getBrandKit(db, user, tenantId), pageNewsletterConfiguration(db, user, tenantId, "lists", { limit: 100 }),
-    pageNewsletterConfiguration(db, user, tenantId, "segments", { limit: 100 }), listIdentities(db, user, tenantId, { limit: 100 }).catch(() => ({ items: [] }))]);
   const option = (row: { id: string; name: string; audienceId?: string }) => ({ id: row.id, name: row.name, audienceId: row.audienceId ?? "" });
   const senders = identities.items.filter((row) => row.identity.ownershipVerified).map((row) => ({ id: row.identity.id, address: row.identity.address, displayName: row.identity.displayName }));
   return <><DraftOrigin tenantId={tenantId} target="newsletter" targetId={campaignId} className="mb-3 grid gap-2" />
-  <CampaignEditor origin={appOrigin()} suggestions={thumbnailSuggestionsEnabled()} tenantId={tenantId} ministryName={workspace.name} timeZone={timeZoneOrDefault(workspace.timeZone)} brandKit={{ kit: kit.kit, version: kit.version }} lists={lists.items.map(option)} groups={segments.items.map(option)} senders={senders}
+  <CampaignEditor origin={appOrigin()} suggestions={thumbnailSuggestionsEnabled()} stagingSendTest={stagingEmailEnabled(process.env)} tenantId={tenantId} ministryName={workspace.name} timeZone={timeZoneOrDefault(workspace.timeZone)} brandKit={{ kit: kit.kit, version: kit.version }} lists={lists.items.map(option)} groups={segments.items.map(option)} senders={senders}
     campaign={{ id: campaign.id, name: campaign.name, state: campaign.state, version: campaign.version, subject: campaign.subject, preheader: campaign.preheader, senderId: campaign.senderId, replyToId: campaign.replyToId, content: campaign.content, selection: campaign.selection,
       scheduledAt: campaign.scheduledAt?.toISOString() ?? null, timezone: campaign.timezone, frozenAt: campaign.frozenAt?.toISOString() ?? null }} /></>;
 }

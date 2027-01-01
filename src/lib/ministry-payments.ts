@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput } from "./fundraising";
+import { planCommercialFeeBps, type PlanId } from "./plan-catalog";
 
-const feeBasisPoints = Object.freeze({ donation: 0n, sale: 300n });
-export type MinistryPaymentKind = keyof typeof feeBasisPoints;
-export function ministryApplicationFee(kind: MinistryPaymentKind, amountMinor: bigint) {
-  return amountMinor * feeBasisPoints[kind] / 10_000n;
+export type MinistryPaymentKind = "donation" | "sale";
+export function ministryApplicationFee(kind: MinistryPaymentKind, amountMinor: bigint, plan: PlanId = "free") {
+  if (kind === "donation") return 0n;
+  return (amountMinor * BigInt(planCommercialFeeBps(plan))) / 10_000n;
 }
 
 export const paymentPolicy = Object.freeze({

@@ -1,12 +1,13 @@
 "use client";
 import { flushSync } from "react-dom";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import type { Editor } from "@tiptap/react";
 import { useUnsavedWords } from "@/lib/unsaved-words";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Clock, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { ownSave, unanswered, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -31,8 +32,10 @@ import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawe
 import { SenderDrawer } from "@/components/newsletter/editor/sender-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
-import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { inboxCheck } from "@/lib/email/inbox-check";
+import { useProblemWords } from "@/components/newsletter/use-problem-words";
+import { documentProblem } from "@/lib/email/document-problem";
+import { emailDocumentSchema, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { blockToFix, inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { notify } from "@/lib/toast";
@@ -51,10 +54,10 @@ const copyKeys = ["linkOne", "linkTwo", "before", "after", "courseBadge", "cours
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
-export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
-  /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
+export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions, stagingSendTest = false }: {
+  /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; stagingSendTest?: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
-  const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
+  const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), addText = useTranslations("NewsletterCampaigns.add"), request = useCrmRequest();
   const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
   const phone = useMediaQuery("(max-width: 1023.98px)"), router = useRouter(), locale = useLocale();
   const initial = useMemo<Draft>(() => {
@@ -77,6 +80,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const missed = newsletterMissed(dispatch.state, dispatch.scheduledAt, openedAt);
   const [when, setWhen] = useState<When>(() => campaign.scheduledAt ? { mode: "later", at: scheduleInputValue(campaign.scheduledAt, campaign.timezone ?? timeZone) } : { mode: "now", at: "" });
   const [testResult, setTestResult] = useState<TestResult>(null);
+  const [testSending, setTestSending] = useState(false);
+  const testSendingRef = useRef(false);
   const draft = history.present;
   const fromSend = useRef(false), [addView, setAddView] = useState<AddView>("tiles");
   const [selected, setSelected] = useState<string | null>(null), [panel, setPanel] = useState<Panel>(null), [device, setDevice] = useState<"computer" | "phone">("computer");
@@ -90,30 +95,73 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const filledIn = useRef(!sameJson(initial.doc, campaign.content));
   const dirty = JSON.stringify(draft) !== savedJson;
   useUnsavedWords(dirty);
+  const deferredDraft = useDeferredValue(draft);
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
-  const checks = useMemo(() => inboxCheck({ subject: draft.subject, preheader: draft.preheader, doc: draft.doc }), [draft.subject, draft.preheader, draft.doc]);
+  const problem = useMemo(() => parsed.success ? null : documentProblem(draft.doc), [parsed, draft.doc]), problemWords = useProblemWords();
+  const checks = useMemo(() => inboxCheck({ subject: deferredDraft.subject, preheader: deferredDraft.preheader, doc: deferredDraft.doc }), [deferredDraft.subject, deferredDraft.preheader, deferredDraft.doc]);
   const { estimate } = useRecipientEstimate(tenantId, draft.listIds, draft.segmentIds);
   const copy = useCallback(() => Object.fromEntries(copyKeys.map((k) => [k, d(k)])), [d]);
 
-  const change = useCallback((fn: (draft: Draft) => Draft, key?: string) => { setSave((s) => s === "error" ? "saved" : s); setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
+  const change = useCallback((fn: (draft: Draft) => Draft, key?: string) => { setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
   const changeBlocks = useCallback((fn: (blocks: EmailBlock[]) => EmailBlock[], key?: string) => change((x) => ({ ...x, doc: { ...x.doc, blocks: fn(x.doc.blocks) } }), key), [change]);
   const changeBrand = useCallback((patch: Partial<BrandKit>, key?: string) => change((x) => ({ ...x, doc: { ...x.doc, brand: { ...x.doc.brand, ...patch } } }), key ? `brand-${key}` : undefined), [change]);
 
   const saved = useRef(savedJson);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  const payload = (value: Draft) => ({ name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
+    selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc });
+  /** The stored email is what `body` asked for, read the way the server reads it. */
+  function holds(stored: CampaignData, body: string) {
+    const asked = payload(JSON.parse(body) as Draft), doc = emailDocumentSchema.safeParse(asked.content);
+    const sorted = (ids: string[]) => [...ids].sort();
+    const words = (x: { name: string; subject: string; preheader: string | null; senderId: string | null; replyToId: string | null; selection: CampaignData["selection"] }, content: unknown) =>
+      ({ name: x.name, subject: x.subject, preheader: x.preheader, senderId: x.senderId, replyToId: x.replyToId, lists: sorted(x.selection.listIds), segments: sorted(x.selection.segmentIds), content });
+    return ["draft", "reviewed"].includes(stored.state) && doc.success && sameJson(words(stored, stored.content), words(asked, doc.data));
+  }
+  const saveRef = useRef(save);
+  const validRef = useRef(valid);
+  const lockedRef = useRef(locked);
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    saveRef.current = save;
+    validRef.current = valid;
+    lockedRef.current = locked;
+    draftRef.current = draft;
+  }, [save, valid, locked, draft]);
+
   const persist = async (value: Draft, always = false): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
-    if (body === saved.current && !always) return true;
-    if (save === "conflict" || locked || !valid) return false;
+    // Taken back to what is stored: nothing is left to send, and a failure to send it no longer matters.
+    if (body === saved.current && !always && !sent.current.length) {
+      if (saveRef.current === "error") { saveRef.current = "saved"; setSave("saved"); }
+      return true;
+    }
+    const isValid = emailDocumentSchema.safeParse(value.doc).success && value.name.trim().length > 0;
+    if (saveRef.current === "conflict" || lockedRef.current || !isValid) return false;
+    saveRef.current = "saving";
     setSave("saving");
-    const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`, { method: "PATCH", body: {
-      name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
-      selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc, version: version.current } });
-    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); setSave("saved"); return true; }
-    setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
+    const url = `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`;
+    /** What `body` holds is now stored as `stored`, whether the save said so itself or the stored record showed it. */
+    function acknowledged(stored: number, text: string) {
+      sent.current = []; version.current = stored; setDispatch((x) => ({ ...x, state: "draft", version: stored })); saved.current = text; filledIn.current = false; setSavedJson(text); saveRef.current = "saved"; setSave("saved");
+    }
+    const result = await request<{ version: number }>(url, { method: "PATCH", body: { ...payload(value), version: version.current } });
+    if (result.ok) { acknowledged(result.data.version, body); return true; }
+    if (unanswered(result.status)) sent.current.push(body);
+    if (result.status === 409) {
+      const own = await ownSave(sent.current, async () => { const read = await request<CampaignData>(url, { method: "GET" }); return read.ok ? read.data : null; }, holds);
+      // Ours after all: then anything newer is sent on top of it.
+      if (own) { acknowledged(own.stored.version, own.body); return body === own.body || persist(value, always); }
+    }
+    const nextState: Save = result.status === 409 ? "conflict" : "error";
+    saveRef.current = nextState;
+    setSave(nextState);
+    return result.status === 0 ? "retry" : false;
   };
   const canAutosave = valid && !locked && save !== "conflict";
-  const { schedule, flush, cancel } = useAutosave(() => persist(draft), AUTOSAVE_MS, canAutosave);
+  const { schedule, flush, cancel, serialize } = useAutosave(() => persist(draftRef.current), AUTOSAVE_MS, canAutosave);
 
   useEffect(() => {
     if (!canAutosave) return;
@@ -121,8 +169,6 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     return cancel;
   }, [draft, canAutosave, schedule, cancel]);
 
-  const lockedRef = useRef(locked);
-  useEffect(() => { lockedRef.current = locked; }, [locked]);
   useEffect(() => {
     function keys(event: KeyboardEvent) {
       const target = event.target instanceof Element ? event.target : null;
@@ -133,15 +179,58 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys);
   }, []);
 
+  async function retrySave() {
+    if (lockedRef.current || saveRef.current === "conflict" || !validRef.current) return;
+    await flush();
+  }
   async function storeAll() {
+    if (!validRef.current || saveRef.current === "conflict") return false;
     if (!await flush()) return false;
-    return filledIn.current ? await persist(draft, true) === true : true;
+    if (JSON.stringify(draftRef.current) !== saved.current || filledIn.current) {
+      return await serialize(() => persist(draftRef.current, true)) === true;
+    }
+    return true;
   }
   async function sendTest() {
-    if (valid && !locked) await storeAll();
-    const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
-    setTestResult({ ok: result.ok, at: Date.now() });
-    if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
+    if (testSendingRef.current) return;
+    testSendingRef.current = true;
+    setTestSending(true);
+    try {
+      if (!lockedRef.current) {
+        if (!validRef.current) {
+          notify.error(problem ? problemWords(problem) : e("fixFields"));
+          return;
+        }
+        if (saveRef.current === "conflict") {
+          notify.error(e("conflict"));
+          return;
+        }
+        const readSave = (): Save => saveRef.current;
+        const savedOk = await storeAll();
+        const saveStateAfter = readSave();
+        if (!savedOk || saveStateAfter === "error" || saveStateAfter === "conflict") {
+          notify.error(saveStateAfter === "conflict" ? e("conflict") : e("saveFailed"));
+          return;
+        }
+      }
+      const endpoint = stagingSendTest ? "send-test" : "test-sink";
+      const result = await request<{ test?: boolean; mailbox?: "ses_staging" | "synthetic"; messageId?: string }>(
+        `/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/${endpoint}`,
+        { method: "POST", body: {} },
+      );
+      if (result.ok) {
+        const mailbox = result.data.mailbox === "ses_staging" ? "ses_staging" : "synthetic";
+        setTestResult({ ok: true, at: Date.now(), mailbox });
+        notify.success(mailbox === "ses_staging" ? e("testSentStaging") : e("testSent"));
+      } else {
+        const errorMessage = result.error || e("testFailed");
+        setTestResult({ ok: false, at: Date.now(), error: errorMessage });
+        notify.error(errorMessage);
+      }
+    } finally {
+      testSendingRef.current = false;
+      setTestSending(false);
+    }
   }
   async function saveKit() {
     setKitSaving(true);
@@ -156,7 +245,29 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   }
 
   const shown = save === "saved" && dirty ? (valid ? "saving" : "invalid") : save;
-  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? e("fixFields") : e("saveFailed");
+  // The part that stops saving, when it is not the one being worked on: the screen offers the way to it, and nothing moves while it is being typed in.
+  const open = !problem || (problem.at === "part" ? typeof panel === "object" && panel !== null && "part" in panel && panel.part === problem.id : problem.at === "design" ? panel === "design"
+    : problem.at === "cover" ? typeof panel === "object" && panel !== null && "picture" in panel && panel.picture === COVER : false);
+  function fix() {
+    const shownPart = problem?.at === "part" ? `[data-email-canvas] [data-block="${problem.id}"]` : problem?.at === "cover" ? "[data-email-canvas]" : null;
+    if (shownPart) document.querySelector<HTMLElement>(shownPart)?.scrollIntoView({ block: problem?.at === "cover" ? "start" : "center" });
+    if (problem?.at === "part") { setSelected(problem.id); setPanel({ part: problem.id }); }
+    else if (problem?.at === "cover") setPanel({ picture: COVER });
+    else if (problem?.at === "design") setPanel("design");
+  }
+  // Said in the shared toast, which stays in sight wherever the page is scrolled to and moves nothing.
+  const blocked = !locked && problem && !open ? problemWords(problem) : null;
+  const fixRef = useRef(fix);
+  useEffect(() => { fixRef.current = fix; });
+  const reachable = problem?.at === "part" || problem?.at === "cover" || problem?.at === "design";
+  useEffect(() => {
+    if (!blocked) return;
+    notify.error(blocked, { id: "save-blocked", duration: Infinity, action: reachable ? { label: e("fix"), onClick: () => fixRef.current() } : undefined });
+    return () => { notify.dismiss("save-blocked"); };
+  }, [blocked, reachable, e]);
+  const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? (problem ? problemWords(problem) : e("fixFields")) : e("saveFailed");
+  // The reason stays in the header after the toast is closed, and leads to the part itself.
+  const leads = shown === "invalid" && !locked && !open && (problem?.at === "part" || problem?.at === "cover" || problem?.at === "design");
   /** Saves pending edits before the server review, which reads the stored revision, and says which revision that is. */
   async function beforeReview() {
     return valid && await storeAll() ? version.current : null;
@@ -164,6 +275,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
   const { destination, setDestination, leave } = useUnsavedChangesGuard(shown !== "saved" && !locked);
+  const askLeave = useSaveThenLeave(destination, flush, () => JSON.stringify(draftRef.current) !== saved.current, leave);
 
   /** Closing a drawer: back to where it was opened from. */
   function closePanel() {
@@ -177,9 +289,28 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const name = (id: string) => { const block = draft.doc.blocks.find((x) => x.id === id); return block ? types(block.type) : ""; };
   /** A new text part is waiting for the cursor, so the closing drawer must not take it back. */
   const taking = useRef(false);
+  const cleanupFocusRef = useRef<(() => void) | null>(null);
+  const pendingFocusRef = useRef<{ blockId: string; hand: () => void; isHolderFocused: () => boolean } | null>(null);
+  useEffect(() => () => { cleanupFocusRef.current?.(); }, []);
+  const handleEditorReady = useCallback((blockId: string, editor: Editor | null) => {
+    if (!editor) return;
+    // The writing box reports from inside React's own work, where the screen cannot be brought up to date at once: the cursor is handed over a moment
+    // later, before anything else the person does. A box thrown away in the meantime (React mounts twice while developing) leaves it to the next one.
+    queueMicrotask(() => {
+      const pending = pendingFocusRef.current;
+      if (!pending || pending.blockId !== blockId || editor.isDestroyed) return;
+      const mine = pending.isHolderFocused();
+      flushSync(pending.hand);
+      if (mine && !editor.isDestroyed) {
+        editor.commands.setTextSelection(editor.state.doc.content.size);
+        editor.view.focus();
+      }
+    });
+  }, []);
   function addPart(block: EmailBlock) {
+    cleanupFocusRef.current?.();
     // A phone opens its keyboard only for a focus made inside the tap, and the writing box is not there yet: a box nobody sees takes the cursor now
-    // and hands it, with anything already typed, to the writing box.
+    // and hands it, with anything already typed, to the writing box as soon as it mounts.
     let holder: HTMLTextAreaElement | null = null;
     if (block.type === "text") {
       taking.current = true;
@@ -195,35 +326,49 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     changeBlocks((list) => { const chosen = list.findIndex((x) => x.id === selected), foot = list.findIndex((x) => x.type === "footer"), at = chosen >= 0 ? chosen + 1 : foot >= 0 ? foot : list.length;
       return [...list.slice(0, at), block, ...list.slice(at)]; });
     setSelected(block.id); setPanel(null); setAddView("tiles"); setAnnouncement(e("added", { label: types(block.type) }));
-    // Words typed while the writing box loads go into this part itself, never into whatever has the cursor by then.
-    let handed = false;
-    const hand = () => {
-      if (handed || !holder) return;
-      handed = true; taking.current = false;
-      const words = holder.value;
-      holder.remove();
-      if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
-    };
-    // Moving on (to the subject, say) hands the words over at once, and the cursor stays where the person put it.
-    holder?.addEventListener("blur", hand);
     // Someone already doing the next thing (another part, the menu, a move) keeps the page where it is; words typed for the new part are not that.
-    let elsewhere = false;
-    const next = (event: Event) => { if (event.target !== holder) elsewhere = true; }, inputs = ["pointerdown", "keydown", "wheel"] as const;
-    for (const type of inputs) document.addEventListener(type, next, { capture: true, passive: true });
-    // Once the drawer has gone and the page can scroll again.
-    setTimeout(() => {
+    let elsewhere = false, handed = false, scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const inputs = ["pointerdown", "keydown", "wheel"] as const;
+    const next = (event: Event) => { if (event.target !== holder) elsewhere = true; };
+    const removeInputListeners = () => {
       for (const type of inputs) document.removeEventListener(type, next, { capture: true });
-      const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
-      if (!handed && !elsewhere) added?.scrollIntoView({ block: "center" });
-      // The writing box is loaded the first time it is needed, so wait for it.
-      const take = (left: number) => { if (handed) return;
-        const box = added?.querySelector<HTMLElement & { editor?: { state: { doc: { content: { size: number } } }; commands: { setTextSelection: (at: number) => void }; view: { focus: () => void } } }>("[contenteditable=true]");
-        if (!box && left) return void setTimeout(() => take(left - 1), 200);
-        const mine = document.activeElement === holder;
-        flushSync(hand);
-        // The cursor goes on only from the unseen box, to the end of what was typed.
-        if (mine && box?.editor) { box.editor.commands.setTextSelection(box.editor.state.doc.content.size); box.editor.view.focus(); } };
-      if (block.type === "text") take(50);
+    };
+    const hand = () => {
+      if (handed) return;
+      handed = true;
+      taking.current = false;
+      holder?.removeEventListener("blur", hand);
+      if (pendingFocusRef.current?.blockId === block.id) pendingFocusRef.current = null;
+      if (holder) {
+        const words = holder.value;
+        holder.remove();
+        if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
+      }
+      if (scrollTimer === null && cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
+    };
+    const cancelPending = () => {
+      elsewhere = true;
+      if (scrollTimer !== null) { clearTimeout(scrollTimer); scrollTimer = null; }
+      removeInputListeners();
+      hand();
+    };
+    cleanupFocusRef.current = cancelPending;
+    if (block.type === "text" && holder) {
+      const targetHolder = holder;
+      pendingFocusRef.current = { blockId: block.id, hand, isHolderFocused: () => document.activeElement === targetHolder };
+      targetHolder.addEventListener("blur", hand);
+    }
+    for (const type of inputs) document.addEventListener(type, next, { capture: true, passive: true });
+    // Bring the newly added part into view once the drawer finishes closing, unless the user already interacted elsewhere.
+    scrollTimer = setTimeout(() => {
+      scrollTimer = null;
+      removeInputListeners();
+      if (!elsewhere) {
+        const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
+        added?.scrollIntoView({ block: "center" });
+      }
+      if (block.type !== "text") hand();
+      else if (handed && cleanupFocusRef.current === cancelPending) cleanupFocusRef.current = null;
     }, 350);
   }
   function removePart(id: string) {
@@ -245,21 +390,22 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const blank = campaign.version === 1 && draft.doc.blocks.length <= 3 && draft.doc.blocks.every((block) => block.type === "header" || block.type === "text" || block.type === "footer");
   const statusLine = locked ? <span data-save-status="locked" className={missed ? "font-semibold text-destructive" : undefined}>{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
     // A new newsletter says nothing about saving until the first change.
-    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
+    : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null
+      : leads ? <button type="button" onClick={fix} data-save-reason="" className="relative text-start font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3.5">{status}</button> : status}</span>;
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
-    busy: shown === "saving" || shown === "invalid", readerName: t("preview.firstName"), audienceName,
+    busy: shown === "saving" || shown === "invalid" || testSending, readerName: t("preview.firstName"), audienceName,
     onReader: () => { fromSend.current = true; setPanel("reader"); }, onPlace: (place: Place) => {
       fromSend.current = place !== "content";
       if (place !== "links") return setPanel(place === "content" ? null : place);
-      const first = draft.doc.blocks.find((block) => block.type === "social" ? block.links.some((link) => link.label.trim() && !httpsUrl(link.url))
-        : (block.type === "hero" || block.type === "event" || block.type === "giving") && block.buttonLabel.trim() && !httpsUrl(block.buttonUrl));
+      const first = blockToFix(draft.doc.blocks);
       setPanel(first ? { part: first.id } : null);
     } };
 
   const notices = <>
     {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
+    {save === "error" && <Alert variant="destructive" role="alert" data-save-error=""><AlertDescription className="flex flex-wrap items-center justify-between gap-3"><span>{e("saveFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={() => void retrySave()} data-save-retry="">{addText("retry")}</Button></AlertDescription></Alert>}
     {locked && <>{!missed && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}<SendPanel mode="status" {...panelProps} /></>}
   </>;
   const card = "rounded-[20px] bg-card px-4 shadow-soft";
@@ -273,7 +419,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   // A part's options: in the left panel beside the email where there is room for both, a drawer otherwise.
   const beside = !phone && wide && Boolean(part) && !locked;
   const canvas = <EmailCanvas tenantId={tenantId} doc={draft.doc} firstName={t("preview.firstName")} ministryName={ministryName} selected={selected} onSelect={(id) => { setSelected(id); if (beside && id && id !== COVER && id !== part?.id) setPanel({ part: id }); }} onPatch={patchPart} onRemove={removePart}
-    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} disabled={locked} grip={!phone} toolsHidden={panel !== null && !beside} />;
+    onMove={movePart} onCopy={copyPart} onAdd={() => { if (phone) setPanel("add"); else document.querySelector<HTMLElement>("[data-add-tiles] button")?.focus(); }} onReorder={(from, to) => changeBlocks((list) => moveBlock(list, from, to))} onOpenPart={(id) => setPanel({ part: id })} onPicture={(id) => setPanel(id === COVER ? { picture: COVER } : { part: id })} onEditorReady={handleEditorReady} disabled={locked} grip={!phone} toolsHidden={panel !== null && !beside} />;
   const menu = <DropdownMenu>
     <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">
@@ -307,14 +453,14 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     {phone ? <BuilderHeader title={draft.name || d("name")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="sticky top-0 z-30 -mx-1 flex items-center gap-3 bg-background px-1 py-2">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
         <div role="group" aria-label={e("previewTitle")} data-density="comfortable" className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-3xl bg-muted p-1">
           {(["computer", "phone"] as const).map((id) => <Button key={id} type="button" size="icon" variant="ghost" className={cn("size-10 rounded-full", device === id ? "bg-card shadow-soft hover:bg-card dark:bg-foreground/20 dark:hover:bg-foreground/20" : "text-muted-foreground")} aria-pressed={device === id} aria-label={r(`device.${id}`)} onClick={() => setDevice(id)}>
             {id === "computer" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}</Button>)}</div>
         {menu}
-        <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={testSending} onClick={() => void sendTest()} data-send-test=""><Send aria-hidden="true" /><span className="max-xl:sr-only">{e("sendTest")}</span></Button>
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
       </header>}
     {notices}
@@ -325,8 +471,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <Button type="button" variant="outline" className={cn(builderMainButton, "flex-1 bg-card")} onClick={() => setPanel("add")} data-add-open><Plus aria-hidden="true" />{r("add")}</Button>
         <Button type="button" className={cn(builderMainButton, "flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
       </div>}</>
-      : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:sticky xl:top-[4.5rem] xl:max-h-[calc(100dvh-5.5rem)] xl:overflow-y-auto xl:pb-1">
+      : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
+        <div data-editor-panel="" className="flex min-w-0 flex-col gap-3 max-xl:order-last xl:pb-1">
           {beside && part ? <section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={types(part.type)} data-editor-drawer="part">
             <div className="mb-3 grid grid-cols-[44px_1fr_44px] items-center gap-2"><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full bg-muted" aria-label={app("phoneBack")} onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
               <h2 className="truncate text-center text-[17px] font-semibold">{rowBack ? r("rowTitle") : types(part.type)}</h2></div>
@@ -386,6 +532,6 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <EmailPreview tenantId={tenantId} doc={draft.doc} preheader={draft.preheader} ministryName={ministryName} firstName={t("preview.firstName")} />
       </PhoneSheetContent>
     </PhoneSheet>
-    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={r("leaveTitle")} description={r("leaveBody")} confirmLabel={r("leave")} cancelLabel={r("stay")} onConfirm={async () => { leave(); }} />
+    <ConfirmDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }} title={r("leaveTitle")} description={r("leaveBody")} confirmLabel={r("leave")} cancelLabel={r("stay")} onConfirm={async () => { leave(); }} />
   </div>;
 }

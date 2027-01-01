@@ -66,7 +66,7 @@ async function planPage(page: Page) {
   await expect(page.locator('.ob-plan-list > li[data-plan="pro"] > button')).toContainText(dollars(planCatalog.pro.price.monthlyCents));
   await interval.getByRole("radio", { name: /^Yearly/ }).click();
   await shot(page, "plan");
-  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events, courses, forms and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
+  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events and forms, ${limit("starter", "courses")} courses and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
     ["organization", `${limit("organization", "seats")} admins, several church locations`], ["free", `${limit("free", "tasks")} tasks`]] as const) {
     const name = planCatalog[plan].label;
     const row = page.getByRole("button", { name: new RegExp(`^${name} `) });
@@ -271,6 +271,12 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByLabel("Your address").fill(handle);
     await expect(page.getByText("This name is free")).toBeVisible();
+    // A picture that cannot be used is said at once, not after the ministry is made.
+    await page.getByLabel("Add your logo").setInputFiles({ name: "logo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+    await expect(page.getByRole("alert").filter({ hasText: "Use a JPG, PNG or WebP image." })).toBeVisible();
+    // A good beginning and broken content is refused here too.
+    await page.getByLabel("Add your logo").setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("not a picture from here on")]) });
+    await expect(page.getByRole("alert").filter({ hasText: "This picture could not be opened. Choose another." })).toBeVisible();
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer() });
     await expect(page.locator(".ob-logo img")).toBeVisible();
     await shot(page, "name");
@@ -515,4 +521,39 @@ test("answers left halfway are finished on another device; the new ministry show
     await first.page.goto("/welcome");
     await expect(first.page.locator("[data-onboarding]")).toHaveCount(0);
   } finally { await first.context.close(); await second.context.close(); }
+});
+
+test("leaving for the code and reloading keeps only the address, in this tab, until signed in", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const email = mailbox("away"), { context, page } = await visitor(browser, email);
+  const kept = (on: Page) => on.evaluate(() => sessionStorage.getItem("harvest:first-run-email"));
+  try {
+    await page.goto("/welcome");
+    await expect(page.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.getByLabel("Email address").fill(email);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+    await page.reload();
+    await expect(page.locator("[data-onboarding='email'][data-ready]")).toBeVisible();
+    await expect(page.getByLabel("Email address")).toHaveValue(email);
+    // Another tab of the same browser is offered nothing.
+    const other = await context.newPage();
+    await other.goto("/welcome");
+    await expect(other.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
+    await other.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(other.getByLabel("Email address")).toHaveValue("");
+    await other.close();
+    // Signed in: the address is no longer kept. (A second code for one address waits a minute, so the earlier step's rule is cleared.)
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    await admin.query("delete from otp_cooldowns where email=$1", [email]);
+    await admin.end();
+    const sent = (await mails(email)).length;
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect.poll(async () => (await mails(email)).length).toBeGreaterThan(sent);
+    await page.getByLabel("Six-digit code").fill(await code(email));
+    await expect(page.locator("[data-onboarding='profile']")).toBeVisible();
+    expect(await kept(page)).toBeNull();
+  } finally { await context.close(); }
 });

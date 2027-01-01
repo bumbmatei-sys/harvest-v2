@@ -3,19 +3,19 @@
   "CF07_STAGING_ORIGIN": "https://staging.theharvest.io",
   "CF07_PRODUCTION_ORIGIN": "https://app.theharvest.io",
   "CF07_STAGING_HYPERDRIVE_ID": "2cf97de592ea4784b37f0e44f8cd8805",
-  "CF07_PRODUCTION_HYPERDRIVE_ID": "00000000000000000000000000000000",
+  "CF07_PRODUCTION_HYPERDRIVE_ID": "3d1b3469db18439ca8bf015f4f63daf2",
   "CF07_STAGING_DATABASE": "harvest",
   "CF07_STAGING_BUCKET": "harvest-staging-files",
   "CF07_STAGING_MAP_BUCKET": "harvest-staging-map",
-  "CF07_STAGING_MAP_FILE": "",
+  "CF07_STAGING_MAP_FILE": "streets-2026-12.pmtiles",
   "CF07_STAGING_MAILBOX_SERVICE": "harvest-staging-mailbox",
   "CF07_STAGING_WORKERS_DEV": "1",
   "CF07_STAGING_MARKETING_ORIGIN": "",
   "CF07_STAGING_LEGACY_ORIGINS": "https://staging.theharvestos.com,https://harvest-staging.bumbmatei-bee.workers.dev",
   "CF07_STAGING_AUTH_COOKIE_DOMAIN": "",
-  "CF07_STAGING_SUPPORT_EMAIL": "support@theharvestos.com",
+  "CF07_STAGING_SUPPORT_EMAIL": "hello@theharvest.io",
   "CF07_STAGING_EMAIL_PROVIDER": "resend",
   "CF07_STAGING_EMAIL_FROM": "",
   "CF07_STAGING_EMAIL_REPLY_TO": "",
-  "CF07_STAGING_REAL_EMAIL_FROM": "Harvest Staging <noreply@theharvestos.com>"
+  "CF07_STAGING_REAL_EMAIL_FROM": "Harvest Staging <noreply@mail.theharvest.io>"
 }

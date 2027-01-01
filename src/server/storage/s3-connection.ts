@@ -24,6 +24,9 @@ export function createStorageDeleter() {
   return { async deleteObject(key: string) {
     await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }),
       { abortSignal: AbortSignal.timeout(15_000) });
+  }, async abortMultipart(key: string, uploadId: string) {
+    await client.send(new AbortMultipartUploadCommand({ Bucket: config.bucket, Key: key, UploadId: uploadId }),
+      { abortSignal: AbortSignal.timeout(15_000) }).catch((error: unknown) => { if ((error as { name?: string }).name !== "NoSuchUpload") throw error; });
   } };
 }
 

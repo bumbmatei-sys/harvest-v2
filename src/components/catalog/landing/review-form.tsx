@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRequest } from "@/hooks/use-request";
+import { notify } from "@/lib/toast";
 import { landingLimits } from "@/lib/catalog-landing";
 import { StarRating } from "./star-rating";
 import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
@@ -31,13 +32,14 @@ export function ReviewForm({ slug, initial, signInHref, row, sheet }: { slug: st
   const t = useTranslations("CatalogLanding.reviews"), common = useTranslations("ComponentsAppShell"), request = useRequest(), router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [rating, setRating] = React.useState(initial?.rating ?? 0), [body, setBody] = React.useState(initial?.body ?? "");
-  const [busy, setBusy] = React.useState(false), [status, setStatus] = React.useState<"" | "saved" | "failed" | "notEligible">("");
+  const [busy, setBusy] = React.useState(false), [status, setStatus] = React.useState<"" | "failed" | "notEligible">("");
   if (signInHref) return <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={signInHref}>{t("signIn")}</Link></Button>;
   async function save() {
     setBusy(true); setStatus("");
     const result = await request<{ saved: true }>(`/api/catalog/${slug}/review`, { method: "PUT", body: { rating, body } });
     setBusy(false);
-    if (result.ok) { setStatus("saved"); setOpen(false); router.refresh(); }
+    // Said in the shared toast: the first review moves this form to another place on the page, so a line kept here went away with the refresh.
+    if (result.ok) { setOpen(false); notify.success(t("saved")); router.refresh(); }
     else setStatus(result.details?.reason === "not_eligible" ? "notEligible" : "failed");
   }
 
@@ -73,14 +75,13 @@ export function ReviewForm({ slug, initial, signInHref, row, sheet }: { slug: st
       <PhoneSheetContent title={t(initial ? "edit" : "write")} closeLabel={common("phoneBack")} className="overflow-y-auto">{form}</PhoneSheetContent>
     </PhoneSheet> : <Dialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="w-full sm:max-w-md max-sm:h-dvh max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:border-0">
+      <DialogContent className="w-full sm:max-w-md max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:border-0">
         <DialogHeader>
           <DialogTitle>{t(initial ? "edit" : "write")}</DialogTitle>
         </DialogHeader>
         {form}
       </DialogContent>
     </Dialog>}
-    {status === "saved" && <p role="status" className="text-sm text-success">{t("saved")}</p>}
     </div>
   );
 }

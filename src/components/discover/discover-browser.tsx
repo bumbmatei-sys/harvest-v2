@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Bookmark, BookmarkCheck, BookOpen, Compass, Gift, LayoutGrid, MessagesSquare, Package, Search, Tag, TriangleAlert, CalendarCheck } from "lucide-react";
 import type { DiscoverCard } from "@/server/discover/public";
 import { discoverOrder, discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
-import { clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, saveKey, type DiscoverFilters } from "@/lib/discover-ui";
+import { clearFilters, filtersToParams, hasAnyFilter, languageName, listingPrice, saveKey, syncDiscoverItems, type DiscoverFilters } from "@/lib/discover-ui";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PillRow } from "@/components/phone-nav/page-pills";
@@ -106,6 +106,12 @@ function Results({ quiet, filters, initial, signedIn, failed, shelves, control, 
   control: SaveControl; base: string; onSort: (sort: DiscoverFilters["sort"]) => void }) {
   const t = useTranslations("DiscoverScreens");
   const [items, setItems] = useState<DiscoverRowItem[]>(initial.items), [next, setNext] = useState(initial.next), [more, setMore] = useState<"idle" | "loading" | "failed">("idle");
+  const [prevInitial, setPrevInitial] = useState(initial), [appended, setAppended] = useState(false);
+  if (prevInitial !== initial) {
+    setPrevInitial(initial);
+    setItems(syncDiscoverItems(prevInitial.items, initial.items, items));
+    if (!appended && more !== "loading") setNext(initial.next);
+  }
   const [look, setLook] = useState<ListingCardItem | null>(null), [report, setReport] = useState<ListingCardItem | null>(null);
   const catalog = isCatalogBase(base), [view, setView] = useState<"grid" | "list">("grid");
   const here = `${base}?${filtersToParams(filters)}`.replace(/\?$/, "");
@@ -125,7 +131,7 @@ function Results({ quiet, filters, initial, signedIn, failed, shelves, control, 
       if (!response.ok) throw new Error("LOAD");
       const page = (await response.json()) as DiscoverPage;
       setItems((current) => [...current, ...page.items.filter((item) => !current.some((existing) => existing.type === item.type && existing.id === item.id))]);
-      setNext(page.next); setMore("idle");
+      setNext(page.next); setAppended(true); setMore("idle");
     } catch { setMore("failed"); }
   }
   return <div className="space-y-10">

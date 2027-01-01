@@ -9,7 +9,7 @@ import { VisitorFrame } from "@/components/forms/visitor-frame";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const filled = cn(mainButton, "bg-foreground text-background hover:bg-foreground/90 hover:text-background");
+const filled = mainButton;
 
 export function ConfirmSignup({ email, token, form }: { email: string; token: string; /** The sign-up form's address, "" on an older link. */ form: string }) {
   const t = useTranslations("NewsletterForms.confirm"), visitor = useTranslations("HostedForm");

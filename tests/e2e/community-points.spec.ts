@@ -335,11 +335,11 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await owner.getByRole("link", { name: "All challenges" }).click();
     await expect(owner).toHaveURL(/tab=challenges/);
     expect((await owner.goto(`${hostPage}/challenges/${randomUUID()}`))?.status()).toBe(404);
-    // Phone: the top bar holds only the round back button and the round 44px settings button at the right (no title pill); the page keeps its h1 for
-    // screen readers; the content starts right under the bar; 44px round add beside the search (settings moved to the bar).
+    // Phone: the top bar holds the round back button, the page's title as plain text and the round 44px settings button at the right; the page keeps its h1
+    // for screen readers; the content starts right under the bar; 44px round add beside the search (settings moved to the bar).
     await owner.goto(`${hostPage}?tab=challenges`);
     await owner.setViewportSize({ width: 390, height: 844 });
-    await expect(owner.locator("[data-phone-title] span")).toHaveCount(0);
+    await expect(owner.locator("[data-phone-title]")).toHaveText("Points");
     await expect(owner.getByRole("heading", { name: "Points", level: 1 })).toHaveCSS("position", "absolute");
     const header = (await owner.locator("[data-shell-header]").boundingBox())!, back = (await owner.locator("[data-phone-back]").boundingBox())!;
     const bar = (await owner.locator("[data-shell-header]").getByRole("button", { name: "Points settings" }).boundingBox())!;
@@ -353,8 +353,8 @@ test("points and challenges: switch on, level, leaderboard, challenges, join and
     await expect(owner.getByRole("dialog", { name: "Points settings" })).toBeVisible();
     await owner.keyboard.press("Escape");
     await owner.goto(`${hostPage}/challenges/${first.id}`);
-    await expect(owner.locator("[data-phone-title] span")).toHaveCount(0);
     await expect(owner.getByRole("heading", { name: "Write a post", level: 2 })).toBeVisible();
+    await expect(owner.locator("[data-phone-title] span")).toHaveCount(0);
     await owner.setViewportSize({ width: 1280, height: 900 });
     // A member cannot open the ministry-side page.
     await ruth.goto(hostPage);

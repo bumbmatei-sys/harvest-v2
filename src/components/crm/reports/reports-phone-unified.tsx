@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -40,6 +40,7 @@ import { usePipelinesOn } from "@/components/crm/people-features";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import type { ReportExport } from "@/components/crm/reports/report-phone-bar";
 import type { ReportStat } from "@/components/crm/reports/report-stat-cards";
+import { historyOwnsMark, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
 import { phoneAppPresentation, type PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,7 @@ const statVisuals: Record<string, StatVisual> = {
 };
 
 type BreakdownId = "deals" | "tasks" | "sources" | "stages";
+let reportSerial = 0;
 
 /** Where the other reports live, when this person may open them. */
 export type ReportLinks = { giving: string | null; projects: string | null };
@@ -106,12 +108,22 @@ export function ReportsPhoneUnified({
   const format = useFormatter();
   const [query, setQuery] = useState("");
   // The open report is in the address (?report=overview), so Back closes it and a reload keeps it.
-  const open = useSearchParams().get("report") === "overview", pushed = useRef(false);
+  const open = useSearchParams().get("report") === "overview", pushed = useRef<string | null>(null);
+  useEffect(() => { if (!open) pushed.current = null; }, [open]);
   const setOpen = (next: boolean) => {
     const url = new URL(window.location.href);
-    if (next) { url.searchParams.set("report", "overview"); window.history.pushState(null, "", url); pushed.current = true; }
-    else if (pushed.current) { pushed.current = false; window.history.back(); }
-    else { url.searchParams.delete("report"); window.history.replaceState(null, "", url); }
+    if (next) {
+      url.searchParams.set("report", "overview");
+      const token = `${Date.now().toString(36)}-${++reportSerial}`;
+      window.history.pushState(mergedHistoryState(withoutHarvestMarks(window.history.state), { harvestReport: token }), "", url);
+      pushed.current = token;
+      return;
+    }
+    const token = pushed.current;
+    pushed.current = null;
+    if (token !== null && historyOwnsMark(window.history.state, "harvestReport", token)) { window.history.back(); return; }
+    url.searchParams.delete("report");
+    window.history.replaceState(withoutHistoryKey(window.history.state, "harvestReport"), "", url);
   };
   const [expanded, setExpanded] = useState<Partial<Record<BreakdownId, boolean>>>({});
   const pipelines = usePipelinesOn();

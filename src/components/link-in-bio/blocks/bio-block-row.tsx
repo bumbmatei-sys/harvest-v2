@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
  * One block of the editor's reorderable list: a drag handle (mouse, touch and keyboard through @dnd-kit/sortable), the block type, its clicks, move up and
  * down, show or hide and delete, then the block's own fields and the tab it sits on.
  */
-export function BioBlockRow({ block, index, count, label, issue, clicks, children, onMove, onToggle, onRemove, onTab, tabs }: {
-  onTab: (tab: BioTabId) => void; tabs: { id: string; name: string }[] | null; block: BioBlock; index: number; count: number; label: string; issue?: "url" | "required"; clicks?: number; children: React.ReactNode;
+export function BioBlockRow({ block, index, count, label, issue, clicks, notShown, children, onMove, onToggle, onRemove, onTab, tabs }: {
+  onTab: (tab: BioTabId) => void; tabs: { id: string; name: string }[] | null; block: BioBlock; index: number; count: number; label: string; issue?: "url" | "required"; clicks?: number; notShown?: string; children: React.ReactNode;
   onMove: (by: number) => void; onToggle: () => void; onRemove: () => void;
 }) {
   const t = useTranslations("LinkInBio");
@@ -36,6 +36,7 @@ export function BioBlockRow({ block, index, count, label, issue, clicks, childre
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("links.removeLabel", { label })} onClick={onRemove}><Trash2 aria-hidden="true" /></Button>
       </span>
     </div>
+    {!block.hidden && notShown && <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground" role="status" data-bio-not-shown="">{notShown}</p>}
     <div className="grid gap-4 p-4 sm:grid-cols-2" data-invalid={issue ? true : undefined}>{children}
       {tabs && <Field><FieldLabel htmlFor={`t-${block.id}`}>{t("links.tab")}</FieldLabel>
         <NativeSelect id={`t-${block.id}`} className="min-h-11 w-full" value={tabs.some((x) => x.id === block.tab) ? block.tab : ""} onChange={(e) => onTab(e.target.value)}>

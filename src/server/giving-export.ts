@@ -1,8 +1,8 @@
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { message } from "../i18n/messages";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs } from "../db/schema";
+import { auditLogs, givingReceiptNumbers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsText } from "../lib/fundraising";
@@ -73,8 +73,13 @@ export function exportGifts(db: Database, user: string, workspace: string, raw: 
     const { rows } = await gifts(tx, tenant, sql`select id from (${filteredLedger(tenant, { type: "income" })}) listed ${q ? sql`where ${matches(tenant, q, true, donor)}` : sql.empty()}`, sort === "recent");
     if (rows.length > CSV_MAX_ROWS) throw tooMany();
     const addresses = await emails(tx, tenant, user, rows);
-    const receipts = new Map((await tx.execute<{ id: string; number: string }>(sql`select entry_id::text as id, number::text as number from public.giving_receipt_numbers where tenant_id = ${tenant} and entry_id is not null`)).rows
-      .map((row) => [row.id, row.number]));
+    const entryIds = rows.map((row) => row.id);
+    const receipts = entryIds.length
+      ? new Map((await tx.select({ id: givingReceiptNumbers.entryId, number: sql<string>`${givingReceiptNumbers.number}::text` })
+        .from(givingReceiptNumbers)
+        .where(and(eq(givingReceiptNumbers.tenantId, tenant), inArray(givingReceiptNumbers.entryId, entryIds))))
+        .flatMap((row) => row.id ? [[row.id, row.number] as const] : []))
+      : new Map<string, string>();
     const state = (row: Gift) => row.kind === "reversal" ? message("Ledger.kinds.reversal")
       : row.reversed ? message(row.reason === "refunded" ? "Exports.giving.refunded" : "Exports.giving.corrected") : message("ManualGiving.states.recorded");
     const body = CSV_BOM + csvLine((["date", "donor", "email", "amount", "currency", "method", "reference", "project", "fundraiser", "receipt", "state"] as const).map(column))

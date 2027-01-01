@@ -11,6 +11,7 @@ import { Illustration } from "@/components/illustration/illustration";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { initials as nameInitials } from "@/lib/initials";
+import { goUp } from "@/lib/go-up";
 
 export const invitationCard = "overflow-hidden rounded-2xl bg-card shadow-soft";
 export const invitationButton = "min-h-13 flex-1 rounded-full text-base";
@@ -29,7 +30,7 @@ export function InvitationScreen({ state, words, loading = false, mark, heading,
       <div className="relative h-52 shrink-0 overflow-hidden">
         <CalmCover seed="invitation" variant="sea" className="absolute inset-0" />
         <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between">
-          <Button type="button" variant="secondary" size="icon" data-round="" className="size-11 rounded-full bg-card shadow-soft" aria-label={words.back} onClick={() => window.history.length > 1 ? router.back() : router.push("/")}><ChevronLeft aria-hidden="true" /></Button>
+          <Button type="button" variant="secondary" size="icon" data-round="" className="size-11 rounded-full bg-card shadow-soft" aria-label={words.back} onClick={() => goUp(router, "/")}><ChevronLeft aria-hidden="true" /></Button>
           <Button asChild variant="secondary" size="icon" data-round="" className="size-11 rounded-full bg-card shadow-soft"><Link href="/" prefetch={false} aria-label={words.close}><X aria-hidden="true" /></Link></Button>
         </div>
       </div>

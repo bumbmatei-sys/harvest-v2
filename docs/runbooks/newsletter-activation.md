@@ -1,13 +1,41 @@
 # Newsletter activation runbook
 
-Synthetic rehearsal and review only. Production routes, transport and worker flags are hard-off. All five HC-02 gates remain **UNAPPROVED**. Production migrations and job schedules are pending separate approval.
+Synthetic rehearsal and review only. Production routes, transport and worker flags are hard-off (`LIVE_NEWSLETTER_ENABLED = false`, `SES_TENANT_MANAGEMENT_ENABLED = false`). All five HC-02 policies were **approved by the founder on 27 Nov 2026** as engineering-drafted policy, not legal advice ([activation register](../decisions/hc-02-activation-gates.md)); **live activation remains unapproved**. Production migrations and job schedules are pending separate approval. Keep Harvest's marketing subdomain (`marketing.theharvest.io`) strictly separate from tenant newsletters.
 
 ## Validate callbacks
 
 1. Provision a dedicated SNS topic for the SES configuration set and require **SNS SignatureVersion 2**. The verifier accepts RSA-SHA256 version 2 and rejects other versions. Pin the exact topic ARN and regional HTTPS SNS certificate URL. Supply trusted certificate material through deployment configuration and rehearse key rollover with overlapping certificates.
 2. Confirm the subscription as an operator after checking the destination and topic against the approved configuration. The notification handler accepts only signed `Notification` events. It performs no subscription confirmation or URL requests.
+   - **Operator `SubscriptionConfirmation` steps:**
+     1. In the AWS SNS console (or via `aws sns list-subscriptions-by-topic --topic-arn <topic-arn>`), inspect the pending HTTPS subscription and confirm the endpoint URL matches the approved callback route (`https://<origin>/api/newsletter/callback`).
+     2. Do **not** enable auto-confirmation or allow the app to fetch `SubscribeURL`. Capture the `Token` and `TopicArn` through an approved operator channel (never commit them to the repository or logs).
+     3. Verify the `TopicArn` matches the exact pinned ARN and the `SubscribeURL` host is `sns.<region>.amazonaws.com`.
+     4. Confirm the subscription explicitly with `aws sns confirm-subscription --topic-arn <topic-arn> --token <token> --authenticate-on-unsubscribe true` (or via the AWS console confirmation screen).
+     5. Verify the subscription status becomes confirmed and test a synthetic `Notification` (and `bounce@simulator.amazonses.com` / `complaint@simulator.amazonses.com` on staging only) before requesting live approval.
 3. Set the SNS retry policy and verify the configured delivery attempts fit within the 24-hour signed timestamp window. Verify 503 retries on a synthetic internal failure and a single application of repeated `MessageId` values. The receipt and delivery updates are atomic. Expired receipts are removed by the bounded synthetic retention job.
 4. Verify a domain with the ownership, SPF, DKIM, bounce-domain and DMARC records. Publish the suggested `v=DMARC1; p=none` at `_dmarc.<domain>` or confirm an existing stricter policy. Verify both mailboxes and exercise the reviewed delivery cutoff before obtaining any live approval. [SES evidence](../acceptance/newsletter-sending.md)
+
+## Separated IAM policies
+
+Control-plane and data-plane credentials **must** be separate IAM identities. `SES_CONTROL_ACCESS_KEY_ID` must differ from `SES_ACCESS_KEY_ID`.
+
+- **Control-plane IAM user/role (`SES_CONTROL_ACCESS_KEY_ID` / `SES_CONTROL_SECRET_ACCESS_KEY`):**
+  - Allowed actions: `ses:CreateEmailIdentity`, `ses:GetEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes`, `ses:DeleteEmailIdentity`, `ses:CreateConfigurationSet`, `ses:CreateTenant`, `ses:GetTenant`, `ses:CreateTenantResourceAssociation`, `ses:UpdateTenant`, `ses:DeleteTenant`.
+  - **NO `ses:SendEmail` permission.**
+  - Used only for domain identity and tenant management when `SES_DOMAIN_API_ENABLED=1` (and tenant actions only after `SES_TENANT_MANAGEMENT_ENABLED` is explicitly flipped from `false`).
+- **Data-plane IAM user/role (`SES_ACCESS_KEY_ID` / `SES_SECRET_ACCESS_KEY`):**
+  - Allowed action: **`ses:SendEmail` only**.
+  - When Tenant Management is enabled, scope `ses:SendEmail` with a condition on `ses:TenantName` so sending cannot cross tenant boundaries.
+
+## AWS SES Native Tenant Management
+
+Verified reference facts (does **not** enable tenant management; `SES_TENANT_MANAGEMENT_ENABLED` stays `false` in code until explicit founder approval):
+
+- **GA:** August 2025.
+- **Tenant-level suppression:** June 2026.
+- **Default quota:** 10,000 tenants per AWS region.
+- **À la carte pricing:** `$0.005/month/tenant` + `$0.005/1,000 emails`.
+- **SES free tier change:** the old 3,000 emails/month SES free tier ended **July 21, 2026** for new AWS accounts and was replaced by general AWS Free Tier credits.
 
 ## Review unresolved delivery
 
@@ -25,6 +53,7 @@ Treat suppression digests as personal data. Contact erasure detaches delivery re
 
 - [ ] Verify both runtimes report the expected suppression key version count. Rehearse a missing ring and check that the sign-in page still loads, enabled public signup confirmation and unsubscribe return HTTP 503, and the standalone worker check exits with status 1.
 - [ ] On a disposable hosted Neon branch, confirm the migration owner can resolve and execute the pgcrypto extension member `hmac(bytea,bytea,text)` in its installed schema. Apply 0073 and exercise suppression via the web and worker database roles. Verify transaction-local cleanup and bind/error logging settings.
+- [ ] Confirm separated IAM credentials (`SES_CONTROL_*` has no `ses:SendEmail`, `SES_*` has `ses:SendEmail` only) and verify `SES_CONTROL_ACCESS_KEY_ID !== SES_ACCESS_KEY_ID`.
 
 ## Remove the synthetic sender-setup paths before activation
 

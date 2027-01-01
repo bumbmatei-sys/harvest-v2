@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { request } from "@/hooks/use-request";
 import { discoverCategories, type DiscoverType } from "@/lib/discover-taxonomy";
-import { discoverLanguages, languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
+import { discoverLanguages, discoverListingStatus, languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
 import { StatusBadge } from "@/components/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -57,8 +57,11 @@ export function ListInDiscover({ tenantId, type, id, canEdit, initial, community
   const optIn = community ? community.optIn : listing?.optIn ?? false;
   const eligible = community ? community.eligible : listing?.published ?? false;
   const state = listing?.review.state ?? "not_requested", reason = listing?.review.reason ?? "";
+  const resolved = discoverListingStatus({ eligible, optIn, listed: listing?.listed ?? false, reviewState: state, materialChange: listing?.materialChange });
   const apply = async (patch: Patch) => { const next = await save(patch); if (next) onChanged?.(next); };
-  const statusText = state === "pending" ? t("card.pending") : state === "approved" ? t("card.approved") : state === "rejected" ? t("card.rejected", { reason }) : state === "suspended" ? t("card.suspended", { reason }) : "";
+  const statusText = resolved.message === "rejected" ? t("card.rejected", { reason })
+    : resolved.message === "suspended" ? t("card.suspended", { reason })
+    : t(`card.${resolved.message}`);
 
   const errors = <>
     {loadFailed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("card.loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={() => void reload()}>{t("card.reload")}</Button></AlertDescription></Alert>}
@@ -74,15 +77,19 @@ export function ListInDiscover({ tenantId, type, id, canEdit, initial, community
     {discoverLanguages.map((code) => <NativeSelectOption key={code} value={code}>{languageName(code)}</NativeSelectOption>)}</NativeSelect>;
 
   if (compact) {
-    const line = !eligible || !listing || !optIn ? "" : state === "approved" ? t("card.inDiscover") : state === "rejected" || state === "suspended" ? statusText : t("card.waiting");
+    const line = !listing ? ""
+      : resolved.message === "approved" ? t("card.inDiscover")
+      : resolved.message === "materialPending" ? t("card.materialWaiting")
+      : resolved.message === "pending" ? t("card.waiting")
+      : statusText;
     const row = "flex min-h-14 items-center justify-between gap-3 border-b border-[var(--hv-row-line)] text-[15px] last:border-b-0";
     return <div data-slot="list-in-discover" className="space-y-2">
-      <div className="rounded-[20px] bg-card px-3 shadow-soft">
+      <div className="rounded-[18px] bg-[var(--hv-field)] px-3">
         {listing && <><div className={row}><label htmlFor={`${switchId}-category`}>{t("card.category")}</label>{categorySelect}</div>
           <div className={row}><label htmlFor={`${switchId}-language`}>{t("card.language")}</label>{languageSelect}</div></>}
         {community && !community.optIn && <div className={row}><label htmlFor={switchId}>{t("card.switch")}</label><Switch id={switchId} checked={false} disabled={!canEdit} onCheckedChange={community.onOptInChange} /></div>}
       </div>
-      {line && <p className="px-3 text-[13px] text-muted-foreground" data-discover-state={state}>{line}</p>}
+      {line && <p className="px-3 text-[13px] text-muted-foreground" data-discover-state={resolved.badge}>{line}</p>}
       {canEdit && optIn && state === "rejected" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void apply({ requestReview: true })}>{t("card.resubmit")}</Button>}
       <p role="status" className="sr-only">{saveState === "saving" ? t("card.saving") : saveState === "saved" ? t("card.saved") : ""}</p>
       {errors}
@@ -100,10 +107,10 @@ export function ListInDiscover({ tenantId, type, id, canEdit, initial, community
         onCheckedChange={(value) => { if (community) community.onOptInChange(value); else void apply({ optIn: value }); }} />
     </div>
     {!canEdit && <p className="text-sm text-muted-foreground">{t("card.readOnly")}</p>}
-    {canEdit && !eligible && <p className="text-sm text-muted-foreground">{t("card.needsPublished")}</p>}
+    {canEdit && !eligible && !listing && <p className="text-sm text-muted-foreground">{t("card.needsPublished")}</p>}
     {errors}
     {listing && <div id={`${switchId}-state`} className="flex flex-wrap items-center gap-2 text-sm">
-      <StatusBadge tone={reviewTone(state)} label={t(`card.status.${state}`)} dot />
+      <StatusBadge tone={reviewTone(resolved.badge)} label={t(`card.status.${resolved.badge}`)} dot />
       {statusText && <span className="break-words text-muted-foreground">{statusText}</span>}
       {canEdit && optIn && state === "rejected" && <Button type="button" variant="outline" size="responsive" onClick={() => void apply({ requestReview: true })}>{t("card.resubmit")}</Button>}
     </div>}

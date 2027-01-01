@@ -483,3 +483,7 @@ On phones the whole app uses the system font stack (`-apple-system, BlinkMacSyst
 ## Phone header actions (founder decision, 22 Dec 2026)
 
 Two or more action buttons standing together in a phone header are one joined group (`PhoneHeaderActions`, on shadcn `ButtonGroup`): filled segments 2px apart, fully round outer ends, 8px inner corners, no border, one shade off the header. A single button, the back arrow included, is a circle in the same fill. Each segment is at least 44px. A search field with its ••• is a field, not a group. Desktop is unchanged.
+
+## Phone list header order (founder decision, 30 December 2026)
+
+One row, in this order: Search, the filter icon, then a primary (brand color) +. The + is the list's own add button and opens the list's own create flow; this replaces the 20 December rule that hid it on phones. A list whose filters and sorting are in its sheet passes `filter` to `PhoneMoreSheet`, which draws the filter icon named "Filters" instead of the ellipsis. Desktop is unchanged.

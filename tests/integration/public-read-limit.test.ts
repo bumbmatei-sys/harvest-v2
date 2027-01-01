@@ -89,7 +89,7 @@ describe("Discover", () => {
     const page = await import("../../src/app/discover/page");
     const max = publicReadLimits.discover;
     for (let i = 0; i < max / 2; i++) expect((await listing.GET(new Request(`${site}/api/discover`, { headers: from("198.51.100.1") }))).status).toBe(200);
-    for (let i = 0; i < max / 2 - 1; i++) expect((await search.GET(new Request(`${site}/api/discover/listings?q=throttle`, { headers: from("198.51.100.1") }))).status).toBe(200);
+    for (let i = 0; i < max / 2 - 1; i++) expect((await search.GET(new Request(`${site}/api/discover/listings`, { headers: from("198.51.100.1") }))).status).toBe(200);
     pageHeaders = new Headers(from("198.51.100.1"));
     const lastAllowed = markup(await page.default({ searchParams: Promise.resolve({}) }));
     // Unified Discover lists approved listings only, so the page is checked by whether it searched (failed=false) or not.
@@ -101,6 +101,41 @@ describe("Discover", () => {
     expect((await listing.GET(new Request(`${site}/api/discover`, { headers: from("198.51.100.2") }))).status).toBe(200);
     expect((await search.GET(new Request(`${site}/api/discover/listings`, { headers: from("198.51.100.2") }))).status).toBe(200);
   });
+
+  it("counts searching apart from opening, so neither uses up the other", async () => {
+    const search = await import("../../src/app/api/discover/listings/route");
+    const page = await import("../../src/app/discover/page");
+    const get = (query: string, ip: string) => search.GET(new Request(`${site}/api/discover/listings${query}`, { headers: from(ip) }));
+    const open = async (query: Record<string, string>) => markup(await page.default({ searchParams: Promise.resolve(query) }));
+    // Words and filters count as searching, on the API and on the page.
+    for (let i = 0; i < publicReadLimits["discover-search"]; i++) expect((await get(i % 2 ? "?q=throttle" : "?free=1", "198.51.100.3")).status).toBe(200);
+    await expectLimited(await get("?category=other", "198.51.100.3"));
+    pageHeaders = new Headers(from("198.51.100.3"));
+    expect(await open({ q: "throttle" })).toContain("failed=true");
+    // Opening still works, a type, a sort or a tracking tag included.
+    expect((await get("?type=course&sort=newest", "198.51.100.3")).status).toBe(200);
+    expect(await open({ fbclid: "x" })).toContain("failed=false");
+    // And the other way round: a spent opening budget leaves searching free.
+    for (let i = 0; i < publicReadLimits.discover; i++) expect((await get("", "198.51.100.4")).status).toBe(200);
+    await expectLimited(await get("", "198.51.100.4"));
+    expect((await get("?q=throttle", "198.51.100.4")).status).toBe(200);
+  }, 120_000);
+
+  it("counts a church search apart from opening the directory", async () => {
+    const list = await import("../../src/app/api/public/churches/route");
+    const nearby = await import("../../src/app/api/public/churches/nearby/route");
+    const ask = (body: string, ip: string) => nearby.POST(new Request(`${site}/api/public/churches/nearby`, { method: "POST", headers: { ...from(ip), "content-type": "application/json" }, body }));
+    const area = { west: -10, south: 40, east: 10, north: 50 };
+    for (let i = 0; i < publicReadLimits["church-directory-search"]; i++) expect((await ask(JSON.stringify({ area, name: "hope" }), "198.51.100.5")).status).toBe(200);
+    await expectLimited(await ask(JSON.stringify({ area, serviceDay: 7 }), "198.51.100.5"));
+    await expectLimited(await list.GET(new Request(`${site}/api/public/churches?name=hope`, { headers: from("198.51.100.5") })));
+    expect((await ask(JSON.stringify({ area }), "198.51.100.5")).status).toBe(200);
+    expect((await list.GET(new Request(`${site}/api/public/churches`, { headers: from("198.51.100.5") }))).status).toBe(200);
+    // A body that cannot be read still counts as a visit.
+    const before = (await f.admin.query("select count from rate_limits where key like 'public-read:church-directory:%' order by count desc limit 1")).rows[0].count;
+    expect((await ask("{", "198.51.100.5")).status).toBeGreaterThanOrEqual(400);
+    expect((await f.admin.query("select count from rate_limits where key like 'public-read:church-directory:%' order by count desc limit 1")).rows[0].count).toBe(before + 1);
+  }, 120_000);
 
   it("does not count requests without a usable address", async () => {
     const listing = await import("../../src/app/api/discover/route");

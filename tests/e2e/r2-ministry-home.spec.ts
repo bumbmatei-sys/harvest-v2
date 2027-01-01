@@ -62,7 +62,7 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   // Active projects: the same projects as the Projects screen, each opening its own page; task lists are not projects.
   await expect(body.locator("[data-home-project]")).toHaveCount(1);
   await expect(body.locator("[data-home-project]")).toContainText("Spring mission");
-  await expect(body.locator("[data-home-project]")).toContainText("%");
+  await expect(body.locator("[data-home-project]")).not.toContainText("%");
   await expect(body.locator("[data-home-project]")).toContainText("No tasks yet");
   await expect(body.locator("[data-home-project] a")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
   await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveCount(0);
@@ -132,7 +132,7 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
     // The shell over the Home: the app grid, the account switcher, the account sheet and Customize Home.
     for (const [name, open] of [
       ["app-grid", () => page.locator("[data-app-dock]").getByRole("button", { name: "Open applications" }).click()],
-      ["switch-account", () => page.locator("[data-phone-identity]").click()],
+      ["switch-account", async () => { await page.locator("[data-phone-account]").click(); await page.locator("[data-phone-account-sheet]").getByRole("button", { name: /^Switch account/ }).click(); }],
       ["your-account", () => page.locator("[data-phone-account]").click()],
       ["customize-home", () => body.getByRole("button", { name: "Customize Home" }).last().click()],
     ] as const) {

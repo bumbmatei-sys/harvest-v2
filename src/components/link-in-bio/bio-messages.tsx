@@ -15,11 +15,12 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useCrmRequest } from "@/components/crm/request";
 import { EmptyState } from "@/components/empty-state";
 import type { BioMessageRow } from "@/server/link-in-bio";
+import { useServerRows } from "@/hooks/use-server-rows";
 
 /** Messages sent from the page: newest first, kept 90 days. Replying opens the owner's own mail program; Harvest sends nothing. */
 export function BioMessages({ tenantId, initial, available }: { tenantId: string; initial: BioMessageRow[]; available: boolean }) {
   const t = useTranslations("LinkInBio.inbox"), format = useFormatter(), moment = useMoment(), request = useCrmRequest();
-  const [rows, setRows] = useState(initial), [error, setError] = useState(""), [removing, setRemoving] = useState<BioMessageRow | null>(null);
+  const [rows, setRows] = useServerRows(initial), [error, setError] = useState(""), [removing, setRemoving] = useState<BioMessageRow | null>(null);
   const base = `/api/workspaces/${tenantId}/link-in-bio/messages`;
   async function toggle(row: BioMessageRow) {
     const status = row.status === "new" ? "handled" : "new";

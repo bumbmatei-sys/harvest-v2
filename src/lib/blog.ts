@@ -2,7 +2,9 @@
 // No imports from the server or the database. The body is Docs content (the same editor and sanitiser) plus one blog-only node, `blogImage`,
 // which names a ready picture from the ministry's Files by id; the public page resolves it to a short signed address.
 import { z } from "zod";
-import { contentStats, docText, emptyContent, sanitizeDocContent, type AttrRules, type DocContent, type DocNode } from "./docs";
+import { articleBlocksImageIds, articleBlocksText, isArticleBlocksEnvelope, type ArticleBlocksEnvelope } from "./article-blocks";
+import { contentStats, docLimits, docText, emptyContent, sanitizeDocContent, type AttrRules, type DocContent, type DocNode } from "./docs";
+import { emailDocumentSchema } from "./email/blocks";
 import { bioReservedHandles } from "./link-in-bio";
 
 export const blogStatuses = ["draft", "scheduled", "published"] as const;
@@ -50,8 +52,29 @@ export const blogImageRules: AttrRules = {
   fileId: (v) => typeof v === "string" && uuid.safeParse(v).success ? v.toLowerCase() : undefined,
   alt: (v) => typeof v === "string" && v.length <= blogLimits.alt ? v.trim() : undefined,
 };
-/** Sanitises an article body (Docs rules plus `blogImage` and `blogAlbum`). A picture without a valid file id is refused. Throws DocContentError. */
-export function sanitizeBlogBody(input: unknown): DocContent {
+/** Stored article body: either a legacy Docs document or a Newsletter-engine EmailDocument envelope. */
+export type BlogBody = DocContent | ArticleBlocksEnvelope;
+/** Sanitises an article body (legacy Docs rules plus `blogImage` and `blogAlbum`, or a validated `harvest-blocks-v1` EmailDocument envelope). */
+export function sanitizeBlogBody(input: unknown): BlogBody {
+  if (input && typeof input === "object" && !Array.isArray(input) && "kind" in input && (input as { kind?: unknown }).kind === "harvest-blocks-v1") {
+    const envelope = input as Record<string, unknown>;
+    const keys = Object.keys(envelope);
+    if (keys.some((k) => k !== "kind" && k !== "doc") || !envelope.doc || typeof envelope.doc !== "object" || Array.isArray(envelope.doc)) {
+      throw new BlogBodyError("INVALID");
+    }
+    if (new TextEncoder().encode(JSON.stringify(envelope)).byteLength > docLimits.contentBytes) {
+      throw new BlogBodyError("SIZE");
+    }
+    const parsed = emailDocumentSchema.safeParse(envelope.doc);
+    if (!parsed.success) throw new BlogBodyError("INVALID");
+    const ids = articleBlocksImageIds(parsed.data);
+    if (ids.length > blogLimits.images) throw new BlogBodyError("IMAGES");
+    const cleanEnvelope: ArticleBlocksEnvelope = { kind: "harvest-blocks-v1", doc: parsed.data };
+    if (new TextEncoder().encode(JSON.stringify(cleanEnvelope)).byteLength > docLimits.contentBytes) {
+      throw new BlogBodyError("SIZE");
+    }
+    return cleanEnvelope;
+  }
   const clean = sanitizeDocContent(input ?? emptyContent(), { blogImage: blogImageRules, blogAlbum: {} });
   const ids = blogImageIds(clean);
   if (ids.length > blogLimits.images) throw new BlogBodyError("IMAGES");
@@ -59,18 +82,24 @@ export function sanitizeBlogBody(input: unknown): DocContent {
   if ((clean.content ?? []).some(missing)) throw new BlogBodyError("IMAGE");
   return clean;
 }
-export class BlogBodyError extends Error { constructor(public reason: "IMAGES" | "IMAGE") { super("BLOG_BODY_REFUSED"); } }
+export class BlogBodyError extends Error { constructor(public reason: "IMAGES" | "IMAGE" | "INVALID" | "SIZE") { super("BLOG_BODY_REFUSED"); } }
 /** The text before and after the place of the album (the `blogAlbum` node, which holds no data of its own). Without the node the album follows the text. */
-export function aroundAlbum(body: DocContent): { before: DocContent; after: DocContent } {
+export function aroundAlbum(body: BlogBody): { before: DocContent; after: DocContent } {
+  if (isArticleBlocksEnvelope(body)) return { before: { type: "doc", content: [] }, after: { type: "doc", content: [] } };
   const nodes = body.content ?? [], at = nodes.findIndex((node) => node.type === "blogAlbum");
   return at < 0 ? { before: body, after: { type: "doc", content: [] } } : { before: { type: "doc", content: nodes.slice(0, at) }, after: { type: "doc", content: nodes.slice(at + 1) } };
 }
 /** The distinct file ids of the pictures in a body, in order of appearance. */
-export function blogImageIds(body: DocContent | null | undefined): string[] {
+export function blogImageIds(body: BlogBody | null | undefined): string[] {
+  if (isArticleBlocksEnvelope(body)) return articleBlocksImageIds(body.doc);
   const out: string[] = [];
   const walk = (node: DocNode) => { if (node.type === "blogImage" && typeof node.attrs?.fileId === "string" && !out.includes(node.attrs.fileId)) out.push(node.attrs.fileId); node.content?.forEach(walk); };
   (body?.content ?? []).forEach(walk);
   return out;
+}
+/** Plain text of an article body across both legacy Docs and block-based articles. */
+export function blogBodyText(body: BlogBody | null | undefined): string {
+  return isArticleBlocksEnvelope(body) ? articleBlocksText(body.doc) : docText(body);
 }
 const squash = (text: string) => text.replace(/\s+/g, " ").trim();
 /** Cuts text at a word boundary to at most `max` characters, adding an ellipsis when it was cut. */
@@ -81,12 +110,18 @@ export function clip(text: string, max: number) {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s.,;:!?-]+$/, "")}…`;
 }
 /** The excerpt shown on cards, in the feed and as the default search description: the owner's excerpt, else the start of the body. */
-export const derivedExcerpt = (excerpt: string | null | undefined, body: DocContent | null | undefined) => squash(excerpt ?? "") || clip(docText(body), 200);
-export const readingMinutes = (body: DocContent | null | undefined) => contentStats(body).readingMinutes;
+export const derivedExcerpt = (excerpt: string | null | undefined, body: BlogBody | null | undefined) => squash(excerpt ?? "") || clip(blogBodyText(body), 200);
+export const readingMinutes = (body: BlogBody | null | undefined) => {
+  if (isArticleBlocksEnvelope(body)) {
+    const words = articleBlocksText(body.doc).split(/\s+/).filter(Boolean).length;
+    return words === 0 ? 0 : Math.max(1, Math.ceil(words / 200));
+  }
+  return contentStats(body).readingMinutes;
+};
 
 // ---- Search result preview ------------------------------------------------------------------------------------------------------------------------------
 /** What a search engine is likely to show: the SEO title (else the title), the address, and the SEO description (else the excerpt), clipped. */
-export function searchPreview(input: { title: string; seoTitle?: string | null; seoDescription?: string | null; excerpt?: string | null; body?: DocContent | null; url: string }) {
+export function searchPreview(input: { title: string; seoTitle?: string | null; seoDescription?: string | null; excerpt?: string | null; body?: BlogBody | null; url: string }) {
   return { title: clip(squash(input.seoTitle ?? "") || squash(input.title) || "", 60), url: input.url.replace(/^https?:\/\//, "").replace(/\//g, " › "),
     description: clip(squash(input.seoDescription ?? "") || derivedExcerpt(input.excerpt, input.body ?? null), 160) };
 }
@@ -121,22 +156,22 @@ export const blogPublishInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("unpublish"), version: z.number().int().min(1) }).strict(),
 ]);
 /** What must be filled in before an article can be published or scheduled. */
-export function publishProblems(post: { title: string; slug: string; body: DocContent | null }, /** Photos in its album: they can stand for the text. */ photos = 0): ("title" | "slug" | "body")[] {
+export function publishProblems(post: { title: string; slug: string; body: BlogBody | null }, /** Photos in its album: they can stand for the text. */ photos = 0): ("title" | "slug" | "body")[] {
   const out: ("title" | "slug" | "body")[] = [];
   if (!post.title.trim()) out.push("title");
   if (blogSlugProblem(post.slug)) out.push("slug");
-  if (!docText(post.body).trim() && blogImageIds(post.body).length === 0 && photos === 0) out.push("body");
+  if (!blogBodyText(post.body).trim() && blogImageIds(post.body).length === 0 && photos === 0) out.push("body");
   return out;
 }
 
 // ---- Public views ---------------------------------------------------------------------------------------------------------------------------------------
 export type BlogCard = { slug: string; title: string; excerpt: string; publishedAt: string; hasCover: boolean; coverId: string | null; readingMinutes: number; /** Photos in its album (a mission report). */ photos?: number; /** A mission report: on a trip, or with an album. */ report?: boolean; /** On lists and page blocks, only with the writer's own yes for articles. */ writer?: string | null };
 export type BlogIndexView = { /** How many of each kind are public; chips show only when both exist. */ reports?: number; articles?: number; kind?: ArticleKind; handle: string; title: string; intro: string | null; page: number; pages: number; total: number; posts: BlogCard[] };
-export type BlogPostView = Omit<BlogCard, "excerpt"> & { excerpt: string; /** The summary someone wrote; null shows none on the page. */ summary: string | null; body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
+export type BlogPostView = Omit<BlogCard, "excerpt"> & { excerpt: string; /** The summary someone wrote; null shows none on the page. */ summary: string | null; body: BlogBody; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
   blog: { handle: string; title: string }; more: (BlogCard & { writer: string | null })[];
   /** The writer's name, only with their own yes for articles. */ writer: string | null;
   /** The public fundraiser of a project the article is linked to. */ closing: { slug: string; title: string; description: string | null } | null };
-export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: DocContent };
+export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: BlogBody };
 /** One published post for the link-in-bio "blog" block. */
 export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string; readingMinutes: number; writer?: string | null; photos?: number; report?: boolean };
 

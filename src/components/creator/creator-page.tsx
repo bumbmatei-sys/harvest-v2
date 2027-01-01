@@ -11,6 +11,7 @@ import { ShareLinkDialog } from "@/components/share-link-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { creatorBioView, type CreatorProfileView, type CreatorTab } from "@/lib/creator-page";
+import { goUp } from "@/lib/go-up";
 import { CreatorAbout } from "./creator-about";
 import { CreatorListings } from "./creator-listings";
 
@@ -44,7 +45,7 @@ export function CreatorPage({ tenant, link, view, tabs, active, items, next, aut
         <BioCover cover={view.cover} />
         <div className="absolute inset-x-4 top-[calc(0.5rem+env(safe-area-inset-top))] flex items-center justify-between lg:hidden" data-testid="phone-detail-header">
           <span className="rounded-full bg-background/50 backdrop-blur-md">
-            <PhoneRoundButton label={t("back")} onClick={() => (window.history.length > 1 ? router.back() : router.push("/discover"))} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+            <PhoneRoundButton label={t("back")} onClick={() => goUp(router, "/discover")} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
           </span>
           <span className="rounded-full bg-background/50 backdrop-blur-md">{menu}</span>
         </div>

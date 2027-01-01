@@ -55,10 +55,10 @@ export const numbers = definePart(z.object({ ...base, type: z.literal("numbers")
   render(block, kit) {
     const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.number.trim());
     if (!items.length && !block.heading.trim()) return empty;
-    const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em;margin-bottom:18px")}">${kit.esc(block.heading)}</h3>` : "";
+    const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(18, 24, 600, kit.ink, "letter-spacing:-0.015em;margin-bottom:16px")}">${kit.esc(block.heading)}</h3>` : "";
     // Long figures stand under each other, so that none is broken in the middle.
     const stacked = items.reduce((length, { item }) => length + item.number.trim().length, 0) > 12;
-    const cells = items.map(({ item, at }) => `<td valign="top" style="padding:0 ${stacked ? 0 : 10}px ${stacked ? 10 : 0}px 0"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 46, 700, kit.colorText, "letter-spacing:-0.03em;white-space:nowrap")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`);
+    const cells = items.map(({ item, at }) => `<td valign="top" style="padding:0 ${stacked ? 0 : 10}px ${stacked ? 12 : 0}px 0"><p class="em-brand"${kit.edit(`items.${at}.number`)} style="${kit.line(40, 44, 700, kit.colorText, "letter-spacing:-0.03em;white-space:nowrap;font-variant-numeric:tabular-nums;margin-bottom:4px")}">${kit.esc(item.number)}</p>${kit.p(item.meaning, kit.line(13.5, 18, 400, kit.muted), "em-muted", `items.${at}.meaning`)}</td>`);
     return { html: kit.card(`<div class="em-in" style="padding:24px 20px">${heading}${items.length ? kit.table(stacked ? cells.map((cell) => `<tr>${cell}</tr>`).join("") : `<tr>${cells.join("")}</tr>`) : ""}</div>`),
       text: [kit.merge(block.heading), ...items.map(({ item }) => `${kit.merge(item.number)} ${kit.merge(item.meaning)}`.trim())].filter(Boolean).join("\n") };
   },
@@ -101,20 +101,26 @@ export const notice = definePart(z.object({ ...base, type: z.literal("notice"), 
   },
 });
 
-const member = z.object({ name: text(60), role: text(60) }).strict();
+const member = z.object({ name: text(60), role: text(60), imageUrl: optionalUrl.optional(), ...picture, alt: alt.optional() }).strict();
 export const team = definePart(z.object({ ...base, type: z.literal("team"), heading: text(120), items: z.array(member).max(6) }).strict())({
   type: "team",
   create: (id) => ({ id, type: "team", heading: "", items: [{ name: "", role: "" }, { name: "", role: "" }, { name: "", role: "" }] }),
   fields: [["heading", "text"]],
-  rows: { fields: [["name", "text"], ["role", "text"]], max: 6, empty: { name: "", role: "" } },
+  rows: { fields: [["imageUrl", "picture"], ["name", "text"], ["role", "text"]], max: 6, empty: { name: "", role: "", imageUrl: "", alt: "" } },
   summary: (block) => block.heading,
+  // Without words of its own a member's picture is described by their name, as the email writes it.
+  pictures: (block) => block.items.map((item) => ({ imageUrl: item.imageUrl, fileId: item.fileId, alt: item.alt?.trim() || item.name, decorative: item.decorative })),
   render(block, kit) {
-    const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.name.trim());
+    const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.name.trim() || item.fileId || item.imageUrl);
     if (!items.length && !block.heading.trim()) return empty;
     const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em;margin-bottom:16px")}">${kit.esc(block.heading)}</h3>` : "";
     const person = ({ item, at }: (typeof items)[number], index: number) => {
       const color = avatarColors[index % avatarColors.length]!, letters = kit.initials(kit.merge(item.name));
-      return `<td width="33%" valign="top" align="center" style="padding:0 4px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td>${kit.circle(68, K.avatar[color].soft, K.avatar[color].ink, letters, `em-pa-${color}`)}</td></tr></table><p class="em-ink"${kit.edit(`items.${at}.name`)} style="${kit.line(16.5, 22, 600, kit.ink, "padding-top:10px")}">${kit.esc(item.name)}</p>${kit.p(item.role, kit.line(14, 19, 400, kit.muted), "em-muted", `items.${at}.role`)}</td>`;
+      const url = kit.pictureOf(item);
+      const avatar = url
+        ? `<img src="${kit.esc(url)}" alt="${item.decorative ? "" : kit.alt({ alt: item.alt ?? "", decorative: false }) || kit.esc(kit.merge(item.name))}" width="68" height="68" style="display:block;width:68px;height:68px;border-radius:34px;object-fit:cover;border:0">`
+        : kit.circle(68, K.avatar[color].soft, K.avatar[color].ink, letters, `em-pa-${color}`);
+      return `<td width="33%" valign="top" align="center" style="padding:0 4px 12px"><table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td>${avatar}</td></tr></table><p class="em-ink"${kit.edit(`items.${at}.name`)} style="${kit.line(16.5, 22, 600, kit.ink, "padding-top:10px")}">${kit.esc(item.name)}</p>${kit.p(item.role, kit.line(14, 19, 400, kit.muted), "em-muted", `items.${at}.role`)}</td>`;
     };
     const rows = Array.from({ length: Math.ceil(items.length / 3) }, (_, row) => `<tr>${items.slice(row * 3, row * 3 + 3).map((entry, index) => person(entry, row * 3 + index)).join("")}</tr>`).join("");
     return { html: kit.card(`<div class="em-in" style="padding:24px 18px 12px">${heading}${items.length ? kit.table(rows) : ""}</div>`),

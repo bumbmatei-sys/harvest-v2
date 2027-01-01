@@ -80,7 +80,7 @@ const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 /** The sections a kind of ministry usually starts with. */
 
 /** The preview's data: the draft as a visitor would see it (hidden blocks, details and tabs left out), with the owner's own community names. */
-export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean, facts?: BioFacts | null): BioView {
+export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean, facts?: BioFacts | null, messagesAvailable = true): BioView {
   const project = (block: BioBlock): BioViewBlock[] => {
     if (block.hidden) return [];
     switch (block.type) {
@@ -88,7 +88,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "event": return [{ type: "event", id: block.id, title: block.title || "…", when: block.when, url: block.url }];
       case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return c ? [{ type: "community", id: block.id, name: c.name, tagline: c.tagline ?? null, slug: c.slug ?? "", picture: c.picture, join: c.join }] : []; }
       case "newsletter": return [{ type: "newsletter", id: block.id, slug: block.slug }];
-      case "message": return [{ type: "message", id: block.id, title: block.title || "…" }];
+      case "message": return messagesAvailable ? [{ type: "message", id: block.id, title: block.title || "…" }] : [];
       case "giving": { const methods = shownGiving(choices.giving ?? [], block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title || "…", look: block.look, methods }] : []; }
       case "catalog": case "files": {
         if (block.type === "catalog" && block.mode) {
@@ -203,8 +203,10 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
   const firstTab = definition.tabs[0]?.id ?? "home", secondTab = definition.tabs.find((x) => x.id === "partnership")?.id ?? definition.tabs[1]?.id ?? firstTab;
   const setDefinition = (patch: Partial<BioDefinition>) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, ...patch } })); };
-  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => setDefinition({ blocks: change(definition.blocks) });
+  // From the state as it is then: an upload can end long after the screen it started on was drawn, and must not undo what was typed or moved meanwhile.
+  const setBlocks = (change: (blocks: BioBlock[]) => BioBlock[]) => { setNotice(""); setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: change(previous.definition.blocks) } })); };
   const patchBlock = (id: string, patch: Record<string, unknown>) => setBlocks((blocks) => blocks.map((b) => b.id === id ? { ...b, ...patch } as BioBlock : b));
+  const addPhotos = (id: string, fileIds: string[]) => setBlocks((blocks) => blocks.map((b) => b.id === id && b.type === "gallery" ? { ...b, fileIds: [...new Set([...b.fileIds, ...fileIds])].slice(0, bioLimits.galleryPhotos) } : b));
   const path = `${base}${bioPath(fields.handle)}`;
 
   // Handle availability: checked shortly after the person stops typing.
@@ -444,7 +446,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     for (const post of foundArticles) if (!articles.some((other) => other.slug === post.slug)) articles.push(post);
     return { ...choices, giving: [...(choices.giving ?? []), ...addedGiving], articles, blog: choices.blog };
   }, [choices, addedGiving, foundArticles]);
-  const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
+  const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts, data.messagesAvailable), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts, data.messagesAvailable]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
@@ -504,14 +506,14 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`f-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
           <Input id={`f-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link></>);
-        return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
+        return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} onPhotos={(ids) => addPhotos(block.id, ids)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
       case "newsletter": if (block.formId) return wrap(<Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link>);
         return wrap(<>
         <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
           <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
             {!choices.signups.some((s) => s.slug === block.slug) && <option value={block.slug}>{block.slug}</option>}
             {choices.signups.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}</NativeSelect></Field></>);
-      default: return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
+      default: return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} onPhotos={(ids) => addPhotos(block.id, ids)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
     }
   }
 
@@ -730,7 +732,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             : <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
               <SortableContext items={ids()} strategy={verticalListSortingStrategy}>
                 <ol className="space-y-3" aria-label={t("links.heading")}>{definition.blocks.map((block, index) => {
-                  const common = { block, index, count: definition.blocks.length, label: label(block), issue: issues[block.id], clicks: published ? (data.clicks[block.id] ?? 0) : undefined,
+                  const shownInPreview = block.hidden || view.tabs.some((tabItem) => tabItem.blocks.some((rendered) => rendered.id === block.id));
+                  const notShown = !shownInPreview ? (block.type === "message" && !data.messagesAvailable ? t("blocks.messageOff") : t("blocks.itemDraft")) : undefined;
+                  const common = { block, index, count: definition.blocks.length, label: label(block), issue: issues[block.id], clicks: published ? (data.clicks[block.id] ?? 0) : undefined, notShown,
                     onMove: (by: number) => setBlocks((list) => moveItem(list, index, index + by)), onToggle: () => patchBlock(block.id, { hidden: !block.hidden }), onTab: (tab: BioTabId) => patchBlock(block.id, { tab }), tabs: tabOptions, onRemove: () => setBlocks((list) => list.filter((b) => b.id !== block.id)) };
                   const bad = invalid(block.id);
                   return blockFields(block, bad, (fields) => <BioBlockRow key={block.id} {...common}>{fields}</BioBlockRow>);

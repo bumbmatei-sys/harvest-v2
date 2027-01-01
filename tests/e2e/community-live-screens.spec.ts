@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { loseAnswer, saidLost } from "./helpers/lose-answer";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
@@ -155,7 +156,13 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await m.keyboard.press("Escape");
     const composer = m.getByRole("textbox", { name: "Add a comment" });
     await composer.fill("Greetings from Cluj!");
+    // The answer is lost: pressing again leaves one comment (done-twice).
+    await loseAnswer(m, /\/comments$/);
     await composer.press("Enter");
+    await expect(m.getByText(saidLost)).toBeVisible();
+    await composer.press("Enter");
+    await expect(composer).toHaveValue("");
+    await expect(m.locator('[data-live-comment="held"]')).toHaveCount(1);
     await expect(m.locator('[data-live-comment="held"]')).toContainText("Greetings from Cluj!");
     // On a phone the field sits at the bottom of the screen.
     const box = (await m.locator("[data-live-comments] [data-cp-pill]").boundingBox())!;
@@ -182,6 +189,9 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await expect(consent).not.toBeChecked();
     await expect(send).toBeDisabled();
     await consent.click();
+    await loseAnswer(m, /\/prayer$/);
+    await send.click();
+    await expect(prayer.getByText(saidLost)).toBeVisible();
     await send.click();
     await expect(prayer.getByText("Thank you. Your request was sent.")).toBeVisible();
 
@@ -203,6 +213,19 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await shoot(m, "watching");
     await m.getByRole("tab", { name: "Prayer wall" }).click();
     await expect(m.locator("[data-live-wall-item]")).toContainText("surgery on Tuesday");
+    await m.reload();
+    // Other words after a lost answer are another comment, never answered with the first one.
+    await loseAnswer(m, /\/comments$/);
+    // One comment each five seconds is the server's limit.
+    await m.waitForTimeout(5_100);
+    await composer.fill("Amen from the balcony.");
+    await composer.press("Enter");
+    await expect(m.getByText(saidLost)).toBeVisible();
+    await m.waitForTimeout(5_100);
+    await composer.fill("And from the front row.");
+    await composer.press("Enter");
+    await expect(composer).toHaveValue("");
+    await expect(m.locator("[data-live-comment]").filter({ hasText: "And from the front row." })).toHaveCount(1);
     expect(hosts).toEqual([]);
 
     // End: no way to start it again.

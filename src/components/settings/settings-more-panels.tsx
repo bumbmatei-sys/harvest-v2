@@ -8,11 +8,12 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { connectedAccountsHref, phoneSettingsQuery } from "@/lib/settings-sections";
-import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound, UserRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
 import { settingsModules, type ModuleRow } from "@/components/settings/settings-modules";
+import { CorrectionSheet } from "@/components/settings/correction-sheet";
 import { useSoonRows } from "@/components/settings/soon-rows";
 import { useSignOutEverywhere } from "@/components/settings/sign-out-everywhere";
 import { usePutBackRow } from "@/components/ministry-closing/put-back-row";
@@ -96,13 +97,16 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
   </div>;
 }
 
-/** Personal data (privacy/data): Download my data (JSON), Response preferences where on, and Account actions with Delete account (which refuses while they are the only owner of a ministry). */
-export function PersonalDataScreen({ shell }: { shell: SettingsShell }) {
-  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData"), soon = useSoonRows();
+/** Personal data (privacy/data): Download my data (JSON), a correction asked of a ministry, Response preferences where on, and Account actions with Delete account (which refuses while they are the only owner of a ministry). */
+export function PersonalDataScreen({ shell, onOpen }: { shell: SettingsShell; onOpen: (key: string) => void }) {
+  const t = useTranslations("SettingsDialog.panels"), data = useTranslations("YourData"), correction = useTranslations("SettingsDialog.correction");
+  const [asking, setAsking] = useState(false), [sent, setSent] = useState(false);
   const download = useDownloadMyData();
   const mine: SettingsListRow[] = [
     { id: "download", kind: "open", icon: Download, label: download.busy ? data("preparing") : data("download"), value: t("json"), disabled: !download.hydrated || download.busy, onSelect: () => void download.download() },
-    ...soon(PenLine, ["requestCorrection"]),
+    { id: "correction", kind: "open", icon: PenLine, label: correction("title"), onSelect: () => { setSent(false); setAsking(true); } },
+    // The person's own Harvest account is theirs to change, not a ministry's.
+    { id: "account-details", kind: "open", icon: UserRound, label: correction("ownDetails"), onSelect: () => onOpen("profile") },
     ...(shell.settings.rights ? [{ id: "rights", kind: "link", icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" } as const] : []),
   ];
   return <div className="flex max-w-xl flex-col gap-3" data-settings-screen="privacy/data">
@@ -110,6 +114,8 @@ export function PersonalDataScreen({ shell }: { shell: SettingsShell }) {
       rows("personal", mine, t("yourInformation")),
       rows("actions", [{ id: "delete-account", kind: "link", icon: Trash2, label: t("deleteAccount"), href: "/account/delete", destructive: true, chevron: true }], t("accountActions")),
     ]} />
+    {asking && <CorrectionSheet onClose={() => setAsking(false)} onSent={() => { setAsking(false); setSent(true); }} />}
+    {sent && <p role="status" className="px-1 text-xs text-muted-foreground">{correction("sent")}</p>}
     {download.done && <p role="status" className="px-1 text-xs text-muted-foreground">{data("downloaded")}</p>}
     {download.error && <p role="alert" className="px-1 text-xs text-destructive">{download.error}</p>}
   </div>;
@@ -196,9 +202,9 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
   ]} /></div>;
 }
 
-/** Purchases and receipts, Saved items and Help: rows into the personal pages that exist. */
-export function PersonalLinksPanel({ kind }: { kind: "purchases" | "saved" | "help" }) {
+/** Purchases and receipts and Saved items: rows into the personal pages that exist. */
+export function PersonalLinksPanel({ kind }: { kind: "purchases" | "saved" }) {
   const t = useTranslations("SettingsDialog.panels");
-  const target = { purchases: { icon: Receipt, href: "/account/purchases" }, saved: { icon: Bookmark, href: "/account/saved" }, help: { icon: CircleHelp, href: "/account/help" } }[kind];
+  const target = { purchases: { icon: Receipt, href: "/account/purchases" }, saved: { icon: Bookmark, href: "/account/saved" } }[kind];
   return <div className="max-w-xl"><SettingsList groups={[rows(kind, [{ id: kind, kind: "link", icon: target.icon, label: t(`open.${kind}`), href: target.href }])]} /></div>;
 }

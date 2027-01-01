@@ -26,10 +26,21 @@ export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   return r.data;
 }
 
+const isPlanRefusal = (error: AccessError) =>
+  error.status === 403 && (error.details?.reason === "plan_limit" || error.details?.reason === "plan_feature");
+
 export async function withAds<T>(db: Database, user: string, workspace: string, deps: AdsDeps, run: (tx: Transaction, tenant: string, role: string) => Promise<T>) {
   assertAdsEnabled(deps);
-  try { return await withTenant(db, user, recordId(workspace), "ads:manage", run); }
-  catch (error) { if (error instanceof AccessError && error.status === 403) throw unavailable(); throw error; }
+  let authorized = false;
+  try {
+    return await withTenant(db, user, recordId(workspace), "ads:manage", async (tx, tenant, role) => {
+      authorized = true;
+      return run(tx, tenant, role);
+    });
+  } catch (error) {
+    if (error instanceof AccessError && error.status === 403 && !(authorized && isPlanRefusal(error))) throw unavailable();
+    throw error;
+  }
 }
 export const audit = (tx: Transaction, tenantId: string, actorId: string, action: string, targetId: string, metadata: Record<string, string> = {}) =>
   tx.insert(auditLogs).values({ tenantId, actorId, action: `ads.${action}`, targetId, metadata });

@@ -28,7 +28,7 @@ const kinds = ["access", "erasure", "correction", "restriction", "objection", "p
 const refusals = ["manifestly_unfounded", "excessive", "identity_not_verified", "legal_exemption"] as const;
 export type PrivacyRequest = {
   id: string; kind: typeof kinds[number]; version: number; verification: "pending" | "verified" | "failed"; outcome: "fulfilled" | "refused" | "withdrawn" | null;
-  contactId: string | null; name: string | null; asked: string; deadline: string; daysLeft: number; closed: string | null;
+  contactId: string | null; name: string | null; /** Sent from Settings: who, and what they wrote, while the request is open. */ from: { email: string; wrong: string; shouldBe: string } | null; asked: string; deadline: string; daysLeft: number; closed: string | null;
 };
 
 const kindIcon = { access: FileText, erasure: Trash2, correction: PenLine, restriction: Lock, objection: Lock, portability: FileText };
@@ -36,7 +36,7 @@ const kindTone = { access: "bg-[var(--hv-tile-blue)]", erasure: "bg-[var(--hv-ti
 const tile = "flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--hv-tile-fg)]";
 const line = "relative not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-['']";
 const row = "flex min-h-16 w-full min-w-0 items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
-const dark = "bg-foreground text-background hover:bg-foreground/90";
+const dark = "";
 
 export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantId: string; requests: PrivacyRequest[]; page: number; hasMore: boolean }) {
   const t = useTranslations("Privacy"), common = useTranslations("ComponentsAppShell");
@@ -56,7 +56,7 @@ export function PrivacyRequests({ tenantId, requests, page, hasMore }: { tenantI
   const group = (title: string, items: PrivacyRequest[]) => items.length > 0 && <section aria-label={title} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
     <Card className="gap-0 overflow-hidden p-0"><ul>{items.map(item)}</ul></Card></section>;
 
-  return <div className="mx-auto flex w-full min-w-0 flex-col gap-3.5 pb-28 lg:max-w-3xl lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-privacy-requests="">
+  return <div className="mx-auto flex w-full min-w-0 flex-col gap-3.5 lg:max-w-3xl lg:pb-6" data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-privacy-requests="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={people}
       menu={<PhoneRoundButton label={t("new")} onClick={() => setAdding(true)} data-privacy-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <div className="max-lg:hidden"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={people} prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("back")}</Link></Button></div>
@@ -110,6 +110,9 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
   return <div className="flex flex-col gap-3">
     <p className="text-center text-sm text-muted-foreground">{t("askedOn", { kind: t(`kinds.${item.kind}`), date: item.asked })}</p>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {item.from && <dl data-privacy-words="" className="rounded-2xl bg-[var(--hv-field)] px-4 py-3 text-sm [&_dd]:mb-3 [&_dd]:whitespace-pre-wrap [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-muted-foreground">
+      <dt>{t("wrong")}</dt><dd>{item.from.wrong}</dd><dt>{t("shouldBe")}</dt><dd>{item.from.shouldBe}</dd>
+      <dt className="[overflow-wrap:anywhere]">{t("sentBy", { email: item.from.email })}</dt></dl>}
     <div className="overflow-hidden rounded-2xl bg-[var(--hv-field)] [&>*]:relative">
       <div className={cn(row, line)}><span aria-hidden="true" className={cn(tile, "bg-[var(--hv-tile-orange)]")}><Clock className="size-5" /></span>
         <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{t("answerBy", { date: item.deadline })}</span>

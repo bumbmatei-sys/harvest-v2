@@ -10,7 +10,7 @@ import { recordStatementGift } from "./fundraising";
 import { giftAttribution, giftContact, requireGivingContactAccess, supporterName } from "./giving-history";
 import { givingSchedule } from "./giving-recurrences";
 import { loadLiveContact } from "./contacts";
-import { mappedPayments, paymentFingerprint, readStatementUpload, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
+import { mappedPayments, paymentFingerprint, readStatementUpload, statementCandidates, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
 import { AccessError } from "./permissions";
 import { chargeRateLimit, rateLimitResponse } from "./request-rate-limit";
 import { withTenant } from "./tenancy";
@@ -78,7 +78,7 @@ export async function uploadGivingStatement(db: Database, user: string, workspac
       throw new AccessError(400, message("Errors.checkTheColumnMapping"));
     }
     const { payments, dropped } = mappedPayments(parsed.rows, selected.data);
-    const candidates = payments.map((row) => ({ ...row, fingerprint: paymentFingerprint(tenantId, row) }));
+    const candidates = statementCandidates(tenantId, payments);
     await lockStatementWrites(tx, tenantId);
     const recorded = await recordedPayments(tx, tenantId, candidates);
     await tx.delete(source).where(and(eq(source.tenantId, tenantId), lte(source.expiresAt, sql`statement_timestamp()`)));
@@ -199,9 +199,20 @@ export function reviewGivingStatementRows(db: Database, user: string, workspace:
     if (live.length + confirmedGifts.size !== ids.length) throw missing();
     const recorded = await recordedPayments(tx, tenantId, live.map((row) => ({ ...row, amountCents: row.amountCents.toString() })));
     const choices = new Map(input.rows.map((row) => [row.id, row.match]));
+    const suggestionRows = live.filter((row) => {
+      if (recorded.has(row.fingerprint)) return false;
+      const kind = choices.get(row.id)!.kind;
+      return kind === "person" || kind === "recurring";
+    });
+    const suggestionById = new Map<string, Suggestion>();
+    if (suggestionRows.length) {
+      const suggestions = await getSuggestions(tx, tenantId, suggestionRows);
+      suggestionRows.forEach((row, i) => suggestionById.set(row.id, suggestions[i]));
+    }
+    const settled = new Set<string>();
     for (const row of live) {
       const chosenMatch = choices.get(row.id)!;
-      const giftId = recorded.get(row.fingerprint) ?? await confirmPayment(tx, user, tenantId, row, chosenMatch);
+      const giftId = recorded.get(row.fingerprint) ?? await confirmPayment(tx, user, tenantId, row, chosenMatch, suggestionById.get(row.id), settled);
       const [confirmed] = await tx.update(source).set({ giftId, giftDate: null, amountCents: null, currency: null, reference: null, counterpartyName: null, fingerprint: null, expiresAt: null })
         .where(and(eq(source.tenantId, tenantId), eq(source.id, row.id))).returning({ id: source.id });
       if (!confirmed) throw missing();
@@ -211,7 +222,9 @@ export function reviewGivingStatementRows(db: Database, user: string, workspace:
   });
 }
 
-async function confirmPayment(tx: Transaction, user: string, tenantId: string, row: PendingRow, chosen: Match) {
+async function confirmPayment(
+  tx: Transaction, user: string, tenantId: string, row: PendingRow, chosen: Match, suggestion?: Suggestion, settled?: Set<string>,
+) {
   let donor: { contactId?: string | null; supporterName?: string | null } = {};
   if (chosen.kind === "choose_person") {
     donor = { contactId: (await loadLiveContact(tx, tenantId, chosen.contactId, "share")).id };
@@ -224,9 +237,12 @@ async function confirmPayment(tx: Transaction, user: string, tenantId: string, r
     donor = { contactId: (await loadLiveContact(tx, tenantId, schedule.contactId, "share")).id };
   } else if (chosen.kind !== "new_gift") {
     // The suggestion path: the choice must still be the system's suggestion.
-    const [suggestion] = await getSuggestions(tx, tenantId, [row]);
+    if (!suggestion) throw changed();
     if (chosen.kind === "person" && suggestion.contactId === chosen.contactId) donor = { contactId: chosen.contactId };
     else if (chosen.kind === "recurring" && suggestion.kind === "recurring" && suggestion.recurrenceId === chosen.recurrenceId && suggestion.dueOn === chosen.dueOn) {
+      const occurrence = `${chosen.recurrenceId}:${chosen.dueOn}`;
+      if (settled?.has(occurrence)) throw changed();
+      settled?.add(occurrence);
       donor = { contactId: suggestion.contactId, supporterName: suggestion.supporterName };
     } else throw changed();
   }

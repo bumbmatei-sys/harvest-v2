@@ -205,6 +205,25 @@ export const crmRightsRequests = pgTable("crm_rights_requests", {
   index("crm_rights_retention_due").on(t.closedAt, t.tenantId, t.id).where(sql`${t.closedAt} is not null`),
   index("crm_rights_requests_contact").on(t.tenantId, t.contactId).where(sql`${t.contactId} is not null`)]);
 
+// 0427: the words of a correction a person sent from Settings, while the request is open. The register above holds codes and dates only; these go
+// when the request is closed or the account is deleted. Written only by rights_correction_send; owners and admins read.
+export const crmCorrectionNotes = pgTable("crm_correction_notes", {
+  tenantId: uuid("tenant_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  personName: text("person_name").notNull(),
+  personEmail: text("person_email").notNull(),
+  wrong: text("wrong").notNull(),
+  shouldBe: text("should_be").notNull(),
+  clientKey: uuid("client_key").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.requestId] }),
+  uniqueIndex("crm_correction_notes_once").on(t.userId, t.clientKey),
+  foreignKey({ columns: [t.tenantId, t.requestId], foreignColumns: [crmRightsRequests.tenantId, crmRightsRequests.id], name: "crm_correction_notes_request_fk" }).onDelete("cascade"),
+  check("crm_correction_notes_words", sql`length(${t.wrong}) between 1 and 1000 and length(${t.shouldBe}) between 1 and 1000`),
+]);
+
 export const crmRightsRetentionRuns = pgTable("crm_rights_retention_runs", {
   id: uuid("id").primaryKey().defaultRandom(),
   finishedAt: timestamp("finished_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
@@ -3869,6 +3888,17 @@ export const socialAutoDmJobs = pgTable("social_auto_dm_jobs", {
     ((${t.lease} is null) = (${t.leasedUntil} is null))`),
 ]);
 
+export const socialAutoDmOptOuts = pgTable("social_auto_dm_opt_outs", {
+  tenantId: uuid("tenant_id").notNull(),
+  connectionId: uuid("connection_id").notNull(),
+  recipientHash: text("recipient_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ name: "social_auto_dm_opt_outs_pk", columns: [t.tenantId, t.connectionId, t.recipientHash] }),
+  foreignKey({ name: "social_auto_dm_opt_outs_connection_fk", columns: [t.tenantId, t.connectionId], foreignColumns: [socialConnections.tenantId, socialConnections.id] }).onDelete("cascade"),
+  check("social_auto_dm_opt_out_hash_shape", sql`${t.recipientHash} ~ '^[0-9a-f]{64}$'`),
+]);
+
 const numericAnalytics = (column: AnyPgColumn, fields: readonly string[]) =>
   sql`jsonb_typeof(${column}) = 'object' AND ${column} - array[${sql.raw(fields.map(field => "'" + field + "'").join(","))}] = '{}'::jsonb
     AND NOT jsonb_path_exists(${column}, '$.keyvalue() ? (@.value.type() != "number")')`;
@@ -3938,8 +3968,47 @@ export const newsletterConnections = pgTable("newsletter_connections", {
   dmarc: boolean("dmarc").notNull().default(false),
   checkedAt: timestamp("checked_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
+  provider: text("provider", { enum: ["synthetic", "ses"] }).notNull().default("synthetic"),
+  sesIdentityArn: text("ses_identity_arn"),
+  mailFromDomain: text("mail_from_domain"),
+  dkimTokens: jsonb("dkim_tokens").$type<string[] | null>(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  revocationReason: text("revocation_reason"),
+  lastErrorCode: text("last_error_code"),
+  sendingStatus: text("sending_status", { enum: ["active", "paused", "suspended"] }).notNull().default("active"),
 }, t => [primaryKey({ columns: [t.tenantId, t.id] }), unique().on(t.tenantId, t.domain),
-  uniqueIndex("newsletter_verified_domain").on(t.domain).where(sql`${t.ownership} and ${t.spf} and ${t.dkim} and ${t.bounce} and ${t.dmarc}`)]);
+  uniqueIndex("newsletter_verified_domain").on(t.domain).where(sql`${t.ownership} and ${t.spf} and ${t.dkim} and ${t.bounce} and ${t.dmarc}`),
+  check("newsletter_connections_provider_check", sql`${t.provider} in ('synthetic','ses')`),
+  check("newsletter_connections_sending_status_check", sql`${t.sendingStatus} in ('active','paused','suspended')`)]);
+
+export const newsletterSesTenants = pgTable("newsletter_ses_tenants", {
+  tenantId: uuid("tenant_id").primaryKey().notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  sesTenantName: text("ses_tenant_name").notNull(),
+  sesTenantId: text("ses_tenant_id"),
+  configurationSetName: text("configuration_set_name").notNull(),
+  enforcementLevel: text("enforcement_level", { enum: ["standard", "strict", "none"] }).notNull().default("standard"),
+  tenantSuppressionEnabled: boolean("tenant_suppression_enabled").notNull().default(true),
+  sendingStatus: text("sending_status", { enum: ["active", "paused", "suspended"] }).notNull().default("active"),
+  suspendedReason: text("suspended_reason"),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+  syncedAt: timestamp("synced_at", { withTimezone: true }),
+  version: integer("version").notNull().default(1),
+}, t => [
+  unique("newsletter_ses_tenants_ses_tenant_name_unique").on(t.sesTenantName),
+  unique("newsletter_ses_tenants_configuration_set_name_unique").on(t.configurationSetName),
+  check("newsletter_ses_tenants_enforcement_level_check", sql`${t.enforcementLevel} in ('standard','strict','none')`),
+  check("newsletter_ses_tenants_sending_status_check", sql`${t.sendingStatus} in ('active','paused','suspended')`),
+]);
+
+export const newsletterSenderRateLimits = pgTable("newsletter_sender_rate_limits", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  action: text("action").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull().default(0),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.action, t.windowStart] }),
+  check("newsletter_sender_rate_limits_count_check", sql`${t.count} >= 0`),
+]);
 
 export const newsletterIdentities = pgTable("newsletter_identities", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -5343,7 +5412,7 @@ export const blogPosts = pgTable("blog_posts", {
   slug: text("slug").notNull(),
   title: text("title").notNull().default(""),
   excerpt: text("excerpt"),
-  body: jsonb("body").$type<import("../lib/docs").DocContent>().notNull(),
+  body: jsonb("body").$type<import("../lib/blog").BlogBody>().notNull(),
   imageIds: uuid("image_ids").array().notNull().default(sql`'{}'::uuid[]`),
   coverFileId: uuid("cover_file_id").references(() => files.id, { onDelete: "set null" }),
   shareFileId: uuid("share_file_id").references(() => files.id, { onDelete: "set null" }),
@@ -5380,7 +5449,7 @@ export const blogPosts = pgTable("blog_posts", {
   check("blog_posts_slug", sql.raw(`"blog_posts"."slug" ~ '^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$' and position('--' in "blog_posts"."slug") = 0 and "blog_posts"."slug" not in ('rss', 'feed', 'images', 'page')`)),
   check("blog_posts_title", sql.raw(`length("blog_posts"."title") <= 200 and "blog_posts"."title" = btrim("blog_posts"."title")`)),
   check("blog_posts_text", sql.raw(`${blogText(`"blog_posts"."excerpt"`, 300)} and ${blogText(`"blog_posts"."seo_title"`, 70)} and ${blogText(`"blog_posts"."seo_description"`, 160)}`)),
-  check("blog_posts_body", sql`jsonb_typeof(${t.body}) = 'object' and ${t.body}->>'type' = 'doc' and pg_column_size(${t.body}) <= 524288`),
+  check("blog_posts_body", sql`jsonb_typeof(${t.body}) = 'object' and pg_column_size(${t.body}) <= 524288 and (${t.body}->>'type' = 'doc' or (${t.body}->>'kind' = 'harvest-blocks-v1' and jsonb_typeof(${t.body}->'doc') = 'object' and jsonb_typeof(${t.body}->'doc'->'blocks') = 'array'))`),
   check("blog_posts_images", sql`cardinality(${t.imageIds}) <= 50 and array_position(${t.imageIds}, null) is null`),
   check("blog_posts_status", sql`${t.status} in ('draft', 'scheduled', 'published')
     and ((${t.status} = 'scheduled') = (${t.publishAt} is not null))
@@ -7034,3 +7103,18 @@ export const requestRepeats = pgTable("request_repeats", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.key] }), index("request_repeats_age_idx").on(t.createdAt),
   check("request_repeats_words", sql`length(${t.kind}) between 1 and 60 and length(${t.fingerprint}) = 64`)]);
+
+/** The one clean-up schedule (0435): when each task last ran and succeeded. Written only by public.cleanup_record. */
+export const cleanupTaskStatus = pgTable("cleanup_task_status", {
+  task: text("task").primaryKey(),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  failed: boolean("failed").notNull().default(false),
+}, t => [check("cleanup_task_status_name", sql`${t.task} ~ '^[a-z0-9_:]{1,80}$'`)]);
+
+/** Copies of files that were taken back and still have their stored object (0435). No name or content: only which file. */
+export const cleanupFileQueue = pgTable("cleanup_file_queue", {
+  tenantId: uuid("tenant_id").notNull(),
+  fileId: uuid("file_id").primaryKey(),
+  queuedAt: timestamp("queued_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [foreignKey({ columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id], name: "cleanup_file_queue_file_fk" }).onDelete("cascade")]);

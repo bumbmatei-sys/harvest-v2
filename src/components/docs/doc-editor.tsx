@@ -100,6 +100,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   const [share, setShare] = useState<{ scope: ShareScope; tab: ShareTab } | null>(null), [commentsOpen, setCommentsOpen] = useState(false);
   const editable = rights.write && !locked, resolved = resolvePageStyle(style);
   const pendingStyle = useRef<PageStyle | null>(null), pendingIcon = useRef<{ value: string | null } | null>(null);
+  // The cover the server holds, and the name of the one last picked: a refused pick goes back to the first and is named.
+  const savedCover = useRef(page.style.coverFileId), pickedName = useRef("");
   const version = useRef(page.version), savedTitle = useRef(page.title), savedSubtitle = useRef(page.subtitle), edits = useRef(0), savedEdits = useRef(0), titleRef = useRef(page.title), subtitleRef = useRef(page.subtitle);
   // Archived by somebody else while this page was open.
   const [archivedNow, setArchivedNow] = useState(false);
@@ -119,6 +121,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     try {
       const body = { version: version.current, ...fields };
       const result = await request<{ version: number; updatedAt: string; archived?: boolean }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
+      if (result.ok && fields.style) savedCover.current = (fields.style as PageStyle).coverFileId;
       if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
       return result;
     } finally { inFlight.current--; }
@@ -137,6 +140,14 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
     setSave("saving");
     const result = await patch(fields);
+    // A cover this person may not choose must not hold the words back: it is left out and the save made again.
+    if (!result.ok && result.details?.reason === "cover" && sentStyle && sentStyle.coverFileId !== savedCover.current) {
+      const kept: PageStyle = { ...sentStyle, coverFileId: savedCover.current };
+      if (!kept.coverFileId) delete kept.coverFileId;
+      pendingStyle.current = kept; setStyle(kept);
+      notify.error(t("coverNotUsed", { name: pickedName.current || t("chosenFile") }));
+      return persist();
+    }
     if (!result.ok) {
       conflict.current = result.status === 409 && result.details?.reason !== "protected";
       setSave(conflict.current ? "conflict" : "error"); setError(result.error);
@@ -176,6 +187,13 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
             savedSubtitle.current = sentSubtitle;
             if (pendingStyle.current === sentStyle) pendingStyle.current = null;
             if (pendingIcon.current === sentIcon) pendingIcon.current = null;
+            if (sentStyle) savedCover.current = sentStyle.coverFileId;
+          } else if (sentStyle && sentStyle.coverFileId !== savedCover.current && (await response.json()).details?.reason === "cover") {
+            // Leaving with a refused cover: the words still go, without it.
+            const kept: PageStyle = { ...sentStyle, coverFileId: savedCover.current };
+            if (!kept.coverFileId) delete kept.coverFileId;
+            pendingStyle.current = kept;
+            await write(overtakes);
           }
         } catch { /* The page may have closed before the request could finish. */ }
         finally { release?.(); }
@@ -462,7 +480,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
 
     <ShareDialog origin={origin} open={dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} docTitle={doc.title} protectedDoc={allProtected} onProtect={() => void menuAction("protectDoc")} onChanged={() => router.refresh()} />
     <FilePicker open={dialog === "attach"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("attachFile")} onPick={async (f) => { const r = await call("POST", "/attachments", { fileId: f.id }); if (!r.ok) return r.error; void loadAttachments(); }} />
-    <FilePicker open={dialog === "cover"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("chooseCover")} imagesOnly onPick={async (f) => { await changeStyle({ ...style, coverFileId: f.id, header: { ...style.header, cover: true } }); }} />
+    <FilePicker open={dialog === "cover"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t("chooseCover")} imagesOnly onPick={async (f) => { pickedName.current = f.name; await changeStyle({ ...style, coverFileId: f.id, header: { ...style.header, cover: true } }); }} />
     <DocProjectsSheet tenantId={tenantId} docId={doc.id} open={projectsOpen} onOpenChange={setProjectsOpen} />
     <PageShareDialog open={dialog === "sharePage"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} />
     <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
