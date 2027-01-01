@@ -70,7 +70,7 @@
   "booking_mail_settle": "booking.test.ts",
   "booking_public": "booking.test.ts",
   "booking_read": "booking.test.ts",
-  "booking_release": "booking.test.ts",
+  "booking_release": { "none": "The app no longer calls it: a hold over the mail limit is rolled back. Its grant stays until a migration removes it." },
   "campaign_budget_totals": "cw-budget.test.ts",
   "campaign_details_update": "project-team-edit.test.ts via updateCampaignDetails",
   "campaign_events_operate": "cw-campaign-events.test.ts",

@@ -182,16 +182,22 @@ export async function getBioPage(db: Database, user: string, workspace: string):
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
     const [existing] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     if (existing) return project(tx, existing);
-    const { handle, draft } = await newPage(tx, tenantId);
-    try {
-      await tx.execute(sql`savepoint bio_create`);
-      const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft, createdBy: user }).returning();
-      await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: row.id });
-      return project(tx, row);
-    } catch (error) {
-      if (code(error) === "23505") { await tx.execute(sql`rollback to savepoint bio_create`); const [raced] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId)); if (raced) return project(tx, raced); throw new AccessError(409, message("Errors.linkInBioHandleTaken")); }
-      throw error;
+    // A ministry with the same name may take the handle between the check and the insert: choose again, now seeing theirs.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { handle, draft } = await newPage(tx, tenantId);
+      try {
+        await tx.execute(sql`savepoint bio_create`);
+        const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft, createdBy: user }).returning();
+        await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: row.id });
+        return project(tx, row);
+      } catch (error) {
+        if (code(error) !== "23505") throw error;
+        await tx.execute(sql`rollback to savepoint bio_create`);
+        const [raced] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
+        if (raced) return project(tx, raced);
+      }
     }
+    throw new AccessError(409, message("Errors.linkInBioHandleTaken"));
   });
 }
 
