@@ -2843,6 +2843,13 @@
       "when": 1798740168344,
       "tag": "0437_harvest_team_screens",
       "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1798769510733,
+      "tag": "0440_stale_event_covers",
+      "breakpoints": true
     }
   ]
 }
