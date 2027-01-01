@@ -9,6 +9,21 @@ The founder reads on a phone: short, plain answers, only merges, screenshots, bl
 
 **Work is paused by the founder since 1 January 2027, 02:21 UTC. Start nothing until the founder says so.** What is merged, reviewed or waiting, with every commit: [`progress-ledger.md`](progress-ledger.md). That file wins over the older lists below. `main` is `b0f32961` (#1288).
 
+### Where things are (read from GitHub on 1 January, evening)
+
+After the pause other builders (Helium and Sonnet, started by the founder) worked on this list. Nothing was merged or deployed: `main` and the test site are still `b0f32961`. None of the new commits has an independent review yet.
+
+| PR | Head | What | Checks | Left |
+|---|---|---|---|---|
+| #1293 | `ca24e96c` | Fourth joint check: #1284, #1281, #1290, #1270, #1296, #1295 | all green; Neon check green on `b546fe4f` | look at its last commit (one test file), merge, then migration `0438` on the test database before its deploy |
+| #1303 | `cb0b851e` | bugs 1, 2, 3, 7 below (empty map, form editor row, rounded bar, search icon) | all green | R2 with pictures; the same button order in the other phone editors is not done |
+| #1302 | `2c6b2e4b` | phone top row; now also initials in the theme color and one title size | red: browser 9/16, `wave4-viewports-animations.spec.ts:256`, the offline page did not appear | find the cause; R2, R3; new pictures for the founder |
+| #1298 | `95c893f3` | task board follow-up, and bug 14 | all green | R1 reads the new commit |
+| #1304 | `9ae03917` | bugs 10 to 13 (double requests) | red: browser 9/16, `social-inbox-screens.spec.ts:375`, unread dots stay after "mark all read"; the change does not touch that screen | find the cause; two reviews (booking mail) |
+| #1305 | `d8eb8dac` | project totals in the ministry's currency, `0441` | red: its own new test, `cw-budget.test.ts:388`, expects 404 and gets 403 | fix, two reviews, Neon check; only after `0438`, `0439`, `0440`, with a new journal entry |
+
+Not started: bugs 4, 5, 6, 8, 9, 15; the corrections of #1287 and #1294; the reviews of #1292, #1297, #1299, #1300, #1301; the brand color buttons; `0440` and `0442`.
+
 ### Bugs the founder found on a phone (first when work starts again)
 
 1. **Directory shows no map.** Personal app, Directory (`/account/churches`), when no church is listed yet.
