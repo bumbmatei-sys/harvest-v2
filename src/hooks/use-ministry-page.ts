@@ -28,6 +28,8 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   const chosenRef = useRef(false);
   const apply = useCallback((read: MinistryPageRead) => {
     const draft = toDraft(read);
+    // The name read with the profile, not the one the page was opened with: a rename elsewhere may have moved both since.
+    nameRef.current = read.ministryName ?? nameRef.current;
     chosenRef.current = draft.text.name.value !== "" && draft.text.name.value !== nameRef.current;
     if (!draft.text.name.value) draft.text.name.value = nameRef.current;
     draftRef.current = draft; readRef.current = read; versionRef.current = read.version;

@@ -102,6 +102,20 @@ for (const screen of ["ministry", "ministry/church"]) {
   });
 }
 
+test("a screen opened before a rename elsewhere still takes the public name along", async ({ page }) => {
+  const tenant = await ministry(page);
+  const current = await profile(page, tenant);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: current.version ?? 0, fields: { name: { value: "Grace Community Church", visibility: "public" } } } })).ok()).toBe(true);
+  // The page is loaded with the old name; the other window renames, and only then is Ministry profile opened here, without a reload.
+  await open(page, tenant, "ministry/social");
+  expect((await page.request.patch(`/api/workspaces/${tenant}/name`, { headers, data: { name: "Grace One" } })).ok()).toBe(true);
+  await dialog(page).getByRole("button", { name: "Ministry details", exact: true }).click();
+  const name = content(page).getByLabel("Ministry name");
+  await name.fill("Grace Two");
+  await name.blur();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.name?.value).toBe("Grace Two");
+});
+
 test("a rename never loads the draft again over what is being typed", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry");
