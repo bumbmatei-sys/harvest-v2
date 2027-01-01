@@ -40,8 +40,9 @@ export function useItemAuthor(tenantId: string, itemId: string | null) {
 }
 export type ItemAuthor = ReturnType<typeof useItemAuthor>;
 
-export function AuthorAvatar({ name, userId }: { name: string; userId: string | null }) {
-  return <Avatar aria-hidden="true" className="size-10">{userId && <AvatarImage src={`/api/account/photo/${encodeURIComponent(userId)}`} alt="" />}<AvatarFallback className={noPhoto}>{initials(name)}</AvatarFallback></Avatar>;
+/** `image` is the person's picture address with its version, so a new picture shows at once. */
+export function AuthorAvatar({ name, image }: { name: string; image: string | null }) {
+  return <Avatar aria-hidden="true" className="size-10">{image && <AvatarImage src={image} alt="" />}<AvatarFallback className={noPhoto}>{initials(name)}</AvatarFallback></Avatar>;
 }
 
 export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor; ministry: string; editable: boolean }) {
@@ -68,13 +69,13 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
     ? <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}
       <Button type="button" variant="outline" className="min-h-11" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>
     : <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>;
-  const choices = [{ userId: null as string | null, name: ministry, line: t("ministry") }, ...data.authors.map((row) => ({ userId: row.userId as string | null, name: row.name, line: row.line || t("author") }))];
+  const choices = [{ userId: null as string | null, image: null as string | null, name: ministry, line: t("ministry") }, ...data.authors.map((row) => ({ userId: row.userId as string | null, image: row.image, name: row.name, line: row.line || t("author") }))];
   return <div className="flex flex-col gap-4" data-author-panel="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <ul className="overflow-hidden rounded-xl border" aria-label={t("choose")}>{choices.map((row) => <li key={row.userId ?? "ministry"} className="border-b border-[var(--hv-row-line)] last:border-b-0">
       <button type="button" aria-pressed={data.chosen === row.userId} disabled={!editable || busy} onClick={() => save({ authorUserId: row.userId })}
         className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
-        <AuthorAvatar name={row.name} userId={row.userId} />
+        <AuthorAvatar name={row.name} image={row.image} />
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.line}</span></span>
         {data.chosen === row.userId && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />}
       </button></li>)}</ul>
