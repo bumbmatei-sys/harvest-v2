@@ -82,7 +82,7 @@ export function PledgesScreen({ tenantId, pledges, fundraisers, canRecord, canCr
     </PhoneSheet>
     {/* A save on its way keeps the drawer: its answer, and what was typed, have somewhere to land. */}
     <PhoneSheet open={adding} onOpenChange={(value) => { if (value || !saving) setAdding(value); }}>
-      {adding && <PhoneSheetContent staysOpen={saving} fit title={t("new")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-pledge-new-drawer="">
+      {adding && <PhoneSheetContent staysOpen={saving} busy={saving} fit title={t("new")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-pledge-new-drawer="">
         <NewPledge tenantId={tenantId} fundraisers={fundraisers} onSaving={setSaving} onDone={() => setAdding(false)} />
       </PhoneSheetContent>}
     </PhoneSheet>
