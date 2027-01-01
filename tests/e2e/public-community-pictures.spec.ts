@@ -135,7 +135,9 @@ test("public community picture: the public page and the Discover card, a letter 
       await guest.goto("/discover?type=community");
       await expect(all.getByText("Harvest Youth", { exact: true }).filter({ visible: true })).toBeVisible();
       await expect(all.getByText("Prayer Circle", { exact: true }).filter({ visible: true })).toBeVisible();
-      if (!before) await decoded(guest, "main [data-community-picture], main [data-listing-cover]");
+      // Pictures load when they come near the screen; with many listings this one starts further down.
+      await all.getByText("Harvest Youth", { exact: true }).filter({ visible: true }).scrollIntoViewIfNeeded();
+      if (!before) await decoded(guest, ["section[aria-labelledby=discover-all]", "[data-discover-phone]"].flatMap((list) => [`${list} [data-community-picture]`, `${list} [data-listing-cover]`]).join(", "));
     });
     if (!before) {
       await expect(all.getByText("Harvest Youth", { exact: true }).filter({ visible: true })).toHaveCount(1);
