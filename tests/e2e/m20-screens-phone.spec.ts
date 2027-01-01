@@ -42,6 +42,31 @@ async function personOn(browser: Browser, name: string, width = 390, height = 84
 const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) }).or(page.locator("[data-support-row]")).filter({ visible: true }).first();
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
+/**
+ * Does `act` while an answer of the support inbox is on its way (read from the server before it), lets that answer through, and waits for one
+ * more poll of the list, which no longer holds the conversation.
+ */
+async function acrossPolls(page: Page, act: () => Promise<void>) {
+  const list = /\/chat\/support\?scope=inbox/;
+  let release!: () => void, asked!: () => void, held = false;
+  const letGo = new Promise<void>((resolve) => { release = resolve; }), waiting = new Promise<void>((resolve) => { asked = resolve; });
+  await page.route(list, async (route) => {
+    if (held) return route.fallback();
+    held = true;
+    const response = await route.fetch();
+    asked();
+    await letGo;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  await waiting;
+  await act();
+  release();
+  await page.waitForResponse((response) => list.test(response.url()), { timeout: 40_000 });
+  await page.waitForResponse((response) => list.test(response.url()), { timeout: 40_000 });
+  await page.waitForTimeout(500);
+  await page.unroute(list);
+}
+
 test("M20 screens: invite links, calendar sync and support for members and hosts", async ({ browser }) => {
   test.setTimeout(1_200_000);
   await mkdir(dir, { recursive: true });
@@ -235,7 +260,9 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await host.getByRole("menuitem", { name: "Assign to me" }).click();
     await expect(host.locator("[data-community-chrome]").getByText("Assigned to you").filter({ visible: true }).first()).toBeVisible();
     await host.getByRole("button", { name: "Conversation actions" }).click();
-    await host.getByRole("menuitem", { name: "Close conversation" }).click();
+    // Closed from the Open list: that list drops it at its next answer, and the conversation stays.
+    await acrossPolls(host, () => host.getByRole("menuitem", { name: "Close conversation" }).click());
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toBeVisible();
     await expect(host.getByRole("status").filter({ hasText: "This conversation is closed." })).toBeVisible();
     await audit(host, "support-host-closed-390", { scope: "body" });
     await host.getByRole("button", { name: "Back to messages" }).click();
@@ -243,8 +270,10 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect(host.locator("[data-support-thread]")).toHaveCount(1);
     await host.locator("[data-support-thread]").first().click();
     await host.getByRole("button", { name: "Conversation actions" }).click();
-    await host.getByRole("menuitem", { name: "Reopen" }).click();
+    // The same the other way round, with what the host has typed.
+    await acrossPolls(host, () => host.getByRole("menuitem", { name: "Reopen" }).click());
     await expect(host.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toBeVisible();
     // The member sees the hosts' reply, with the host's name on it.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
