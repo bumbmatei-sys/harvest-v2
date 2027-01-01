@@ -9,7 +9,15 @@ const lists = [
   { name: "people", path: "crm/people", title: "People", add: "Add person", named: "Search by name, email, phone, handle or organization", inFilters: [/^Sort/, /^Columns/, /Import/, /Privacy requests/, /Export/] },
   { name: "organizations", path: "crm/companies", title: "Organizations", add: "Add organization", named: "Search by name or domain", inFilters: [/^Sort/, /^Columns/, /Import/, /Export/] },
   { name: "forms", path: "crm/forms", title: "Forms", add: "New form", named: "Search forms", inFilters: [/Recently edited/, /Name \(A to Z\)/] },
-] as const;
+]  as const;
+// The second group (same header): a list with nothing to filter or sort has no Filters button, and one with no rows yet may have no search.
+const more: readonly { name: string; path: string; title: string; add: string; named?: string; inFilters: readonly RegExp[] }[] = [
+  { name: "projects", path: "campaigns", title: "Projects", add: "New project", named: "Search projects", inFilters: [/Drafts/] },
+  { name: "communities", path: "communities", title: "Communities", add: "New community", named: "Search communities", inFilters: [] },
+  { name: "newsletters", path: "newsletter/campaigns", title: "Newsletter", add: "New newsletter", inFilters: [/Name/, /Status/] },
+  { name: "signup-forms", path: "newsletter/forms", title: "Sign-up forms", add: "New sign-up form", inFilters: [] },
+  { name: "automations", path: "newsletter/automations", title: "Automations", add: "New automation", named: "Search automations", inFilters: [] },
+];
 
 const middle = async (page: Page, part: ReturnType<Page["locator"]>) => { const box = (await part.boundingBox())!; return box.y + box.height / 2; };
 
@@ -26,7 +34,7 @@ test("desktop list header: one row, and every control still there", async ({ pag
 
   // One look for the search box on every list (review of #1287).
   const looks = new Set<string>();
-  for (const list of lists) {
+  for (const list of [...lists, ...more] as typeof more) {
     for (const width of [1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/workspaces/${tenant}/${list.path}`);
@@ -36,26 +44,32 @@ test("desktop list header: one row, and every control still there", async ({ pag
       const search = main.getByRole("searchbox").filter({ visible: true });
       const filters = main.getByRole("button", { name: "Filters", exact: true }).filter({ visible: true });
       const add = main.getByRole("button", { name: list.add, exact: true }).or(main.getByRole("link", { name: list.add, exact: true })).filter({ visible: true }).first();
-      for (const part of [title, search, filters, add]) await expect(part, label).toHaveCount(1);
+      for (const part of [title, add]) await expect(part, label).toHaveCount(1);
+      await expect(search, `${label}: search`).toHaveCount(list.named ? 1 : 0);
+      await expect(filters, `${label}: Filters`).toHaveCount(list.inFilters.length ? 1 : 0);
+      const shown = [...(list.named ? [search] : []), ...(list.inFilters.length ? [filters] : []), add];
       const row = await middle(page, title);
-      for (const part of [search, filters, add]) expect(Math.abs(await middle(page, part) - row), `${label}: one row`).toBeLessThanOrEqual(3);
-      const [a, b, c, d] = [(await title.boundingBox())!, (await search.boundingBox())!, (await filters.boundingBox())!, (await add.boundingBox())!];
-      expect(a.x + a.width <= b.x && b.x + b.width <= c.x && c.x + c.width <= d.x, `${label}: title, Search, Filters, add`).toBe(true);
+      for (const part of shown) expect(Math.abs(await middle(page, part) - row), `${label}: one row`).toBeLessThanOrEqual(3);
+      let left = (await title.boundingBox())!;
+      for (const part of shown) { const box = (await part.boundingBox())!; expect(left.x + left.width <= box.x, `${label}: title, Search, Filters, add`).toBe(true); left = box; }
       await expect(add).toHaveText(list.add);
-      // One Filters icon, the phone header's; the short word in the box, the long words as its name.
-      await expect(filters.locator("svg.lucide-sliders-horizontal"), `${label}: filters icon`).toHaveCount(1);
-      await expect(search).toHaveAttribute("placeholder", "Search");
-      await expect(search).toHaveAccessibleName(list.named);
-      looks.add(await search.evaluate((input) => { const style = getComputedStyle(input.closest('[data-slot="input-group"]')!); return `${style.backgroundColor} | ${style.borderTopColor} | ${style.boxShadow}`; }));
-      for (const [what, part] of [["Filters", filters], ["add", add]] as const) {
-        expect(Math.round((await part.boundingBox())!.height), `${label}: ${what} 36px`).toBe(36);
-        expect(await part.evaluate((element) => getComputedStyle(element).borderRadius), `${label}: ${what} radius`).toBe("10px");
+      for (const part of [...(list.inFilters.length ? [filters] : []), add]) {
+        expect(Math.round((await part.boundingBox())!.height), `${label}: 36px`).toBe(36);
+        expect(await part.evaluate((element) => getComputedStyle(element).borderRadius), `${label}: radius`).toBe("10px");
       }
-      expect(await search.evaluate((input) => { const field = input.closest('[data-slot="input-group"]') ?? input.parentElement!; return [Math.round(field.getBoundingClientRect().height), getComputedStyle(field).borderRadius]; }), `${label}: search`).toEqual([36, "10px"]);
-      if (width === 1440) expect(await search.evaluate((input) => (input.closest('[data-slot="input-group"]') ?? input).getBoundingClientRect().width), `${label}: room to type`).toBeGreaterThanOrEqual(270);
+      // One Filters icon, the phone header's; the short word in the box, the long words as its name.
+      if (list.inFilters.length) await expect(filters.locator("svg.lucide-sliders-horizontal"), `${label}: filters icon`).toHaveCount(1);
+      if (list.named) {
+        await expect(search).toHaveAttribute("placeholder", "Search");
+        await expect(search).toHaveAccessibleName(list.named);
+        looks.add(await search.evaluate((input) => { const style = getComputedStyle(input.closest('[data-slot="input-group"]')!); return `${style.backgroundColor} | ${style.borderTopColor} | ${style.boxShadow}`; }));
+        expect(await search.evaluate((input) => { const field = input.closest('[data-slot="input-group"]')!; return [Math.round(field.getBoundingClientRect().height), getComputedStyle(field).borderRadius]; }), `${label}: search`).toEqual([36, "10px"]);
+        if (width === 1440) expect(await search.evaluate((input) => input.closest('[data-slot="input-group"]')!.getBoundingClientRect().width), `${label}: room to type`).toBeGreaterThanOrEqual(270);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${label}: no sideways scroll`).toBeLessThanOrEqual(0);
       await page.screenshot({ caret: "initial", path: `${folder}/desk-${list.name}-${width}-light.png` });
 
+      if (!list.inFilters.length) continue;
       await filters.click();
       const panel = page.getByRole("dialog").filter({ visible: true }).first();
       for (const control of list.inFilters) {

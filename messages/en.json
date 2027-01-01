@@ -8852,6 +8852,10 @@
     "followUpHint": "Give it to someone",
     "keptUntil": "Kept until {date}"
   },
+  "ListHeader": {
+    "search": "Search",
+    "filters": "Filters"
+  },
   "CrmForms": {
     "phone": {
       "more": "More actions",
@@ -8863,7 +8867,6 @@
       },
       "count": "{count, plural, one {# form} other {# forms}}",
       "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
-      "filters": "Filters",
       "placeholder": "Search",
       "search": "Search forms…",
       "favorite": "Favorite"

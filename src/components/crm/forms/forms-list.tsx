@@ -7,9 +7,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Inbox, ArrowUpDown, Check, ClipboardList, Copy, Ellipsis, MoreHorizontal, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Inbox, ArrowUpDown, ClipboardList, Copy, Ellipsis, MoreHorizontal, Plus, Search, Star } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,8 +15,7 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
-import { listSearchLook } from "@/components/crm/list-toolbar";
-import { cn } from "@/lib/utils";
+import { DesktopListHeader, ListChoices } from "@/components/list-header";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -170,17 +167,9 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       {!hosted && <aside className="max-lg:hidden">{panel}</aside>}
       <div className={`min-w-0 space-y-6 ${hosted ? "lg:col-span-2" : ""}`}>
         {/* One row (founder, point 56.2): the title and count, then Search, Filters and New form, 36px with a 10px radius. */}
-        <div className="flex min-h-[52px] items-center gap-2" data-density="comfortable" data-list-head="">
-          <div className="me-auto flex shrink-0 items-center gap-2.5"><h1 className="text-page-title font-semibold tracking-tight">{t("forms")}</h1><Badge variant="secondary" className="rounded-md tabular-nums">{format.number(forms.length, "integer")}</Badge></div>
-          <InputGroup className={cn("h-9 w-72 min-w-36 rounded-[10px]", listSearchLook)}><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-            <InputGroupInput type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} /></InputGroup>
-          <Popover><PopoverTrigger asChild><Button type="button" variant="outline" size="icon" aria-label={tp("filters")} data-active={sort !== "edited"} className="rounded-[10px] data-[active=true]:border-primary data-[active=true]:bg-accent"><SlidersHorizontal aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent aria-label={tp("filters")} align="end" className="flex w-60 flex-col gap-0.5 p-1.5">
-              <p className="px-2 pt-1 text-xs text-muted-foreground">{t("sort.label")}</p>
-              {sortKeys.map((key) => <Button key={key} type="button" variant="ghost" aria-pressed={sort === key} className="justify-start" onClick={() => setSort(key)}><Check aria-hidden="true" className={sort === key ? undefined : "invisible"} />{t(`sort.${key}`)}</Button>)}
-            </PopoverContent></Popover>
-          <Button asChild className="rounded-[10px]"><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button>
-        </div>
+        <DesktopListHeader title={t("forms")} count={forms.length} search={{ value: query, onChange: setQuery, name: t("searchLabel") }} filtersOn={sort !== "edited"}
+          filters={<ListChoices label={t("sort.label")} value={sort} options={sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`) }))} onChange={setSort} />}
+          add={<Button asChild><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button>} />
         <section aria-labelledby="forms-templates" className="space-y-2"><h2 id="forms-templates" className="text-sm font-medium text-muted-foreground">{t("templatesHeading")}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{templateIds.slice(0, 3).map((id) => <li key={id}>
             <Card className="p-0 transition-colors hover:bg-accent/40 focus-within:ring-[3px] focus-within:ring-ring/50"><Link href={`${base}/new?template=${id}`} data-template-card={id} className="flex min-h-16 items-center gap-3 rounded-xl p-4 outline-none">
