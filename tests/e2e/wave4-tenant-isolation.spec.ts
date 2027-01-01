@@ -86,14 +86,17 @@ test("tenant isolation: direct URL swaps across ministries return 404/refused wi
     ]) {
       const response = await ownerB.goto(route);
       const status = response?.status() ?? 0;
-      const text = await ownerB.locator("body").innerText();
-      // Next.js App Router returns 404 or redirects away from the unauthorized workspace.
-      const refused = status === 404 || !ownerB.url().includes(`/workspaces/${tenantA}/`) || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(text);
-      expect(refused, `route ${route} should be refused (status=${status}, url=${ownerB.url()})`).toBe(true);
-      expect(text, `contact leaked on ${route}`).not.toContain(contactName);
-      expect(text, `email leaked on ${route}`).not.toContain(contactEmail);
-      expect(text, `campaign leaked on ${route}`).not.toContain(campaignName);
-      expect(text, `newsletter leaked on ${route}`).not.toContain(newsletterName);
+      const read = () => ownerB.locator("body").innerText();
+      // Next.js App Router returns 404 or redirects away from the unauthorized workspace. The refusal is streamed in, so the screen can be blank for a moment after load.
+      await expect.poll(async () => status === 404 || !ownerB.url().includes(`/workspaces/${tenantA}/`) || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(await read()),
+        { message: `route ${route} should be refused (status=${status})` }).toBe(true);
+      // Neither the settled screen nor anything the server sent may hold a record of the other ministry, shown or not.
+      for (const [where, text] of [["screen", await read()], ["server answer", await (await ownerB.request.get(route)).text()]]) {
+        expect(text, `contact leaked on ${route} (${where})`).not.toContain(contactName);
+        expect(text, `email leaked on ${route} (${where})`).not.toContain(contactEmail);
+        expect(text, `campaign leaked on ${route} (${where})`).not.toContain(campaignName);
+        expect(text, `newsletter leaked on ${route} (${where})`).not.toContain(newsletterName);
+      }
     }
   } finally {
     await contextB.close();
@@ -181,12 +184,14 @@ test("revoked admin: downgrading and removing an admin in Tab A blocks subsequen
     expect([403, 404]).toContain(readAfterRemove.status());
 
     const pageAfterRemove = await tabB.goto(`/workspaces/${tenantId}/contacts`);
-    const bodyAfterRemove = await tabB.locator("body").innerText();
-    const refused = pageAfterRemove?.status() === 404
-      || !tabB.url().includes(`/workspaces/${tenantId}/`)
-      || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(bodyAfterRemove);
-    expect(refused).toBe(true);
-    expect(bodyAfterRemove).not.toContain(`Allowed Before Revoke ${stamp}`);
+    const status = pageAfterRemove?.status() ?? 0;
+    const read = () => tabB.locator("body").innerText();
+    // The refusal is streamed in, so the screen can be blank for a moment after load.
+    await expect.poll(async () => status === 404 || !tabB.url().includes(`/workspaces/${tenantId}/`) || /not found|couldn.t find|no access|access denied|doesn.t have access|no longer in|no longer a member/i.test(await read()),
+      { message: `the removed admin should be refused (status=${status})` }).toBe(true);
+    // Neither the settled screen nor anything the server sent may hold the record, shown or not.
+    expect(await read(), "screen").not.toContain(`Allowed Before Revoke ${stamp}`);
+    expect(await (await tabB.request.get(`/workspaces/${tenantId}/contacts`)).text(), "server answer").not.toContain(`Allowed Before Revoke ${stamp}`);
 
     // Confirm ministryOwnedBy helper also yields an isolated tenant for this user.
     const secondTenant = await ministryOwnedBy(browser, adminEmail, `Second Ministry ${stamp}`);

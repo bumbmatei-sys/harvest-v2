@@ -133,7 +133,7 @@ export function LiveControlRoom({ slug, initial, prayer, video, backHref, watchH
     trigger={<Button type="button" data-round="" className={cn(className, action === "end" && "bg-[var(--live-red)] text-[var(--live-red-fg)] hover:bg-[var(--live-red)] hover:opacity-90")} disabled={busy !== ""} data-live-action={action}>{t(`lifecycle.${action}`)}</Button>}
     title={t(`confirm.${action}.title`)} description={t(`confirm.${action}.body`)} confirmLabel={t(`lifecycle.${action}`)} cancelLabel={t("cancel")} onConfirm={() => lifecycle(action)} />);
   const more = <PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-live-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
-  return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 p-4 pb-28 lg:max-w-none lg:p-6" data-phone-fullscreen="" data-live-control={event.state}>
+  return <div className={cn("mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 p-4 lg:max-w-none lg:p-6", actions.length > 0 && "pb-28")} data-phone-fullscreen="" data-live-control={event.state}>
     <div className="contents lg:hidden"><BuilderHeader title={event.title} savedNote={subtitle} backHref={backHref} menu={more} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{event.title}</h1><p className="text-sm text-muted-foreground">{subtitle}</p></div>

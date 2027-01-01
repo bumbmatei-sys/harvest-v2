@@ -101,10 +101,13 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await editor.getByLabel("Quote", { exact: true }).fill("Ten minutes a day changed how I pray.");
   // A sale without a price is refused before it is sent.
   await editor.getByLabel("Sale price", { exact: true }).fill("10");
-  // The sales page saves itself in the builder.
+  // The course is published, so its page is public: nothing goes out until it is published.
+  const publishChanges = editor.getByRole("button", { name: "Publish changes" });
+  await publishChanges.click();
   await expect(editor.getByText("Set a price before a sale.")).toBeVisible({ timeout: 30_000 });
   await editor.getByLabel("Sale price", { exact: true }).fill("");
-  await expect(editor.getByRole("status").filter({ hasText: "Sales page saved." })).toBeVisible({ timeout: 30_000 });
+  await publishChanges.click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Published" })).toBeVisible({ timeout: 30_000 });
   // The editor shell around the step is shared and checked by its own specs; this checks the Sales page step.
   await shots(page, "editor", "[data-slot=sales-page-editor]");
 
@@ -135,7 +138,7 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect((await outsider.page.request.put(`/api/catalog/${slug}/review`, { headers: { origin }, data: { rating: 5, body: "Not enrolled" } })).status()).toBe(403);
   await one.page.goto(`/courses/${slug}`);
   await hydrated(one.page);
-  // The kit review dialog: Write a review opens it; saving closes it and confirms under the button.
+  // The kit review dialog: Write a review opens it; saving closes it and confirms in the shared toast.
   await one.page.getByRole("button", { name: "Write a review" }).click();
   const form = one.page.locator("[data-slot=review-form]");
   await form.getByRole("radio", { name: "5 stars" }).click();

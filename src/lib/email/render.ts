@@ -17,10 +17,10 @@ export type RenderContext = { preheader?: string | null; firstName?: string; min
   images?: ReadonlyMap<string, string>;
   /** Editor preview only: lets uploaded images use this app's own (possibly http) origin. Never set on a send path. */
   preview?: boolean;
-  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths without enabling preview/http URLs. */
+  /** Public article page only: lets uploaded images use same-origin `/blog/<handle>/images/<uuid>` paths, and Harvest's own pictures `/email/<name>`, without enabling preview/http URLs. */
   allowBlogPaths?: boolean;
-  /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. */
-  assetOrigin?: string;
+  /** Where the pictures that come with Harvest are served, when it is not where the unsubscribe page is. Null: nowhere public, so they are left out. */
+  assetOrigin?: string | null;
   /** The day the email goes out, written beside the ministry's name. */
   sentOn?: Date;
   /** The campaign's or ministry's time zone, in which that day is written. */
@@ -93,20 +93,20 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     }
     return linked ? httpsUrl(linked) : null;
   }
-  /** A picture that comes with Harvest, served beside the unsubscribe page (this app's own address in the editor's preview). */
-  const asset = (name: string) => context.preview ? `/email/${name}` : httpsUrl(new URL(`/email/${name}`, context.assetOrigin ?? unsubscribe!).href);
+  /** A picture that comes with Harvest, served beside the unsubscribe page (this app's own address in the editor's preview and on its article page). */
+  const asset = (name: string) => context.preview || context.allowBlogPaths ? `/email/${name}` : context.assetOrigin === null ? null : httpsUrl(new URL(`/email/${name}`, context.assetOrigin ?? unsubscribe!).href);
   const pictureOf: EmailKit["pictureOf"] = (item) => source(item.fileId, item.imageUrl) ?? (item.fileId || item.imageUrl || !item.art ? null : asset(`${item.art}.jpg`));
   const alt: EmailKit["alt"] = (picture) => picture.decorative ? "" : esc(picture.alt);
   const image: EmailKit["image"] = (url, altHtml, width, attrs = "", style = "") => `<img${attrs ? ` ${attrs}` : ""} src="${url}" alt="${altHtml}" width="${width}" style="display:block;width:100%;max-width:100%;height:auto;aspect-ratio:auto;border:0;font-family:${font};font-size:14px;color:${bgMuted}${style ? `;${style}` : ""}">`;
 
   /** A person under a letter or a quote: their picture or initials, name and role. */
   function person(name: string, role: string, picture: string | null, onSoft: boolean, color?: AvatarColor, nameField = "name") {
-    if (!name.trim() && !role.trim()) return "";
+    if (!name.trim() && !role.trim() && !picture) return "";
     const letters = initials(merge(name));
     const face = picture ? `<img src="${escapeHtml(picture)}" alt="" width="46" height="46" style="display:block;width:46px;height:46px;object-fit:cover;border-radius:23px;border:0">`
       : !letters ? "" : color ? circle(46, onSoft ? K.white : K.avatar[color].soft, K.avatar[color].ink, letters, onSoft ? "" : `em-pa-${color}`)
         : circle(46, onSoft ? K.white : soft, readable(primary, onSoft ? K.white : soft), letters, onSoft ? "" : "em-soft em-onsoft");
-    return table(`<tr>${face ? `<td width="58" valign="middle">${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600, onSoft ? ink : bgInk), "em-ink", nameField)}${p(role, line(14.5, 20, 400, onSoft ? muted : bgMuted), "em-muted", "role")}</td></tr>`, "", "margin:4px 0 0");
+    return table(`<tr>${face ? `<td width="58" valign="middle"${context.editing ? ' data-face=""' : ""}>${face}</td>` : ""}<td valign="middle">${p(name, line(16.5, 21, 600, onSoft ? ink : bgInk), "em-ink", nameField)}${p(role, line(14.5, 20, 400, onSoft ? muted : bgMuted), "em-muted", "role")}</td></tr>`, "", "margin:4px 0 0");
   }
   const rows = rowTiles({ font, ink, muted, table, card, line, edit, merge, esc, multiline, link, pictureOf, alt, asset });
   /** Words over a picture, readable with pictures off: the cell's own dark colour is behind them. */

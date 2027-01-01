@@ -100,19 +100,28 @@ test("event cover picker: upload, progress, scan state, replace, remove, errors,
     await test.step("an event without a cover shows the empty zone", async () => {
       await expect(page.getByText("Cover image", { exact: true })).toBeVisible();
       await expect(zone.getByText("Drop an image here")).toBeVisible();
-      await expect(zone.getByText("JPG, PNG or WebP, up to 10 MB")).toBeVisible();
+      await expect(zone.getByText("JPG, PNG or WebP, up to 40 MB")).toBeVisible();
       await expect(page.getByRole("button", { name: "Replace" })).toHaveCount(0);
       expect((await zone.boundingBox())!.width / (await zone.boundingBox())!.height).toBeCloseTo(16 / 9, 1);
       await audit(page, "empty");
     });
 
-    await test.step("wrong type and too large are refused before any upload starts", async () => {
+    await test.step("a file that is no picture, a HEIC, an empty and a far too large one are refused before any upload starts, each with its reason", async () => {
       await input.setInputFiles({ name: "notes.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
       await expect(page.getByTestId("cover-error")).toContainText("Use a JPG, PNG or WebP image.");
-      await input.setInputFiles({ name: "wrong.png", mimeType: "image/jpeg", buffer: png(1) });
+      await input.setInputFiles({ name: "photo.heic", mimeType: "image/heic", buffer: Buffer.from("\0\0\0\x18ftypheic\0\0\0\0") });
+      await expect(page.getByTestId("cover-error")).toContainText("This is a HEIC photo.");
+      // A web page that calls itself a picture is known by its bytes.
+      await input.setInputFiles({ name: "wrong.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
       await expect(page.getByTestId("cover-error")).toContainText("Use a JPG, PNG or WebP image.");
-      await input.setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(10 * 1024 * 1024 + 1, 1) });
-      await expect(page.getByTestId("cover-error")).toContainText("at most 10 MB");
+      await input.setInputFiles({ name: "cloud.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(0) });
+      await expect(page.getByTestId("cover-error")).toContainText("This file is empty.");
+      // Made inside the page: a file this large is slow to hand over from the test.
+      await input.evaluate((element: HTMLInputElement) => {
+        const transfer = new DataTransfer(); transfer.items.add(new File([new Uint8Array(40 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" }));
+        element.files = transfer.files; element.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await expect(page.getByTestId("cover-error")).toContainText("larger than 40 MB");
       await page.screenshot({ path: `${shots}/error-size-1280-light.png`, fullPage: true, animations: "disabled" });
       expect(requests).toEqual([]);
     });

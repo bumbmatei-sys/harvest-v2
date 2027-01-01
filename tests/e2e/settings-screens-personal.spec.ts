@@ -86,11 +86,31 @@ test("the photo is cropped to WebP in the browser, stored, shown, and removable"
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe("image/webp");
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+  // The avatar in the header behind Settings follows at once, without a reload, and again when the photo is removed.
+  const behind = () => page.locator("img").evaluateAll((images) => images.filter((one) => !one.closest("[role=dialog]")).map((one) => one.getAttribute("src")).filter((src) => src?.startsWith("/api/account/photo/")));
+  await expect.poll(async () => new Set(await behind())).toEqual(new Set([image]));
   await expect(content(page).getByRole("button", { name: "Remove photo" })).toBeVisible();
   await content(page).getByRole("button", { name: "Remove photo" }).click();
   await expect.poll(async () => (await stored(page)).image).toBeNull();
+  await expect.poll(behind).toEqual([]);
   // The server refuses anything that is not a plain WebP, even from a script.
   expect((await page.request.put("/api/account/photo", { headers: { ...headers, "Content-Type": "image/webp" }, data: png })).status()).toBe(400);
+});
+
+test("a browser that cannot write WebP, as on an iPhone, still sets the photo", async ({ page }) => {
+  // The canvas answers a WebP request with a PNG, which is what such a browser does.
+  await page.addInitScript(() => {
+    const write = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, type, quality) { write.call(this, done, type === "image/webp" ? "image/png" : type, quality); };
+  });
+  await signIn(page);
+  await open(page, "profile");
+  await content(page).locator('input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
+  await expect.poll(async () => (await stored(page)).image).toMatch(/^\/api\/account\/photo\/.+\?v=[0-9a-f]{12}$/);
+  const response = await page.request.get((await stored(page)).image as string);
+  expect([response.status(), response.headers()["content-type"]]).toEqual([200, "image/jpeg"]);
+  // Neither "could not save" nor "this browser cannot prepare photos" (the other alert this person may see asks for a name).
+  await expect(content(page).getByText(/Could not save the photo|This browser cannot prepare photos/)).toHaveCount(0);
 });
 
 test("the email changes with a code sent to the new address", async ({ page }) => {

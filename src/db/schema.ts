@@ -66,7 +66,7 @@ export const userProfiles = pgTable("user_profiles", {
   check("user_profile_personal_favorites", sql`${t.personalFavorites} is null or (${t.personalFavorites} <@ ARRAY['bible','library','learning','notes','saved','events','serving','prayer','churches','communities','calendar','settings']::text[] and cardinality(${t.personalFavorites}) <= 12)`),
   check("user_profile_personal_collapsed", sql`${t.personalCollapsedGroups} <@ ARRAY['favorites','continueLearning','myCommunities','upcomingEvents','recentlySaved']::text[] and cardinality(${t.personalCollapsedGroups}) <= 5`),
   check("user_profile_photo", sql`(${t.photo} is null and ${t.photoMime} is null and ${t.photoHash} is null)
-    or (${t.photo} is not null and ${t.photoMime} = 'image/webp' and ${t.photoHash} ~ '^[0-9a-f]{64}$' and octet_length(${t.photo}) between 1 and 262144)`)]);
+    or (${t.photo} is not null and ${t.photoMime} in ('image/webp', 'image/jpeg') and ${t.photoHash} ~ '^[0-9a-f]{64}$' and octet_length(${t.photo}) between 1 and 262144)`)]);
 // Settings rework: one pending email change per person. Holds only a keyed hash of the new address and the code (the address is typed again to confirm), so no
 // address is stored and nothing is left behind when the account is deleted. Rows older than the code's lifetime are replaced by the next request.
 export const emailChangeRequests = pgTable("email_change_requests", {

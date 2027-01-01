@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { mkdir } from "node:fs/promises";
 import { deflateSync, crc32 } from "node:zlib";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
@@ -5,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { asReader } from "./helpers/newsletter-reader";
+import { defaultBrand } from "../../src/lib/email/blocks";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter images: cover image, image block, video thumbnail. Upload, library, alt text rule, preview, errors, persistence, axe at 360/768/1280 in both schemes.
@@ -83,8 +85,12 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await expect(cover.getByTestId("image-zone")).toBeVisible();
   await cover.getByTestId("image-input").setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
   await expect(cover.getByTestId("image-error")).toContainText("Use a JPG, PNG or WebP image.");
-  await cover.getByTestId("image-input").setInputFiles({ name: "big.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
-  await expect(cover.getByTestId("image-error")).toContainText("at most 5 MB");
+  // A photo over the server's 5 MB is shrunk on the device; only a far too large file is refused. Made in the page: it is slow to hand over.
+  await cover.getByTestId("image-input").evaluate((element: HTMLInputElement) => {
+    const transfer = new DataTransfer(); transfer.items.add(new File([new Uint8Array(40 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }));
+    element.files = transfer.files; element.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await expect(cover.getByTestId("image-error")).toContainText("larger than 40 MB");
   expect(requests).toEqual([]);
 
   // Upload a cover: signed slot, direct PUT, server verification and scan, then it is the cover and shows in the preview.
@@ -94,7 +100,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   expect(requests.some((r) => /\/images\/[0-9a-f-]{36}\/confirm$/.test(r))).toBe(true);
   // Alt text is required for an uploaded image until described or marked decorative.
   await expect(cover.getByText("Describe the image, or mark it decorative.")).toBeVisible();
-  await expect(page.getByText("Fix the highlighted fields to save.")).toBeVisible();
+  await expect(page.getByText("Not saved: describe the picture in Cover")).toBeVisible();
   await cover.getByLabel("Image description").fill("Our church on a sunny morning");
   await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
   await page.keyboard.press("Escape");
@@ -177,4 +183,63 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await page.getByRole("button", { name: "Send me a test" }).click();
   await expect(page.getByText("Test sent to the test inbox.")).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("newsletter: an uploaded signature picture saves as it is, survives a reload, and can be changed and removed", async ({ page }) => {
+  test.setTimeout(300000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  await page.context().setExtraHTTPHeaders({});
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  const created = await page.request.post(api, { headers: { origin }, data: { name: "Signature", subject: "Signature", preheader: null, selection: { listIds: [], segmentIds: [] },
+    content: { version: 2, brand: { ...defaultBrand, address: "12 Main Street" }, blocks: [
+      { id: "sign", type: "signoff", name: "Ana Mendes", role: "Pastor", imageUrl: "", alt: "" },
+      { id: "watch", type: "live", kicker: "", title: "Sunday", line: "", buttonLabel: "Watch", url: "https://example.org/live", imageUrl: "", alt: "" }] } } });
+  expect(created.status(), await created.text()).toBeLessThan(300);
+  const id = ((await created.json()) as { id: string }).id;
+  const stored = async () => ((await (await page.request.get(`${api}/${id}`)).json()) as { content: { blocks: { id: string; fileId?: string }[] } }).content.blocks.find((block) => block.id === "sign")!.fileId;
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  const block = page.locator('[data-email-canvas] li[data-block-type="signoff"]'), saved = page.locator('[data-save-status="saved"]');
+
+  // The initials are where the picture goes: a tap on them opens it.
+  await block.click({ position: { x: 4, y: 4 } });
+  await block.locator("[data-face]").click();
+  const picture = partDrawer(page).locator("[data-image-picker]");
+  await picture.getByTestId("image-input").setInputFiles(image("ana.png", 1));
+  await expect(picture.getByTestId("image-preview")).toBeVisible();
+  await expect(picture.getByLabel("Image description")).toHaveCount(0);
+  await expect.poll(stored).toBeTruthy();
+  await expect(saved).toBeAttached();
+  const first = await stored();
+
+  await page.reload();
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  await expect(block.locator(`img[src*="${first}"]`)).toBeVisible();
+  await options(page, "signoff", "Signature");
+  await picture.getByTestId("image-input").setInputFiles(image("ana-two.png", 2));
+  await expect.poll(async () => { const now = await stored(); return Boolean(now) && now !== first; }).toBe(true);
+  await picture.getByRole("button", { name: "Change: Picture" }).click();
+  await page.locator("[data-picture-dialog]").getByRole("button", { name: "Remove" }).click();
+  await expect.poll(stored).toBeUndefined();
+  await expect(saved).toBeAttached();
+});
+
+test("a large transparent PNG goes out as a PNG, 1600 px on its longest side, still transparent", async ({ page }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  await page.context().setExtraHTTPHeaders({});
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
+  await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
+  const cover = picker(page, "nl-cover");
+  await openCover(page);
+  const logo = await sharp({ create: { width: 3000, height: 1500, channels: 4, background: { r: 37, g: 99, b: 235, alpha: 0.4 } } }).png().toBuffer();
+  await cover.getByTestId("image-input").setInputFiles({ name: "see-through.png", mimeType: "image/png", buffer: logo });
+  await expect(cover.getByTestId("image-preview")).toBeVisible();
+  const { images } = await (await page.request.get(`/api/workspaces/${tenant}/newsletter/images`)).json() as { images: { path: string }[] };
+  const stored = await sharp(await (await page.request.get(images[0].path)).body()).metadata();
+  expect([stored.format, stored.width, stored.height, stored.hasAlpha]).toEqual(["png", 1600, 800, true]);
 });

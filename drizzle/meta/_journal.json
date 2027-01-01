@@ -2836,6 +2836,20 @@
       "when": 1798627316732,
       "tag": "0436_ses_multi_tenant_newsletter",
       "breakpoints": true
+    },
+    {
+      "idx": 437,
+      "version": "7",
+      "when": 1798740168344,
+      "tag": "0437_harvest_team_screens",
+      "breakpoints": true
+    },
+    {
+      "idx": 438,
+      "version": "7",
+      "when": 1798765695849,
+      "tag": "0438_account_photo_jpeg",
+      "breakpoints": true
     }
   ]
 }

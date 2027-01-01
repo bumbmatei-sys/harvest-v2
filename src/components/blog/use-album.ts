@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useRequest } from "@/hooks/use-request";
-import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
-import { coverMimes } from "@/lib/forum";
+import { useUploadSentence } from "@/components/catalog/use-upload-sentence";
+import { uploadCatalogFile } from "@/lib/stored-upload";
 import { albumLimits, type Album, type AlbumPhoto } from "@/lib/blog-album";
 
 /** One change to the list. It is applied to whatever is stored when its turn comes, and applying it twice does no harm. */
@@ -18,7 +18,7 @@ const same = (a: AlbumPhoto[], b: AlbumPhoto[]) => a.length === b.length && a.ev
  * not in the list.
  */
 export function useAlbum(tenantId: string, postId: string) {
-  const t = useTranslations("Blog.album"), request = useRequest();
+  const t = useTranslations("Blog.album"), request = useRequest(), sentence = useUploadSentence(true);
   const api = `/api/workspaces/${tenantId}/blog/posts/${postId}/album`;
   const [stored, setStored] = useState<Album | null>(null), [pending, setPending] = useState<Change[]>([]), [busy, setBusy] = useState(""), [error, setError] = useState("");
   const [asking, setAsking] = useState<number | null>(null);
@@ -62,17 +62,20 @@ export function useAlbum(tenantId: string, postId: string) {
     if (!album) return;
     setError("");
     const room = albumLimits.photos - album.photos.length, chosen = files.slice(0, Math.max(0, room)), added: AlbumPhoto[] = [];
-    let problem = files.length > room ? t("full", { count: albumLimits.photos }) : "";
+    // Every picture that could not be added is named, not only the last.
+    const problems = files.length > room ? [t("full", { count: albumLimits.photos })] : [];
     for (const [index, file] of chosen.entries()) {
       setBusy(t("uploading", { position: index + 1, count: chosen.length }));
-      const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, edge: albumLimits.edge, onStage: () => undefined, onProgress: () => undefined });
+      const outcome = await uploadCatalogFile(request, tenantId, file, { publicPicture: true, edge: albumLimits.edge });
       if (outcome.ok) added.push({ fileId: outcome.id, caption: "", name: file.name });
-      // What the server said (storage full, today's limit) is what happened; the file's own kind and size is said only when that is the reason.
-      else problem = "error" in outcome && outcome.error ? outcome.error : t("refused", { name: file.name });
+      // What the server said (storage full, today's limit) is what happened; otherwise the reason found on the device, with the file's name.
+      // What the server said about the only picture chosen (storage full, today's limit) needs no file name.
+      else problems.push(outcome.error && chosen.length === 1 ? outcome.error : t("refused", { name: file.name, reason: sentence(outcome) }));
     }
     if (added.length) await change((photos) => [...photos, ...added.filter((photo) => !photos.some((old) => old.fileId === photo.fileId))].slice(0, albumLimits.photos));
     setBusy("");
-    if (problem) setError(problem);
+    // Kept beside whatever saving the list itself said.
+    if (problems.length) setError((said) => [said, ...problems].filter(Boolean).join("\n"));
   }
   /** Puts one photo where another is. */
   function move(fileId: string, to: string) {

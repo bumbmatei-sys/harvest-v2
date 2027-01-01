@@ -2,7 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
-import { origin, signIn } from "./helpers/session";
+import { origin, ownAddress, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
 const expect = baseExpect.configure({ timeout: 20000 });
@@ -177,6 +177,7 @@ test("public ministry page", async ({ page, browser }) => {
   const newcomer = async (open: (fresh: Page) => Promise<void>) => {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
     const fresh = await context.newPage(), email = `newcomer-${randomUUID()}@example.test`;
+    await ownAddress(fresh);
     await open(fresh);
     await fresh.getByLabel("Email address").fill(email);
     await fresh.getByRole("button", { name: "Continue", exact: true }).click();

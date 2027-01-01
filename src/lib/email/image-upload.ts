@@ -1,10 +1,11 @@
 import { putFile, PutError } from "@/lib/put-file";
-import { PublicPictureError, type PublicPictureErrorCode, withoutHiddenData } from "@/lib/public-picture";
+import { PictureLimitError, PublicPictureError, type PublicPictureErrorCode, withoutHiddenData } from "@/lib/public-picture";
+import { checkFile, pictureSourceMaxBytes, pixelLimit, veryLargePicture, type FileProblem, type MediaPolicy } from "@/lib/media-upload";
 import { sha256Hex } from "@/lib/event-cover";
-import { normalizeImageFilename, normalizeImageMime, sniffImageMime } from "@/lib/files";
-import { newsletterImageMaxBytes, newsletterImageMaxPixels, newsletterImageMimes, newsletterImageProblem } from "./image-limits";
+import { normalizeImageFilename, normalizeImageMime } from "@/lib/files";
+import { newsletterImageMaxBytes, newsletterImageMaxPixels, newsletterImageMimes } from "./image-limits";
 
-export type ImageProblem = "type" | "size" | "dimensions" | "rejected" | "decode" | "canvas" | "encode" | "unsupported_output" | "interrupted" | "failed" | "scan";
+export type ImageProblem = FileProblem | "dimensions" | "rejected" | "decode" | "canvas" | "encode" | "unsupported_output" | "interrupted" | "failed" | "scan";
 export type ImagePhase = "preparing" | "uploading" | "verifying";
 export type ImageResult =
   | { ok: true; state: "ready" | "scanning"; fileId: string }
@@ -28,25 +29,6 @@ async function readErrorMessage(response: Response): Promise<string | undefined>
   return text ? text.slice(0, 300) : undefined;
 }
 
-async function resolveNewsletterImage(chosen: File): Promise<File | null> {
-  const header = new Uint8Array(await chosen.slice(0, 12).arrayBuffer());
-  const sniffed = sniffImageMime(header);
-  if (!sniffed || !(newsletterImageMimes as readonly string[]).includes(sniffed)) return null;
-  const name = normalizeImageFilename(chosen.name, sniffed);
-  if (chosen.type === sniffed && chosen.name === name) return chosen;
-  return new File([chosen], name, { type: sniffed, lastModified: chosen.lastModified });
-}
-
-/** Larger than the limit on either side, read from the browser's own decoder. A file the browser cannot decode is left to the server's checks. */
-export async function tooLarge(file: File) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const big = bitmap.width > newsletterImageMaxPixels || bitmap.height > newsletterImageMaxPixels;
-    bitmap.close();
-    return big;
-  } catch { return false; }
-}
-
 /** Asks the server to verify and scan an uploaded image. Safe to repeat. */
 export async function confirmNewsletterImage(tenantId: string, fileId: string): Promise<ImageResult> {
   let response: Response;
@@ -61,24 +43,27 @@ export async function confirmNewsletterImage(tenantId: string, fileId: string): 
   return { ok: true, state: file.status === "ready" ? "ready" : "scanning", fileId };
 }
 
-/** Check, sniff/normalize, re-encode (stripping hidden metadata and downscaling >4000px), hash, signed slot, direct PUT with progress, then server verification and scan. The server's limits stay authoritative. */
+/** What may be chosen: a phone's photo of any usual size. It is made smaller before it is sent; the server keeps its own, lower limit. */
+export const newsletterSourcePolicy = { transform: "public-picture", kinds: ["image"], sourceMaxBytes: pictureSourceMaxBytes, outputMaxBytes: newsletterImageMaxBytes, edge: newsletterImageMaxPixels } as const satisfies MediaPolicy;
+
+/** Check the bytes, re-encode (stripping hidden metadata, shrinking), hash, signed slot, direct PUT with progress, then server verification and scan. The server's limits stay authoritative. */
 export async function uploadNewsletterImage(tenantId: string, chosen: File, hooks: { onPhase: (phase: ImagePhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<ImageResult> {
-  const early = newsletterImageProblem(chosen);
-  if (early) return { ok: false, problem: early };
-  let prepared: File | null;
-  try { prepared = await resolveNewsletterImage(chosen); }
-  catch { return { ok: false, problem: "rejected" }; }
-  if (!prepared) return { ok: false, problem: "type" };
+  const checked = await checkFile(chosen, newsletterSourcePolicy);
+  if (!checked.ok) return { ok: false, problem: checked.problem === "unreadable" ? "rejected" : checked.problem };
+  const prepared = checked.file;
   hooks.onPhase("preparing");
   let file: File;
-  try { file = await withoutHiddenData(prepared, newsletterImageMaxPixels); }
+  try { file = await withoutHiddenData(prepared, newsletterImageMaxPixels, { maxBytes: newsletterImageMaxBytes, maxPixels: pixelLimit(prepared.size) }); }
   catch (error) {
+    if (error instanceof PictureLimitError) return { ok: false, problem: error.limit === "PIXELS" ? "tooManyPixels" : "outputTooLarge" };
+    // The browser does not say why a very large picture would not open or be drawn; a smaller copy is what helps.
+    if (await veryLargePicture(prepared)) return { ok: false, problem: "tooManyPixels" };
     if (error instanceof PublicPictureError) return { ok: false, problem: pictureProblem[error.code] };
     return { ok: false, problem: "rejected" };
   }
   const finalMime = normalizeImageMime(file.type);
   if (!(newsletterImageMimes as readonly string[]).includes(finalMime)) return { ok: false, problem: "type" };
-  if (file.size < 1 || file.size > newsletterImageMaxBytes) return { ok: false, problem: "size" };
+  if (file.size < 1 || file.size > newsletterImageMaxBytes) return { ok: false, problem: "outputTooLarge" };
   const finalName = normalizeImageFilename(file.name, finalMime);
   let created: Response, bytes: ArrayBuffer;
   try {

@@ -16,7 +16,7 @@ import { ImagePicker } from "@/components/newsletter/image-picker";
 import { RowList } from "@/components/newsletter/editor/row-list";
 import { GoesTo } from "@/components/newsletter/editor/goes-to";
 import { fit, maxLength } from "@/lib/email/limits";
-import { httpsUrl, partOf, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
+import { blockPictures, httpsUrl, partOf, pictureNeedsAlt, type ArtId, type EmailBlock, type RowColor, type RowIcon } from "@/lib/email/blocks";
 import type { Field } from "@/lib/email/parts/define";
 
 const rowGlyphs: Record<RowIcon, LucideIcon> = { check: Check, pin: MapPin, person: User, people: Users, heart: Heart, book: BookOpen, bowl: Soup, box: Package, home: Home, clock: Clock, car: Car, calendar: Calendar };
@@ -99,7 +99,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (kind === "picture") return <ImagePicker key={key} row tenantId={tenantId} id={id} label={t(block.type === "video" ? "thumbnail" : "picture")} urlKey={key} url={String(value ?? "")}
       fileId={record.fileId as string | undefined} alt={String(record.alt ?? "")} decorative={record.decorative === true} onChange={(patch, k) => onChange(patch, k ? `${block.id}-${k}` : undefined)}
       art={record.art as ArtId | undefined} onArt={hasArt ? (art) => onChange({ art, fileId: undefined, [key]: "" }) : undefined}
-      videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} requireAlt={block.type === "image"} />;
+      videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} needsAlt={blockPictures(block).some((one) => pictureNeedsAlt(one, block.type === "image"))} described={block.type !== "signoff"} />;
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
     if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} origin={origin} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
@@ -141,7 +141,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)}
       art={row.art as ArtId | undefined} artOptions={rowArtOptions} onArt={rowArtOptions ? (art) => setRow(index, { art, fileId: undefined, imageUrl: "" }, name) : undefined}
-      suggestions={suggestions} requireAlt={block.type === "photos"} />;
+      suggestions={suggestions} needsAlt={blockPictures({ ...block, items: [item] } as EmailBlock).some((one) => pictureNeedsAlt(one, block.type === "photos"))} />;
     if (typeof kind === "object" && (key === "front" || key === "icon" || key === "color")) return <div key={key} className="space-y-2"><span id={id} className="text-sm font-semibold">{t(key)}</span>
       <ToggleGroup type="single" aria-labelledby={id} value={String(row[key] ?? drawnAs[key] ?? "")} onValueChange={(v) => { if (v) setRow(index, { [key]: v }); }} spacing={key === "front" ? 0 : 1}
         className={key === "front" ? "grid w-full grid-cols-4 rounded-3xl bg-muted p-1" : key === "icon" ? "grid w-full grid-cols-6 gap-2" : "grid w-full grid-cols-7 gap-0"}>

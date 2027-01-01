@@ -82,3 +82,40 @@ export function useAutosave(save: () => Promise<AutosaveResult>, delay: number, 
 
   return autosave;
 }
+
+/**
+ * A save with no answer of its own (the connection dropped, or the server or a gateway failed) may have been stored. The next save is then refused as older than what is
+ * there: `sent` holds what went unanswered, and when the stored record is one of those, it is this editor's own save and not a colleague's.
+ */
+export const unanswered = (status: number) => status === 0 || status >= 500;
+export async function ownSave<S>(sent: readonly string[], read: () => Promise<S | null>, same: (stored: S, body: string) => boolean) {
+  if (!sent.length) return null;
+  const stored = await read();
+  const body = stored === null ? undefined : sent.find((each) => same(stored, each));
+  return stored === null || body === undefined ? null : { stored, body };
+}
+
+/**
+ * Leaving an editor that saves by itself: save, then go. What was typed while that save ran is saved too before going, so nothing is left behind. True when
+ * it could not all be saved (or takes too long), and the editor should ask before throwing words away. The editor's own guard stays on until it leaves.
+ * `unsaved` says, read at the moment it is called, whether anything on screen is not stored yet.
+ */
+export function useSaveThenLeave(destination: string | null, flush: () => Promise<boolean>, unsaved: () => boolean, leave: () => void, limit = 8_000) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!destination) return;
+    let live = true;
+    const slow = setTimeout(() => setStuck(true), limit);
+    void (async () => {
+      let stored = false;
+      do stored = await flush().catch(() => false); while (live && stored && unsaved());
+      if (!live) return;
+      clearTimeout(slow);
+      if (stored) leave(); else setStuck(true);
+    })();
+    return () => { live = false; clearTimeout(slow); setStuck(false); };
+    // Only a new destination starts this; the functions are new on every render and read the editor as it is when called.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destination]);
+  return stuck && destination !== null;
+}

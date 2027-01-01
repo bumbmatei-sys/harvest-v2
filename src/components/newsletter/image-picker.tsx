@@ -12,7 +12,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useCrmRequest } from "@/components/crm/request";
 import { artIds, httpsUrl, type ArtId } from "@/lib/email/blocks";
-import { newsletterImageAccept, newsletterImageMaxMb, newsletterImageMaxPixels } from "@/lib/email/image-limits";
+import { newsletterImageAccept, newsletterImageMaxPixels } from "@/lib/email/image-limits";
+import { pictureSourceMaxBytes, uploadProblemKey } from "@/lib/media-upload";
 import { confirmNewsletterImage, uploadNewsletterImage, type ImagePhase, type ImageProblem } from "@/lib/email/image-upload";
 import { parseVideoLink } from "@/lib/email/video";
 import { cn } from "@/lib/utils";
@@ -25,15 +26,19 @@ type Status = { kind: "idle" } | { kind: "busy"; phase: ImagePhase; progress: nu
  * pick a ministry image, or use a secure link; alt text is required unless the image is marked decorative. Uploaded images are used
  * only once the server's safety check has passed. Modelled on the event cover picker; no kit code.
  */
-export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, row = false, art, artOptions, onArt }: {
+export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageUrl", alt, decorative, onChange, videoUrl, suggestions = false, requireAlt = true, needsAlt, described = true, row = false, art, artOptions, onArt }: {
   tenantId: string; id: string; label: string; fileId?: string; url: string; urlKey?: string; alt: string; decorative?: boolean;
   onChange: (patch: Record<string, unknown>, key?: string) => void; videoUrl?: string; suggestions?: boolean; requireAlt?: boolean;
+  /** The document's own answer to "does this picture still need a description", where the caller knows it (a team member's name can stand for one). */ needsAlt?: boolean;
+  /** False where the picture is always sent without a description, so none is asked for. */ described?: boolean;
   /** One row in a block's options: the picture, its name and "Change", which opens the choices. */
   row?: boolean;
   /** The ready picture that shows while none of one's own is chosen, allowed options, and how to choose another. */
   art?: ArtId; artOptions?: readonly ArtId[]; onArt?: (art: ArtId) => void;
 }) {
-  const t = useTranslations("NewsletterCampaigns.images"), f = useTranslations("NewsletterCampaigns.fields"), request = useCrmRequest();
+  const t = useTranslations("NewsletterCampaigns.images"), f = useTranslations("NewsletterCampaigns.fields"), uploads = useTranslations("Uploads.problems"), request = useCrmRequest();
+  // The last chosen file, so "Try again" sends it again instead of asking for it.
+  const last = useRef<File | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" }), [dragging, setDragging] = useState(false), [libraryOpen, setLibraryOpen] = useState(false);
   const [changing, setChanging] = useState(false), [library, setLibrary] = useState<Library | null>(null), [suggesting, setSuggesting] = useState<"idle" | "busy" | "failed">("idle");
   const input = useRef<HTMLInputElement>(null), abort = useRef<AbortController | null>(null);
@@ -41,12 +46,13 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
   const busy = status.kind === "busy";
   const src = fileId ? `/api/files/public/${tenantId}/${fileId}` : httpsUrl(url);
   const chosen = Boolean(fileId || url);
-  const altMissing = chosen && !decorative && !alt.trim() && (requireAlt || Boolean(fileId));
+  const altMissing = needsAlt ?? (chosen && !decorative && !alt.trim() && (requireAlt || Boolean(fileId)));
   const youtube = suggestions && !fileId && videoUrl ? parseVideoLink(videoUrl)?.kind === "youtube" : false;
 
   const choose = (next: string) => { setStatus({ kind: "idle" }); onChange({ fileId: next, [urlKey]: "" }); };
   async function start(file: File | undefined) {
     if (!file || busy) return;
+    last.current = file;
     abort.current = new AbortController();
     setStatus({ kind: "busy", phase: "preparing", progress: 0 });
     const result = await uploadNewsletterImage(tenantId, file, { signal: abort.current.signal,
@@ -74,6 +80,11 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
     const result = await request<{ id: string; status: string }>(`/api/workspaces/${tenantId}/newsletter/images/suggest`, { method: "POST", body: { videoUrl } });
     if (result.ok && result.data.status === "ready") { setSuggesting("idle"); choose(result.data.id); } else setSuggesting("failed");
   }
+  /** The exact reason found on this device, or what the server's answer meant. */
+  const problemText = (problem: ImageProblem) => {
+    const own = uploadProblemKey(problem);
+    return own && own !== "type" && own !== "unreadable" ? uploads(own, { mb: pictureSourceMaxBytes / (1024 * 1024) }) : t(`problems.${problem as Exclude<ImageProblem, "empty" | "sourceTooLarge" | "tooManyPixels" | "outputTooLarge" | "heic" | "unreadable" | "moving">}`, { px: newsletterImageMaxPixels });
+  };
   const invalidLink = url !== "" && !httpsUrl(url);
   const pick = () => { setChanging(false); input.current?.click(); };
   const fileInput = <input ref={input} id={`${id}-file`} type="file" accept={newsletterImageAccept} className="sr-only" disabled={busy} data-testid="image-input" aria-label={t("upload")}
@@ -83,7 +94,7 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
   const actions = <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={pick}><UploadIcon aria-hidden="true" />{chosen ? t("replace") : t("upload")}</Button>
       <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { setChanging(false); void openLibrary(); }}>{t("library")}</Button>
-      {chosen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { setChanging(false); onChange({ fileId: undefined, [urlKey]: "" }); }}>{t("remove")}</Button>}
+      {chosen && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => { setChanging(false); setStatus({ kind: "idle" }); onChange({ fileId: undefined, [urlKey]: "" }); }}>{t("remove")}</Button>}
       {!row && suggestButton}
     </div>;
   const shown = src ?? (!chosen && art ? `/email/${art}.jpg` : null);
@@ -121,12 +132,12 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
         : <div className="flex flex-col items-center gap-1 text-center">
           <span className="mb-2 flex size-11 items-center justify-center rounded-full border bg-background" aria-hidden="true"><ImageIcon className="size-4 opacity-60" /></span>
           <p className="text-sm font-medium">{t("drop")}</p>
-          <p className="text-xs text-muted-foreground">{t("limits", { mb: newsletterImageMaxMb, px: newsletterImageMaxPixels })}</p>
+          <p className="text-xs text-muted-foreground">{t("limits", { mb: pictureSourceMaxBytes / (1024 * 1024) })}</p>
         </div>}
     </div>
       {actions}
     {!fileId && <div className="space-y-2"><Label htmlFor={`${id}-link`}>{t("link")}</Label>
-      <Input id={`${id}-link`} className="min-h-11" inputMode="url" maxLength={2000} aria-invalid={invalidLink || undefined} value={url} onChange={(ev) => onChange({ [urlKey]: ev.target.value }, `${id}-url`)} />
+      <Input id={`${id}-link`} className="min-h-11" inputMode="url" maxLength={2000} aria-invalid={invalidLink || undefined} value={url} onChange={(ev) => { setStatus({ kind: "idle" }); onChange({ [urlKey]: ev.target.value }, `${id}-url`); }} />
       {invalidLink && <p className="text-sm text-destructive">{f("invalidLink")}</p>}</div>}
 
     </>}
@@ -142,11 +153,11 @@ export function ImagePicker({ tenantId, id, label, fileId, url, urlKey = "imageU
       <span className="flex gap-2"><Button type="button" variant="outline" className="min-h-11" onClick={() => void check(status.fileId)}>{t("checkAgain")}</Button>
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setStatus({ kind: "idle" })}>{t("dismiss")}</Button></span></div>}
     {status.kind === "error" && <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-destructive" role="alert" data-testid="image-error">
-      <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? t(`problems.${status.problem}`, { mb: newsletterImageMaxMb, px: newsletterImageMaxPixels })}</span>
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => status.fileId && (status.problem === "interrupted" || status.problem === "failed") ? void check(status.fileId) : pick()}>
+      <span className="flex items-center gap-1.5"><AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />{status.message ?? problemText(status.problem)}</span>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => { if (status.problem !== "interrupted" && status.problem !== "failed") pick(); else if (status.fileId) void check(status.fileId); else void start(last.current ?? undefined); }}>
         {status.problem === "interrupted" || status.problem === "failed" ? t("tryAgain") : t("chooseAnother")}</Button></div>}
 
-    {chosen && <div className="space-y-2">
+    {chosen && described && <div className="space-y-2">
       <Label htmlFor={`${id}-alt`}>{t("altLabel")}</Label>
       <Input id={`${id}-alt`} className="min-h-11" maxLength={200} disabled={decorative} aria-invalid={altMissing || undefined} aria-describedby={altMissing ? `${id}-alt-error` : undefined}
         value={decorative ? "" : alt} onChange={(ev) => onChange({ alt: ev.target.value }, `${id}-alt`)} />

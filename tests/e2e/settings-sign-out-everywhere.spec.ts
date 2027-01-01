@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
-import { origin, signIn } from "./helpers/session";
+import { origin, signIn, signInAgain } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
@@ -14,24 +13,6 @@ const headers = { origin };
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const signedIn = async (page: Page) => (await (await page.request.get("/api/auth/get-session")).json()) !== null;
-
-/** A second session for the same email: this disposable fixture's OTP cooldown clock is moved back, then the newest code is used. */
-async function signInAgain(page: Page, email: string) {
-  const { Pool } = await import("pg");
-  const url = (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, "utf8")).trim();
-  if (!new URL(url).pathname.startsWith("/harvest_test_")) throw new Error("LOCAL_FIXTURE_REQUIRED");
-  const clock = new Pool({ connectionString: url, max: 1 });
-  try { await clock.query("update otp_cooldowns set sent_at = now() - interval '61 seconds' where email = $1", [email]); } finally { await clock.end(); }
-  const before = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8")).trim().split("\n").length;
-  expect((await page.request.post("/api/auth/email-otp/send-verification-otp", { headers, data: { email, type: "sign-in" } })).status()).toBe(200);
-  let code = "";
-  await expect.poll(async () => {
-    const mails = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8")).trim().split("\n").slice(before).map((line) => JSON.parse(line) as { to: string; text: string });
-    code = mails.filter((mail) => mail.to === email).at(-1)?.text.match(/\b\d{6}\b/)?.[0] ?? "";
-    return code.length;
-  }).toBe(6);
-  expect((await page.request.post("/api/auth/sign-in/email-otp", { headers, data: { email, otp: code } })).status()).toBe(200);
-}
 
 async function audit(page: Page, phone: boolean) {
   for (const mode of ["light", "dark"] as const) {

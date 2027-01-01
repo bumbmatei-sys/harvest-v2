@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
-import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
+import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility, lessonBodyBytes } from "../lib/catalog";
 import { catalogCardPrice, openCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
 import type { RichDoc } from "../lib/rich-text";
@@ -47,7 +47,7 @@ const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.
   .transform(({ videoUrl, ...input }, ctx) => {
     // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
     const body = lessonBody(input.body);
-    if (!body || Buffer.byteLength(JSON.stringify(body)) > 28_000) {
+    if (!body || Buffer.byteLength(JSON.stringify(body)) > lessonBodyBytes) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Invalid lesson body" });
       return z.NEVER;
     }

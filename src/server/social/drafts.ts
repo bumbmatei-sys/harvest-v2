@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
 import { files, socialDrafts, socialPosts } from "../../db/schema";
-import { mayReadAll } from "../files/read-right";
+import { mayReadNamed } from "../files/read-right";
 import type { ImageMime, StorageAdapter } from "../storage/adapter";
 import { composerInput, partMedia, type ComposerInput } from "../../lib/social/composer";
 import { inspectComposer } from "./compose-validation";
@@ -92,11 +92,15 @@ function draftFileIds(document: ComposerInput) {
   const variants = Object.values(document.variants ?? {}).flatMap((variant) => variant?.mode === "custom" ? [...(variant.media ?? []), ...posts(variant.thread)] : []);
   return [...new Set([...document.media, ...posts(document.thread), ...variants].map((item) => item.fileId))];
 }
+/** The fields of a post that can name a file: its pictures, and each network's cover and subtitles. An id standing in the words is just words. */
+function postFileIds(document: ComposerInput) {
+  const options = Object.values(document.variants ?? {}).flatMap((variant) => [variant?.options?.coverFileId, ...(variant?.options?.subtitles ?? []).map((track) => track.fileId)]);
+  return [...new Set([...draftFileIds(document), ...options.filter((id): id is string => Boolean(id))])];
+}
 /** A file this person may not open cannot be added to a post by naming its id: the post would show it to them. What is already in it stays. */
 async function requireReadableFiles(tx: Transaction, tenant: string, access: string, user: string, next: ComposerInput, prior?: ComposerInput) {
-  const ids = (document?: ComposerInput) => JSON.stringify(document ?? {}).match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? [];
-  const held = new Set(ids(prior));
-  if (!await mayReadAll(tx, tenant, access, user, [...new Set(ids(next))].filter((id) => !held.has(id)))) throw unavailable();
+  const held = new Set(prior ? postFileIds(prior) : []);
+  if (!await mayReadNamed(tx, tenant, access, user, postFileIds(next).filter((id) => !held.has(id)))) throw unavailable();
 }
 /**
  * The files of a draft, so the composer can show a reopened draft's pictures: name, type and a private address that lasts five minutes. The rights are

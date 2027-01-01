@@ -36,7 +36,10 @@ import {
 import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { useCrmRequest } from "@/components/crm/request";
 import { NamesQuestion } from "@/components/names-question";
-import { uploadCommunityFile, type UploadError } from "@/components/forum/upload";
+import { checkCommunityFile, uploadCommunityFile } from "@/components/forum/upload";
+import { pictureSourceMaxBytes, uploadProblemKey, type MediaResult } from "@/lib/media-upload";
+import { MAX_FILE_SIZE } from "@/lib/files";
+import { notify } from "@/lib/toast";
 import { ItemPicker, type PickedItem } from "@/components/forum/item-picker";
 import { LinkedItemCard, itemKindIcon } from "@/components/forum/post-details";
 import { memberInitials } from "@/lib/community-members";
@@ -53,10 +56,11 @@ export type ComposerFile = { id: string; name: string };
 export type ComposerPerson = { id: string; name: string };
 type Feeling = NonNullable<ForumPostDetailsInput["feeling"]>;
 export type ComposerDetails = { photos: ComposerFile[]; location: string | null; feeling: Feeling | null; mentions: ComposerPerson[]; linkedItems: PickedItem[] };
-export type ComposerInitial = { id: string; categoryId: string; title: string; body: RichDoc; videoUrl: string | null; cover: ComposerFile | null; attachments: ComposerFile[];
+export type ComposerInitial = { id: string; /** When the post was last edited, as read with these words. */ editedAt: string | null; categoryId: string; title: string; body: RichDoc; videoUrl: string | null; cover: ComposerFile | null; attachments: ComposerFile[];
   commentsOff: boolean; likesOff: boolean; details?: ComposerDetails };
 
 const photoLimit = 10, mentionLimit = 10, itemLimit = 5;
+type Waiting = { file: File; kind: "photo" | "attachment"; resume?: string; fileId?: string };
 const imageTypes = "image/jpeg,image/png,image/webp";
 type Panel = "location" | "feeling" | "people" | "attach" | "video" | "pick" | null;
 /** Where a feed-card shortcut opens the window: the composer, the photo chooser, the attach list or the event picker. */
@@ -76,8 +80,13 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? seed?.title ?? "", body: initial?.body ?? seed?.body ?? null,
     videoUrl: initial?.videoUrl ?? "", cover: initial?.cover ?? null, attachments: initial?.attachments ?? [], commentsOff: initial?.commentsOff ?? false, likesOff: initial?.likesOff ?? false,
     photos: initial?.details?.photos ?? [], location: initial?.details?.location ?? "", feeling: initial?.details?.feeling ?? null as Feeling | null,
-    mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [] });
+    mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [],
+    // Kept with the form, not read from the page at save time: a refreshed page must not let an older window save over a newer edit.
+    seen: initial?.editedAt ?? null });
   const [open, setOpen] = useState(defaultOpen && !openOn), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
+  // What can be tried again, and which opening of the window an upload belongs to: one that ends after its post was closed is not put into another.
+  const [waiting, setWaiting] = useState<Waiting[]>([]), session = useRef(0);
+  const pictures = useTranslations("Uploads.problems"), stored = useTranslations("Uploads.files"), uploads = useTranslations("Uploads");
   const [panel, setPanel] = useState<Panel>(null), [pickKind, setPickKind] = useState<ForumItemKind>("event"), [personQuery, setPersonQuery] = useState("");
   const photoInput = useRef<HTMLInputElement>(null), fileInput = useRef<HTMLInputElement>(null);
   const box = useVisualViewport(open);
@@ -90,7 +99,13 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   usePreloadRichTextEditor();
   const set = <K extends keyof ReturnType<typeof fresh>>(key: K, value: ReturnType<typeof fresh>[K]) => setForm((f) => ({ ...f, [key]: value }));
   const videoValid = !form.videoUrl.trim() || videoEmbed(form.videoUrl.trim()) !== null;
-  const uploadError = (e: UploadError) => t(`uploadErrors.${e}`);
+  /** The exact reason: what was found on this device, or what the server's answer meant. */
+  function reason(result: Extract<MediaResult, { ok: false }>, picture: boolean) {
+    if (result.message) return result.message;
+    const own = uploadProblemKey(result.problem);
+    if (own) return (picture ? pictures : stored)(own, { mb: (picture && own === "sourceTooLarge" ? pictureSourceMaxBytes : MAX_FILE_SIZE) / (1024 * 1024) });
+    return t(`uploadErrors.${result.problem === "rejected" ? "type" : result.problem === "blocked" ? "unverified" : "failed"}`);
+  }
   const toggle = (next: Exclude<Panel, null>) => setPanel((current) => current === next ? null : next);
   // An opened panel (location, feeling, people, attach, picker) is brought into view above the icon row.
   useEffect(() => {
@@ -106,6 +121,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   };
   const close = (isOpen: boolean) => {
     setOpen(isOpen); setError("");
+    session.current += 1; setWaiting([]); setUploading(false);
     if (isOpen) { setForm(fresh()); setPanel(null); setPersonQuery(""); }
     else { if (!initial) once.closed(() => router.refresh()); onClose?.(); }
   };
@@ -118,31 +134,52 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   };
   const pick = (kind: ForumItemKind) => { setPickKind(kind); setPanel("pick"); };
 
-  async function upload(file: File, kind: "photo" | "attachment") {
-    const result = await uploadCommunityFile(slug, file, "attachment");
-    if (!result.ok) { setError(uploadError(result.error)); return; }
-    const added = { id: result.file.id, name: result.file.name };
-    setForm((f) => kind === "photo" ? { ...f, photos: f.photos.length < photoLimit ? [...f.photos, added] : f.photos } : { ...f, attachments: [...f.attachments, added] });
+  /** Sends them one after another; each that fails is named with its reason and kept to try again. */
+  async function send(items: Waiting[], said: string[]) {
+    const mine = session.current, again: Waiting[] = [];
+    setUploading(true);
+    for (const [index, one] of items.entries()) {
+      const result = one.fileId ? await checkCommunityFile(slug, one.fileId) : await uploadCommunityFile(slug, one.file, one.kind, one.resume);
+      // The post was closed: nothing more is sent, and it is said once.
+      if (mine !== session.current) { notify.error(t("uploadClosed", { count: items.length - index })); return; }
+      if (result.ok && result.state === "ready") {
+        const added = { id: result.fileId, name: one.file.name };
+        setForm((f) => one.kind === "photo" ? { ...f, photos: f.photos.length < photoLimit ? [...f.photos, added] : f.photos } : { ...f, attachments: f.attachments.length < forumLimits.attachments ? [...f.attachments, added] : f.attachments });
+        continue;
+      }
+      const failed = result.ok ? null : result;
+      said.push(t("uploadNotAdded", { name: one.file.name, reason: failed ? reason(failed, one.kind === "photo") : t("uploadErrors.checking") }));
+      if (!failed) again.push({ ...one, fileId: result.fileId });
+      else if (failed.retry !== "none") again.push({ ...one, resume: failed.resume, fileId: failed.retry === "confirm" ? failed.fileId : undefined });
+    }
+    setError(said.join("\n")); setWaiting(again); setUploading(false);
   }
   async function uploadAll(files: FileList | null, kind: "photo" | "attachment") {
-    const list = Array.from(files ?? []).slice(0, kind === "photo" ? Math.max(0, photoLimit - form.photos.length) : 1);
-    if (!list.length) return;
-    setUploading(true); setError("");
-    for (const file of list) await upload(file, kind);
-    setUploading(false);
+    const chosen = Array.from(files ?? []), room = kind === "photo" ? photoLimit - form.photos.length : forumLimits.attachments - form.attachments.length;
+    const list = chosen.slice(0, Math.max(0, room));
+    if (!chosen.length) return;
+    setError(""); setWaiting([]);
+    await send(list.map((file) => ({ file, kind })), chosen.length > list.length ? [t("uploadLeftOut", { names: chosen.slice(list.length).map((file) => file.name).join(", ") })] : []);
+  }
+  function retry() {
+    const items = waiting;
+    setError(""); setWaiting([]);
+    void send(items, []);
   }
   const once = useOnce(), errors = useTranslations("SaveAnswer");
   async function submit(namesChecked = false) {
     // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
     if (seed && !initial && !namesChecked) { setAsking(true); return; }
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setWaiting([]);
     const postDetails: ForumPostDetailsInput = { photoIds: form.photos.map((p) => p.id), location: form.location.trim() || null, feeling: form.feeling,
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
     const payload = { categoryId: form.categoryId, title: form.title.trim(), body: form.body ?? { type: "doc", content: [{ type: "paragraph" }] }, videoUrl: form.videoUrl.trim() || null,
-      coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails };
+      coverFileId: form.cover?.id ?? null, attachmentIds: form.attachments.map((a) => a.id), commentsOff: form.commentsOff, likesOff: form.likesOff, postDetails, ...(initial ? { editedAt: form.seen } : {}) };
     const result = await request<{ id: string }>(initial ? `/api/communities/${slug}/posts/${initial.id}` : `/api/communities/${slug}/posts`, { method: initial ? "PATCH" : "POST", body: payload, ...(initial ? {} : { headers: { "Idempotency-Key": once.key() } }) });
     setBusy(false);
-    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error); if (lost) router.refresh(); return; }
+    if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error);
+      // Someone else's words are behind this window now; they are there when it is closed and opened again.
+      if (lost || (initial && result.status === 409)) router.refresh(); return; }
     once.answered(result); close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
@@ -208,7 +245,8 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         </div>
 
         <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+          {error && <Alert variant="destructive" role="alert"><AlertDescription className="whitespace-pre-line [overflow-wrap:anywhere]">{error}
+            {waiting.length > 0 && !uploading && <Button type="button" variant="outline" className="mt-2 min-h-11 text-foreground" onClick={retry}>{uploads("tryAgain")}</Button>}</AlertDescription></Alert>}
           {/* User Header */}
           <div className="flex items-center gap-3">
             <Avatar className="size-10">
