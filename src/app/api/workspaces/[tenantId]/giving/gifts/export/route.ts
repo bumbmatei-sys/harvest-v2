@@ -1,4 +1,4 @@
-import { throttleExport } from "@/server/export-limit";
+import { limitExport } from "@/server/export-limit";
 import { csvResponse } from "@/server/csv-response";
 import { fundraisingRoute } from "@/server/fundraising-route";
 import { exportGifts } from "@/server/giving-export";
@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 
 export const GET = fundraisingRoute<{ tenantId: string }>(
   async (db, user, { tenantId }, request) =>
-    await throttleExport(user) ?? csvResponse("gifts.csv", await exportGifts(db, user, tenantId, searchParamsRecord(request.url))),
+    limitExport(user, async () => csvResponse("gifts.csv", await exportGifts(db, user, tenantId, searchParamsRecord(request.url)))),
   "read",
 );

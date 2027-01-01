@@ -21,6 +21,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Progress } from "@/components/ui/progress";
 import { isJobTitleHeader, mappingSchema, targetsFor, type ImportEntity } from "@/lib/crm-import";
 import { cn } from "@/lib/utils";
+import { downloadOnClick } from "@/lib/download";
 
 export type ImportScreenRow = { key: number; name: string; detail: string; badge: "new" | "changed" | "skipped" | "problem"; label: string; href?: string };
 export type ImportScreenData = {
@@ -180,7 +181,7 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
     <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       {sheet === "menu" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={title} closeLabel={t("cancel")}>
         <div className="flex flex-col">
-          {report && <a className={phoneSheetOption} href={`/api/workspaces/${tenantId}/crm/imports/${id}/report`} download onClick={() => setSheet(null)}><Download aria-hidden="true" />{s("report")}</a>}
+          {report && <a className={phoneSheetOption} href={`/api/workspaces/${tenantId}/crm/imports/${id}/report`} download onClick={(event) => { downloadOnClick(event); setSheet(null); }}><Download aria-hidden="true" />{s("report")}</a>}
           {diagnostics && <Link className={phoneSheetOption} href={`${root}/imports/status`}><History aria-hidden="true" />{s("status")}</Link>}
           {canRollBack && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setSheet(null); setUndoOpen(true); }}><Undo2 aria-hidden="true" />{s("undo")}</button>}
         </div>

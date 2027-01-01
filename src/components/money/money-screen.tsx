@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
 import { useOnNewServerData } from "@/hooks/use-server-rows";
+import { downloadOnClick } from "@/lib/download";
 
 export type MoneyProject = { id: string; name: string };
 export type MoneyData = { view: CampaignBudgetView; transactions: MoneyTransaction[] | null };
@@ -262,7 +263,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "expense" })}>{t("recordExpense")}</Button>
         </>}
         <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "info" })}>{t("howTotalsWork")}</Button>
-        {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
+        {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download onClick={downloadOnClick}><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
         {canExport && <Button asChild variant="outline" className={sheetButton}><Link href={`/workspaces/${tenantId}/giving/ledger?view=all`}>{t("menu.ledger")}</Link></Button>}
       </div>}
     </MoneySheet>}

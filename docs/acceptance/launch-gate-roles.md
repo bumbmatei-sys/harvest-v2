@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 1059 |
+| Explicit API methods | 1060 |
 | Role matrix | 897 |
-| Not covered by ministry roles | 162 |
+| Not covered by ministry roles | 163 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -126,6 +126,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/events` | GET | GET |
 | `/api/account/events/[tenantId]/[eventId]/calendar` | GET | GET |
 | `/api/account/events/[tenantId]/[eventId]/link` | GET | GET |
+| `/api/account/export-allowance` | GET | — |
 | `/api/account/first-steps` | GET, PUT | GET, PUT |
 | `/api/account/following` | GET, POST | GET, POST |
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
@@ -861,6 +862,7 @@ These methods follow the authorization contract listed in the table. The invento
 | Route | Methods | Reason |
 | --- | --- | --- |
 | `/api/account/email` | POST, PUT | The signed-in person's own address; fresh sign-in, a code to the new address. [Integration cases](../../tests/integration/account-email.test.ts) |
+| `/api/account/export-allowance` | GET | The signed-in person's own count of downloads; no ministry is read. [Integration cases](../../tests/integration/export-limit.test.ts) |
 | `/api/account/legal` | POST | The signed-in person's own agreement to the legal texts, written only for oneself and off with its switch. [Integration cases](../../tests/integration/legal-acceptance.test.ts) |
 | `/api/account/ministry-address` | GET | The signed-in person asks whether a public address is free for a ministry they are about to create; a yes or no, never who has it; rate limited; no ministry role applies. |
 | `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
