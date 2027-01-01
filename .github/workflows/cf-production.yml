@@ -113,7 +113,7 @@ jobs:
         run: |
           npm ci --prefix cloudflare/tooling --no-audit --no-fund --ignore-scripts
           npm rebuild --prefix cloudflare/tooling esbuild workerd
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cf-production-${{ github.sha }}
           path: dist
