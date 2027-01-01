@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect, type Page } from "./test";
+import { ownAddress } from "./session";
 
 // Shared by the reading plan specs: sign-in on the page itself and a synthetic ministry's approved plans.
 /** Signs in on the sign-in page itself, so the return path it was opened with is the one used. */
 export async function signInHere(page: Page, email: string) {
+  await ownAddress(page);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   let code = "";
@@ -15,6 +17,8 @@ export async function signInHere(page: Page, email: string) {
     return code.length;
   }).toBe(6);
   await page.locator('input[autocomplete="one-time-code"]').fill(code);
+  // Signed in: wait until the next page is there and its streamed pieces are in place (helpers/test.ts).
+  await page.waitForURL((url) => url.pathname !== "/sign-in");
 }
 
 export async function database<T>(run: (admin: Client) => Promise<T>) {
