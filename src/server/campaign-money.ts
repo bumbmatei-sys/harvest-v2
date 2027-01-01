@@ -1,9 +1,10 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaignBudgetLines, campaignDrafts, campaigns } from "../db/schema";
+import { auditLogs, campaignBudgetLines } from "../db/schema";
 import { message, type MessageKey } from "../i18n/messages";
-import { budgetCategories, budgetCurrencyOf, firstBudgetCurrency } from "../lib/campaign-budget";
+import { budgetCategories, firstBudgetCurrency } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
+import { campaignOf } from "./campaign-budget";
 import { can } from "../lib/permissions";
 import { planInput, type MoneyTransaction } from "../lib/money-screen";
 import { plannedCentsInput } from "../lib/campaign-budget";
@@ -30,24 +31,13 @@ async function fallbackCurrency(tx: Transaction, tenantId: string) {
   return firstBudgetCurrency(await currencyOrder(tx, tenantId));
 }
 
-async function budgetCurrency(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
-  const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
-  if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
-  const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
-  if (draft) return budgetCurrencyOf(draft.budget.currency);
-  const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
-    .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
-  if (line) return budgetCurrencyOf(line.currency);
-  return budgetCurrencyOf(null, await fallbackCurrency(tx, tenantId));
-}
-
 type Row = Omit<MoneyTransaction, "name" | "detail"> & { donor: string | null; method: string | null; note: string | null; category: string };
 
 export async function getMoneyTransactions(db: Database, userId: string, workspace: string, campaign: string) {
   const campaignId = uuidInput.parse(campaign);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => {
     if (!managers.includes(access)) throw fail(403, "CampaignBudget.managersOnly");
-    const currency = await budgetCurrency(tx, tenantId, campaignId, false);
+    const currency = await campaignOf(tx, tenantId, campaignId, false);
     if (!currency) return { currency: await fallbackCurrency(tx, tenantId), transactions: [] as MoneyTransaction[] };
     const donor = can(access, "giving:read_donors") ? (can(access, "contacts:read") ? sql`coalesce(c.name, ${supporterName})` : supporterName) : sql`null::text`;
     const contacts = can(access, "giving:read_donors") && can(access, "contacts:read")
@@ -89,7 +79,7 @@ export async function saveBudgetPlan(db: Database, userId: string, workspace: st
   const campaignId = uuidInput.parse(campaign), input = planInput.parse(raw);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, role) => {
     if (!managers.includes(role)) throw fail(403, "CampaignBudget.managersOnly");
-    const currency = await budgetCurrency(tx, tenantId, campaignId, true);
+    const currency = await campaignOf(tx, tenantId, campaignId, true);
     if (!currency) throw fail(409, "CampaignBudget.currencyUnsupported");
     const scope = (category: string) => and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId), eq(campaignBudgetLines.category, category));
     for (const line of input.set) {

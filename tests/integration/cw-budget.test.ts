@@ -14,6 +14,8 @@ import { createFundraising, recordGift, recordGeneralGift, correctGeneralGift } 
 import {
   createBudgetLine, createExpense, deleteBudgetLine, deleteExpense, getCampaignBudget, updateBudgetLine, updateExpense,
 } from "../../src/server/campaign-budget";
+import { getMoneyTransactions } from "../../src/server/campaign-money";
+import { createMinistryExpense } from "../../src/server/ministry-ledger";
 
 // Campaign budgets (PRD "What Happens After Clicking Finish?", item 4): budget lines and expenses, planned vs spent, and the dashboard's budget and
 // funding figures. Runs under a restricted (non-superuser) migration owner, so the policies are exercised as production applies them.
@@ -348,5 +350,39 @@ describe("a project with no draft and no budget line", () => {
       expect([user, before.currency, before.totals.spentCents, before.totals.plannedCents]).toEqual([user, "USD", "5000", "9000"]);
       expect((await getCampaignOverview(f.db, user, tenant, plain)).budget).toMatchObject({ currency: "EUR", spentCents: "5000" });
     }
+  });
+
+  it("keeps recorded spending when the ministry's currency changes, and is not moved by another ministry's giving", async () => {
+    await f.db.insert(users).values(["late-owner", "late-member", "late-helper", "gbp-owner"].map((id) => ({ id, name: id, email: `${id}@example.test`, emailVerified: true })));
+    const tenant = (await createWorkspace(f.db, "late-owner", "Late euro ministry")).tenantId;
+    await putMember(f.db, "late-owner", tenant, "late-member@example.test", "member");
+    // Runs projects' budgets without seeing any giving record.
+    await putMember(f.db, "late-owner", tenant, "late-helper@example.test", "member");
+    await changeMemberAccess(f.db, "late-owner", tenant, { userId: "late-helper", role: "collaborator", grants: { campaigns: "manage" } });
+    const project = async (name: string) => (await createCampaign(f.db, "late-owner", tenant, { name, type: "local_outreach" }, randomUUID())).id;
+    const spend = (campaign: string, amountCents: string) => createExpense(f.db, "late-owner", tenant, campaign, { spentOn: "2027-05-01", amountCents, category: "venue", description: "Hall" });
+    const early = await project("Early");
+    await spend(early, "700"); // Nothing raised yet: recorded in USD.
+    const mixed = await project("Mixed");
+    await spend(mixed, "800"); // USD, then a euro expense entered in Finance.
+    await createFundraising(f.db, "late-owner", tenant, { title: "Roof", goalCents: "100000", currency: "EUR" }, randomUUID());
+    await createMinistryExpense(f.db, "late-owner", tenant, { amountCents: "900", date: "2027-05-02", category: "venue", currency: "EUR", campaignId: mixed }, randomUUID());
+    const fresh = await project("Fresh");
+    // A second ministry raising more in pounds changes nothing here.
+    const other = (await createWorkspace(f.db, "gbp-owner", "Pound ministry")).tenantId;
+    for (const title of ["One", "Two"]) await createFundraising(f.db, "gbp-owner", other, { title, goalCents: "100000", currency: "GBP" }, randomUUID());
+    for (const user of ["late-owner", "late-member", "late-helper"]) {
+      for (const [campaign, currency, spent] of [[early, "USD", "700"], [mixed, "EUR", "900"], [fresh, "EUR", "0"]]) {
+        const view = await getCampaignBudget(f.db, user, tenant, campaign);
+        expect([user, view.currency, view.totals.spentCents]).toEqual([user, currency, spent]);
+      }
+    }
+    for (const user of ["late-owner", "late-helper"]) {
+      expect([user, (await getMoneyTransactions(f.db, user, tenant, fresh)).currency]).toEqual([user, "EUR"]);
+      expect([user, (await getMoneyTransactions(f.db, user, tenant, early)).currency]).toEqual([user, "USD"]);
+    }
+    // A later expense on the project joins the currency it is already kept in.
+    expect((await spend(early, "100")).totals.spentCents).toBe("800");
+    expect(await status(getCampaignBudget(f.db, "gbp-owner", tenant, early))).toBe(404);
   });
 });

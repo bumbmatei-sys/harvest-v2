@@ -44,7 +44,7 @@ async function fallbackCurrency(tx: Transaction, tenantId: string): Promise<Fund
 }
 
 /** The campaign (not found when unknown; archived ones are read-only) and its budget currency. */
-async function campaignOf(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
+export async function campaignOf(tx: Transaction, tenantId: string, campaignId: string, writing: boolean) {
   const [campaign] = await tx.select({ archivedAt: campaigns.archivedAt }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, campaignId)));
   if (!campaign || (writing && campaign.archivedAt)) throw fail(404, "Campaigns.notFound");
   const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
@@ -52,7 +52,7 @@ async function campaignOf(tx: Transaction, tenantId: string, campaignId: string,
   const [line] = await tx.select({ currency: campaignBudgetLines.currency }).from(campaignBudgetLines)
     .where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId))).limit(1);
   if (line) return budgetCurrencyOf(line.currency);
-  // The ministry's currency is asked of the totals definer: it reads the giving records that this person may not see.
+  // Asked of the totals definer: it reads the expenses and giving records that this person may not see.
   return budgetCurrencyOf(null, (await totalsViaDefiner(tx, tenantId, campaignId)).unit);
 }
 
