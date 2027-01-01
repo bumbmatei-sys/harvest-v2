@@ -19,7 +19,7 @@ import type { StaffRole } from "@/lib/staff-roles";
 import type { TeamInvitation, TeamMember } from "@/server/platform/team";
 
 type Open = { kind: "add" } | { kind: "person"; id: string } | { kind: "invited"; id: string } | { kind: "link"; path: string } | { kind: "confirm"; action: "remove" | "reset"; id: string } | null;
-const dark = "h-12 w-full rounded-full bg-foreground text-base font-semibold text-background hover:bg-foreground/90";
+const dark = "h-12 w-full rounded-full text-base font-semibold";
 const danger = "h-12 w-full rounded-full bg-foreground/[0.07] text-base font-semibold text-destructive hover:bg-foreground/10";
 const never = () => () => {};
 
@@ -96,7 +96,7 @@ export function StaffTeam({ me, origin, members, invitations }: { me: string; /*
 
   return <>
     <StaffTitle title={t("title")} actionInHeader action={<Button type="button" aria-label={t("add")} onClick={() => setOpen({ kind: "add" })}
-      className="rounded-full max-lg:hidden lg:min-h-11 lg:bg-foreground lg:px-5 lg:text-[15px] lg:font-semibold lg:text-background lg:hover:bg-foreground/90">
+      className="rounded-full max-lg:hidden lg:min-h-11 lg:px-5 lg:text-[15px] lg:font-semibold">
       {t("add")}</Button>} />
     <StaffSection label={t("members")} className="lg:[&>h2]:hidden" data-staff-team=""><StaffCard>{members.map(memberRow)}</StaffCard></StaffSection>
     {invitations.length > 0 && <StaffSection label={t("invited")} data-staff-invited=""><StaffCard>{invitations.map(inviteRow)}</StaffCard></StaffSection>}

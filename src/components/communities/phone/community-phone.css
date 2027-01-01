@@ -136,7 +136,7 @@
 .cp-sheetBody .cp-item { padding: 13px 3px; min-height: 54px; }
 .cp-sheetBody .cp-item > .cp-svg:first-child { color: var(--cp-sheet-icon); }
 /* The main action of a community drawer is the shared round pill: black in light, near-white in dark. */
-.cp-sheetBody .cp-primary.cp-full { background: var(--foreground); color: var(--background); border-radius: 999px; min-height: 48px; border: 0; }
+.cp-sheetBody .cp-primary.cp-full { background: var(--action-fill); color: var(--action-fill-foreground); border-radius: 999px; min-height: 48px; border: 0; }
 .cp-sheetBody .cp-secondary.cp-full { border-radius: 999px; min-height: 48px; }
 .cp-sheetBody .cp-p { color: var(--cp-sheet-p); margin: 6px 0 15px; }
 .cp-field { width: 100%; padding: 13px; border: 1px solid var(--cp-input-line); border-radius: 12px; background: var(--cp-card); color: var(--cp-ink); outline: none; font: inherit; font-size: 15px; min-width: 0; }

@@ -99,7 +99,7 @@ export function BookingsScreen({ tenantId, view, overview: given, coming, shareL
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         {wide && <div className="flex gap-2">
           {canShare && <Button type="button" variant="ghost" className={softPill} onClick={() => void copy()} data-booking-copy=""><Copy aria-hidden="true" />{t("copyLink")}</Button>}
-          {newMeeting("h-11 rounded-full bg-foreground px-5 text-background hover:bg-foreground/90")}
+          {newMeeting("h-11 rounded-full px-5")}
         </div>}
       </div>
       {wide ? <div className="grid items-start gap-7 xl:grid-cols-[minmax(0,1fr)_25rem]">

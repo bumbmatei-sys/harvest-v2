@@ -118,7 +118,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
             <Textarea ref={field} rows={1} value={answer} maxLength={helpLimits.text} onChange={(event) => setAnswer(event.target.value)} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
             <div className="flex flex-wrap gap-2.5">
               {publish && <Button type="button" variant="secondary" className="h-13 flex-1 rounded-full bg-[var(--hv-label-rest)] text-[15px] font-semibold" onClick={() => setDraft(newDraft("issue", true))}>{t("showKnown")}</Button>}
-              <Button type="button" className="h-13 flex-1 rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90" disabled={busy}
+              <Button type="button" className="h-13 flex-1 rounded-full text-[15px] font-semibold" disabled={busy}
                 onClick={() => { if (answer.trim()) void reply({ text: answer.trim() }); else field.current?.focus(); }}>{t("send")}</Button>
             </div>
           </div>
