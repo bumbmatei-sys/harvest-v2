@@ -97,7 +97,7 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     const options = `**${blogApi}/posts/${created.id}/destinations`;
     await page.route(options, async (route) => {
       if (route.request().method() !== "GET") return route.continue();
-      const real = await route.fetch();
+      const real = await route.fetch({ maxRetries: 1 });
       await route.fulfill({ response: real, json: { ...await real.json(), connect: { platforms: ["wordpress", "wix"], unread: [] } } });
     });
     const calls: { action?: string }[] = [];
