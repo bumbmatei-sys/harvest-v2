@@ -293,14 +293,19 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const pendingFocusRef = useRef<{ blockId: string; hand: () => void; isHolderFocused: () => boolean } | null>(null);
   useEffect(() => () => { cleanupFocusRef.current?.(); }, []);
   const handleEditorReady = useCallback((blockId: string, editor: Editor | null) => {
-    const pending = pendingFocusRef.current;
-    if (!pending || pending.blockId !== blockId || !editor) return;
-    const mine = pending.isHolderFocused();
-    flushSync(pending.hand);
-    if (mine && !editor.isDestroyed) {
-      editor.commands.setTextSelection(editor.state.doc.content.size);
-      editor.view.focus();
-    }
+    if (!editor) return;
+    // The writing box reports from inside React's own work, where the screen cannot be brought up to date at once: the cursor is handed over a moment
+    // later, before anything else the person does. A box thrown away in the meantime (React mounts twice while developing) leaves it to the next one.
+    queueMicrotask(() => {
+      const pending = pendingFocusRef.current;
+      if (!pending || pending.blockId !== blockId || editor.isDestroyed) return;
+      const mine = pending.isHolderFocused();
+      flushSync(pending.hand);
+      if (mine && !editor.isDestroyed) {
+        editor.commands.setTextSelection(editor.state.doc.content.size);
+        editor.view.focus();
+      }
+    });
   }, []);
   function addPart(block: EmailBlock) {
     cleanupFocusRef.current?.();

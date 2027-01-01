@@ -1,6 +1,6 @@
 "use client";
 import { withHttps } from "@/lib/link-paste";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,10 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { parseVideoLink, videoLink } from "@/lib/lesson-video";
 import { bioLimits, moveItem, newBlockId, type BioBlock } from "@/lib/link-in-bio";
-import { coverAccept, coverFileProblem, uploadEventCover, type CoverProblem } from "@/lib/event-cover";
+import { useCoverSentence } from "@/components/events/use-cover-sentence";
+import { checkFile, publicPicturePolicy } from "@/lib/media-upload";
+import { notify } from "@/lib/toast";
+import { confirmEventCover, coverAccept, coverMaxMb, uploadEventCover } from "@/lib/event-cover";
 import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
@@ -21,14 +24,14 @@ import { tapArea } from "@/lib/tap-area";
 type NewBlock = Extract<BioBlock, { type: "files" | "form" | "video" | "contact" | "location" | "live" | "stream" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
-export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
+export function BioBlockFields({ block, patch, onPhotos, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; /** Adds uploaded gallery pictures to the block as it is then. */ onPhotos: (fileIds: string[]) => void; choices: BioChoices; issue?: "url" | "required";
   /** The page's API address (gallery uploads) and the signed previews of its gallery pictures. */
   endpoint: string; galleryUrls: Record<string, string | null> }) {
   const t = useTranslations("LinkInBio.blocks");
   const [videoText, setVideoText] = useState(() => block.type === "video" && block.videoId ? videoLink({ provider: block.provider, id: block.videoId }) : "");
   const id = (name: string) => `${name}-${block.id}`;
   switch (block.type) {
-    case "gallery": return <GalleryFields block={block} patch={patch} endpoint={endpoint} urls={galleryUrls} />;
+    case "gallery": return <GalleryFields block={block} patch={patch} onPhotos={onPhotos} endpoint={endpoint} urls={galleryUrls} />;
     case "text": return <>
       <Field><FieldLabel htmlFor={id("txt")}>{t("textTitle")}</FieldLabel>
         <Input id={id("txt")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
@@ -132,20 +135,58 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
 const localValue = (iso: string) => { const time = Date.parse(iso); if (Number.isNaN(time)) return ""; const d = new Date(time - new Date(time).getTimezoneOffset() * 60_000); return d.toISOString().slice(0, 16); };
 const fromLocal = (value: string) => { const time = new Date(value).getTime(); return Number.isNaN(time) ? null : new Date(time).toISOString(); };
 
+type Waiting = { file: File; resume?: string; fileId?: string };
+
 /** Gallery pictures: upload through the same private, scanned path as the profile photo, then order and remove them. Up to twelve per block. */
-function GalleryFields({ block, patch, endpoint, urls }: { block: Extract<BioBlock, { type: "gallery" }>; patch: (change: Record<string, unknown>) => void; endpoint: string; urls: Record<string, string | null> }) {
-  const t = useTranslations("LinkInBio.blocks");
-  const [status, setStatus] = useState<"idle" | "busy" | CoverProblem>("idle"), [refusal, setRefusal] = useState("");
-  const full = block.fileIds.length >= bioLimits.galleryPhotos;
-  async function add(file: File | undefined) {
-    if (!file || full) return;
-    const early = coverFileProblem(file);
-    setRefusal("");
-    if (early) { setStatus(early); return; }
-    setStatus("busy");
-    const result = await uploadEventCover(`${endpoint}/gallery`, file, { onPhase: () => undefined, onProgress: () => undefined });
-    if (!result.ok) { setRefusal(result.message ?? ""); setStatus(result.problem); return; }
-    setStatus("idle"); patch({ fileIds: [...block.fileIds, result.fileId] });
+function GalleryFields({ block, patch, onPhotos, endpoint, urls }: { block: Extract<BioBlock, { type: "gallery" }>; patch: (change: Record<string, unknown>) => void; onPhotos: (fileIds: string[]) => void; endpoint: string; urls: Record<string, string | null> }) {
+  const t = useTranslations("LinkInBio.blocks"), uploads = useTranslations("Uploads"), sentence = useCoverSentence();
+  const [busy, setBusy] = useState(false), [problems, setProblems] = useState<string[]>([]), [waiting, setWaiting] = useState<Waiting[]>([]);
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const free = bioLimits.galleryPhotos - block.fileIds.length, full = free <= 0;
+  const named = (file: File, reason: string, many: boolean) => many ? t("galleryNotAdded", { name: file.name, reason }) : reason;
+  /**
+   * Sends pictures until the free places are filled, two at a time, in the order chosen; one that fails leaves its place to the next. Then says which did
+   * not get in and why, and keeps what can be tried again.
+   */
+  async function send(items: Waiting[], said: string[], many: boolean) {
+    const queue = [...items], added: string[] = [], again: Waiting[] = [];
+    let limit = "";
+    while (queue.length && added.length < free && !limit) {
+      const batch = queue.splice(0, Math.min(2, free - added.length));
+      const results = await Promise.all(batch.map((one) => one.fileId ? confirmEventCover(`${endpoint}/gallery`, one.fileId) : uploadEventCover(`${endpoint}/gallery`, one.file, { resume: one.resume })));
+      for (const [index, result] of results.entries()) {
+        if (result.ok) { added.push(result.fileId); continue; }
+        const { file } = batch[index];
+        // A reached plan or storage limit holds for the rest as well: nothing more is sent.
+        if (result.reason === "quota") limit = sentence(result);
+        said.push(named(file, sentence(result), many));
+        if (result.retry !== "none") again.push({ file, resume: result.resume, fileId: result.retry === "confirm" ? result.fileId : undefined });
+      }
+    }
+    if (queue.length) said.push(limit ? queue.map((one) => named(one.file, limit, true)).join("\n") : t("galleryLeftOut", { count: queue.length, max: bioLimits.galleryPhotos, names: queue.map((one) => one.file.name).join(", ") }));
+    // Added to the gallery as it is now: this form may be closed by the time the last picture arrives.
+    if (added.length) onPhotos(added);
+    if (!open.current) { if (said.length) notify.error(said.join("\n")); return; }
+    setProblems(said); setWaiting(again); setBusy(false);
+  }
+  async function add(files: File[]) {
+    if (!files.length || full) return;
+    setBusy(true); setProblems([]); setWaiting([]);
+    // A file that cannot be used takes no place.
+    const usable: Waiting[] = [], said: string[] = [];
+    for (const file of files) {
+      const checked = await checkFile(file, publicPicturePolicy);
+      if (checked.ok) usable.push({ file });
+      else said.push(named(file, uploads(`problems.${checked.problem}`, { mb: coverMaxMb }), files.length > 1));
+    }
+    await send(usable, said, files.length > 1);
+  }
+  /** Only the missing part is repeated: a picture that arrived is only checked. */
+  async function retry() {
+    const list = waiting;
+    setBusy(true); setProblems([]); setWaiting([]);
+    await send(list, [], list.length > 1);
   }
   return <div className="space-y-3 sm:col-span-2" data-bio-gallery-editor>
     <Field><FieldLabel htmlFor={`gt-${block.id}`}>{t("sectionTitle")}</FieldLabel>
@@ -161,10 +202,11 @@ function GalleryFields({ block, patch, endpoint, urls }: { block: Extract<BioBlo
       </div>
     </li>)}</ul>
     <div className="flex flex-wrap items-center gap-2">
-      <Label htmlFor={`gu-${block.id}`} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50", (full || status === "busy") && "pointer-events-none opacity-60")}>
+      <Label htmlFor={`gu-${block.id}`} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-medium has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50", (full || busy) && "pointer-events-none opacity-60")}>
         <Upload className="size-4" aria-hidden="true" />{t("galleryAdd")}
-        <input id={`gu-${block.id}`} type="file" accept={coverAccept} className="sr-only" disabled={full || status === "busy"} data-testid="gallery-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void add(file); }} /></Label>
-      <span className="text-sm text-muted-foreground" role="status">{status === "busy" ? t("galleryUploading") : status !== "idle" ? refusal || t("galleryProblem") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
+        <input id={`gu-${block.id}`} type="file" accept={coverAccept} multiple className="sr-only" disabled={full || busy} data-testid="gallery-input" onChange={(e) => { const files = [...e.target.files ?? []]; e.target.value = ""; void add(files); }} /></Label>
+      <span className="w-full min-w-0 text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]" role="status">{busy ? t("galleryUploading") : problems.length ? problems.join("\n") : full ? t("maxItems", { max: bioLimits.galleryPhotos }) : ""}</span>
+      {waiting.length > 0 && !busy && <Button type="button" variant="outline" className="min-h-11" onClick={() => void retry()}>{uploads("tryAgain")}</Button>}
     </div>
   </div>;
 }

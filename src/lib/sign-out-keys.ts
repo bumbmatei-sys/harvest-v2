@@ -3,8 +3,7 @@
  * account, and another person signing in. A session that merely ends keeps it, for the same person to come back to. Preferences of the device (theme,
  * list or grid) stay.
  */
-import { firstRunKey } from "./first-run-storage";
-import { noteDraftKey } from "./note-draft";
+import { firstRunEmailKey, firstRunKey } from "./first-run-storage";
 import { forgetRemembered } from "./scroll-memory";
 
 export const unsavedPagePrefix = "harvest-page-unsaved:";
@@ -15,7 +14,8 @@ export const ministryNamePrefix = "harvest-ministry-name:";
 /** Kept in one tab: a reply or post set aside, chat drafts, where to go back to, a half made choice. */
 const inTab = [...kept, "harvest.social.return.", "harvest-chat-drafts:", "harvest-bio-return:", "harvest:blog-connect:", "harvest-catalog-refused:", "harvest:people-features:"];
 /** One entry each, removed by name. */
-const single = [noteDraftKey, firstRunKey];
+// "harvest.note.draft" is no longer written; an entry left from before is still removed.
+const single = ["harvest.note.draft", firstRunKey, firstRunEmailKey];
 const personKey = "harvest-device-person", tabPersonKey = "harvest-tab-person";
 type Stored = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 

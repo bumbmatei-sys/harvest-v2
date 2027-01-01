@@ -7,6 +7,7 @@ import { auditLogs, files, serviceOrders, serviceParts, services, volunteerAssig
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
 import { eventsEnabled, getEvent, listComingEvents } from "./events";
+import { mayReadAll } from "./files/read-right";
 import { once } from "./once";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -15,8 +16,8 @@ const uuid = z.uuid();
 const missing = () => new AccessError(404, message("Errors.fileNotFound"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
 /** Planning is for whoever manages volunteers, a collaborator with that grant included; the database's own row rule (volunteer_role) asks the same. */
-const planning = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
-  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", (tx, tenantId) => run(tx, tenantId));
+const planning = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string, access: string) => Promise<T>) =>
+  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", (tx, tenantId, _role, access) => run(tx, tenantId, access));
 
 const columns = { id: services.id, title: services.title, startsAt: services.startsAt, arriveMinutes: services.arriveMinutes, version: services.version, sharedAt: services.sharedAt, sharedVersion: services.sharedVersion };
 /** A service stays "coming" until a day after it starts. */
@@ -131,17 +132,21 @@ async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, se
   }
 }
 
-/** A file newly put on a part must be one of this ministry's ready private files. Ones already on the service stay as they are. */
-async function checkFiles(tx: Transaction, tenantId: string, parts: readonly ServicePart[], had: ReadonlySet<string> = new Set()) {
+/** A file newly put on a part must be one of this ministry's ready private files that the planner may open. Ones already on the service stay as they are. */
+async function checkFiles(tx: Transaction, tenantId: string, access: string, user: string, parts: readonly ServicePart[], had: ReadonlySet<string> = new Set()) {
   const wanted = [...new Set(parts.map((part) => part.fileId).filter((id): id is string => id !== null && !had.has(id)))];
   if (!wanted.length) return;
   const found = await tx.select({ id: files.id }).from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, wanted), eq(files.status, "ready"), eq(files.visibility, "private"), eq(files.socialUpload, false)));
-  if (found.length !== wanted.length) throw missing();
+  const ready = new Set(found.map((file) => file.id));
+  const refused: string[] = [];
+  for (const id of wanted) if (!ready.has(id.toLowerCase()) || !await mayReadAll(tx, tenantId, access, user, [id])) refused.push(id);
+  // Only ids the person sent, so the editor can leave those out and save the rest. Nothing is stored by this request.
+  if (refused.length) throw new AccessError(404, message("Errors.fileNotFound"), { reason: "files", files: refused.join(",") });
 }
 
 /** Saves the whole order at once, from the version the person was looking at. */
 export function saveService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
-  return planning(db, user, tenant, async (tx, tenantId) => {
+  return planning(db, user, tenant, async (tx, tenantId, access) => {
     const input = serviceInput.parse(raw), serviceId = uuid.parse(id);
     // The same lock as the roster's own changes, taken first so the two can't wait on each other.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
@@ -150,7 +155,7 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
     if (current.version !== input.version) throw conflict();
     await checkRoles(tx, tenantId, input.parts);
     const had = await tx.select({ fileId: serviceParts.fileId }).from(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
-    await checkFiles(tx, tenantId, input.parts, new Set(had.map((part) => part.fileId).filter((file): file is string => file !== null)));
+    await checkFiles(tx, tenantId, access, user, input.parts, new Set(had.map((part) => part.fileId).filter((file): file is string => file !== null)));
     await tx.update(services).set({ title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes, version: input.version + 1, updatedAt: new Date() })
       .where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId)));
     await tx.delete(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));

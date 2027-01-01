@@ -49,3 +49,18 @@ it.each(routes)("%s answers Harvest staff only", async (_name, path, method, bod
   expect(await audits()).toBe(before);
   expect((await call("pmr-staff")).status, "staff").not.toBe(404);
 });
+
+it("the team's search of ministries answers Harvest staff only, and only from the app's own address", async () => {
+  const { POST } = await import("../../src/app/api/platform/ministries/search/route");
+  const call = (user: string, from = origin) => {
+    caller = user;
+    return POST(new Request(`${origin}/api`, { method: "POST", headers: { origin: from, "content-type": "application/json" }, body: JSON.stringify({ search: "church", filter: "all", offset: 0 }) }));
+  };
+  for (const person of ["pmr-other", "pmr-owner", "pmr-stranger"]) {
+    const refused = await call(person);
+    expect(refused.status, person).toBe(404);
+    expect(await refused.text()).not.toContain("Fixture Church");
+  }
+  expect((await call("pmr-staff", "https://foreign.example.test")).status).toBe(403);
+  expect((await call("pmr-staff")).status, "staff").not.toBe(404);
+});

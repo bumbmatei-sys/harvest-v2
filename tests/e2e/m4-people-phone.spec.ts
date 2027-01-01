@@ -89,8 +89,11 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
     return result;
   });
   if (unifiedNavOn) {
-    // The unified phone keeps the filter behind the ••• sheet (R4, the navigation reference): no filter button beside the search, a "Sort & filter" row in the sheet.
-    await expect(filters).toHaveCount(0);
+    // The unified phone keeps the filter in the list's sheet (R4, the navigation reference), whose button is the filter icon named "Filters" (founder,
+    // 30 Dec 2026): no second filter button beside the search, a "Sort & filter" row in the sheet.
+    await expect(main.locator("[data-list-filter]:visible")).toHaveCount(0);
+    await expect(filters).toHaveCount(1);
+    await expect(filters).toHaveAttribute("data-phone-more", "true");
     await main.locator("[data-phone-more]").click();
     await page.getByRole("button", { name: "Sort & filter" }).click();
     await page.getByRole("button", { name: "More filters" }).click();
