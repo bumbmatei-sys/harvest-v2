@@ -18,7 +18,7 @@ export type MinistryLocation = {
 };
 type Setting = { value: unknown; visibility: Visibility };
 /** What GET /api/workspaces/{t}/profile returns to an owner or admin. `fields` holds image links for the logo and cover; `settings` the stored values. */
-export type MinistryPageRead = { version: number; published: boolean; fields: Record<string, unknown>; settings: Record<string, Setting>; locations: MinistryLocation[] };
+export type MinistryPageRead = { /** The ministry's own name as it was when this was read (staff). */ ministryName?: string; version: number; published: boolean; fields: Record<string, unknown>; settings: Record<string, Setting>; locations: MinistryLocation[] };
 
 export type LocationDraft = Omit<MinistryLocation, "id" | "mapsHref" | "visibility" | "address2" | "region" | "postalCode" | "latitude" | "longitude" | "pinCheck" | "services"> & {
   services: ServiceDraft[];
