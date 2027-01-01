@@ -10,6 +10,7 @@ import { draftTypes } from "../../lib/social/platforms";
 import { socialUploadLimits } from "../../lib/social/upload-limits";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, withPublish } from "../social/publish-access";
 import { defaultSocialDeps } from "../social/registry";
+import { removePrivateFile } from "../storage";
 import { InvalidStoredFile, type MultipartStorage, type StorageAdapter } from "../storage/adapter";
 import { communityUploadReleased } from "../community-files";
 import { workerSettings } from "../worker-settings";
@@ -19,6 +20,9 @@ import { noOpScanner, type FileScanner, type ScanInput } from "./scanner";
 const partSize = 32 * 1024 * 1024;
 const grantSeconds = 300;
 const uploadMaxAgeMs = socialUploadLimits.abandonedHours * 3_600_000;
+/** An upload still pending this long after it last got a permission to send (grant) is abandoned: an hour after the grant ran out. */
+const staleAfterSeconds = grantSeconds + 3_600;
+export type RemoveStored = (key: string, multipartId: string | null) => Promise<void>;
 const destination = z.object({
   connectionId: z.uuid(), type: z.enum(draftTypes), format: z.enum(["reel", "short"]).optional(),
   use: z.enum(["attachment", "cover", "subtitle"]).default("attachment"),
@@ -83,7 +87,26 @@ async function destinationLimits(tx: Transaction, tenantId: string, input: z.inf
   });
 }
 
-export function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps(), storage?: SocialUploadStorage) {
+/**
+ * A person's connection dropping must not use up the ministry's unfinished uploads: before a new one, the abandoned ones go, record first and then the
+ * stored object, so no record is ever left pointing at nothing. Only `pending` rows that no confirm holds and no post names; the delete checks again
+ * under the row's lock. A file that cannot be removed is left in storage and does not stop the new upload.
+ */
+async function removeAbandonedUploads(db: Database, user: string, workspace: string, deps: ReturnType<typeof defaultSocialDeps>, remove: RemoveStored) {
+  const gone = await withPublish(db, user, workspace, deps, async (tx, tenantId) => (await tx.execute<{ key: string; multipart_id: string | null }>(sql`
+    delete from public.files f where f.tenant_id = ${tenantId}::uuid and f.social_upload and f.status = 'pending' and f.social_retired_at is null
+      and f.updated_at < now() - make_interval(secs => ${staleAfterSeconds}) and coalesce(f.social_confirm_until, '-infinity') <= now()
+      and not exists (select 1 from public.social_drafts d where d.tenant_id = f.tenant_id and strpos(d.document::text, f.id::text) > 0)
+      and not exists (select 1 from public.social_posts p where p.tenant_id = f.tenant_id and strpos(p.delivery::text, f.id::text) > 0)
+    returning f.key, f.multipart_id`)).rows);
+  for (const file of gone) {
+    await remove(file.key, file.multipart_id).catch(() => console.warn({ event: "social.stale_upload_object_kept" }));
+  }
+}
+
+export async function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps(), storage?: SocialUploadStorage,
+  remove: RemoveStored = removePrivateFile) {
+  await removeAbandonedUploads(db, user, workspace, deps, remove);
   return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
     const input = uploadInput.parse(raw);
     if (storage && !inParts(storage) && input.size > MAX_FILE_SIZE) throw publishInvalid("MEDIA_TOO_LARGE", { maxBytes: MAX_FILE_SIZE });
@@ -119,6 +142,12 @@ export async function signSocialUpload(db: Database, user: string, workspace: st
   const file = await lookup(db, user, workspace, id, deps);
   if (file.createdAt.getTime() + uploadMaxAgeMs <= deps.now().getTime() + grantSeconds * 1000) throw publishConflict("SOCIAL_UPLOAD_EXPIRED");
   if (file.status !== "pending") throw publishConflict("UPLOAD_ALREADY_CONFIRMED");
+  // Each permission to send starts the wait before an upload counts as abandoned again.
+  await withPublish(db, user, workspace, deps, async (tx, tenantId) => {
+    const [row] = await tx.update(files).set({ updatedAt: sql`now()` })
+      .where(and(eq(files.tenantId, tenantId), eq(files.id, file.id), eq(files.status, "pending"), isNull(files.socialRetiredAt))).returning({ id: files.id });
+    if (!row) throw unavailable();
+  });
   if (file.size <= MAX_FILE_SIZE) {
     if (request.partNumber !== undefined) throw publishInvalid("UNEXPECTED_UPLOAD_PART");
     return { upload: await storage.presignUpload(file.key, { mime: file.mime, size: file.size, checksum: file.checksum }) };

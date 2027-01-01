@@ -103,13 +103,21 @@ export function draftPayload(kind: CatalogKind, form: CatalogForm) {
 /** The most a lesson's text may weigh as the server stores it, in bytes (the server and the editor read this one number). */
 export const lessonBodyBytes = 28_000;
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value) ?? "").length;
+// Asked on every keystroke about every lesson: a text that has not changed is the same object, and is not measured again.
+const tooLong = new WeakMap<object, boolean>();
+function bodyTooLong(body: LessonForm["body"]) {
+  let found = tooLong.get(body);
+  if (found === undefined) {
+    // Cleaning only takes away, so a text already under the limit needs none. One too big even to be cleaned (a very long paragraph) is too long as well.
+    found = bytes(body) > lessonBodyBytes;
+    if (found) try { found = bytes(sanitizeDocContent(body, undefined, safeLessonHref)) > lessonBodyBytes; } catch { /* stays too long */ }
+    tooLong.set(body, found);
+  }
+  return found;
+}
 /** The first lesson whose text is too long to store; one such lesson stops the save of the whole course. */
 export function oversizedLesson(lessons: readonly LessonForm[]) {
-  // Cleaning only takes away, so a text already under the limit needs none. One too big even to be cleaned (a very long paragraph) is too long as well.
-  return lessons.find((lesson) => {
-    if (bytes(lesson.body) <= lessonBodyBytes) return false;
-    try { return bytes(sanitizeDocContent(lesson.body, undefined, safeLessonHref)) > lessonBodyBytes; } catch { return true; }
-  });
+  return lessons.find((lesson) => bodyTooLong(lesson.body));
 }
 
 export type FormProblem = "title" | "address" | "lessonTitle" | "videoLink" | "label" | "outline" | "lessonLength";
@@ -126,7 +134,12 @@ export function problems(kind: CatalogKind, form: CatalogForm): FormProblem[] {
   return found;
 }
 
-export const sameForm = (a: CatalogForm, b: CatalogForm) => JSON.stringify(a) === JSON.stringify(b);
+/** The two are stored the same. Lessons that are one object are not compared letter by letter, so typing in one does not read them all. */
+export function sameForm(a: CatalogForm, b: CatalogForm) {
+  if (a === b) return true;
+  const rest = (form: CatalogForm) => JSON.stringify({ ...form, lessons: form.lessons.length });
+  return rest(a) === rest(b) && a.lessons.every((lesson, at) => lesson === b.lessons[at] || JSON.stringify(lesson) === JSON.stringify(b.lessons[at]));
+}
 export const nextAddress = (current: string, title: string, follows: boolean) => follows ? suggestSlug(title).slice(0, 58) : current;
 export const addressFollowsTitle = (item: { slug: string; title: string; state: CatalogState }) => item.state === "draft" && item.slug === suggestSlug(item.title).slice(0, 58);
 

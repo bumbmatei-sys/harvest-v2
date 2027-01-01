@@ -14,7 +14,7 @@ import { bookingOverview, changeHost, createKind, getBooking, listBookings, save
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 
 // Book a meeting, against the database: restricted migration owner, synthetic people only. The functions the app may call, through the services below:
-// booking_public (offer, slots), booking_attempted, booking_hold, booking_release and booking_code_set (hold), booking_held and booking_confirm (confirm), booking_read and
+// booking_public (offer, slots), booking_attempted, booking_hold and booking_code_set (hold), booking_held and booking_confirm (confirm), booking_read and
 // booking_change (the signed link), booking_mail_claim and booking_mail_settle (mails).
 vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, kind: string, day: string;

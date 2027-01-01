@@ -47,7 +47,7 @@ const contact = async (n: number) => (await createContact(db(), people.owner, pe
 
 beforeAll(async () => {
   fetchSpy = noNetwork();
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, connections: 8 });
   await passSecondCheck(f.admin);
   vi.stubEnv("NODE_ENV", "test");
   vi.stubEnv("BETTER_AUTH_URL", origin);

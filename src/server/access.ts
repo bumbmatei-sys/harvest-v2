@@ -89,6 +89,8 @@ export async function inviteMember(db: Database, actorId: string, workspace: str
     const token = randomBytes(32).toString("base64url");
     const tokenHash = hashInvitationToken(token);
     const acceptUrl = workspaceInvitationLink(token);
+    // Two invitations to one address at once are made one after the other: the later replaces the earlier, as when they are sent in turn.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`invitation:${tenantId}:${input.email}`}, 0))`);
     const out = await call(tx, sql`select public.workspace_invitation_create(${input.email}, ${input.role}, ${JSON.stringify(input.grants)}::jsonb, ${tokenHash}, ${input.canManageAdmins}::boolean) as r`);
     if (out.outcome !== "ok") fail(out.outcome);
     return { id: out.id as string, delivered: INVITATION_DELIVERY_LIVE, acceptUrl, facts: await invitationFacts(tx, actorId, tenantId, out.id as string) };
