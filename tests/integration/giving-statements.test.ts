@@ -290,3 +290,27 @@ it("lets two gifts already entered by hand cover two identical lines, and one gi
   expect(confirmed.confirmed).toHaveLength(1);
   expect(confirmed.confirmed[0]!.giftId).not.toBe(single);
 });
+
+it("never lets a gift taken back as a mistake hide a second identical line, while a refunded one still counts", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const enter = async (reference: string) => (await recordGeneralGift(db, owner, tenant, { confirmed: true, giftDate: "2026-11-28", amountCents: "2300", currency: "RON", reference, supporterName: "Twin Donor" }, randomUUID())).id;
+  const lines = (reference: string) => csv(`2026-11-28,23.00,RON,${reference},Twin Donor,unused`, `2026-11-28,23.00,RON,${reference},Twin Donor,unused`);
+  const taken = async (reference: string, reason: string) => {
+    await enter(reference);
+    await correctGeneralGift(db, owner, tenant, await enter(reference), { reason, confirmed: true }, randomUUID());
+    return (await submit(lines(reference))).json();
+  };
+  expect(await taken("Synthetic error", "entered_in_error")).toEqual({ staged: 1, dropped: 0, duplicates: 1 });
+  expect(await taken("Synthetic amount", "wrong_amount")).toEqual({ staged: 1, dropped: 0, duplicates: 1 });
+  expect(await taken("Synthetic refund", "refunded")).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
+});
+
+it("lets a gift entered by hand cover the line no import has covered yet", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const line = "2026-11-29,24.00,RON,Synthetic later,Twin Donor,unused";
+  expect(await (await submit(csv(line))).json()).toEqual({ staged: 1, dropped: 0, duplicates: 0 });
+  const first = await pending("Synthetic later");
+  expect((await review({ action: "confirm", rows: [confirm(first.id)] })).status).toBe(200);
+  await recordGeneralGift(db, owner, tenant, { confirmed: true, giftDate: "2026-11-29", amountCents: "2400", currency: "RON", reference: "Synthetic later", supporterName: "Twin Donor" }, randomUUID());
+  expect(await (await submit(csv(line, line))).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
+});
