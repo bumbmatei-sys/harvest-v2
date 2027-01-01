@@ -6,7 +6,7 @@ import { photoUploadLimit, removeAccountPhoto, setAccountPhoto } from "@/server/
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store" };
 
-/** The photo is the raw request body: a WebP of at most 256 KB, resized in the browser and checked here by a strict parse. */
+/** The photo is the raw request body: a WebP or JPEG of at most 256 KB, resized in the browser and checked here by a strict parse of its bytes. */
 export async function PUT(request: Request) {
   try {
     verifyOrigin(request);

@@ -11,7 +11,7 @@ test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch
 // The chunk is found by what is in it, not by its name: a production build names chunks by hash.
 async function onSwitchChunk(page: Page, act: (route: Route, response: APIResponse) => Promise<void>) {
   await page.route("**/_next/**/*.js*", async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     if ((await response.text()).includes("lg-switch")) await act(route, response);
     else await route.fulfill({ response });
   });

@@ -5,6 +5,8 @@ import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { campaignArchiveLock } from "../lib/campaign-wizard";
+import { MAX_TASKS_PER_CAMPAIGN, MAX_TASKS_PER_COLUMN } from "../lib/campaign-boards";
+import { canBeGiven, checkAssignee } from "./campaign-boards";
 import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, notificationMutes, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
@@ -108,6 +110,21 @@ async function checkProject(tx: Transaction, tenantId: string, projectId: string
   await checkLiveCampaign(tx, tenantId, row.campaignId);
   return row.campaignId;
 }
+/**
+ * A project board's limits hold for every screen that adds or moves a task (the board's own are in campaign-boards): the column it lands in, and,
+ * for a task that is new to the project, the project as a whole. The Done column has no limit of its own: finishing is never refused.
+ */
+async function boardFull(tx: Transaction, tenantId: string, campaignId: string, projectId: string, status: TaskStatus, joining: boolean, except?: string) {
+  const counted = async (where: ReturnType<typeof and>) => (await tx.select({ n: count() }).from(crmTasks)
+    .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.isMilestone, false), isNull(crmTasks.archivedAt), except ? ne(crmTasks.id, except) : undefined, where)))[0]!.n;
+  if (joining && await counted(eq(crmTasks.campaignId, campaignId)) >= MAX_TASKS_PER_CAMPAIGN) return "CampaignBoards.tooManyTasks" as const;
+  if (status !== "done" && await counted(and(eq(crmTasks.projectId, projectId), eq(crmTasks.status, status))) >= MAX_TASKS_PER_COLUMN) return "CampaignBoards.columnFull" as const;
+  return null;
+}
+async function checkBoardRoom(...args: Parameters<typeof boardFull>) {
+  const full = await boardFull(...args);
+  if (full) throw new AccessError(409, message(full));
+}
 /** The next free board position at the end of a project's column (0 for a task without a project). */
 async function endOfColumn(tx: Transaction, tenantId: string, projectId: string | null, status: TaskStatus, except?: string) {
   if (!projectId) return 0;
@@ -162,6 +179,10 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
   await checkMember(tx, tenantId, input.assigneeUserId);
   const campaign = await checkProject(tx, tenantId, projectId);
   if (campaign && (Object.values(relations).some(Boolean) || (access && !can(access, "campaigns:write")))) throw invalidTask();
+  if (campaign) {
+    if (input.assigneeUserId) await checkAssignee(tx, tenantId, input.assigneeUserId);
+    await checkBoardRoom(tx, tenantId, campaign, projectId!, status, true);
+  }
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [task] = await tx.insert(crmTasks).values({
@@ -192,8 +213,10 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
   }
   if (assigneeUserId) {
     const [member] = await tx.select({ id: workspaceMembers.userId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, assigneeUserId)));
-    if (!member) assigneeUserId = null;
+    if (!member || (done.campaignId && !await canBeGiven(tx, tenantId, assigneeUserId))) assigneeUserId = null;
   }
+  // A full project still takes the finish; it just gets no next one, and the person is told.
+  if (done.campaignId && await boardFull(tx, tenantId, done.campaignId, done.projectId!, "open", true)) return { full: true as const };
   // A repeating task's next occurrence is a new record: it needs room under the tasks cap, and a full ministry refuses the completion.
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
@@ -208,7 +231,7 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
   const relations = relationMetadata({ contactId: next.contactId, companyId: next.companyId, opportunityId: next.opportunityId });
   await audit(tx, tenantId, userId, "task.create", id, { ...relations, ...(next.projectId ? { projectId: next.projectId } : {}), seriesId: done.seriesId, repeatOf: done.id });
   await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${id}:created`, taskPayload(next, userId, subtasks.length ? { total: subtasks.length, done: 0 } : undefined));
-  return id;
+  return { id };
 }
 
 type SubtaskInput = ReturnType<typeof subtaskList.parse>;
@@ -278,6 +301,12 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   }
   const subtaskChange = subtasks ? await replaceSubtasks(tx, userId, tenantId, id, subtasks) : null;
   const moved = changed.includes("status") || changed.includes("projectId");
+  if (targetCampaign) {
+    const joining = !current.campaignId, assignee = changed.includes("assigneeUserId") ? input.assigneeUserId : current.assigneeUserId;
+    if (assignee && (joining || changed.includes("assigneeUserId"))) await checkAssignee(tx, tenantId, assignee);
+    const shown = archive ? archive === "restore" : !current.archivedAt;
+    if (shown && !current.isMilestone && (joining || moved || archive === "restore")) await checkBoardRoom(tx, tenantId, targetCampaign, projectId!, status, joining || archive === "restore", id);
+  }
   const boardPosition = position !== undefined ? position : moved ? await endOfColumn(tx, tenantId, projectId, status, id) : current.boardPosition;
   const repositioned = boardPosition !== current.boardPosition;
   if (!changed.length && !archive && !subtaskChange && !repositioned) return { id, version: current.version };
@@ -294,7 +323,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   const counts = subtaskChange ? { total: subtaskChange.total, done: subtaskChange.done } : undefined;
   const relations = relationMetadata({ contactId: row.contactId, companyId: row.companyId, opportunityId: row.opportunityId });
   const key = (event: string) => `crm:task:${id}:v${row.version}:${event}`;
-  let next: string | null = null;
+  let next: Awaited<ReturnType<typeof rollForward>> = null;
   if (completing || reopening) {
     await audit(tx, tenantId, userId, completing ? "task.complete" : "task.reopen", id, relations);
     if (completing) await emitCrmEvent(tx, tenantId, "crm.task.completed", key("completed"), taskPayload(row, userId, counts));
@@ -320,7 +349,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
       ...(subtaskChange ? ["subtasks"] : []), ...(repositioned && !moved ? ["boardPosition"] : [])];
     await emitCrmEvent(tx, tenantId, "crm.task.updated", key("updated"), { ...taskPayload(row, userId, counts), fields: fields.join(",") });
   }
-  return { id, version: row.version, ...(next ? { nextTaskId: next } : {}) };
+  return { id, version: row.version, ...(next && "id" in next ? { nextTaskId: next.id } : {}), ...(next && "full" in next ? { noNext: true } : {}) };
 }
 
 /**

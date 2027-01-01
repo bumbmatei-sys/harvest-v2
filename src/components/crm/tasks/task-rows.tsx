@@ -51,7 +51,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
       setError(result.error); setStale(result.details?.reason === "stale");
       return;
     }
-    if (done) completed({ id: task.id, status: task.status }, result.data as { version: number; nextTaskId?: string });
+    if (done) completed({ id: task.id, status: task.status }, result.data as { version: number; nextTaskId?: string; noNext?: boolean });
     router.refresh();
   }
   const base = `/workspaces/${tenantId}/crm`;
