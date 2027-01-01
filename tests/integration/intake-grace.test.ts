@@ -10,7 +10,7 @@ let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;
 const owner = "grace-owner", LIMIT = 100;
 
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, connections: 8 });
   await f.db.insert(users).values({ id: owner, name: "Owner", email: `${owner}@example.invalid`, emailVerified: true });
   tenant = (await createWorkspace(f.db, owner, "Grace ministry", "church")).tenantId;
   // A link-in-bio page gives the ministry a public address to ask about.
