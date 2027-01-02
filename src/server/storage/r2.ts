@@ -10,7 +10,6 @@ import { inspectFileBytes } from "./inspect";
 
 // The subset of the native R2 binding used by the file adapter, also implemented by tests.
 export interface FileBucket {
-  delete(key: string): Promise<void>;
   get(key: string): Promise<{
     body: ReadableStream<Uint8Array>;
     size: number;
