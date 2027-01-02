@@ -91,7 +91,10 @@ test("a phone edits the page's tabs among its blocks", async ({ page }) => {
   await page.screenshot({ path: `${evidence}/0-dragging-390-light.png` });
   await page.keyboard.press("Escape");
   await page.mouse.up();
+  await expect(builder.locator("[data-builder-carried]")).toHaveCount(0);
   await expect(rows("partnership")).toHaveText([/Second/, /Third/]);
+  // The drag library swallows a click for a moment after a drag, so the next one waits.
+  await page.waitForTimeout(200);
 
   // Rename in place, add a tab, move it up, fold and hide one.
   await group("partnership").getByRole("button", { name: "Rename Partnership" }).click();
