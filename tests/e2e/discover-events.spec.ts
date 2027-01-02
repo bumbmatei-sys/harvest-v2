@@ -65,6 +65,10 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     expect(await gap()).toBeLessThanOrEqual(16);
     await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", `/l/${handle}/events/${slugs[0]}`);
     await audit(page, "events");
+    // On the narrowest phone the church's name is whole: the line takes a second one.
+    await page.setViewportSize({ width: 360, height: 844 });
+    expect(await cards.locator('[data-slot="item-description"] span').evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent))).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
     await view.getByRole("link", { name: "This week" }).click();
     await expect(cards).toHaveCount(6);
     await view.getByRole("link", { name: "Upcoming" }).click();
