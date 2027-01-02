@@ -29,7 +29,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, below, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false, shortBar = false, linkHref }: {
+export function DocEditorSurface({ still, content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, below, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false, shortBar = false, linkHref }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -38,6 +38,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   extraExtensions?: AnyExtension[]; slashExclude?: readonly string[]; mentions?: boolean; label?: string;
   /** Actions added at the end of the toolbar, and content shown above it (the blog's title and cover). */
   toolbarExtras?: readonly ToolbarExtra[]; above?: React.ReactNode;
+  /** The text as safe HTML from the server, shown in the editor's place until the editor is ready. */ still?: string;
   /** Content shown under the text (the blog's album row). */
   below?: React.ReactNode;
   /** Phones: what the insert drawer's attachment and media items do in this editor (kinds left out are shown as Coming soon). */
@@ -122,7 +123,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
         {/* A note is one text with its title: a short gap (docs-prose.css drops the space above its first block). */}
         <div className={cn("relative ps-0 sm:ps-10", basic ? "mt-2.5" : "mt-6", focusBlock && "docs-focus-block")}>
           {editor && !readOnly && <BlockHandles editor={editor} />}
-          <EditorContent editor={editor} />
+          {!editor && still ? <div className="docs-still" data-docs-still="" dangerouslySetInnerHTML={{ __html: still }} /> : <EditorContent editor={editor} />}
         </div>
         {below}
       </div>
