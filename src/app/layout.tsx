@@ -38,7 +38,7 @@ import { ThemeColor } from "@/components/theme-color";
 import { metadataBase, publicAppBase } from "@/lib/site-address";
 import "./globals.css";
 // Written by scripts/generate-offline.ts from src/lib/theme-registry.ts before every build; it must follow globals.css.
-import "./theme.generated.css";
+import "../../generated/theme.css";
 import { LegalProvider } from "@/components/legal/legal-provider";
 import { InvitationOnlyProvider } from "@/components/sign-in/invitation-only";
 import { signupByInvitation } from "@/server/signup-switch";

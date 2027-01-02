@@ -22,4 +22,4 @@ audit-shots/
 # The offline screen's built script and PDF worker (scripts/generate-offline.ts, run before every build)
 /public/offline/
 # The color themes as CSS, written by the same script
-/src/app/theme.generated.css
+/generated/
