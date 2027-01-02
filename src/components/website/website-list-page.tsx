@@ -28,12 +28,12 @@ export async function WebsiteListPage({ tenantId }: { tenantId: string }) {
   const workspace = await getWorkspace(db, user, tenantId).catch(denied);
   if (!workspace || !(can(workspace.role, "blog:manage") || can(workspace.role, "bio:manage") || can(workspace.role, ministryPageManage))) return <AccessState />;
   const on = linkInBioEnabled();
-  const church = workspace.audience === "church";
+  const church = workspace.audience === "church", listable = church || workspace.audience === "ministry_nonprofit" || workspace.audience === "evangelist_missionary";
   const [t, pages, listingWords, profile, summary, landing, listing] = await Promise.all([getTranslations("WebsiteHub"), getTranslations("PublishPages"),
     getTranslations("ChurchListing"), can(workspace.role, ministryPageManage) ? readMinistryProfile(db, user, tenantId).catch(denied) : null,
     websiteHubSummary(db, user, tenantId), publishedLandingCounts(db, user, tenantId),
-    // The church directory only; another kind of ministry has no listing yet. Only someone who may see the listing gets the row.
-    church && churchDirectoryListingEnabled() ? readChurchListing(db, user, tenantId).catch(denied) : null]);
+    // Churches and the other listable ministries; only someone who may see the listing gets the row.
+    listable && churchDirectoryListingEnabled() ? readChurchListing(db, user, tenantId).catch(denied) : null]);
   const root = `/workspaces/${tenantId}`, rows: WebsiteRow[] = [];
   const published = Boolean(profile && "published" in profile && profile.published);
   const state = (live: boolean, unlisted = false) => live ? { label: pages(unlisted ? "unlisted" : "published"), tone: "success" as const } : { label: pages("draft"), tone: "pending" as const };
@@ -41,7 +41,7 @@ export async function WebsiteListPage({ tenantId }: { tenantId: string }) {
     ? { id: "page", title: t("publicProfile"), detail: "", href: `${root}/pages?settings=ministry/public`, state: state(published) }
     : { id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : "", href: `${root}/church-profile`, state: state(published) });
   if (summary.bio) rows.push({ id: "bio", title: t("linkInBio"), detail: summary.bio.handle ? bioPath(summary.bio.handle) : "", href: `${root}/link-in-bio`, state: state(summary.bio.published, summary.bio.unlisted), editedAt: summary.bio.editedAt });
-  if (listing) rows.push({ id: "directory", title: t("directory"), detail: "", href: `${root}/pages?settings=ministry/church`,
+  if (listing) rows.push({ id: "directory", title: t("directory"), detail: "", href: `${root}/pages?settings=ministry/${church ? "church" : "listing"}`,
     state: { label: listingWords(`states.${listing.state}`), tone: listing.state === "listed" ? "success" as const : "pending" as const } });
   if (summary.journal) rows.push({ id: "journal", title: t("journal"), detail: summary.journal.articles ? t("articles", { count: summary.journal.articles }) : "", href: `${root}/blog`, editedAt: summary.journal.editedAt });
   // The domains screen today manages sending domains, for those who may.
