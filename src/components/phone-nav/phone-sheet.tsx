@@ -23,7 +23,7 @@ export function PhoneSheetContent({ title, closeLabel, back, className, children
   /** A view inside the sheet: the round back arrow at the left of the title. */ back?: { label: string; onBack: () => void };
   /** A question that must be answered: no close button, and Escape or a tap outside does nothing. */ staysOpen?: boolean }) {
   return <SheetContent side="bottom" showCloseButton={false} showHandle={false} aria-describedby={undefined} data-slot="phone-sheet"
-    overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px]"
+    overlayClassName="bg-[var(--hv-shade)] backdrop-blur-[3px] data-[state=closed]:duration-200"
     className={cn("max-h-[88dvh] gap-0 rounded-t-[23px] border border-b-0 border-[var(--hv-sheet-line)] bg-[var(--hv-sheet)] px-4 pt-0 pb-[calc(24px+env(safe-area-inset-bottom))] text-popover-foreground shadow-none outline-none data-[state=closed]:duration-200 data-[state=open]:duration-200", className, desktopDialog)}
     {...props}
     onEscapeKeyDown={(event) => { if (staysOpen) event.preventDefault(); else onEscapeKeyDown?.(event); }}

@@ -39,3 +39,26 @@ test("a + form fetched while idle opens without a connection", async ({ page, co
   await expect(page.getByRole("dialog").getByLabel("Remind me to")).toBeVisible();
   await context.setOffline(false);
 });
+
+test("the + menu pressed again while it slides away opens and stays", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.waitForLoadState("networkidle");
+  const plus = page.locator("[data-phone-create]"), menu = page.locator('[data-slot="phone-sheet"]'), row = page.locator('[data-create-kind="reminder"]');
+  await plus.click();
+  await expect(row).toBeVisible();
+  // Ten times slower, all at the same rate: the press comes at the first moment the + can be reached again, as an impatient finger does.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
+  await page.keyboard.press("Escape");
+  await plus.click();
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  await expect(menu).toHaveAttribute("data-state", "open");
+  // It is on top and answers.
+  await row.click({ timeout: 15_000 });
+  await expect(page.getByRole("dialog").getByLabel("Remind me to")).toBeVisible();
+});
