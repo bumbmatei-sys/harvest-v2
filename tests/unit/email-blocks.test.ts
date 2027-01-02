@@ -591,3 +591,14 @@ describe("giving goal amounts", () => {
     expect(html).toContain(`>${raised}</strong> of ${goal} on`);
   });
 });
+
+describe("the icon of a row where hands are needed", () => {
+  const serve = (items: { title: string; detail: string; icon?: string }[]) => ({ id: "b-serve", type: "serve", heading: "A hand", items, buttonLabel: "", url: "" }) as EmailDocument["blocks"][number];
+  const glyphs = (html: string) => [...html.matchAll(/icon-([a-z]+)\.png/g)].map((match) => match[1]);
+  it("is the one chosen, and the usual one where none was chosen", () => {
+    const made = [serve([{ title: "Drivers", detail: "", icon: "car" }, { title: "Children", detail: "" }, { title: "Prayer", detail: "", icon: "heart" }])];
+    expect(emailDocumentSchema.safeParse(doc(made)).success).toBe(true);
+    expect(glyphs(renderEmail(doc(made), { unsubscribe: "https://example.org/u", assetOrigin: "https://example.org" }).html)).toEqual(["car", "person", "heart"]);
+  });
+  it("is refused when it is not one of the icons", () => expect(emailDocumentSchema.safeParse(doc([serve([{ title: "A", detail: "", icon: "dragon" }])])).success).toBe(false));
+});
