@@ -80,9 +80,10 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(email).not.toHaveCSS("box-shadow", "none");
     await expect(email).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await dialog().getByLabel("Full name").focus();
-    // The main button is round and the colour of the text, never the accent.
+    // The main button is round and the brand colour, never black (founder, 30 Dec 2026).
     const main = dialog().getByRole("button", { name: "Save person" });
-    await expect(main).toHaveCSS("background-color", await page.evaluate(() => getComputedStyle(document.body).color));
+    await expect(main).toHaveCSS("background-color", await page.evaluate(() => { const probe = document.body.appendChild(document.createElement("i")); probe.style.backgroundColor = "var(--action-fill)"; const colour = getComputedStyle(probe).backgroundColor; probe.remove(); return colour; }));
+    await expect(main).not.toHaveCSS("background-color", await page.evaluate(() => getComputedStyle(document.body).color));
     await expect(main).toHaveCSS("border-top-left-radius", "9999px");
     await picture(page, "1-person", width);
     if (width === 390) await level(page);

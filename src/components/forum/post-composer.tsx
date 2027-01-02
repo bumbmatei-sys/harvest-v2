@@ -390,7 +390,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         </div>
       </DialogContent>
       {seed && <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names("post")} notYet={names("back")} onConfirm={async () => { await submit(true); setAsking(false); }} />}
-      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
+      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} loses confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
     </Dialog>
   );
 }

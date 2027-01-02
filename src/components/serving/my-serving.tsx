@@ -146,7 +146,7 @@ function InvitationCard({ invitation, busy, change, answered }: { invitation: In
         <AlertDialogHeader><AlertDialogTitle>{t("blockTitle", { ministry: invitation.ministryName })}</AlertDialogTitle></AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11 lg:min-h-9">{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction className="min-h-11 lg:min-h-9" onClick={() => void answer("block")}>{t("block")}</AlertDialogAction>
+          <AlertDialogAction variant="destructive" className="min-h-11 lg:min-h-9" onClick={() => void answer("block")}>{t("block")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -220,7 +220,7 @@ function MinistryServing({ ministry, heading, busy, change, reload }: { ministry
         <AlertDialogHeader><AlertDialogTitle>{t("leaveTitle", { team: leaving?.name ?? "" })}</AlertDialogTitle></AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11 lg:min-h-9">{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction className="min-h-11 lg:min-h-9" onClick={() => { if (leaving) void change("PUT", { action: "leave", ministryId, roleId: leaving.roleId }, t("saved")); }}>{t("leave")}</AlertDialogAction>
+          <AlertDialogAction variant="destructive" className="min-h-11 lg:min-h-9" onClick={() => { if (leaving) void change("PUT", { action: "leave", ministryId, roleId: leaving.roleId }, t("saved")); }}>{t("leave")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

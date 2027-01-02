@@ -341,7 +341,7 @@ export function Composer({ tenantId, userId, initialDraftId, ministryName = null
   const mode = mediaMode(rootAttachments(state).filter((item) => item.phase === "ready"));
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
   const overlays = <>
-    <ConfirmDialog tone="neutral" open={askLeave && leavingTo !== null} onOpenChange={(open) => { if (!open) { setAskLeave(false); setLeavingTo(null); } }}
+    <ConfirmDialog open={askLeave && leavingTo !== null} onOpenChange={(open) => { if (!open) { setAskLeave(false); setLeavingTo(null); } }}
       title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={guard.leave} />
     {asking && <SendForApprovalPanel approvers={approvalRule?.approvers ?? []} onClose={() => setAsking(null)} onSend={sendForApproval} />}
     <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />

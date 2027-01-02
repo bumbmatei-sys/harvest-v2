@@ -704,7 +704,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         </div>
       </PhoneDrawer>
       <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
-      <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+      <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     </>;
   }
 
@@ -712,7 +712,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>
     {errorNotice}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-    <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
+    <WizardLayout plainNext steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
         cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} />}
 
@@ -759,6 +759,6 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     </WizardLayout>
     <StickySaveBar guard={false} dirty={dirty} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />
     <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }

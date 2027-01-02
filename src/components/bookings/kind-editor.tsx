@@ -108,7 +108,7 @@ export function KindEditor({ tenantId, kind, overview }: { tenantId: string; kin
     <div className="space-y-5 max-lg:px-4 max-lg:pt-4 max-lg:pb-8">
       <div className="flex items-center justify-between gap-3 max-lg:sr-only">
         <div className="min-w-0"><Link href={back} prefetch={false} className="text-sm text-muted-foreground underline-offset-4 hover:underline">{t("backTitle")}</Link><h1 className="truncate text-page-title font-semibold tracking-tight">{title}</h1></div>
-        {wide && <Button type="button" className="h-11 rounded-full bg-foreground px-5 text-background hover:bg-foreground/90" disabled={busy} onClick={() => void save()} data-booking-save="">{t(kind ? "save" : "create")}</Button>}
+        {wide && <Button type="button" className="h-11 rounded-full px-5" disabled={busy} onClick={() => void save()} data-booking-save="">{t(kind ? "save" : "create")}</Button>}
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="grid items-start gap-5 lg:grid-cols-2">

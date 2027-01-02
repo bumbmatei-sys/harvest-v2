@@ -56,7 +56,7 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
         {/* The button stays at the bottom of the window while a long form scrolls under it, so it is never below the edge (founder, 24 Dec 2026). */}
         <div data-quick-footer="" className={quickFooterClass}>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled || missing}>{busy ? busyLabel : submitLabel}</Button>
+        <Button type="submit" size="lg" className="h-12 w-full text-sm font-semibold disabled:opacity-40" disabled={busy || submitDisabled || missing}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
         </div>
       </form>;

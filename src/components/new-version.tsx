@@ -87,6 +87,6 @@ export function NewVersion() {
     };
   }, [t]);
   // Cancel leaves the page as old as it was, so the message comes back.
-  return <ConfirmDialog open={asking} onOpenChange={(open) => { setAsking(open); if (!open && !agreed) release.held(); }} keepFirst title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("reload")} cancelLabel={t("cancel")}
+  return <ConfirmDialog open={asking} onOpenChange={(open) => { setAsking(open); if (!open && !agreed) release.held(); }} title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("reload")} cancelLabel={t("cancel")}
     onConfirm={() => { agreed = true; window.location.reload(); }} />;
 }

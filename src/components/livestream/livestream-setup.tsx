@@ -220,7 +220,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       </PhoneSheetContent>}
     </PhoneSheet>
     <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="destructive" title={t("cancelTitle")} description={t("cancelBody")} confirmLabel={t("cancelStream")} cancelLabel={t("keep")} onConfirm={cancelStream} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     {notesOn && <LiveNotesPicker tenantId={tenantId} open={picking} chosen={draft.notes?.id ?? null} onOpenChange={setPicking} allowNone onChoose={async (doc) => { set("notes", doc); }} />}
   </div>;
 }

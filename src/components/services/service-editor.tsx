@@ -351,7 +351,7 @@ export function ServiceEditor({ tenantId, service, roles, team, files = [], even
         </form>}
       </PhoneSheetContent>}
     </PhoneSheet>
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="destructive" title={t("deleteTitle")} description={t("deleteBody")} confirmLabel={t("delete")} cancelLabel={t("keep")} onConfirm={destroy} />
   </div>;
 }
