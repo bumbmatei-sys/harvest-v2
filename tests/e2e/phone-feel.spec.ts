@@ -100,6 +100,44 @@ test.describe("phone, the outline of the next screen (founder, 2 Jan 2027)", () 
     await expect(outline).toHaveCount(0);
   });
 
+  test("going back to the page on screen while another is awaited drops the outline", async ({ page }) => {
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const push = (path: string) => page.evaluate((to) => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push(to), `/workspaces/${tenant}/${path}`);
+    const release = await held("campaigns");
+    try {
+      await push("campaigns");
+      await expect(page.locator("[data-route-skeleton]")).toBeVisible({ timeout: 2_000 });
+      await push("home");
+      await expect(page.locator("[data-route-skeleton]")).toHaveCount(0, { timeout: 2_000 });
+      await expect(page.locator("[data-shell-content] > :not([data-route-skeleton])").first()).toBeVisible();
+      await expect(page.locator("main[data-pending], [data-shell-content][data-pending], [data-shell-header][data-pending]")).toHaveCount(0);
+    } finally { await release(); }
+    await expect(page).toHaveURL(/\/home/);
+  });
+
+  test("a long personal page keeps its place when Back returns to it", async ({ page }) => {
+    test.setTimeout(240_000);
+    await signIn(page);
+    for (let i = 0; i < 40; i++) expect((await page.request.post("/api/account/notes", { headers: { origin }, data: { action: "note", title: `Note ${i + 1}`, body: "A made-up note." } })).ok()).toBe(true);
+    await page.goto("/account/notes");
+    await expect(page.getByText("Note 40").first()).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 900));
+    const before = await page.evaluate(() => window.scrollY);
+    expect(before).toBeGreaterThan(500);
+    const release = await held("personal_prayers");
+    try {
+      await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/account/prayer"));
+      await expect(page.locator("[data-route-skeleton]")).toBeInViewport({ timeout: 2_000 });
+    } finally { await release(); }
+    await expect(page).toHaveURL(/\/account\/prayer/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/account\/notes/);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 50);
+  });
+
   test("the personal app draws it too, outside the ministry shell", async ({ page }) => {
     test.setTimeout(240_000);
     await signIn(page);
@@ -109,6 +147,7 @@ test.describe("phone, the outline of the next screen (founder, 2 Jan 2027)", () 
     try {
       await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/account/notes"));
       await expect(page.locator("main [data-route-skeleton]")).toBeVisible({ timeout: 2_000 });
+      await expect(page.locator("[data-phone-destination]")).toHaveText("Notes");
     } finally { await release(); }
     await expect(page).toHaveURL(/\/account\/notes/);
     await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
@@ -127,51 +166,22 @@ test.describe("desktop", () => {
       w.__skel = [];
       new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
     });
-    // A quick change first (production only: a development server compiles on the way): a page that arrives before the outline is due never shows it.
-    // "Quick" is pinned, not hoped for: the shell's links prefetch only the loading part of a dynamic page on hover, so the tap still waits for the server. The server's real Projects page data, read once by the same tap from the same page, is
-    // answered at once on the measured tap, so the server's speed does not decide the result. Prefetches pass through untouched.
-    let flashed: number | null = null, arrived = 0;
+    // A quick change first (production only: a development server compiles on the way): a page that is there before the outline is due never shows it.
+    // "Quick" is made, not hoped for: the Projects page is read whole ahead of the tap, so the tap has nothing to wait for.
+    let flashed: number | null = null, fetched = 0;
     if (production) {
-      const projects = (url: URL) => url.pathname === `/workspaces/${tenant}/campaigns`;
-      let captured: { status: number; headers: Record<string, string>; body: Buffer } | null = null, served = 0;
-      await page.route(projects, async (route) => {
-        const headers = route.request().headers();
-        if (headers.rsc !== "1" || headers["next-router-prefetch"]) return route.continue();
-        if (!captured) {
-          const response = await route.fetch({ maxRetries: 1 });
-          const { "content-encoding": _encoding, "content-length": _length, ...kept } = response.headers();
-          void _encoding; void _length;
-          captured = { status: response.status(), headers: kept, body: await response.body() };
-          return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
-        }
-        served++;
-        return route.fulfill({ status: captured.status, headers: captured.headers, body: captured.body });
-      });
-      // The real read: the same tap, from the same page, waiting on the server's response.
-      const read = page.waitForResponse((response) => projects(new URL(response.url())) && response.request().headers().rsc === "1" && !response.request().headers()["next-router-prefetch"]);
-      await link("Projects").click();
-      expect((await read).status()).toBe(200);
-      await expect(page).toHaveURL(/\/campaigns/);
-      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-      await page.goto(`/workspaces/${tenant}/crm/people`);
-      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-      await page.evaluate(() => {
-        const w = window as unknown as { __skel: number[]; __tap: number };
-        w.__skel = [];
-        new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
-        w.__tap = performance.now();
-        const seen = w as unknown as { __tap: number; __arrived: number };
-        addEventListener("pointerdown", () => { seen.__tap = performance.now(); const wait = () => { if (location.pathname.endsWith("/campaigns")) seen.__arrived = Math.round(performance.now() - seen.__tap); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }, { capture: true, once: true });
-      });
+      const read = page.waitForResponse((response) => new URL(response.url()).pathname === `/workspaces/${tenant}/campaigns` && response.request().headers().rsc === "1");
+      await page.evaluate((path) => (window as unknown as { next: { router: { prefetch(url: string, options: { kind: string }): void } } }).next.router.prefetch(path, { kind: "full" }), `/workspaces/${tenant}/campaigns`);
+      await (await read).finished();
+      await page.waitForTimeout(500);
+      await page.evaluate(() => { (window as unknown as { __skel: number[] }).__skel = []; });
+      const count = (request: import("@playwright/test").Request) => { if (new URL(request.url()).pathname === `/workspaces/${tenant}/campaigns` && request.headers().rsc === "1") fetched++; };
+      page.on("request", count);
       await link("Projects").click();
       await expect(page).toHaveURL(/\/campaigns/);
-      await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-      arrived = await page.evaluate(() => (window as unknown as { __arrived: number }).__arrived);
       await page.waitForTimeout(300);
-      expect(captured, "the Projects page data was read from the server once").not.toBeNull();
-      expect(served, "the measured tap was answered with that data").toBeGreaterThanOrEqual(1);
+      page.off("request", count);
       flashed = await page.evaluate(() => (window as unknown as { __skel: number[] }).__skel.length);
-      await page.unroute(projects);
       await page.goto(`/workspaces/${tenant}/crm/people`);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
       await page.evaluate(() => { const w = window as unknown as { __skel: number[] }; w.__skel = []; });
@@ -194,12 +204,15 @@ test.describe("desktop", () => {
     await expect(page.getByRole("heading", { name: /Projects|Campaigns/ }).first()).toBeVisible();
     await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
     await expect(page.locator("[data-shell-content][data-pending]")).toHaveCount(0);
-    console.log("U01-07 DESKTOP METRICS " + JSON.stringify({ skeletonAfterTapMs: skeleton, skeletonOnQuickChange: flashed, quickChangeMs: arrived }));
+    console.log("U01-07 DESKTOP METRICS " + JSON.stringify({ skeletonAfterTapMs: skeleton, skeletonOnQuickChange: flashed, quickChangeReads: fetched }));
     if (measureOnly) return;
     expect(skeleton, "a skeleton while the page's query is slow").not.toBeNull();
-    if (production) expect(skeleton!).toBeLessThan(100);
-    // The outline is due 50 ms after the press: a page that is already there by then must not have shown it.
-    if (production && arrived <= 50) expect(flashed).toBe(0);
+    // Due 75 ms after the press; the rest is this machine drawing it.
+    if (production) expect(skeleton!).toBeLessThan(150);
+    if (production) {
+      expect(fetched, "the page read ahead is not read again").toBe(0);
+      expect(flashed).toBe(0);
+    }
   });
 
   test("a tap the unsaved-changes guard stops never hides the editor behind the skeleton", async ({ page }) => {

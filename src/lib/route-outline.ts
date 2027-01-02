@@ -2,7 +2,7 @@
  * The shape drawn at once when a page change starts (founder, 2 Jan 2027). Every page of the app is listed here: tests/unit/route-outline.test.ts
  * fails when a new page is missing. A shape only: no titles, names or numbers, so it says nothing about what a person may see.
  */
-export type OutlineKind = "overview" | "list" | "cards" | "calendar" | "board" | "record" | "editor" | "chat" | "article" | "form";
+export type OutlineKind = "overview" | "list" | "tasks" | "cards" | "calendar" | "board" | "record" | "editor" | "chat" | "article" | "form";
 
 /** Page addresses by shape, written as their folders under src/app (route groups left out). */
 export const outlinePages: Record<OutlineKind, readonly string[]> = {
@@ -29,7 +29,7 @@ export const outlinePages: Record<OutlineKind, readonly string[]> = {
     "/workspaces/[tenantId]/crm/companies", "/workspaces/[tenantId]/crm/forms", "/workspaces/[tenantId]/crm/forms/[formId]/answers",
     "/workspaces/[tenantId]/crm/imports", "/workspaces/[tenantId]/crm/imports/status", "/workspaces/[tenantId]/crm/people",
     "/workspaces/[tenantId]/crm/privacy-requests", "/workspaces/[tenantId]/crm/settings/fields", "/workspaces/[tenantId]/crm/settings/pipelines",
-    "/workspaces/[tenantId]/crm/tasks", "/workspaces/[tenantId]/crm/tasks/lists", "/workspaces/[tenantId]/discover/manage",
+    "/workspaces/[tenantId]/crm/tasks/lists", "/workspaces/[tenantId]/discover/manage",
     "/workspaces/[tenantId]/docs", "/workspaces/[tenantId]/events", "/workspaces/[tenantId]/giving/donors", "/workspaces/[tenantId]/giving/gifts",
     "/workspaces/[tenantId]/giving/import", "/workspaces/[tenantId]/giving/pledges", "/workspaces/[tenantId]/giving/recurring",
     "/workspaces/[tenantId]/home/activity", "/workspaces/[tenantId]/ministers", "/workspaces/[tenantId]/newsletter",
@@ -39,6 +39,8 @@ export const outlinePages: Record<OutlineKind, readonly string[]> = {
     "/workspaces/[tenantId]/social/ads/leads", "/workspaces/[tenantId]/social/ads/rules", "/workspaces/[tenantId]/social/auto-dm",
     "/workspaces/[tenantId]/social/publish", "/workspaces/[tenantId]/store/access", "/workspaces/[tenantId]/volunteers",
   ],
+  // Rows under four number cards.
+  tasks: ["/workspaces/[tenantId]/crm/tasks"],
   // A grid of cards.
   cards: [
     "/account/learning", "/account/resources", "/account/saved", "/bible/plans", "/communities/[slug]/classroom", "/communities/[slug]/live",

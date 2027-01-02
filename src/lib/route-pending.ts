@@ -3,8 +3,8 @@
  * The outline is drawn from the root layout on in-app navigation only (a loading.tsx streams the page behind a Suspense boundary, which on a full load leaves a
  * hidden second copy of the page and turns a not-found into a 200: docs/performance/2026-12-14-slow-sections.md).
  */
-/** Short enough to read as the answer to the tap (under 100 ms), long enough that a screen already at hand never flashes an outline. */
-export const SKELETON_DELAY_MS = 50;
+/** Under 100 ms, so it reads as the answer to the tap, and long enough that most quick pages show no outline at all. */
+export const SKELETON_DELAY_MS = 75;
 export const SKELETON_GIVE_UP_MS = 10_000;
 /** Sent by src/instrumentation-client.ts when the router starts a page change. */
 export const NAVIGATION_EVENT = "harvest:navigate";

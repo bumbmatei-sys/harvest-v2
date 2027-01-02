@@ -19,7 +19,7 @@ function Lines({ count, className }: { count: number; className?: string }) {
 
 // Every block is a card or sits on one: a bare gray block cannot be seen on the phone's page color.
 function Shape({ kind, label }: { kind: OutlineKind; label: string }) {
-  if (kind === "list") return <ListSkeleton label={label} />;
+  if (kind === "list" || kind === "tasks") return <ListSkeleton label={label} tiles={kind === "tasks"} />;
   if (kind === "record") return <RecordSkeleton label={label} />;
   // A phone shows a grid, a month or a board as chips and rows, so its outline does too.
   if (kind === "cards" || kind === "calendar" || kind === "board") return <>
@@ -40,8 +40,8 @@ function Shape({ kind, label }: { kind: OutlineKind; label: string }) {
   </div>;
 }
 
-export function RouteOutline({ kind }: { kind: OutlineKind }) {
+export function RouteOutline({ kind, at }: { kind: OutlineKind; /** Where it lies over the old page, in its box. */ at: { top: number; left: number; right: number } }) {
   const t = useTranslations("ComponentsAppShell");
   // Stronger than the shared skeleton's gray, which all but disappears on a phone: the person must see that something is coming.
-  return <div data-route-skeleton="" data-outline={kind} className="min-w-0 [&_[data-slot=skeleton]]:bg-foreground/10"><Shape kind={kind} label={t("loadingSection")} /></div>;
+  return <div data-route-skeleton="" data-outline={kind} style={at} className="absolute min-w-0 [&_[data-slot=skeleton]]:bg-foreground/10"><Shape kind={kind} label={t("loadingSection")} /></div>;
 }

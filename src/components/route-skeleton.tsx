@@ -10,19 +10,24 @@ import { RouteOutline } from "@/components/route-outline";
 /** Where a page's own content sits: the app shell's content box, else the page's main landmark. Headers and bars outside it stay. */
 const contentBox = () => document.querySelector<HTMLElement>("[data-shell-content]") ?? document.querySelector<HTMLElement>("main");
 
-/**
- * The shape of the next screen, drawn right after a tap (founder, 2 Jan 2027), one for the whole app from the root layout. It covers the old content
- * until the address changes. It is not a loading boundary, so a full page load and the page's own status are untouched, and the old page stays mounted
- * underneath. A page that is already in the browser's memory changes the address first, so nothing flashes. Gives up after 10 s.
- */
+/** Where the outline goes inside the box: at the top of what is on screen, so it shows however far the old page was scrolled. */
+function placeIn(box: HTMLElement) {
+  const own = box.getBoundingClientRect(), style = getComputedStyle(box);
+  // The box scrolls inside the app shell's main area; elsewhere the window scrolls, perhaps under a header that stays on top.
+  const scroller = box.closest("main");
+  const header = document.querySelector("header")?.getBoundingClientRect();
+  const top = scroller && scroller !== box ? scroller.getBoundingClientRect().top : header && header.top <= 0 ? Math.max(0, header.bottom) : 0;
+  return { top: Math.max(0, top - own.top) + parseFloat(style.paddingTop), left: parseFloat(style.paddingLeft), right: parseFloat(style.paddingRight) };
+}
+
 export function RouteSkeleton() {
   const pathname = usePathname();
-  const [pending, setPending] = useState<{ box: HTMLElement; path: string; from: string } | null>(null);
+  const [pending, setPending] = useState<{ box: HTMLElement; path: string; from: string; at: ReturnType<typeof placeIn> } | null>(null);
   useEffect(() => {
-    let delay: ReturnType<typeof setTimeout> | undefined, giveUp: ReturnType<typeof setTimeout> | undefined, watcher: MutationObserver | undefined, box: HTMLElement | null = null;
+    let delay: ReturnType<typeof setTimeout> | undefined, top: ReturnType<typeof setTimeout> | undefined, giveUp: ReturnType<typeof setTimeout> | undefined, watcher: MutationObserver | undefined, box: HTMLElement | null = null;
     let target: string | null = null;
     const clear = () => {
-      clearTimeout(delay); clearTimeout(giveUp); watcher?.disconnect(); target = null;
+      clearTimeout(delay); clearTimeout(top); clearTimeout(giveUp); watcher?.disconnect(); target = null;
       box?.removeAttribute("data-pending"); box = null; setPending(null); showPendingPage(null);
       document.querySelector("[data-shell-header]")?.removeAttribute("data-pending");
     };
@@ -30,14 +35,18 @@ export function RouteSkeleton() {
       if (target === path) return;
       clear(); target = path;
       giveUp = setTimeout(clear, SKELETON_GIVE_UP_MS);
+      // The title and the menus may move at once; the outline waits, so a quick page never shows one.
+      top = setTimeout(() => {
+        showPendingPage(path);
+        // The old page's own header search and buttons must not be usable for the new one.
+        document.querySelector("[data-shell-header]")?.setAttribute("data-pending", "");
+      }, 0);
       delay = setTimeout(() => {
         box = contentBox();
         if (!box) return;
-        const drawn = box;
-        flushSync(() => { setPending({ box: drawn, path, from: window.location.pathname }); showPendingPage(path); });
+        const drawn = box, at = placeIn(drawn);
+        flushSync(() => setPending({ box: drawn, path, from: window.location.pathname, at }));
         drawn.setAttribute("data-pending", "");
-        // The old page's own header search and buttons must not be usable for the new one.
-        document.querySelector("[data-shell-header]")?.setAttribute("data-pending", "");
       }, SKELETON_DELAY_MS);
       // A dialog or sheet opening means the tap did not lead to a page change (or something asked first): put the page back.
       watcher = new MutationObserver((records) => {
@@ -63,6 +72,9 @@ export function RouteSkeleton() {
     // A button or a row that changes the page from code (router.push) starts no link click.
     const onNavigate = (event: Event) => {
       const { url, type } = (event as CustomEvent<{ url: string; type: string }>).detail;
+      // A change back to the page on screen drops the one being waited for: nothing else will arrive.
+      // Cleared a turn later: this runs inside the router's own transition, which would hold the change back until the page it replaces arrives.
+      if (target && type !== "traverse" && new URL(url, window.location.href).pathname === window.location.pathname) { setTimeout(clear, 0); return; }
       if (type !== "push") return;
       const path = pendingTarget({ button: 0, modifier: false, defaultPrevented: false, href: url, target: null, download: false, currentHref: window.location.href });
       if (path) start(path);
@@ -75,5 +87,5 @@ export function RouteSkeleton() {
     return () => { document.removeEventListener("click", onCapture, { capture: true }); window.removeEventListener("click", onConfirm); window.removeEventListener(NAVIGATION_EVENT, onNavigate); clear(); };
   }, [pathname]);
   // Keyed by where it came from, so an outline never survives onto the page it was waiting for.
-  return pending && pending.from === pathname && pending.box.isConnected ? createPortal(<RouteOutline kind={outlineFor(pending.path)} />, pending.box) : null;
+  return pending && pending.from === pathname && pending.box.isConnected ? createPortal(<RouteOutline kind={outlineFor(pending.path)} at={pending.at} />, pending.box) : null;
 }
