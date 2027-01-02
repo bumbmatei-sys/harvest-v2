@@ -185,8 +185,37 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await answered;
   await expect(open.locator('[data-slot="bubble-content"]').filter({ hasText: "And one more thing." })).toBeVisible();
   await expect(half).toHaveValue("Written while it was sending");
-  await page.unroute(/\/api\/platform\/help\/reports\/[^/]+$/);
   await half.fill("");
+  // A confirmation that arrives late belongs to its own report: it does not come back, and nothing typed elsewhere goes to it.
+  release = () => {};
+  const late = new Promise<void>((resolve) => { release = resolve; });
+  await page.unroute(/\/api\/platform\/help\/reports\/[^/]+$/);
+  const posted: string[] = [];
+  await page.route(/\/api\/platform\/help\/reports\/[^/]+$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    posted.push(route.request().url());
+    if (posted.length === 1) await late;
+    await route.continue();
+  });
+  await half.fill("Meant for the first report.");
+  await open.getByRole("button", { name: "Send answer" }).click();
+  await another.click();
+  await ask.getByRole("button", { name: "Leave" }).click();
+  await expect(open).not.toContainText("It happens with large pictures.");
+  await half.fill("Meant for the labels report.");
+  const first = page.waitForResponse((response) => response.request().method() === "POST" && response.url() === posted[0]);
+  release();
+  await first;
+  await expect(another).toHaveAttribute("aria-current", "true");
+  await expect(open).not.toContainText("It happens with large pictures.");
+  await expect(half).toHaveValue("Meant for the labels report.");
+  await open.getByRole("button", { name: "Send answer" }).click();
+  await expect(open.locator('[data-slot="bubble-content"]').filter({ hasText: "Meant for the labels report." })).toBeVisible();
+  expect(posted[1]).not.toBe(posted[0]);
+  await page.unroute(/\/api\/platform\/help\/reports\/[^/]+$/);
+  await row.click();
+  await expect(open).toContainText("It happens with large pictures.");
+  await expect(open).not.toContainText("Meant for the labels report.");
   await look(page, "staff-report");
   // Narrower, the report takes the list's place.
   await page.setViewportSize({ width: 1024, height: 768 });

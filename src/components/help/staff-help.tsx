@@ -37,11 +37,15 @@ function More({ label, onRemove, className }: { label: string; onRemove: () => v
 export function StaffHelp({ publish }: { publish: boolean }) {
   const t = useTranslations("StaffHelp"), h = useTranslations("Help"), leave = useTranslations("ComponentsStickySaveBar"), when = useWhen(), request = useRequest();
   const [rows, setRows] = useState<Row[] | null>(null), [filter, setFilter] = useState<"open" | "fixed" | "all">("open"), [report, setReport] = useState<Report | null>(null);
-  const [answer, setAnswer] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
+  // Words belong to the report they were typed in, and only that report's field shows them.
+  const [words, setWords] = useState({ of: "", text: "" }), answer = report && words.of === report.id ? words.text : "";
+  /** The report chosen last, set the moment it is chosen: an answer of the server about another one changes nothing on the screen. */
+  const current = useRef<string | null>(null), [opening, setOpening] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   // An answer with words is not thrown away without asking: leaving the page, or closing the report it belongs to.
   const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false), [next, setNext] = useState<string | null>(null);
-  const closeReport = useCallback(() => { setClosing(false); setAnswer(""); setReport(null); }, []);
+  const closeReport = useCallback(() => { current.current = null; setOpening(false); setClosing(false); setWords({ of: "", text: "" }); setReport(null); }, []);
   const askToClose = useCallback(() => { if (answer.trim()) setClosing(true); else closeReport(); }, [answer, closeReport]);
   useEffect(() => {
     if (!report) return;
@@ -61,16 +65,34 @@ export function StaffHelp({ publish }: { publish: boolean }) {
     if (!result.ok) setError(result.status === 401 ? t("signInAgain") : result.error);
     return result;
   }
-  async function open(id: string) { setAnswer(""); const r = await act(`/reports/${id}`, "GET"); if (r.ok) { setReport(r.data as Report); if (window.matchMedia("(max-width: 1023.98px)").matches) window.scrollTo({ top: 0 }); } }
+  async function open(id: string) {
+    current.current = id; setOpening(true); setWords({ of: "", text: "" });
+    const r = await act(`/reports/${id}`, "GET");
+    if (current.current !== id) return;
+    setOpening(false);
+    if (r.ok) { setReport(r.data as Report); if (window.matchMedia("(max-width: 1023.98px)").matches) window.scrollTo({ top: 0 }); }
+    else current.current = report?.id ?? null;
+  }
   /** Another report would take the place of the half-written answer: asked first. The one already open stays as it is. */
   function choose(id: string) { if (!report || !answer.trim()) void open(id); else if (id !== report.id) setNext(id); }
   async function reply(body: { text?: string; state?: HelpState }) {
     if (!report) return;
-    const r = await act(`/reports/${report.id}`, "POST", body);
-    // Only what was sent leaves the field: words written while it was on its way stay.
-    if (r.ok) { setReport(r.data as Report); if (body.text) setAnswer((now) => now.trim() === body.text ? "" : now); await load(); }
+    const of = report.id, r = await act(`/reports/${of}`, "POST", body);
+    if (!r.ok) return;
+    if (current.current === of) {
+      setReport(r.data as Report);
+      // Only what was sent leaves the field: words written while it was on its way stay.
+      if (body.text) setWords((now) => now.of === of && now.text.trim() === body.text ? { of: "", text: "" } : now);
+    }
+    await load();
   }
-  async function remove(path: string) { if (!report) return; const r = await act(path, "DELETE"); if (r.ok) { const again = await act(`/reports/${report.id}`, "GET"); if (again.ok) setReport(again.data as Report); } }
+  async function remove(path: string) {
+    if (!report) return;
+    const of = report.id, r = await act(path, "DELETE");
+    if (!r.ok) return;
+    const again = await act(`/reports/${of}`, "GET");
+    if (again.ok && current.current === of) setReport(again.data as Report);
+  }
   const openCount = rows?.filter((row) => row.state !== "fixed").length ?? 0;
   const shown = rows?.filter((row) => filter === "all" || (filter === "fixed") === (row.state === "fixed")) ?? [];
   const state = (kind: HelpKind, value: HelpState) => h(kind === "idea" && value === "fixed" ? "states.added" : `states.${value}`);
@@ -118,10 +140,10 @@ export function StaffHelp({ publish }: { publish: boolean }) {
             </div>)}</div>}
           </div>
           <div className="shrink-0 space-y-3.5 px-[18px] pt-1 pb-[18px]">
-            <Textarea ref={field} rows={1} value={answer} maxLength={helpLimits.text} onChange={(event) => setAnswer(event.target.value)} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
+            <Textarea ref={field} rows={1} value={answer} readOnly={opening} maxLength={helpLimits.text} onChange={(event) => setWords({ of: report.id, text: event.target.value })} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
             <div className="flex flex-wrap gap-2.5">
               {publish && <Button type="button" variant="secondary" className="h-13 flex-1 rounded-full bg-[var(--hv-label-rest)] text-[15px] font-semibold" onClick={() => setDraft(newDraft("issue", true))}>{t("showKnown")}</Button>}
-              <Button type="button" className="h-13 flex-1 rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90" disabled={busy}
+              <Button type="button" className="h-13 flex-1 rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90" disabled={busy || opening}
                 onClick={() => { if (answer.trim()) void reply({ text: answer.trim() }); else field.current?.focus(); }}>{t("send")}</Button>
             </div>
           </div>
