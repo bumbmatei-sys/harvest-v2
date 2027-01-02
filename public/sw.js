@@ -13,11 +13,31 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith("harvest-offline-") && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
+// A connection that neither answers nor fails (weak Wi-Fi) would keep a page loading for ever. With no answer at all after this long, the
+// offline screen is shown; an answer that comes later is not used. "Try again" there loads the same address.
+const NAVIGATION_WAIT_MS = 20_000;
+// An address that may work only once (a sign-in or confirmation link) keeps waiting as before, so "Try again" never spends it twice.
+const mayBeSingleUse = (url) => url.pathname.startsWith("/api/") || ["code", "token", "state"].some((name) => url.searchParams.has(name));
+// Addresses given up on while their request was still open. The browser holds a second request for the same address behind that one, so the
+// next try goes past the browser's cache. Only such a retry differs from an ordinary page request.
+const unanswered = new Set();
+function answerOrOffline(request, offline) {
+  return new Promise((resolve, reject) => {
+    let over = false;
+    const settle = (answer) => { over = true; clearTimeout(timer); resolve(answer); };
+    const fallback = () => offline().then(settle, reject);
+    const timer = setTimeout(() => { unanswered.add(request.url); fallback(); }, NAVIGATION_WAIT_MS);
+    // The answer's headers are enough: a page that has begun to arrive is left to arrive.
+    const line = unanswered.has(request.url) ? fetch(request, { cache: "no-store" }) : fetch(request);
+    line.then((response) => { unanswered.delete(request.url); if (!over) settle(response); }, () => { if (!over) fallback(); });
+  });
+}
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () => (await caches.open(CACHE)).match("/offline.html")));
+    const offline = async () => (await caches.open(CACHE)).match("/offline.html");
+    event.respondWith(mayBeSingleUse(new URL(request.url)) ? fetch(request).catch(offline) : answerOrOffline(request, offline));
   } else if (STATIC.includes(new URL(request.url).pathname) && !new URL(request.url).search) {
     event.respondWith(caches.open(CACHE).then(async (cache) => (await cache.match(request)) || fetch(request)));
   }
