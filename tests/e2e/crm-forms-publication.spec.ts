@@ -47,8 +47,11 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
 
   await page.goto(`/workspaces/${tenant}/crm/forms/${id}`);
   const state = page.locator("[data-publication-state]");
-  await expect(state).toHaveText("Draft");
-  await expect(page.locator("[data-responses]")).toHaveText("0 responses");
+  await expect(state).toBeHidden();
+  await expect(page.locator("[data-responses]")).toBeHidden();
+  await page.locator("[data-form-more-desktop]").click();
+  await expect(page.locator("[data-form-answers-link]")).toHaveText("0 responses");
+  await page.keyboard.press("Escape");
   await expect(page.locator("[data-open-form]")).toHaveCount(0);
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Copy link" })).toHaveAttribute("aria-disabled", "true");
@@ -88,7 +91,10 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   const submitted = await page.request.post(`/api/f/${slug}/submit`, { headers: { origin }, data: { proof, answers: { fullname: "Synthetic Person", email000: "visitor@example.test", [consent.id]: "yes" } } });
   expect(submitted.status(), await submitted.text()).toBeLessThan(300);
   await page.reload();
-  await expect(page.locator("[data-responses]")).toHaveText("1 response");
+  await expect(page.locator("[data-responses]")).toBeHidden();
+  await page.locator("[data-form-more-desktop]").click();
+  await expect(page.locator("[data-form-answers-link]")).toHaveText("1 response");
+  await page.keyboard.press("Escape");
   await audit(page, "published");
 
   // Editing a published form keeps the live version and offers Publish changes; republishing keeps the address.
@@ -125,7 +131,10 @@ test("publish, copy, count, unpublish and republish a hosted form; named form in
   await expect(state).toHaveText("Unpublished");
   expect((await page.request.get(`/api/f/${slug}`)).status()).toBe(404);
   await expect(page.locator("[data-open-form]")).toHaveCount(0);
-  await expect(page.locator("[data-responses]")).toHaveText("1 response");
+  await expect(page.locator("[data-responses]")).toBeHidden();
+  await page.locator("[data-form-more-desktop]").click();
+  await expect(page.locator("[data-form-answers-link]")).toHaveText("1 response");
+  await page.keyboard.press("Escape");
 });
 
 test("the controls say so when the server does not serve hosted forms", async ({ page }) => {
@@ -138,6 +147,8 @@ test("the controls say so when the server does not serve hosted forms", async ({
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Hosted forms are not available in this environment.")).toBeVisible();
+  await expect(page.locator("[data-publication-state]")).toBeHidden();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(page.locator("[data-publication-state]")).toHaveText("Draft");
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveAttribute("aria-disabled", "true");
 });

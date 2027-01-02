@@ -187,10 +187,21 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   async function duplicate() {
     if (duplicating) return;
     setDuplicating(true);
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/crm/forms/${formId}/duplicate`, { method: "POST" });
-    setDuplicating(false);
-    if (!result.ok) { notify.error(result.error); return; }
-    router.push(`/workspaces/${tenantId}/crm/forms/${result.data.id}`);
+    try {
+      const hasUnsaved = JSON.stringify(strip(formRef.current)) !== saved.current;
+      if (hasUnsaved || shown === "saving") {
+        const savedOk = await flush();
+        if (!savedOk || JSON.stringify(strip(formRef.current)) !== saved.current) {
+          notify.error(t("errors.saveFailed"));
+          return;
+        }
+      }
+      const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/crm/forms/${formId}/duplicate`, { method: "POST" });
+      if (!result.ok) { notify.error(result.error); return; }
+      router.push(`/workspaces/${tenantId}/crm/forms/${result.data.id}`);
+    } finally {
+      setDuplicating(false);
+    }
   }
   const stateLabel = published ? (pending ? tb("publishedChanges") : tb("published")) : publication ? tb("retired") : tb("draft");
   const destinationChange = (value: string) => change((f) => ({ ...f, destination: destinationOf(value) }));
@@ -216,7 +227,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
-    {/* The page's name for screen readers; the phone top bar holds Saved, Undo and Redo without a duplicate header (founder, 13 Dec). */}
+    {/* The page's name for screen readers; the phone top bar holds Saved, Publish and More (with Undo and Redo inside) without a duplicate header. */}
     <h1 className="sr-only" data-phone-untitled="">{form.title}</h1>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">

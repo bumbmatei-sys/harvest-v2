@@ -233,7 +233,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["0 responses", "Undo", "Redo", "Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["0 responses", "Undo", "Redo", "Add Prayer request to favorites", "Duplicate", "Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
       await expect(page.getByRole("menuitem", { name: "Undo", exact: true })).toHaveAttribute("data-disabled", "");
       await expect(page.getByRole("menuitem", { name: "Redo", exact: true })).toHaveAttribute("data-disabled", "");
       await page.keyboard.press("Escape");

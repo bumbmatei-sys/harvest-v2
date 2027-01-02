@@ -74,14 +74,17 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   // Consent stays last and out of the list.
   await expect(page.locator("[data-question-list] [data-block-type=consent]")).toHaveCount(0);
 
-  // Move up and Move down buttons, then undo.
+  // Move up and Move down buttons, then undo/redo via the ••• menu.
   await page.getByRole("button", { name: "Move up: Rating", exact: true }).click();
   expect((await order(page)).slice(-2)).toEqual(["rating", "date"]);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.locator("[data-form-more-desktop]").click();
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
   expect((await order(page)).slice(-2)).toEqual(["date", "rating"]);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await page.locator("[data-form-more-desktop]").click();
+  await page.getByRole("menuitem", { name: "Redo", exact: true }).click();
   expect((await order(page)).slice(-2)).toEqual(["rating", "date"]);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.locator("[data-form-more-desktop]").click();
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).click();
 
   // Keyboard drag and drop: pick the Rating handle up, move it one place up, drop it.
   const handle = page.getByRole("button", { name: "Drag to reorder: Rating", exact: true });
