@@ -44,13 +44,31 @@ for (const width of [360, 390, 430]) test(`a verse and a reading from the Bible,
   await choose("JHN", "John 3");
   const use = picker.getByRole("button", { name: "Use this passage" });
   await expect(use).toBeDisabled();
+  // The phone's Back takes one step at a time: verses, books, block. The drawer stays open.
+  await page.goBack();
+  await expect(picker.locator('[data-book="JHN"]')).toBeVisible();
+  await picker.locator('[data-book="JHN"]').click();
+  await page.goBack();
+  await expect(picker.locator('[data-book="JHN"]')).toBeVisible();
+  await page.goBack();
+  await expect(picker).toHaveCount(0);
+  await expect(drawer.locator("[data-from-bible]")).toBeVisible();
+  await drawer.locator("[data-from-bible]").click();
+  await choose("JHN", "John 3");
   // A whole run of verses is longer than the block holds: said, and nothing changed.
   await picker.getByLabel("From verse").fill("16");
   await picker.getByLabel("To verse").fill("21");
   await use.click();
-  await expect(picker.getByRole("alert")).toContainText("200 characters");
+  await expect(picker.getByRole("alert")).toContainText("600 characters");
   await picture("verse-too-long");
-  await picker.getByLabel("To verse").fill("");
+  // Two verses, as people often choose, are taken.
+  await picker.getByLabel("To verse").fill("17");
+  await use.click();
+  await expect(picker).toHaveCount(0);
+  await expect.poll(async () => (await stored())[0]!.reference).toBe("John 3:16–17 (KJV)");
+  await drawer.locator("[data-from-bible]").click();
+  await choose("JHN", "John 3");
+  await picker.getByLabel("From verse").fill("16");
   await use.click();
   await expect(picker).toHaveCount(0);
   await expect.poll(async () => (await stored())[0]!.reference).toBe("John 3:16 (KJV)");

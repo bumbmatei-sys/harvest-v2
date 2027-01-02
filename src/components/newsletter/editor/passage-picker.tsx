@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronLeft } from "lucide-react";
 import { BookPicker } from "@/components/bible/book-picker";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,9 @@ function Passage({ text, referenceMax, onUse, onBack }: Props) {
   const [chosen, setChosen] = useState<Chosen | null>(null), [from, setFrom] = useState(""), [to, setTo] = useState("");
   const [version, setVersion] = useState(DEFAULT_VERSION), [groups, setGroups] = useState<readonly BibleLanguageGroup[]>([]);
   const [problem, setProblem] = useState(""), [busy, setBusy] = useState(false);
+  // The phone's Back takes one step back: from the verses to the books, from the books to the block.
+  useBackLayer({ open: true, onOpenChange: (open) => { if (!open) onBack(); } });
+  useBackLayer({ open: Boolean(chosen), onOpenChange: (open) => { if (!open) { setChosen(null); setProblem(""); } } });
   const wantsText = Boolean(text);
   useEffect(() => {
     if (!wantsText) return;

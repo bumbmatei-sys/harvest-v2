@@ -20,6 +20,7 @@ import { useBibleClient } from "@/lib/bible/client";
 import { BibleListLoading, BibleLoadError } from "./load-error";
 import { DEFAULT_CHAPTER, formatReference, parseChapterKey, parseReference, readerHref } from "@/lib/bible/reference";
 import { goUp } from "@/lib/go-up";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { clearTraversal } from "@/lib/traversal";
 import type { BibleBook } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,8 @@ export function BookPicker({ onPick }: { /** Picking for a form (inside the form
     return () => { live = false; };
   }, [client, version, attempt]);
   const chosen = books?.find((item) => item.code === book) ?? null;
+  // Picking inside a sheet, the phone's Back goes from the chapters to the books, not out of the sheet.
+  useBackLayer({ open: Boolean(onPick && book), onOpenChange: (open) => { if (!open) setBook(null); } });
   const typed = useMemo(() => /\d/.test(query) ? parseReference(query) : null, [query]);
   const back = () => chosen ? setBook(null) : goUp(router, readerHref(version, current ?? DEFAULT_CHAPTER));
   const groups = [{ id: "old", label: t("oldTestament") }, { id: "new", label: t("newTestament") }] as const;
