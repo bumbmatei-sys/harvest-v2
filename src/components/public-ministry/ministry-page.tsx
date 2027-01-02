@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MadeWithHarvest, wheat } from "@/components/brand/made-with-harvest";
 import { formatDay } from "@/lib/event-view";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -108,7 +109,7 @@ export function MinistryPage({ model, followOpen = false }: { model: PublicMinis
             <a href={model.giveHref} className={cn(link, "mt-1 text-foreground")}>{t("exploreGiving")}<ChevronRight className="size-4" aria-hidden="true" /></a></section>}
         </TabsContent>)}
       </Tabs>
-      <small className="block pt-2 text-center text-xs text-muted-foreground">{t("poweredBy")}</small>
+      <small className="block pt-2 text-center text-xs text-muted-foreground"><MadeWithHarvest>{t.rich("madeWith", { wheat })}</MadeWithHarvest></small>
     </main>
     <Dialog open={open !== null} onOpenChange={(v) => !v && setOpen(null)}>
       <DialogContent className="max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[30px]">

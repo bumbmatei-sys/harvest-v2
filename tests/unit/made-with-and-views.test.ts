@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
@@ -15,6 +16,14 @@ describe("Made with Harvest", () => {
     expect(html.indexOf("Made with")).toBeLessThan(html.indexOf("<img"));
     expect(html.indexOf("<img")).toBeLessThan(html.lastIndexOf("Harvest</span>"));
     expect(html.replace(/<[^>]+>/g, "")).toBe("Made with Harvest");
+  });
+});
+
+describe("the public ministry page", () => {
+  it("signs with the same line as every other public page", () => {
+    const Line = () => createElement(MadeWithHarvest, null, useTranslations("PublicMinistry").rich("madeWith", { wheat }));
+    expect(draw(createElement(Line)).replace(/<[^>]+>/g, "")).toBe("Made with Harvest");
+    expect(readFileSync("src/components/public-ministry/ministry-page.tsx", "utf8")).toContain('t.rich("madeWith", { wheat })');
   });
 });
 

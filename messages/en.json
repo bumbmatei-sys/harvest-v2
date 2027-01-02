@@ -19584,7 +19584,7 @@
     "partner": "Partner with us",
     "partnerBody": "Your gift supports the work of {name}.",
     "exploreGiving": "Explore giving options",
-    "poweredBy": "Powered by Harvest",
+    "madeWith": "Made with <wheat></wheat>Harvest",
     "signInRsvp": "Sign in to RSVP",
     "rsvpMembers": "Only members can RSVP.",
     "coverAlt": "{name} cover",
