@@ -1,4 +1,7 @@
 "use client";
+import { personalHomePath } from "@/lib/ministry-landing";
+import { usePendingPage } from "@/lib/pending-page";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -16,8 +19,13 @@ import { PersonalNotificationsSheet } from "@/components/notifications/personal-
  * The personal app's top bar (aligned with the ministry Home): Home shows a plain "Personal" title in the middle; every other screen its title with a chevron only
  * for two or more pages (`phoneTitleMenu`). The profile picture on the left opens the one "Your account" sheet (the person, their ministries and the account's rows). The bell on the right opens the notifications screen. Signed out there is no account to switch: the title stays plain and the avatar is the sign-in link.
  */
-export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, returnTo, notes }: { /** The Notes screen is open here (the account menu's row). */ notes?: boolean; home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
+export function PersonalHeaderRow({ home: here, title: own, pages = [], name, signedIn, returnTo, notes, apps = [] }: { /** The menu's apps, to name the page being waited for. */ apps?: readonly { href: string | null; label: string }[]; /** The Notes screen is open here (the account menu's row). */ notes?: boolean; home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
   const t = useTranslations("ComponentsAppShell"), free = useTranslations("FreeApp"), pathname = usePathname();
+  // While a page is on its way the title already names it, from the same menu; a page the menu does not name shows a neutral bar.
+  const pending = usePendingPage();
+  const awaited = pending ? apps.find((app) => app.href && (pending === app.href || app.href !== personalHomePath && pending.startsWith(`${app.href}/`))) : undefined;
+  const home = pending ? pending === personalHomePath : here;
+  const title = pending ? awaited ? t(`phoneApps.${awaited.label}` as never) : "" : own;
   // The bell's dot: unread notices across the joined communities, asked after hydration and again on each page change; a failed read shows no dot.
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -28,12 +36,12 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
     return () => controller.abort();
   }, [signedIn, pathname]);
   const [sheet, setSheet] = useState<"account" | "pages" | null>(null), [notices, setNotices] = useState(false);
-  const open = sheet === "account", picker = !home && pages.length > 1;
-  const menu = phoneTitleMenu({ home, homeOpens: null, pages: pages.length });
+  const open = sheet === "account", picker = !pending && !home && pages.length > 1;
+  const menu = phoneTitleMenu({ home, homeOpens: null, pages: pending ? 0 : pages.length });
   const account = <FreeAccountMenu signedIn={signedIn} name={name} returnTo={returnTo} notes={notes} home={home} button open={open} onOpenChange={(next) => setSheet(next ? "account" : null)} />;
   const label = home ? t("phoneSwitcherPersonal") : title;
   const body = <>
-    <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{label}</span>
+    {pending && !label ? <Skeleton data-phone-destination="" className="h-4 w-28 bg-foreground/10" /> : <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{label}</span>}
     {menu === "pages" && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></>}
   </>;
   const identity = "relative col-start-2 row-start-1 flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 justify-self-center";

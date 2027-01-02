@@ -28,7 +28,6 @@ import { PhoneNotifications } from "@/components/phone-nav/notifications-button"
 import { useRequestCount } from "@/components/inquiries/use-request-count";
 import { PhoneBackButton, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { ScrollMemory } from "@/components/scroll-memory";
-import { RouteSkeleton } from "@/components/route-skeleton";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -40,6 +39,7 @@ import type { Audience } from "@/lib/audience";
 import { signOut as signOutDevice } from "@/lib/sign-out";
 import { clearCheckInsForOtherMinistry } from "@/lib/event-checkin/idb-store";
 import { NotificationsMenu } from "@/components/crm/tasks/notifications-menu";
+import { usePendingPage } from "@/lib/pending-page";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useFailure } from "@/hooks/use-failure";
 import { ThemeToggle, WorkspaceTheme, FollowSystemTheme } from "@/components/theme-controls";
@@ -385,10 +385,12 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   name?: string; brandTheme?: BrandTheme; defaultOpen?: boolean;
 }) {
   const t = useTranslations("ComponentsAppShell");
-  const pathname = usePathname(), router = useRouter(), searchParams = useSearchParams();
+  const address = usePathname(), router = useRouter(), searchParams = useSearchParams();
+  // While a page is on its way the shell already shows it: title, menus and bar follow the new address, and go back if it does not come.
+  const pending = usePendingPage(), pathname = pending ?? address;
   // The phone menu tells Volunteers' views apart by ?tab= (they are pages of its dropdown); every other page is matched by its path alone.
   // The Audience's sub-lists (Subscribed, Bounced, a list, a group) are the same list screen as Audience, not pages under it.
-  const navPath = pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname.replace(/(\/newsletter\/audience)\/.+$/, "$1");
+  const navPath = !pending && pathname.endsWith("/volunteers") && searchParams.get("tab") ? `${pathname}?tab=${searchParams.get("tab")}` : pathname.replace(/(\/newsletter\/audience)\/.+$/, "$1");
   const hydrated = useHydrated();
   const failure = useFailure();
   const [announcement, setAnnouncement] = useState("");
@@ -412,14 +414,14 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const last = useMemo(() => parseLastSections(lastRaw), [lastRaw]);
   const unified = unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null;
   useEffect(() => {
-    if (!unified || !selected) return;
+    if (!unified || !selected || pending) return;
     const next = withVisited(last, unified);
     if (next !== last) writeLastSections(memoryKey, next);
-  }, [unified, selected, last, memoryKey]);
+  }, [unified, selected, last, memoryKey, pending]);
   const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
   // Pages that take over the sidebar (the Inbox, Email, Forms) lead back to the last page that did not.
   const takesSidebar = /\/(social\/inbox|mail|crm\/forms)(\/|$)/.test(pathname), pageName = unified?.section ? t(unified.section.label) : section;
-  useEffect(() => { if (selected && !takesSidebar && pathname.startsWith(`/workspaces/${selected}/`)) rememberPlainPage({ tenant: selected, href: pathname, label: pageName }); }, [selected, takesSidebar, pathname, pageName]);
+  useEffect(() => { if (selected && !pending && !takesSidebar && pathname.startsWith(`/workspaces/${selected}/`)) rememberPlainPage({ tenant: selected, href: pathname, label: pageName }); }, [selected, pending, takesSidebar, pathname, pageName]);
   // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the screen title's dropdown.
   const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last })
     : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
@@ -510,7 +512,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phoneShell && !headerPills && <PhoneBackButton up={upPath(pathname, searchParams)} />}
         {phone && headerPills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && headerPills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pagesTitle={pickerTile && pickerTile.tools.length > 1 ? t(`phoneApps.${pickerTile.id}` as never) : undefined} pages={pickerPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/crm/settings/pipelines") ? t("navStages") : pathname.endsWith("/crm/pipelines") ? t("navPipelines") : pathname.endsWith("/browser") ? t("phoneApps.browser") : pathname.endsWith(`/${selected}/pages`) || pathname.endsWith(`/${selected}/site`) ? t("navPublic") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && headerPills && unifiedPhone && workspace && selected && <PhoneHeaderRow pending={Boolean(pending)} home={compactActive === "home"} pagesTitle={pickerTile && pickerTile.tools.length > 1 ? t(`phoneApps.${pickerTile.id}` as never) : undefined} pages={pickerPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/crm/settings/pipelines") ? t("navStages") : pathname.endsWith("/crm/pipelines") ? t("navPipelines") : pathname.endsWith("/browser") ? t("phoneApps.browser") : pathname.endsWith(`/${selected}/pages`) || pathname.endsWith(`/${selected}/site`) ? t("navPublic") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
@@ -527,7 +529,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         </BreadcrumbList></Breadcrumb>
         {headerPills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
         {phone && headerPills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null)}
-        {phoneShell && !headerPills && <PhonePageTitle pathname={pathname} />}
+        {phoneShell && !headerPills && <PhonePageTitle pathname={address} pending={Boolean(pending)} />}
         {/* Beside a phone title the actions are only as wide as their buttons: the title has the rest of the bar. */}
         <ShellHeaderSlot className={phoneShell ? cn("max-lg:empty:hidden", !headerPills && "max-lg:flex-none") : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
@@ -553,7 +555,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
-          <RouteSkeleton />
           {children}
         </div>
       </main>

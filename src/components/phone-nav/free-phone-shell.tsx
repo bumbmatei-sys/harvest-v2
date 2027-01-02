@@ -57,7 +57,7 @@ export function FreePhoneHeader(props: FreePhoneProps) {
     : null;
   const pages: PhonePage[] = directoryPages ?? (active === "discover" ? [] : (group?.pages ?? []).map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) })));
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    <PersonalHeaderRow apps={[...drawn.fixed, ...drawn.apps].map((app) => ({ href: app.href, label: app.label }))} notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
     {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
 }

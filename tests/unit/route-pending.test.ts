@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pendingTarget, SKELETON_DELAY_MS, type ClickFacts } from "../../src/lib/route-pending";
 
-const base: ClickFacts = { button: 0, modifier: false, defaultPrevented: false, href: "/workspaces/t/campaigns", target: null, download: false, inOwnPlaceholder: false, currentHref: "https://app.example/workspaces/t/home" };
+const base: ClickFacts = { button: 0, modifier: false, defaultPrevented: false, href: "/workspaces/t/campaigns", target: null, download: false, currentHref: "https://app.example/workspaces/t/home" };
 const click = (change: Partial<ClickFacts>) => pendingTarget({ ...base, ...change });
 
 describe("when a click starts a page change the skeleton covers (U01-07)", () => {
@@ -23,7 +23,6 @@ describe("when a click starts a page change the skeleton covers (U01-07)", () =>
     expect(click({ modifier: true })).toBeNull();
     expect(click({ href: null })).toBeNull();
     expect(click({ defaultPrevented: true })).toBeNull();
-    expect(click({ inOwnPlaceholder: true })).toBeNull(); // the phone bars slide their own placeholder
   });
-  it("waits 120 ms so a quick change never flashes it", () => expect(SKELETON_DELAY_MS).toBe(120));
+  it("answers the tap within 100 ms", () => expect(SKELETON_DELAY_MS).toBeLessThan(100));
 });
