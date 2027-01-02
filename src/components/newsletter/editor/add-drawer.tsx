@@ -117,7 +117,7 @@ function Thumbnail({ html }: { html: string }) {
   </span>;
 }
 
-export function AddParts({ view, onView: setView, origin, tenantId, copy, ministryName, onAdd }: { ministryName: string; view: AddView; onView: (view: AddView) => void; origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+export function AddParts({ view, onView: setView, origin, tenantId, copy, ministryName, onAdd }: { ministryName: string; view: AddView; onView: (view: AddView) => void; origin: string; tenantId: string; copy: () => Record<string, string>; /** `write`: nothing was picked, so the block opens to be written. */ onAdd: (block: EmailBlock, write?: boolean) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), [search, setSearch] = useState(""), asking = Boolean(usePlaces(tenantId)?.forms.length);
   function choose(key: Key) {
     if (key === "events") return setView("event");
@@ -199,7 +199,7 @@ async function picks(kind: Picked, request: ReturnType<typeof useRequest>, origi
     items: published.days.slice(0, 7).map((day, index) => ({ day: String(index + 1), passage: day.passages.map(reference).join(", ").slice(0, 60) })) }) as EmailBlock }] : []) : null;
 }
 
-function MinistryPicks({ kind, origin, tenantId, copy, onAdd }: { kind: Picked; origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+function MinistryPicks({ kind, origin, tenantId, copy, onAdd }: { kind: Picked; origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock, write?: boolean) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
   const [found, setFound] = useState<Pick[] | "failed" | null>(null), [round, setRound] = useState(0);
   const words = useRef(copy);
@@ -211,7 +211,7 @@ function MinistryPicks({ kind, origin, tenantId, copy, onAdd }: { kind: Picked; 
   const create = { course: ["courses", "newCourse"], ebook: ["products/new", "newEbook"], community: ["communities", "newCommunity"], readings: ["reading-plans", "newPlan"], coming: ["events", "newEvent"], saveDate: ["events", "newEvent"], place: ["settings", "newPlace"], live: ["events", "newEvent"], question: ["crm/forms", "newForm"] } as const;
   return <div className="flex flex-col" data-add-picks={kind}>
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/${create[kind][0]}`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t(create[kind][1])}</Link>
-    {kind !== "question" && <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock(kind, copy()))}><List aria-hidden="true" />{t("writeMyself")}</button>}
+    {kind !== "question" && <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock(kind, copy()), true)}><List aria-hidden="true" />{t("writeMyself")}</button>}
     {found === "failed" ? <LoadFailed onRetry={() => { setFound(null); setRound((value) => value + 1); }} />
       : found?.map((one) => <button key={one.id} type="button" className={row} data-pick="" onClick={() => void one.block().then((block) => { if (block) onAdd(block); })}><span className="min-w-0 truncate">{one.title}</span><ChevronRight aria-hidden="true" /></button>)}
   </div>;
@@ -246,13 +246,13 @@ export function eventRow(event: EventChoice) {
     detail: [part({ hour: "numeric", minute: "2-digit" }), event.location ?? ""].filter(Boolean).join(", ").slice(0, 200), url: "" };
 }
 
-function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock, write?: boolean) => void }) {
   const t = useTranslations("NewsletterCampaigns.add");
   const { events, again, retry } = useComingEvents(tenantId), [making, setMaking] = useState(false);
   const add = (event: EventChoice) => onAdd({ id: newId(), type: "events", items: [eventRow(event)] });
   return <div className="flex flex-col" data-add-events="">
     <button type="button" className={phoneSheetOption} data-create-new="" onClick={() => setMaking(true)}><Plus aria-hidden="true" />{t("newEvent")}</button>
-    <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock("events", copy()))}><List aria-hidden="true" />{t("emptyList")}</button>
+    <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock("events", copy()), true)}><List aria-hidden="true" />{t("emptyList")}</button>
     {events === "failed" ? <LoadFailed onRetry={retry} />
       : events?.map((event) => <button key={event.id} type="button" className={row} data-event-choice="" onClick={() => add(event)}><span className="min-w-0 truncate">{event.title}</span><ChevronRight aria-hidden="true" /></button>)}
     {making && <QuickEvent tenantId={tenantId} canLinkProject={false} onClose={() => { setMaking(false); again(); }} />}
@@ -261,7 +261,7 @@ function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Re
 
 type Blog = { handle: string; posts: { id: string; title: string; slug: string; status: string }[] };
 
-function ArticleRows({ origin, tenantId, copy, onAdd }: { origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+function ArticleRows({ origin, tenantId, copy, onAdd }: { origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock, write?: boolean) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
   const [blog, setBlog] = useState<Blog | "failed" | null>(null), [round, setRound] = useState(0);
   useEffect(() => {
@@ -275,7 +275,7 @@ function ArticleRows({ origin, tenantId, copy, onAdd }: { origin: string; tenant
     url: origin.startsWith("https:") && blog && blog !== "failed" ? `${origin}${blogPath(blog.handle, post.slug)}` : "" }] });
   return <div className="flex flex-col" data-add-articles="">
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/blog`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t("newArticle")}</Link>
-    <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock("articles", copy()))}><List aria-hidden="true" />{t("emptyList")}</button>
+    <button type="button" className={phoneSheetOption} data-add-empty="" onClick={() => onAdd(newBlock("articles", copy()), true)}><List aria-hidden="true" />{t("emptyList")}</button>
     {blog === "failed" ? <LoadFailed onRetry={() => { setBlog(null); setRound((value) => value + 1); }} />
       : blog?.posts.map((post) => <button key={post.id} type="button" className={row} onClick={() => add(post)}><span className="min-w-0 truncate">{post.title}</span><ChevronRight aria-hidden="true" /></button>)}
   </div>;
