@@ -1,4 +1,5 @@
 "use client";
+import { shownPlan } from "@/lib/campaign-budget";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
@@ -89,7 +90,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
   const changeTab = (next: "finance" | "budget") => { setTab(next); setFilter("all"); setMessage(""); syncUrl(next, projectId); window.scrollTo(0, 0); };
   const done = (text: string, removed = false) => { if (removed) opener.current = null; setSheet(null); setMessage(text); void load(projectId); window.scrollTo(0, 0); };
 
-  const raised = view.raisedCents, spent = view.totals.spentCents, planned = view.totals.plannedCents, remaining = view.totals.remainingCents;
+  const raised = view.raisedCents, spent = view.totals.spentCents, { estimate, plannedCents: planned, remainingCents: remaining } = shownPlan(view);
   const figures = figuresByCurrency({ currency, raisedCents: raised, spentCents: spent, plannedCents: planned, remainingCents: remaining }, view.otherCurrencies ?? []);
   const percent = percentSpent(figures[0]!.spentCents, figures[0]!.plannedCents);
   const rows = useMemo(() => visibleTransactions(transactions ?? [], filter), [transactions, filter]);
@@ -192,6 +193,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
               <b className="text-end">{figures.map((of) => { const net = netFunds(of.raisedCents ?? "0", of.spentCents); return <span key={of.currency} className={cn("block", BigInt(net) < 0n ? "text-[var(--money-red)]" : "text-[var(--money-green)]")}>{money(net, of.currency)}</span>; })}</b></div>}
             <Bar spent={figures[0]!.spentCents} planned={figures[0]!.plannedCents} />
             <small className="block text-xs text-[var(--money-muted)]">{percent === null ? t("noPlan") : t("percentSpent", { percent: format.number(percent, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}</small>
+            {view.setup?.goalCents && <small className="block pt-1 text-xs text-[var(--money-muted)]" data-setup-goal="">{t("setupGoal", { amount: money(view.setup.goalCents) })}</small>}
           </div>
         </section>
 
@@ -201,11 +203,12 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           <div className="flex items-center gap-2.5 lg:h-11"><h2 className="flex-1 text-[15px] font-semibold">{t("budgetByCategory")}</h2>
             {recordable && <button type="button" className={link} onClick={() => setSheet({ kind: "plan" })}>{t("editPlan")}</button>}</div>
           <div className={cn(card, "p-[15px]")}>
+            {estimate && <div className="mb-[13px] flex items-center gap-2.5 last:mb-0" data-setup-estimate=""><b className="flex-1 font-bold">{t("setupEstimate")}</b><small className="text-xs text-[var(--money-muted)]">{money(estimate)}</small></div>}
             {categories.length ? categories.map((entry) => { const over = overBy(entry.spentCents, entry.plannedCents); return <div key={entry.category} className="mb-[13px] last:mb-0">
               <div className="flex items-center gap-2.5"><b className="flex-1 font-bold">{t(`categories.${entry.category}`)}</b><small className="text-xs text-[var(--money-muted)]">{money(entry.spentCents)}{t("symbols.slash")}{money(entry.plannedCents)}</small></div>
               <Bar spent={entry.spentCents} planned={entry.plannedCents} />
               {over && <small className="block text-xs text-[var(--money-red)]">{t("overBy", { amount: money(over) })}</small>}
-            </div>; }) : <p className="text-[var(--money-muted)]">{t("noCategories")}</p>}
+            </div>; }) : !estimate && <p className="text-[var(--money-muted)]">{t("noCategories")}</p>}
           </div>
         </>}
 

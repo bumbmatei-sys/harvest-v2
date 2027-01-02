@@ -16,7 +16,7 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
-import { budgetCategories, spentPercent, type BudgetCategory, type BudgetExpense, type BudgetLine, type CampaignBudgetView } from "@/lib/campaign-budget";
+import { budgetCategories, spentPercent, type BudgetCategory, type BudgetExpense, type BudgetLine, type CampaignBudgetView, shownPlan } from "@/lib/campaign-budget";
 import { centsText, formatCents, parseCents } from "@/lib/fundraising";
 import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 
@@ -92,7 +92,7 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
     return failed ?? undefined;
   }
 
-  const { totals } = view, percent = spentPercent(totals.spentCents, totals.plannedCents);
+  const { totals } = view, plan = shownPlan(view), percent = spentPercent(totals.spentCents, plan.plannedCents);
   const lineOf = new Map(view.lines.map((line) => [line.category, line]));
   const unplanned = budgetCategories.filter((key) => !lineOf.has(key));
 
@@ -177,7 +177,8 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <Card><CardContent className="space-y-3" data-budget-lines="">
       <dl aria-label={t("pageTitle")} className="divide-y">
-        {([[t("planned"), totals.plannedCents], [t("expensesLine"), totals.spentCents], [t("remainingLine"), totals.remainingCents],
+        {([[plan.estimate ? t("setupEstimate") : t("planned"), plan.plannedCents], [t("expensesLine"), totals.spentCents], [t("remainingLine"), plan.remainingCents],
+          ...(view.setup?.goalCents ? [[t("setupGoal"), view.setup.goalCents]] : []),
           ...(raisedCents === null ? [] : [[t("raised"), raisedCents], [t("netFunds"), (BigInt(raisedCents) - BigInt(totals.spentCents)).toString()]])] as [string, string][]).map(([label, cents]) => <div key={label} className="flex min-h-11 items-center justify-between gap-3 py-2">
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className={BigInt(cents) < 0n ? "text-sm font-semibold tabular-nums text-destructive" : "text-sm font-semibold tabular-nums"}>{money(cents)}</dd>

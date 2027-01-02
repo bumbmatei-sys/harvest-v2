@@ -62,7 +62,15 @@ export type CampaignBudgetView = {
   totals: BudgetTotals;
   /** The individual expenses (payee and reference included): owners and admins only (founder decision, 26 Nov; enforced by RLS). Null for everyone else, who see the totals. */
   expenses: BudgetExpense[] | null;
+  /** What was typed while the project was set up: the estimate only while it has no budget line, the goal only while no fundraiser is linked. */
+  setup?: { estimateCents: string | null; goalCents: string | null };
 };
+
+/** The plan a screen writes. Until the first budget line exists it is the setup estimate (founder decision 8, 13 Dec 2026), never both. */
+export function shownPlan(view: CampaignBudgetView) {
+  const estimate = view.setup?.estimateCents ?? null, plannedCents = estimate ?? view.totals.plannedCents;
+  return { estimate, plannedCents, remainingCents: (BigInt(plannedCents) - BigInt(view.totals.spentCents)).toString() };
+}
 
 /**
  * Planned vs spent per category and overall. A category shows when it has a budget line or an expense; remaining may be negative (overspent).
