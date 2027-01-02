@@ -5,6 +5,7 @@ import { blockToFix, inboxCheck, inboxReady } from "@/lib/email/inbox-check";
 import { amount } from "@/lib/email/parts/giving";
 import { contrast, onColor, renderEmail } from "@/lib/email/render";
 import { rowIconFiles } from "@/lib/email/rows";
+import { dateWords } from "@/lib/email/schema";
 import { blankDocument, templateDocument, templateIds } from "@/lib/email/templates";
 
 const context = { unsubscribe: "https://newsletter.example.test/unsubscribe?t=1", ministryName: "Grace Church", firstName: "Ana", preheader: "Short preview" };
@@ -589,5 +590,17 @@ describe("giving goal amounts", () => {
     const html = render([{ id: "b-give", type: "giving", heading: "Goal", text: "", raised, goal, buttonLabel: "", buttonUrl: "" }] as EmailDocument["blocks"]).html;
     expect(html).toContain(`width="${share}%" height="9"`);
     expect(html).toContain(`>${raised}</strong> of ${goal} on`);
+  });
+});
+
+describe("a picked date", () => {
+  it("is written in the words the email says", () => expect(dateWords("2027-01-15")).toEqual({ day: "15", month: "January", weekday: "Friday", shortWeekday: "Fri" }));
+  it("is kept on a block and on a row, and changes nothing that is sent", () => {
+    const old = { id: "b-date", type: "saveDate", month: "May", day: "4", weekday: "Sunday", title: "Baptism", line: "", buttonLabel: "Open", url: "" };
+    const blocks = [old, { ...old, date: "2027-05-04" }, { id: "b-events", type: "events", items: [{ front: "date", date: "2027-01-15", day: "Fri 15", title: "Supper" }] }] as EmailDocument["blocks"];
+    const parsed = blocks.map((block) => emailDocumentSchema.parse(doc([block])).blocks[0]!);
+    expect(parsed[0]).not.toHaveProperty("date");
+    expect(parsed[1]).toHaveProperty("date", "2027-05-04");
+    expect(render([parsed[1]!]).html).toBe(render([parsed[0]!]).html);
   });
 });

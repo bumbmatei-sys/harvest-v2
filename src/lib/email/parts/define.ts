@@ -3,7 +3,7 @@ import type { EmailKit, Part } from "../kit";
 import type { Picture } from "../schema";
 
 /** A setting of a block in the editor: a key of the block (or of one of its rows) and how it is changed. */
-export type Field = [key: string, kind: "text" | "area" | "url" | "switch" | "picture" | { select: readonly string[] }];
+export type Field = [key: string, kind: "text" | "area" | "url" | "switch" | "picture" | "date" | { select: readonly string[] }];
 export type Copy = (key: string) => string;
 /** One block, in one file: its data, the email it becomes, its settings and the words that name it. */
 export type EmailPart<S extends z.ZodObject = z.ZodObject> = {

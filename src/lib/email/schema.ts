@@ -32,8 +32,10 @@ export type RowIcon = (typeof rowIcons)[number];
 export const rowColors = ["teal", "blue", "green", "orange", "violet", "red", "grey"] as const;
 export type RowColor = (typeof rowColors)[number];
 /** One row of a list: a date, an icon with its colour, a picture or nothing in front; a title, a second line and a link. Every part may be left out. */
+/** The calendar day the date words were written from, kept so the picker shows it again. Only the words are sent. */
+export const pickedDate = z.iso.date().optional();
 export const row = z.object({
-  front: z.enum(rowFronts), day: text(20).optional(), icon: z.enum(rowIcons).optional(), color: z.enum(rowColors).optional(),
+  front: z.enum(rowFronts), date: pickedDate, day: text(20).optional(), icon: z.enum(rowIcons).optional(), color: z.enum(rowColors).optional(),
   imageUrl: optionalUrl.optional(), ...picture, alt: alt.optional(), art,
   title: text(200), detail: text(200).optional(), url: optionalUrl.optional(),
 }).strict();
@@ -42,3 +44,9 @@ export type Row = z.infer<typeof row>;
 export type Picture = { imageUrl?: string; fileId?: string; alt: string; decorative?: boolean };
 /** A row's own picture. Beside a title it only repeats it, so it needs no description of its own. */
 export const rowPictures = (items: readonly Row[]): Picture[] => items.filter(item => item.front === "picture").map(item => ({ imageUrl: item.imageUrl, fileId: item.fileId, alt: item.alt ?? "", decorative: true }));
+
+/** A picked day in the words an email says it with, in English like the rest of what the app writes into one. */
+export function dateWords(date: string) {
+  const at = new Date(`${date}T00:00:00Z`), part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(at);
+  return { day: part({ day: "numeric" }), month: part({ month: "long" }), weekday: part({ weekday: "long" }), shortWeekday: part({ weekday: "short" }) };
+}
