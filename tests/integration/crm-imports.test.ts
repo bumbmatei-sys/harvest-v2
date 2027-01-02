@@ -424,8 +424,9 @@ describe("merge", () => {
       union all select contact_id::text from contact_consents where tenant_id = $1 union all select contact_id::text from crm_tasks where tenant_id = $1 union all select contact_id::text from crm_notes where tenant_id = $1
       union all select contact_id::text from opportunities where tenant_id = $1 union all select relation_contact_id::text from crm_field_values where tenant_id = $1) x where contact_id = $2`, [tenant, dup.id]);
     expect(leftovers.rows[0].n).toBe(0);
-    const audit = await fixture.admin.query("select action from audit_logs where tenant_id = $1 and action in ('contact.merge', 'contact.erase') order by created_at", [tenant]);
-    expect(audit.rows.map((row) => row.action)).toEqual(["contact.merge", "contact.erase"]);
+    // Both lines are written in one transaction, so they carry the same time and have no order of their own.
+    const audit = await fixture.admin.query("select action, created_at = min(created_at) over () as together from audit_logs where tenant_id = $1 and action in ('contact.merge', 'contact.erase') order by action", [tenant]);
+    expect(audit.rows).toEqual([{ action: "contact.erase", together: true }, { action: "contact.merge", together: true }]);
     const outbox = await fixture.admin.query("select payload, idempotency_key from outbox_events where tenant_id = $1 and kind = 'crm.merge.completed'", [tenant]);
     expect(outbox.rows[0].payload).toMatchObject({ contactId: kept.id, moved: { tasks: 1 } });
     expect(JSON.stringify(outbox.rows)).not.toContain(dup.id);
