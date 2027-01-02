@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **2 January 2027, 05:50 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **2 January 2027, 06:45 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,14 +11,14 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `89aaf992` (#1356). This night: #1311, #1323, #1337, #1340 (0442), #1347, #1349, #1342 (0443), #1354 (0444, the same people file twice), #1357 (words typed before a page is ready stay), #1360 (community overview reads only to the next event), #1356 (0445, Directory listings for ministries that are not churches, off) |
-| Test site | serves `96ece59c` (deploy run 53241726074). Do not deploy a newer `main` before `0444` and `0445` are applied there |
+| `main` | `1bd230e7` (#1363, 0446, event lists ask for rights once). This night: #1311, #1323, #1337, #1340 (0442), #1347, #1349, #1342 (0443), #1354 (0444, the same people file twice), #1357 (words typed before a page is ready stay), #1360 (community overview reads only to the next event), #1356 (0445, Directory listings for ministries that are not churches, off) |
+| Test site | serves `96ece59c` (deploy run 53241726074). Do not deploy a newer `main` before `0444`, `0445` and `0446` are applied there |
 | Night work | The founder ended the pause on 1 Jan, evening: B1, B2, B4 build, B5 fixes bugs, R1 and R2 review. Not a screen: merged with MERGE-OK on the exact head and green checks. Anything people see waits for the founder, with pictures |
-| Waits for the founder (screens) | All reviewed screens are joined on `claude/pb1-joint-screens-179884612323010` (#1328; do not merge before the founder's yes): #1247, #1293 (#1281, #1270), #1298, #1302, #1303, #1313 (#1300), #1310, #1314, #1316, #1317, #1321, #1322, #1324, #1325, #1327, #1329, #1331, #1332, #1333, #1335, #1338, #1343, #1344, #1348, #1301, #1287, #1345, #1346, #1350, #1351, #1352, #1353, #1355, #1358, #1359, #1362. Full round 53254209981 runs on `1c049b22`. Still to join after review: #1365 (drawer with 12 tiles), #1366 (names), #1367 (invitation page), #1361 (Inbox list sooner), #1364 (Harvest was updated). Overview pictures: branch `claude/pictures-r2`, folder `pictures-morning/overview` |
+| Waits for the founder (screens) | All reviewed screens are joined on `claude/pb1-joint-screens-179884612323010` (#1328; do not merge before the founder's yes): #1247, #1293 (#1281, #1270), #1298, #1302, #1303, #1313 (#1300), #1310, #1314, #1316, #1317, #1321, #1322, #1324, #1325, #1327, #1329, #1331, #1332, #1333, #1335, #1338, #1343, #1344, #1348, #1301, #1287, #1345, #1346, #1350, #1351, #1352, #1353, #1355, #1358, #1359, #1362, #1365 (drawer with 12 tiles), #1366 (names), #1368. Full round 53254209981 on `1c049b22`: 27 green, 1 red (the + pressed again right after its menu closed; real bug in the shared drawer, fixed in #1371, in review). Next full round after #1371. Still to join after review: #1367 (invitation page), #1361 (Inbox list sooner), #1369 (main buttons in the brand color), #1372 (menu for a helper with one area), #1364 (Harvest was updated). Overview pictures: branch `claude/pictures-r2`, folder `pictures-morning/overview` |
 | Joint check, no screen | none running |
 | Fresh runs | A rerun of a run started before a migration was merged fails on the journal check: start a new run instead |
-| Test site database | at `0443` (412 records, restore point `cf-staging-pre-0442-0443-20270102`). `0444` and `0445` rehearsed there and rolled back. 10 of 10 database branches in use: an old restore point must go before the next one and before the Neon check can run (founder's yes) |
-| Next free migration | `0453`. Given: `0446` B5 events speed (#1363), `0447` B5, `0448` B4, `0449` B2 directory places, `0450` B1 order of the drawer, `0451` B4 project notice, `0452` B5 paused communities part two. Later, number when ready: currency (#1305), B5 file clean-up. O gives out numbers, ask right before finishing |
+| Test site database | at `0443` (412 records, restore point `cf-staging-pre-0442-0443-20270102`). `0444`, `0445` and `0446` rehearsed there and rolled back. 10 of 10 database branches in use: an old restore point must go before the next one and before the Neon check can run (founder's yes) |
+| Next free migration | `0454`. Given: `0447` B5, `0448` B4, `0449` B2 directory places (#1370), `0453` B4 second part, `0450` B1 order of the drawer, `0451` B4 project notice, `0452` B5 paused communities part two. Later, number when ready: currency (#1305), B5 file clean-up. O gives out numbers, ask right before finishing |
 | Current wave | PB1 nearly done; PB2 under way: 12-tile drawer (built, in review), Public hub, personal Directory, link in bio. Community speed: first of three parts merged |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
