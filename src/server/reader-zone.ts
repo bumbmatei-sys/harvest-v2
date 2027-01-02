@@ -12,3 +12,9 @@ export const narrowScreen = async () => {
   const sent = await headers();
   return narrowFrom((await cookies()).get(narrowCookie)?.value, sent.get("sec-ch-ua-mobile"), sent.get("user-agent"));
 };
+
+/** Whether the browser says it is a phone. Unlike `narrowScreen` this says nothing about a narrow window on a computer. */
+export const phoneDevice = async () => {
+  const sent = await headers();
+  return narrowFrom(undefined, sent.get("sec-ch-ua-mobile"), sent.get("user-agent"));
+};
