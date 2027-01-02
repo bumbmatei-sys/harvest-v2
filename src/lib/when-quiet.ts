@@ -18,9 +18,17 @@ export function whenQuiet(run: () => void): () => void {
   return stop;
 }
 
-/** Runs `run` at the first finger, pointer or key on the page: for looks that only answer a touch. */
-export function whenTouched(run: () => void) {
+/** For looks that answer a touch but also show at rest: at the first finger, pointer or key, or else once the page has been quiet. */
+export function whenTouchedOrQuiet(run: () => void) {
   const first = ["pointerdown", "pointerover", "touchstart", "keydown"] as const;
-  const go = () => { first.forEach((name) => window.removeEventListener(name, go, true)); run(); };
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    first.forEach((name) => window.removeEventListener(name, go, true));
+    cancel();
+    run();
+  };
+  const cancel = whenQuiet(go);
   first.forEach((name) => window.addEventListener(name, go, { capture: true, passive: true }));
 }

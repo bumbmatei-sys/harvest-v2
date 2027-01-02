@@ -1,10 +1,10 @@
 "use client"
 import * as React from "react"
 import { REDUCED_MOTION_QUERY } from "@/lib/motion"
-import { whenTouched } from "@/lib/when-quiet"
+import { whenTouchedOrQuiet } from "@/lib/when-quiet"
 
 /**
- * The Glisse chunk (ui/glass.tsx), fetched at the first finger or pointer on the page and shared by everything that draws glass. Null until it is there, and for
+ * The Glisse chunk (ui/glass.tsx), fetched at the first finger or pointer (or once the page is quiet) and shared by everything that draws glass. Null until it is there, and for
  * good when it cannot load or the person asks for less motion or transparency: the plain look stays.
  */
 type Module = typeof import("@/components/ui/glass")
@@ -20,7 +20,7 @@ function subscribe(notify: () => void) {
   if (!requested && !query.matches) {
     requested = true
     const load = () => void import("@/components/ui/glass").then((module) => { loaded = module; waiting.forEach((each) => each()) }, () => { /* the plain look stays */ })
-    whenTouched(load)
+    whenTouchedOrQuiet(load)
   }
   return () => { waiting.delete(notify); query.removeEventListener("change", notify) }
 }

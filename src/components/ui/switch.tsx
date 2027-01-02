@@ -4,11 +4,11 @@ import * as React from "react"
 import { Switch as SwitchPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { whenTouched } from "@/lib/when-quiet"
+import { whenTouchedOrQuiet } from "@/lib/when-quiet"
 
 /**
  * The app's one on/off switch. It starts as the shadcn (Radix) switch; the Glisse switch (founder, 22 Dec 2026) is its own chunk, fetched at the first finger or
- * pointer on the page and shared by every switch. Both are the same size, take the same props and give the same role and state, so nothing moves.
+ * pointer (or once the page is quiet) and shared by every switch. Both are the same size, take the same props and give the same role and state, so nothing moves.
  * A switch being pressed or holding focus is left alone until it is free, and if the chunk cannot load the plain one simply stays.
  */
 type Glass = (typeof import("@/components/ui/glass"))["GlassSwitch"]
@@ -21,7 +21,7 @@ function subscribe(notify: () => void) {
   if (!requested) {
     requested = true
     const load = () => void import("@/components/ui/glass").then((module) => { glass = module.GlassSwitch; waiting.forEach((each) => each()) }, () => { /* the plain switch stays */ })
-    whenTouched(load)
+    whenTouchedOrQuiet(load)
   }
   return () => { waiting.delete(notify) }
 }
