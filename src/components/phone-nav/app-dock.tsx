@@ -12,9 +12,8 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
-import { AppIconArt, hasAppIcon } from "./app-icon";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
-import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
+import { drawerTiles, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
 
 export type DockApp = PhoneApp & { unread?: boolean };
 
@@ -72,7 +71,11 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("keydown", key); for (const el of inerted) el.inert = false; toolsButton?.focus(); };
   }, [expanded]);
-  const name = (app: DockApp) => t(`phoneApps.${app.label}` as never);
+  const name = (app: { label: string }) => t(`phoneApps.${app.label}` as never);
+  // The grid: the ministry's twelve tiles over the tools this person can open; the personal app's tools as they are.
+  const cells = mode === "ministry"
+    ? drawerTiles(apps).map((tile) => ({ ...tile, label: tile.id as string, tone: "slate" as PhoneTone }))
+    : apps.filter((app) => !app.offGrid).map((app) => ({ ...app, pin: app.pinnable ? app.id : null, tools: [app.id] }));
   const title = mode === "ministry" ? t("phoneAppsMinistry") : t("phoneAppsPersonal");
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
@@ -89,24 +92,29 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
           <ul data-app-grid="" aria-label={title} className={cn("grid max-h-[66dvh] grid-cols-4 gap-x-0.5 overflow-y-auto pt-1", mode === "ministry" ? "gap-y-1.5 px-[9px] pb-[9px]" : "gap-y-3 px-1 pb-[13px]")}>
-            {apps.filter((app) => !app.offGrid).map((app) => {
-              const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
-              // The ministry menu draws the founder's approved icons (27 December 2026): the icon is the tile, with no card behind it.
-              const icon = mode === "ministry" && hasAppIcon(app.id);
-              const slot = <span className={cn("relative grid place-items-center", icon ? "size-[52px] rounded-[18px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
-                (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", icon && (on || selected) && "outline-[2.5px] outline-offset-2")}>
-                {icon ? <AppIconArt id={app.id} className="size-[52px]" /> : <AppTile app={app} className="size-9 rounded-[10px] [&_svg]:size-5" />}
+            {cells.map((cell) => {
+              const on = editing && cell.pin !== null && pinned.includes(cell.pin);
+              const selected = !editing && current !== null && cell.tools.includes(current.id);
+              // A ministry tile is the founder's flat coloured square with a white line glyph (30 Dec 2026), no card behind it.
+              const flat = mode === "ministry";
+              const Icon = cell.icon;
+              const slot = <span className={cn("relative grid place-items-center", flat ? "size-[52px] rounded-[14px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
+                (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", flat && (on || selected) && "outline-[2.5px] outline-offset-2")}>
+                {flat
+                  ? <span aria-hidden="true" data-app-icon={cell.id} style={{ background: `var(--hv-drawer-${cell.id})` }} className="grid size-full place-items-center rounded-[14px] text-[var(--hv-tile-fg)]"><Icon className="size-[26px] stroke-[1.75]" /></span>
+                  : <AppTile app={cell} className="size-9 rounded-[10px] [&_svg]:size-5" />}
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = cn(mode === "ministry" ? "text-[var(--hv-tab-active)]" : "text-[var(--hv-tab)]", "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
+              const cls = cn(flat ? "text-[var(--hv-tab-active)]" : "text-[var(--hv-tab)]", "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
+              const text = name(cell);
               // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
-              const label = <span data-app-label="" className={cn("text-center leading-tight", name(app).includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{name(app)}</span>;
-              return <li key={app.id} className="flex justify-center">
+              const label = <span data-app-label="" className={cn("text-center leading-tight", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;
+              return <li key={cell.id} className="flex justify-center">
                 {editing
-                  ? <button type="button" disabled={app.href === null || !app.pinnable} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: name(app) })} onClick={() => pin(app.id)} className={cls}>{slot}{label}</button>
-                  : app.href === null
-                    ? <button type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{slot}{label}</button>
-                    : <Link href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} onClick={() => setSession(null)} className={cls}>{slot}{label}</Link>}
+                  ? <button type="button" disabled={cell.href === null || cell.pin === null} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: text })} onClick={() => pin(cell.pin!)} className={cls}>{slot}{label}</button>
+                  : cell.href === null
+                    ? <button type="button" disabled aria-label={t("phoneAppsComingSoon", { app: text })} className={cls}>{slot}{label}</button>
+                    : <Link href={cell.href} prefetch={false} aria-label={text} aria-current={cell.active ? "page" : undefined} onClick={() => setSession(null)} className={cls}>{slot}{label}</Link>}
               </li>;
             })}
           </ul>

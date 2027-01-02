@@ -56,7 +56,7 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Romans study");
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Free course");
   await audit(page, "store-products");
-  await expectToolScreen(page, "Store");
+  await expectToolScreen(page, "Products");
 
   const chips = main.getByRole("navigation", { name: "Type" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
@@ -75,7 +75,7 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   await expect(rows).toHaveCount(2);
   await chips.getByRole("button", { name: "All" }).click();
 
-  const search = main.getByRole("searchbox", { name: "Search store…" });
+  const search = main.getByRole("searchbox", { name: "Search products…" });
   await search.fill("nonexistent");
   await expect(rows).toHaveCount(0);
   await expect(main.getByText("No matches")).toBeVisible();
