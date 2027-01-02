@@ -12,7 +12,7 @@ import { signOut } from "@/lib/sign-out";
 import { notify } from "@/lib/toast";
 import type { CampaignInvitationPreview } from "@/server/campaign-wizard-invitations";
 
-type Accepted = { tenantId: string; draftId: string; department: string; role: "leader" | "member"; joined: boolean };
+type Accepted = { tenantId: string; draftId: string; department: string; role: "leader" | "member"; joined: boolean; open: boolean };
 
 /** Accepting an invitation to a project department, on the shared invitation screen. The signed-in account must be the invited one; the server decides. */
 export function AcceptInvitation({ token, email, invitation, signInHref }: { token: string; email: string | null; invitation: CampaignInvitationPreview | null; signInHref: string }) {
@@ -36,8 +36,8 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
 
   const again = !done && invitation?.state === "joined" ? invitation : null;
   // Joined now or before: the same words, and the same way on.
-  const joined = done ? { tenantId: done.tenantId, draftId: done.draftId, department: done.department, role: done.role, open: !done.joined, added: done.joined }
-    : again ? { ...again, open: again.member, added: !again.member } : null;
+  const joined = done ? { tenantId: done.tenantId, draftId: done.draftId, department: done.department, role: done.role, open: done.open, added: done.joined }
+    : again ? { ...again, added: false } : null;
   const state = joined ? "accepted" : invitation?.state ?? "signedOut";
   const ready = !done && invitation?.state === "ready" ? invitation : null;
   const department = (key: string) => tw(`departments.${key}` as "departments.volunteers");
