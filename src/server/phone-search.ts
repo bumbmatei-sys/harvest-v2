@@ -32,24 +32,24 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
   const [ministry] = await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", async (tx, id) => tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines })
     .from(workspaces).where(eq(workspaces.tenantId, id)));
   const base = `/workspaces/${tenantId}`;
-  const guarded = async <T,>(read: () => Promise<T>): Promise<T | null> => {
+  const guarded = async <T,>(source: string, read: () => Promise<T>): Promise<T | null> => {
     try { return await read(); } catch (error) {
-      if (!(error instanceof AccessError && [403, 404].includes(error.status))) console.error("workspace search source failed");
+      if (!(error instanceof AccessError && [403, 404].includes(error.status))) console.error(`workspace search source failed: ${source}`);
       return null;
     }
   };
   const [people, companies, tasks, projects, events, deals, forms, documents, stored, communities, communityPosts] = await Promise.all([
-    guarded(() => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
-    ministry?.organizations ? guarded(() => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
-    guarded(() => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }), { limit: PHONE_SEARCH_CAP })),
-    guarded(() => searchCampaignsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
-    guarded(() => searchEvents(db, user, tenantId, q)),
-    ministry?.pipelines ? guarded(() => searchDealsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
-    guarded(() => listCrmForms(db, user, tenantId)),
-    guarded(() => listDocs(db, user, tenantId, { q })),
-    guarded(() => listFiles(db, user, tenantId, { name: q, limit: PHONE_SEARCH_CAP })),
-    guarded(() => searchWorkspaceCommunities(db, user, tenantId, q, PHONE_SEARCH_CAP)),
-    guarded(() => searchWorkspaceCommunityPosts(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded("people", () => searchContactsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    ministry?.organizations ? guarded("organizations", () => searchCompaniesByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
+    guarded("tasks", () => listTasks(db, user, tenantId, taskQuery.parse({ q, status: "all", assignee: "any" }), { limit: PHONE_SEARCH_CAP })),
+    guarded("projects", () => searchCampaignsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded("events", () => searchEvents(db, user, tenantId, q)),
+    ministry?.pipelines ? guarded("deals", () => searchDealsByName(db, user, tenantId, q, PHONE_SEARCH_CAP)) : null,
+    guarded("forms", () => listCrmForms(db, user, tenantId)),
+    guarded("docs", () => listDocs(db, user, tenantId, { q })),
+    guarded("files", () => listFiles(db, user, tenantId, { name: q, limit: PHONE_SEARCH_CAP })),
+    guarded("communities", () => searchWorkspaceCommunities(db, user, tenantId, q, PHONE_SEARCH_CAP)),
+    guarded("communityPosts", () => searchWorkspaceCommunityPosts(db, user, tenantId, q, PHONE_SEARCH_CAP)),
   ]);
   return [
     ...(people?.rows ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "person", title: row.name, href: `${base}/crm/people/${row.id}` })),

@@ -54,6 +54,7 @@ describe("U03-08 phone search resilience and kinds", () => {
   });
 
   it("keeps other results when a source throws an unexpected error", async () => {
+    const errorLog = vi.spyOn(console, "error");
     state.failCommunities = true;
     state.failDocs = true;
     const hits = await searchWorkspaceRecords({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
@@ -64,9 +65,14 @@ describe("U03-08 phone search resilience and kinds", () => {
       title: "Lantern welcome",
       href: "/communities/lantern-circle/posts/post-1",
     });
+    expect(errorLog).toHaveBeenCalledWith("workspace search source failed: communities");
+    expect(errorLog).toHaveBeenCalledWith("workspace search source failed: docs");
+    expect(errorLog.mock.calls.flat().join(" ")).not.toContain("Lantern");
+    expect(errorLog.mock.calls.flat().join(" ")).not.toContain("docs down");
   });
 
   it("keeps communities and other records when community post search fails", async () => {
+    const errorLog = vi.spyOn(console, "error");
     state.failPosts = true;
     const hits = await searchWorkspaceRecords({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
     expect(hits.map((h) => h.kind).sort()).toEqual(["community", "doc", "person"]);
@@ -76,5 +82,7 @@ describe("U03-08 phone search resilience and kinds", () => {
       title: "Lantern Circle",
       href: "/communities/lantern-circle",
     });
+    expect(errorLog).toHaveBeenCalledWith("workspace search source failed: communityPosts");
+    expect(errorLog.mock.calls.flat().join(" ")).not.toContain("Lantern");
   });
 });

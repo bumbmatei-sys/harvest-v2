@@ -229,3 +229,25 @@ it("U03-08: caps communities and community posts at 5 each", async () => {
   expect(hits.filter((hit) => hit.kind === "communityPost")).toHaveLength(5);
 });
 
+it("U03-08: finds a matching visible post older than 50 newer posts in the same community", async () => {
+  const communityId = (await createCommunity(f.db, "ws-owner", tenant, { name: "Archive Test", slug: "archive-test" })).id;
+  await f.admin.query("update communities set status = 'published' where id = $1", [communityId]);
+  const category = (await f.admin.query("select id from community_categories where community_id = $1 limit 1", [communityId])).rows[0].id as string;
+  const oldTime = new Date(Date.now() - 100 * 86_400_000);
+  const oldPost = (await f.admin.query(
+    "insert into community_posts (tenant_id, community_id, category_id, author_id, title, body, body_text, created_at) values ($1, $2, $3, 'ws-owner', 'Olive branch legacy', '{}'::jsonb, '', $4) returning id",
+    [tenant, communityId, category, oldTime],
+  )).rows[0].id as string;
+  // Insert 55 newer matching held-back posts: page 1 of listPosts (50 rows) would miss the older visible post.
+  for (let i = 1; i <= 55; i++) {
+    await f.admin.query(
+      "insert into community_posts (tenant_id, community_id, category_id, author_id, title, body, body_text, held_at, held_reason, created_at) values ($1, $2, $3, 'ws-owner', $4, '{}'::jsonb, '', $5, 'first_post', $5)",
+      [tenant, communityId, category, `Olive newer held ${i}`, new Date(Date.now() - (60 - i) * 60_000)],
+    );
+  }
+  const hits = await searchWorkspaceRecords(f.db, "ws-owner", tenant, "Olive");
+  expect(hits.filter((hit) => hit.kind === "communityPost")).toEqual([
+    { id: oldPost, kind: "communityPost", title: "Olive branch legacy", href: `/communities/archive-test/posts/${oldPost}` },
+  ]);
+});
+
