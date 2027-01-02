@@ -2,9 +2,10 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, Church, Ellipsis, ExternalLink, Globe, HandCoins, Heart, Link2, Newspaper, QrCode, Search, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronRight, Church, Ellipsis, ExternalLink, Globe, HandCoins, Heart, Link2, Newspaper, QrCode, Search } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import type { AppIcon } from "@/lib/phone-icons";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -20,7 +21,7 @@ import { Input } from "@/components/ui/input";
 export type WebsiteRow = { id: string; title: string; detail: string; href: string; editedAt?: string | null; state?: { label: string; tone: StatusTone } };
 
 /** Each row's own picture in the tool's colour. */
-const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, directory: Search, domains: Globe, journal: Newspaper, givePage: Heart, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
+const rowIcons: Record<string, AppIcon> = { bio: Link2, page: Church, directory: phoneAppPresentation("churches").icon, domains: Globe, journal: Newspaper, givePage: Heart, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
 
 export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: string; searchLabel: string; rows: readonly WebsiteRow[]; publicPage: string | null }) {
   const t = useTranslations("WebsiteHub");
