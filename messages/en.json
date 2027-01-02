@@ -10848,7 +10848,16 @@
       "declineLabel": "Words on the second button",
       "declineText": "Words on the second button",
       "aForm": "A form",
-      "value": "Answer"
+      "value": "Answer",
+      "chooseBible": "Choose from the Bible",
+      "passageBack": "Back",
+      "translation": "Translation",
+      "fromVerse": "From verse",
+      "toVerse": "To verse",
+      "usePassage": "Use this passage",
+      "verseNone": "There is no such verse in this chapter.",
+      "verseTooLong": "These verses are longer than {max} characters, the most this block holds. Choose fewer.",
+      "verseFailed": "The passage could not be read. Try again."
     },
     "defaults": {
       "before": "Before",

@@ -449,7 +449,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   }, [beside]);
   const openRow = useCallback((back: (() => void) | null) => setRowBack(back ? { back } : null), []);
   const doneButton = part && <button type="button" className="min-h-12 w-full shrink-0 rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => { if (rowBack) rowBack.back(); else closePanel(); }} data-part-done="">{r("partDone")}</button>;
-  const options = part && <div className={cn("flex flex-col gap-3 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
+  /* While verses are chosen there is one button, "Use this passage": Done would close over the choice and lose it. */
+  const options = part && <div className={cn("flex flex-col gap-3 [&:has([data-passage-use])>[data-part-done]]:hidden [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
     <BlockSettings key={part.id} bare origin={origin} ministryName={ministryName} block={part} onChange={(patch, key) => patchPart(part.id, patch, key)} tenantId={tenantId} suggestions={suggestions} onRowOpen={openRow} />
     {doneButton}
   </div>;
