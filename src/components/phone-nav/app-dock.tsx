@@ -67,7 +67,8 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     const gone = setTimeout(() => setPresent(false), 600);
     return () => clearTimeout(gone);
   }, [expanded, present]);
-  const toggle = () => { navigator.vibrate?.(8); setSession(expanded ? null : { path: pathname, edit: false }); };
+  const byKeyboard = useRef(false);
+  const toggle = (event?: React.MouseEvent) => { navigator.vibrate?.(8); byKeyboard.current = event?.detail === 0; setSession(expanded ? null : { path: pathname, edit: false }); };
   // Swipe down to close, as every sheet does (ui/sheet-swipe.ts): the drawer follows the finger and springs back when let go early.
   const { ref: swipeRef } = useSheetSwipe(expanded, () => { navigator.vibrate?.(8); setSession(null); });
   const drawer = useRef<HTMLDivElement | null>(null);
@@ -86,7 +87,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     for (let el: HTMLElement | null = root.current; el && el !== document.body; el = el.parentElement)
       for (const sibling of el.parentElement?.children ?? []) if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert && !sibling.hasAttribute("data-app-shade") && !sibling.matches("section[aria-live]")) { sibling.inert = true; inerted.push(sibling); }
     const toolsButton = tools.current;
-    edit.current?.focus();
+    (byKeyboard.current ? edit.current : drawer.current)?.focus({ preventScroll: true });
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); setSession(null); } };
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("keydown", key); for (const el of inerted) el.inert = false; toolsButton?.focus(); };
@@ -100,17 +101,17 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
     {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] backdrop-blur-[3px] lg:hidden" />}
-    <div aria-hidden="true" data-phone-dock-fade="" className={cn("fixed inset-x-0 bottom-0 z-30 lg:hidden", dockFadeClass)} />
+    {!expanded && <div aria-hidden="true" data-phone-dock-fade="" className={cn("fixed inset-x-0 bottom-0 z-30 lg:hidden", dockFadeClass)} />}
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className={dockRootClass}>
-      {present && <div ref={keepDrawer} data-app-drawer="" data-expanded={expanded ? "" : undefined} data-closed={expanded ? undefined : ""} inert={!expanded}
+      {present && <div ref={keepDrawer} data-app-drawer="" data-expanded={expanded ? "" : undefined} data-closed={expanded ? undefined : ""} inert={!expanded} tabIndex={-1}
         onTransitionEnd={(event) => { if (event.target === event.currentTarget && !expanded) setPresent(false); }}
-        className="@container pointer-events-auto absolute inset-x-[calc(8px+env(safe-area-inset-left))] bottom-full mb-1.5 overflow-hidden rounded-[28px] border border-[var(--hv-dock-line)] bg-[var(--hv-dock-open)] shadow-[var(--hv-dock-shadow)]">
+        className="@container pointer-events-auto absolute inset-x-[calc(8px+env(safe-area-inset-left))] bottom-full mb-1.5 overflow-hidden rounded-[28px] border border-[var(--hv-dock-line)] bg-[var(--hv-dock-open)] shadow-[var(--hv-dock-shadow)] outline-none">
           <div data-sheet-grip="" className="flex items-center justify-between px-[15px] pt-1.5 text-xs text-[var(--hv-count)]">
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
-            <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
+            <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center rounded-full px-2 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[min(66dvh,calc(100dvh-15rem))] grid-cols-4 gap-x-0.5 gap-y-1.5 overflow-y-auto px-[9px] pt-1 pb-[9px] @max-[13rem]:grid-cols-2">
+          <ul data-app-grid="" aria-label={title} className="grid max-h-[calc(100dvh-180px)] grid-cols-4 gap-x-0.5 gap-y-1.5 overflow-y-auto px-[9px] pt-1 pb-4 [mask-image:linear-gradient(black_calc(100%-16px),transparent)] @max-[15rem]:grid-cols-3">
             {cells.map((cell) => {
               const on = editing && cell.pin !== null && pinned.includes(cell.pin);
               const selected = !editing && current !== null && cell.tools.includes(current.id);
@@ -118,14 +119,14 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               // shadow, border or gradient. The personal app's tools are drawn the same way.
               const Icon = cell.icon;
               const colour = tileColour(cell);
-              const slot = <span className={cn("relative grid size-[52px] place-items-center rounded-[14px]", (on || selected) && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]")}>
-                <span aria-hidden="true" data-app-icon={cell.id} style={{ "--tile": colour } as React.CSSProperties} className="hv-soft-tile grid size-full place-items-center rounded-[14px]"><Icon className="size-[26px] stroke-[1.75]" /></span>
+              const slot = <span className="relative grid size-[52px] place-items-center rounded-[14px]">
+                <span aria-hidden="true" data-app-icon={cell.id} data-chosen={on || selected ? "" : undefined} style={{ "--tile": colour } as React.CSSProperties} className="hv-soft-tile grid size-full place-items-center rounded-[14px]"><Icon className="size-[26px] stroke-[1.75]" /></span>
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
               const cls = cn("text-[var(--hv-tab-active)] flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
               const text = name(cell);
-              // A name is never broken inside a word: with large text there are two columns, and the size gives way before a word does.
-              const label = <span data-app-label="" className={cn("text-center text-[min(0.75rem,5cqw)] leading-tight @max-[13rem]:text-[min(0.75rem,9cqw)]", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;
+              // A name is never broken inside a word: with large text there are three columns, and the size gives way before a word does.
+              const label = <span data-app-label="" className={cn("text-center text-[min(0.75rem,4cqw)] leading-tight @max-[15rem]:text-[min(0.75rem,4.4cqw)]", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;
               return <li key={cell.id} className="flex justify-center">
                 {editing
                   ? <button type="button" disabled={cell.href === null || cell.pin === null} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: text })} onClick={() => pin(cell.pin!)} className={cls}>{slot}{label}</button>
@@ -148,9 +149,9 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} data-dock-chosen={app.active && !expanded ? "" : undefined} className={cls}>{body}</Link>;
           })}
           <EarlyTap><button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
-            className={cn("relative flex h-full min-w-0 flex-[1.3] items-center justify-center gap-1 rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            className={cn("relative flex h-full min-w-0 flex-[1.3] items-center justify-center gap-[4px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               (current?.active || expanded) && dockChosenClass)}>
-            <CurrentIcon aria-hidden="true" className="size-[27px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-4" /> : <ArrowDownIcon className="size-4" />}
+            <CurrentIcon aria-hidden="true" className="size-[27px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[16px]" /> : <ArrowDownIcon className="size-[16px]" />}
           </button></EarlyTap>
         </nav>
       </div>

@@ -21,6 +21,8 @@ describe("the drawer's soft tinted tiles", () => {
       const colour = rgb(tokens[name]);
       const tile = mix(colour, share("--hv-soft-tint"), rgb(tokens["--hv-soft-base"])), glyph = mix(colour, share("--hv-soft-glyph"), rgb(tokens["--hv-soft-ink"]));
       expect(contrast(glyph, tile), `${name} ${mode}`).toBeGreaterThanOrEqual(3);
+      // The open app's tile carries the same glyph on a stronger tint.
+      expect(contrast(glyph, mix(colour, share("--hv-soft-tint") * 2.25, rgb(tokens["--hv-soft-base"]))), `${name} ${mode} chosen`).toBeGreaterThanOrEqual(3);
     }
   });
 });

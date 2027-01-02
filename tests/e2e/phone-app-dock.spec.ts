@@ -132,24 +132,29 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(dock(page).getByRole("button", { name: "Open applications" })).toBeFocused();
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") === null)).toBe(true);
 
-  // Every phone, 320 px upwards: the drawer is the screen's width and four tiles wide; with text at twice the size it takes two, its heading is not cut,
-  // and no name is broken inside a word or runs into another.
+  // Every phone, 320 px upwards: the drawer is the screen's width and four tiles wide; with text at twice the size it takes three, its heading is not cut,
+  // no name is broken inside a word or runs into another, and every row is there whole.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   const measure = () => page.locator("[data-app-drawer]").evaluate((drawer) => {
     const box = drawer.getBoundingClientRect(), heading = drawer.querySelector("[data-sheet-grip] span")!.getBoundingClientRect();
     const labels = [...drawer.querySelectorAll("[data-app-label]")].map((node) => { const range = document.createRange(); range.selectNodeContents(node); const text = range.getBoundingClientRect(); return { lines: range.getClientRects().length, l: text.left, r: text.right, t: text.top, b: text.bottom }; });
     const tops = [...drawer.querySelectorAll("[data-app-icon]")].map((node) => Math.round(node.getBoundingClientRect().top));
     return { left: Math.round(box.left), right: Math.round(window.innerWidth - box.right), columns: tops.filter((top) => top === tops[0]).length, headingTop: heading.top,
+      hidden: (() => { const grid = drawer.querySelector<HTMLElement>("[data-app-grid]")!; return Math.max(0, grid.scrollHeight - grid.clientHeight); })(),
       broken: labels.filter((label) => label.lines > 1).length, overlaps: labels.filter((a, i) => labels.slice(i + 1).some((o) => a.l < o.r - 0.5 && o.l < a.r - 0.5 && a.t < o.b - 0.5 && o.t < a.b - 0.5)).length };
   });
   for (const width of [320, 360, 390, 430]) for (const size of ["100%", "200%"]) {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 780 });
     const style = await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
-    await expect.poll(async () => (await measure()).columns, { message: `${width} ${size}` }).toBe(size === "100%" ? 4 : 2);
+    await expect.poll(async () => (await measure()).columns, { message: `${width} ${size}` }).toBe(size === "100%" ? 4 : 3);
     const seen = await measure();
     expect([seen.left, seen.right], `${width} ${size} margins`).toEqual([8, 8]);
     expect(seen.headingTop, `${width} ${size} heading`).toBeGreaterThanOrEqual(0);
     expect([seen.broken, seen.overlaps], `${width} ${size} names`).toEqual([0, 0]);
+    expect(seen.hidden, `${width} ${size} rows`).toBe(0);
+    // The chosen button of the bar keeps its two marks inside its pill.
+    const marks = await page.locator("[data-app-tools]").evaluate((button) => { const pill = button.getBoundingClientRect(); return [...button.querySelectorAll("svg")].map((svg) => { const b = svg.getBoundingClientRect(); return Math.min(b.left - pill.left, pill.right - b.right, b.top - pill.top, pill.bottom - b.bottom); }); });
+    expect(Math.min(...marks), `${width} ${size} bar marks`).toBeGreaterThanOrEqual(6);
     await page.screenshot({ path: `${dir}/drawer-${width}-${size.replace("%", "")}.png` });
     await style.evaluate((node) => (node as HTMLElement).remove());
   }
@@ -259,4 +264,34 @@ test("Home favorites wear the drawer's soft tile, and no drawer glyph is heavier
   await page.goto("/account/welcome");
   await expect(page.locator("[data-home-favorite]").first()).toBeVisible();
   await soft("personal Home");
+});
+
+test("no hard outlines: a touch opens the drawer without a ring, the keyboard gets one, and the panel, bar and + have no line", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const tools = page.getByRole("button", { name: "Open applications" });
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await tools.tap();
+  await expect(page.locator("[data-app-drawer][data-expanded]")).toBeVisible();
+  // Nothing in the drawer is ringed or outlined, the open app's tile included: it is marked by a stronger tint of its own colour.
+  const lines = () => page.locator("[data-app-drawer]").evaluate((drawer) => [...drawer.querySelectorAll("*")].filter((node) => node.matches(":focus-visible") || (getComputedStyle(node).outlineStyle !== "none" && parseFloat(getComputedStyle(node).outlineWidth) > 0)).map((node) => node.outerHTML.slice(0, 80)));
+  expect(await lines()).toEqual([]);
+  expect(await page.locator("[data-app-drawer]").evaluate((drawer) => drawer.contains(document.activeElement))).toBe(true);
+  await expect(page.locator("[data-phone-dock-fade]")).toBeHidden();
+  // Light: no visible line around the drawer, the bar or the +, and the one shared soft shadow.
+  for (const part of ["[data-app-drawer]", "[data-app-dock-panel]", "[data-phone-create]"]) {
+    const look = await page.locator(part).evaluate((node) => { const css = getComputedStyle(node), probe = node.appendChild(document.createElement("i")); probe.style.boxShadow = "var(--shadow-soft)"; const soft = getComputedStyle(probe).boxShadow; probe.remove(); return { line: css.borderTopColor, soft: css.boxShadow.includes(soft) }; });
+    expect(look, part).toEqual({ line: "rgba(0, 0, 0, 0)", soft: true });
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-app-grid]")).toHaveCount(0);
+  await tools.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-app-edit]")).toBeFocused();
+  expect(await page.locator("[data-app-edit]").evaluate((node) => [node.matches(":focus-visible"), parseFloat(getComputedStyle(node).borderTopLeftRadius) >= 12])).toEqual([true, true]);
 });
