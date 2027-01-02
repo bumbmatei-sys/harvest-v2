@@ -13,13 +13,13 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { downloadEvent, eventJoinLink, getEvent, listComingEvents, rsvpEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { listMyEvents } from "../../src/server/my-events";
-import { saveLiveEvent } from "../../src/server/community-live";
+import { publishLiveNotes, saveLiveEvent } from "../../src/server/community-live";
 import { liveDonationLink } from "../../src/server/community-live-donation";
 import { sql } from "drizzle-orm";
 import { withUser } from "../../src/server/tenancy";
 
 // A community Harvest has paused gives nobody access through it (0442). What a person reaches another way stays, and all is back afterwards.
-const people = ["p-owner", "p-host", "p-member", "p-both", "p-staff", "p-seat", "p-late"];
+const people = ["p-owner", "p-host", "p-member", "p-both", "p-staff", "p-seat", "p-late", "p-wait"];
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, paused: string, open: string, only: string, two: string, live: string;
 const pause = (hidden: boolean) => hidden
   ? f.admin.query("insert into community_takedowns(tenant_id,community_id,target_type,target_id,hidden,reason,changed_by) values ($1,$2,'community',$2,true,'synthetic','p-owner')", [tenant, paused])
@@ -128,6 +128,19 @@ describe("seats and the door during a pause", () => {
     expect((await getEvent(f.db, "p-seat", tenant, one)).rsvp).toBe("going");
   });
 
+  it("keeps a waiting place ahead of later people", async () => {
+    const one = await event([paused, open], 1);
+    await f.admin.query("update events set waitlist_enabled = true where id = $1", [one]);
+    await join(paused, "p-wait");
+    await going("p-both", one);
+    expect((await rsvpEvent(f.db, "p-wait", tenant, one, { state: "waitlisted", expectedVersion: 0 })).outcome).toBe("ok");
+    await pause(true);
+    try {
+      const ahead = (await f.admin.query("select public.events_waiting_ahead(e, 'p-late', null, now()) as n from events e where id = $1", [one])).rows[0].n;
+      expect(ahead).toBe(1);
+    } finally { await pause(false); }
+  });
+
   it("does not refuse a person over their own seat when they answer again through another community", async () => {
     const one = await event([paused, open], 1);
     await join(paused, "p-late");
@@ -177,12 +190,18 @@ describe("livestreams of a paused community", () => {
     const running = await make("live"), planned = await make("scheduled");
     const send = async (id: string, state: string, extra: object = {}) => { const row = await stored(id);
       return saveLiveEvent(f.db, "p-host", "paused-circle", id, { ...input(state, row.version), scheduledStart: row.scheduled_start.toISOString(), scheduledEnd: null, options, ...extra }); };
+    // A document chosen as the stream's notes: the screen publishes it again with every save, the one that ends the stream too.
+    const { rows: [doc] } = await f.admin.query("insert into docs(tenant_id,title,owner_id) values($1,'Synthetic notes','p-owner') returning id", [tenant]);
+    await f.admin.query("insert into doc_pages(tenant_id,doc_id,title,created_by,content) values($1,$2,'Page','p-owner',$3)", [tenant, doc.id, JSON.stringify({ type: "doc", content: [] })]);
+    await saveLiveEvent(f.db, "p-owner", "paused-circle", running, { ...input("live", (await stored(running)).version), scheduledStart: (await stored(running)).scheduled_start.toISOString(), notesDocId: doc.id });
+    await publishLiveNotes(f.db, "p-owner", "paused-circle", running, { action: "publish" });
     await pause(true);
     try {
       // A change that leaves it running is still refused.
       await expect(send(running, "live")).rejects.toMatchObject({ status: 404 });
       await send(running, "ended", { publicPage: true });
       expect((await stored(running)).state).toBe("ended");
+      await publishLiveNotes(f.db, "p-owner", "paused-circle", running, { action: "publish" });
       await send(planned, "cancelled");
       expect((await stored(planned)).state).toBe("cancelled");
     } finally { await pause(false); }

@@ -62,6 +62,11 @@ BEGIN
     (10, 'public.events_perform(uuid,uuid,text,jsonb)', 1,
       $a$public.events_still_admitted(r.sources,public.events_sources(p_tenant,p_id,r.user_id,moment),moment)$a$,
       $a$public.events_still_admitted(r.sources,public.events_held_sources(p_tenant,p_id,r.user_id,moment),moment)$a$),
+    -- A waiting place is kept ahead of later people too.
+    (12, 'public.events_waiting_ahead(public.events,text,timestamptz,timestamptz)', 1,
+      $a$public.event_rsvp_admitted(r, p_now)$a$,
+      $a$(public.events_still_admitted(r.sources, public.events_held_sources(r.tenant_id, r.event_id, r.user_id, p_now), p_now)
+      OR (r.sources ? 'public' AND EXISTS (SELECT FROM public.event_public_pages p WHERE p.tenant_id = r.tenant_id AND p.event_id = r.event_id AND p.listed)))$a$),
     -- A person whose seat is held through a paused community and who answers again another way is not refused because of their own seat.
     (11, 'public.events_perform(uuid,uuid,text,jsonb)', 1,
       $a$event.capacity<=public.events_occupied(p_tenant,p_id,moment)$a$,
