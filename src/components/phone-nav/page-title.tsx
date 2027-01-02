@@ -6,6 +6,7 @@ import { goUp } from "@/lib/go-up";
 import { useTranslations } from "next-intl";
 import { ArrowLeft } from "lucide-react";
 import { PhoneRoundButton } from "./create-button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /** The round back button of the phone header on pages without section pills (detail, editor, settings): one level up, never back into a record just left. */
 export function PhoneBackButton({ up }: { up: string }) {
@@ -26,7 +27,7 @@ const headingWords = (heading: Element | null) => heading && [...heading.childNo
  * page's h1, which stays in the page for screen readers (visually hidden below lg by globals.css), so every screen gets it without its own change. A page that shows its own title (or none) marks its h1 `data-phone-untitled` and the bar keeps only the back button and the page's actions.
  * A page with several header buttons marks its h1 `data-phone-title-start`: the title then stands right after Back, cut off with an ellipsis, 8px before the buttons.
  */
-export function PhonePageTitle({ pathname }: { pathname: string }) {
+export function PhonePageTitle({ pathname, pending = false }: { pathname: string; /** The next page is on its way and its name is not known yet. */ pending?: boolean }) {
   const [title, setTitle] = useState(""), [start, setStart] = useState(false);
   const slot = useRef<HTMLDivElement>(null), [inset, setInset] = useState({ left: 0, right: 0 });
   // The back button and the page's actions are rarely the same width: pad the wider gap's opposite side, so the title is centred on the screen.
@@ -64,7 +65,7 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
   }, [pathname]);
   return <div ref={slot} data-phone-title aria-hidden="true" className="flex min-w-0 flex-1 lg:hidden">
     <div className={start ? "flex min-w-0 flex-1 justify-start pe-2" : "flex min-w-0 flex-1 justify-center"} style={start ? undefined : { paddingLeft: inset.left, paddingRight: inset.right }}>
-      {title && <span className="inline-flex h-8 min-w-0 max-w-full items-center text-[15px] font-medium"><span data-title-words="" className="truncate">{title}</span></span>}
+      {pending ? <span className="inline-flex h-8 items-center"><Skeleton className="h-4 w-28 bg-foreground/10" /></span> : title && <span className="inline-flex h-8 min-w-0 max-w-full items-center text-[15px] font-medium"><span data-title-words="" className="truncate">{title}</span></span>}
     </div>
   </div>;
 }

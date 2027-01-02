@@ -4,6 +4,7 @@ import { createPortal, flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import { NAVIGATION_EVENT, pendingTarget, SKELETON_DELAY_MS, SKELETON_GIVE_UP_MS } from "@/lib/route-pending";
 import { outlineFor } from "@/lib/route-outline";
+import { showPendingPage } from "@/lib/pending-page";
 import { RouteOutline } from "@/components/route-outline";
 
 /** Where a page's own content sits: the app shell's content box, else the page's main landmark. Headers and bars outside it stay. */
@@ -22,7 +23,8 @@ export function RouteSkeleton() {
     let target: string | null = null;
     const clear = () => {
       clearTimeout(delay); clearTimeout(giveUp); watcher?.disconnect(); target = null;
-      box?.removeAttribute("data-pending"); box = null; setPending(null);
+      box?.removeAttribute("data-pending"); box = null; setPending(null); showPendingPage(null);
+      document.querySelector("[data-shell-header]")?.removeAttribute("data-pending");
     };
     const start = (path: string) => {
       if (target === path) return;
@@ -32,8 +34,10 @@ export function RouteSkeleton() {
         box = contentBox();
         if (!box) return;
         const drawn = box;
-        flushSync(() => setPending({ box: drawn, path, from: window.location.pathname }));
+        flushSync(() => { setPending({ box: drawn, path, from: window.location.pathname }); showPendingPage(path); });
         drawn.setAttribute("data-pending", "");
+        // The old page's own header search and buttons must not be usable for the new one.
+        document.querySelector("[data-shell-header]")?.setAttribute("data-pending", "");
       }, SKELETON_DELAY_MS);
       // A dialog or sheet opening means the tap did not lead to a page change (or something asked first): put the page back.
       watcher = new MutationObserver((records) => {

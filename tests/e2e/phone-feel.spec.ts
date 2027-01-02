@@ -73,20 +73,23 @@ test.describe("phone, the outline of the next screen (founder, 2 Jan 2027)", () 
     test.skip(!unifiedNavOn, "measured on the unified menu");
     test.setTimeout(240_000);
     const tenant = await ministry(page);
-    await page.goto(`/workspaces/${tenant}/home`);
+    await page.goto(`/workspaces/${tenant}/campaigns`);
     await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     const outline = page.locator("[data-route-skeleton]");
 
-    let release = await held("office_connections");
+    let release = await held("crm_tasks");
     try {
-      await page.locator("[data-phone-tabs] [data-phone-tab='inbox']").click();
-      await expect(outline).toHaveAttribute("data-outline", "chat", { timeout: 2_000 });
+      await page.locator("[data-phone-tabs] [data-phone-tab='home']").click();
+      await expect(outline).toHaveAttribute("data-outline", "overview", { timeout: 2_000 });
       await expect(outline.getByRole("status")).toHaveCount(1);
-      await expect(page.locator("[data-phone-tabs]")).toBeVisible();
+      // The top already belongs to the new page: the ministry's name and Home's search row, and the bar's highlight on it.
+      await expect(page.locator("[data-phone-destination]")).toHaveText("Grace Community Church");
+      await expect(page.locator("[data-phone-tabs] [data-phone-tab='home']")).toHaveAttribute("aria-current", "page");
+      await expect(page.locator("[data-phone-search-row]")).toBeVisible();
     } finally { await release(); }
-    await expect(page).toHaveURL(/\/mail/);
+    await expect(page).toHaveURL(/\/home/);
     await expect(outline).toHaveCount(0);
-    await expect(page.locator("main[data-pending], [data-shell-content][data-pending]")).toHaveCount(0);
+    await expect(page.locator("main[data-pending], [data-shell-content][data-pending], [data-shell-header][data-pending]")).toHaveCount(0);
 
     release = await held("campaigns");
     try {

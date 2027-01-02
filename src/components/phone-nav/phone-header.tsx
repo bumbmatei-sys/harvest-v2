@@ -57,14 +57,15 @@ export function ProfileAvatar({ name, size, online = false, image }: { name: str
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
 
-export function PhoneHeaderRow({ home, title, pageTitle, pagesTitle, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
+export function PhoneHeaderRow({ pending = false, home, title, pageTitle, pagesTitle, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
   home: boolean; /** The open app's pages: with several, the title opens them as a sheet (the reference's "People ▾"), and no page strip is drawn. */ pages?: readonly PhonePage[]; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void; /** The open page's own name, where the header names the page rather than its app. */ pageTitle?: string;
   /** The list's heading where it holds more than the open app (a drawer tile: "Workspace"). */ pagesTitle?: string;
+  /** The next page is on its way: its name comes from the menu, and the old page's own title no longer counts. */ pending?: boolean;
 }) {
   const t = useTranslations("ComponentsAppShell");
   const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
   const picker = !home && pages.length > 1;
-  const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home ? null : published;
+  const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home || pending ? null : published;
   const menu = phoneTitleMenu({ home, homeOpens: null, published: Boolean(own), pages: pages.length });
   const close = () => setSheet(null);
   const more = useHeaderMore();
