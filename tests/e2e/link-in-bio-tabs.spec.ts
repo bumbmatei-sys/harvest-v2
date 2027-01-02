@@ -79,6 +79,20 @@ test("a phone edits the page's tabs among its blocks", async ({ page }) => {
   await page.keyboard.press("Space");
   await expect(rows("partnership")).toHaveText([/Second/, /Third/]);
 
+  // A finger drag onto the other tab: the block stays in hand and the tab it would go to is marked, also over its rows.
+  const grip = await rows("partnership").first().getByRole("button", { name: "Drag Second" }).boundingBox(), onto = await rows("home").first().boundingBox();
+  await page.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(onto!.x + 60, onto!.y + onto!.height / 2, { steps: 20 });
+  await expect(builder.locator("[data-builder-carried]")).toContainText("Second");
+  await expect(group("home")).toHaveAttribute("data-drop", "true");
+  const carried = (await builder.locator("[data-builder-carried]").boundingBox())!;
+  expect(Math.abs(carried.y + carried.height / 2 - (onto!.y + onto!.height / 2))).toBeLessThan(40);
+  await page.screenshot({ path: `${evidence}/0-dragging-390-light.png` });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(rows("partnership")).toHaveText([/Second/, /Third/]);
+
   // Rename in place, add a tab, move it up, fold and hide one.
   await group("partnership").getByRole("button", { name: "Rename Partnership" }).click();
   await builder.getByLabel("Name of tab 2").fill("Give");
@@ -86,8 +100,9 @@ test("a phone edits the page's tabs among its blocks", async ({ page }) => {
   await expect(group("partnership")).toContainText("Give");
   await builder.getByRole("button", { name: "Add tab" }).click();
   await expect(builder.locator("[data-builder-group]")).toHaveCount(3);
-  // A new tab is saved once it has a name.
-  await builder.getByRole("button", { name: "Rename Tab 3" }).click();
+  // A new tab asks for its name at once, and says it needs one until then: it is saved only with a name.
+  await expect(builder.getByLabel("Name of tab 3")).toBeFocused();
+  await expect(builder.locator("[data-builder-group]").nth(2)).toContainText("Needs");
   await builder.getByLabel("Name of tab 3").fill("News");
   await builder.getByRole("button", { name: "Done", exact: true }).click();
   await group("home").getByRole("button", { name: /^Home/ }).click();
@@ -115,6 +130,12 @@ test("a phone edits the page's tabs among its blocks", async ({ page }) => {
   await group("partnership").getByRole("button", { name: "Actions for Give" }).click();
   await page.getByRole("button", { name: "Remove Give" }).click();
   await expect(rows("home")).toHaveCount(3);
+  // What is changed after the removal is not undone with it.
+  await rows("home").filter({ hasText: "First" }).locator("[data-builder-open]").click();
+  await drawer.getByLabel("Label", { exact: true }).fill("First, renamed");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
+  await expect(rows("home")).toHaveText([/First, renamed/]);
   await expect(rows("partnership")).toHaveCount(2);
 });
