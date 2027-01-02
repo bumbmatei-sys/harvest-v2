@@ -129,6 +129,28 @@ it("does not show a place made public later until it is confirmed itself, and ke
   await f.admin.query("delete from ministry_locations where id = $1", [second]);
 });
 
+it("sends a newly confirmed place to staff also when its address line reads like an approved one", async () => {
+  const waits = async () => (await staffChurchDirectoryQueue(f.db, staff, "pending")).items.map(item => item.ministryId);
+  const twin = async (latitude: number) => (await f.admin.query("insert into ministry_locations (tenant_id, name, address1, city, country, visibility, latitude, longitude) values ($1, 'Twin', '', 'London', 'GB', 'public', $2, 0) returning id", [open, latitude])).rows[0].id as string;
+  const a = await twin(51.5), b = await twin(51.6);
+  await claimChurchListing(f.db, charity, open, { ...claim, places: [a] });
+  await staffVerifyChurch(f.db, staff, open, { verified: true });
+  expect(await waits()).not.toContain(open);
+  // B instead of A: the same line, another place.
+  expect(await claimChurchListing(f.db, charity, open, { ...claim, places: [b] })).toMatchObject({ state: "listed", changePending: true });
+  expect(await waits()).toContain(open);
+  await staffVerifyChurch(f.db, staff, open, { verified: true });
+  await claimChurchListing(f.db, charity, open, { ...claim, places: [a, b] });
+  await staffVerifyChurch(f.db, staff, open, { verified: true });
+  // A pin moves: the place is confirmed anew and waits, and staff see it.
+  await f.admin.query("update ministry_locations set latitude = 51.7 where id = $1", [a]);
+  expect(await claimChurchListing(f.db, charity, open, { ...claim, places: [a, b] })).toMatchObject({ changePending: true });
+  expect(await waits()).toContain(open);
+  await staffVerifyChurch(f.db, staff, open, { verified: true });
+  expect(await waits()).not.toContain(open);
+  await f.admin.query("delete from ministry_locations where id = any($1::uuid[])", [[a, b]]);
+});
+
 it("shows no ministry that is closing", async () => {
   await f.admin.query("insert into ministry_closings (tenant_id, closed_at, closed_by) values ($1, now(), 'ml-charity')", [open]);
   expect(await found({})).not.toContain(open);

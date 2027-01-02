@@ -28,6 +28,18 @@ DO $$
 DECLARE definition text; patched text; pair text[];
 BEGIN
   FOR pair IN SELECT ARRAY[v.signature, v.anchor, v.replacement] FROM (VALUES
+    -- A confirmed place staff have not approved is a change to check, also when its address line reads like one already approved.
+    ('public.platform_church_directory_queue(text,integer)',
+      $a$OR (e.rejected_reason IS NULL AND e.suspended_at IS NULL)), false) AS changed$a$,
+      $r$OR (e.rejected_reason IS NULL AND e.suspended_at IS NULL)), false)
+        OR (e.kind <> 'church' AND e.verified_at IS NOT NULL AND NOT coalesce(e.venue_marks, '{}') <@ coalesce(e.approved_marks, '{}')) AS changed$r$),
+    ('public.platform_home_counts()',
+      $a$coalesce(e.verified_facts <> public.church_listing_facts(e.tenant_id), false)$a$,
+      $r$coalesce(e.verified_facts <> public.church_listing_facts(e.tenant_id), false) OR (e.kind <> 'church' AND NOT coalesce(e.venue_marks, '{}') <@ coalesce(e.approved_marks, '{}'))$r$),
+    ('public.church_listing_owner(uuid,text,text,text,jsonb,boolean,uuid[])',
+      $a$'changePending', e.verified_at IS NOT NULL AND e.verified_facts IS NOT NULL AND e.verified_facts <> facts,$a$,
+      $r$'changePending', e.verified_at IS NOT NULL AND ((e.verified_facts IS NOT NULL AND e.verified_facts <> facts)
+        OR (e.kind <> 'church' AND NOT coalesce(e.venue_marks, '{}') <@ coalesce(e.approved_marks, '{}'))),$r$),
     ('public.church_directory_card(uuid)', $a$e.opted_in AND e.verified_at$a$, $r$e.kind = 'church' AND e.opted_in AND e.verified_at$r$),
     ('public.church_directory_search(text,text,uuid)', $a$e.opted_in AND e.verified_at$a$, $r$e.kind = 'church' AND e.opted_in AND e.verified_at$r$),
     ('public.church_directory_nearby(double precision,double precision,double precision,double precision,double precision,double precision,double precision,text,double precision,uuid,text,integer,text,jsonb)',
