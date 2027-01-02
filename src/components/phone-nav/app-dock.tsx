@@ -101,8 +101,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
       className={dockRootClass}>
       {present && <div ref={keepDrawer} data-app-drawer="" data-expanded={expanded ? "" : undefined} data-closed={expanded ? undefined : ""} inert={!expanded}
         onTransitionEnd={(event) => { if (event.target === event.currentTarget && !expanded) setPresent(false); }}
-        className="@container pointer-events-auto absolute inset-x-[calc(8px+env(safe-area-inset-left))] bottom-full mb-[-7px] overflow-hidden rounded-[28px] border border-[var(--hv-dock-line)] bg-[var(--hv-dock-open)] shadow-[var(--hv-dock-shadow)]">
-        <GlassRim />
+        className="@container pointer-events-auto absolute inset-x-[calc(8px+env(safe-area-inset-left))] bottom-full mb-1.5 overflow-hidden rounded-[28px] border border-[var(--hv-dock-line)] bg-[var(--hv-dock-open)] shadow-[var(--hv-dock-shadow)]">
           <div data-sheet-grip="" className="flex items-center justify-between px-[15px] pt-1.5 text-xs text-[var(--hv-count)]">
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>

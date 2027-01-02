@@ -82,7 +82,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   const drawer = (await page.locator("[data-app-drawer]").boundingBox())!, bar = (await page.locator("[data-app-dock-panel]").boundingBox())!;
   expect([Math.round(drawer.x), Math.round(390 - drawer.x - drawer.width)]).toEqual([8, 8]);
   expect(Math.round(bar.height)).toBeLessThanOrEqual(60);
-  expect(drawer.y + drawer.height).toBeLessThanOrEqual(bar.y + 8);
+  expect(drawer.y + drawer.height).toBeLessThanOrEqual(bar.y);
   for (const box of await page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   // The open grid is modal: the page behind is inert, focus is inside the dock, Escape closes it and focus returns to the tools button.
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") !== null)).toBe(true);
