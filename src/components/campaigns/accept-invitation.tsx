@@ -48,7 +48,7 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
   ] : undefined;
   const heading = ready ? ready.project ? t("titleProject", { ministry: ready.ministry, project: ready.project }) : t("title", { ministry: ready.ministry })
     : again ? t("alreadyTitle") : t(`${state as "signedOut" | "other" | "closed" | "accepted"}Title`);
-  const body = ready ? undefined : joined ? [t("placed", { role: joined.role, department: department(joined.department) }), ...(joined.added ? [t("joined")] : [])].join(" ")
+  const body = ready ? undefined : joined ? [t("placed", { role: joined.role, department: department(joined.department) }), ...(joined.added && !joined.open && invitation?.state === "ready" ? [t("joined", { ministry: invitation.ministry })] : [])].join(" ")
     : invitation?.state === "other" ? t("otherBody", { email: invitation.email }) : t(`${state as "signedOut" | "closed"}Body`);
   const home = <Button asChild variant="outline" className={`${big} bg-card shadow-soft`}><Link href="/" prefetch={false}>{t("home")}</Link></Button>;
 
