@@ -7010,6 +7010,7 @@
       "empty": "Nobody has triggered it yet.",
       "log": "Activity log",
       "when": "When",
+      "whenZone": "When ({zone})",
       "step": "Step",
       "result": "Result",
       "reason": "Reason",

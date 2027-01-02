@@ -270,7 +270,9 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.getByTestId("count-triggered")).toContainText("9");
   await expect(page.getByTestId("skipped-reasons")).toContainText("Cooldown");
   await expect(page.getByTestId("activity-log").locator("tbody tr")).toHaveCount(10);
-  await expect(page.getByTestId("activity-log").locator("tbody tr td:first-child").first()).toHaveText(/ GMT\+[23]$/);
+  // The zone once, in the column title; each time on the ministry's clock without it or the year.
+  await expect(page.getByTestId("activity-log").locator("thead th").first()).toHaveText(/^When \(GMT\+[23]\)$/);
+  await expect(page.getByTestId("activity-log").locator("tbody tr td:first-child").first()).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2}\s[AP]M$/);
   await audit(page, "activity-log", { ready: async () => { await expect(page.getByTestId("rule-activity")).toBeVisible(); await expect(page.getByTestId("activity-log")).toBeVisible(); } });
   await page.goto(`${base}/${menuRule}?tab=activity`);
   await expect(page.getByText("No activity yet")).toBeVisible();
