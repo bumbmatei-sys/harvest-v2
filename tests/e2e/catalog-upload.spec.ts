@@ -96,6 +96,11 @@ async function holdFirstUpload(page: import("@playwright/test").Page) {
   return { held: () => held, release: () => release() };
 }
 const blocks = (page: import("@playwright/test").Page) => page.locator("[data-builder-block]");
+/** The blocks are drawn by the server: a file handed over before React has taken over the field is lost. Nobody can pick a file that fast. */
+const fieldReady = (page: import("@playwright/test").Page) => page.waitForFunction(() => {
+  const field = document.querySelector('input[type="file"][aria-label="Choose a file to upload"]');
+  return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps"));
+}, undefined, { timeout: 60_000 });
 
 test("a file still uploading when a new download is saved lands in it, and Undo of a removal keeps what was added meanwhile", async ({ page }) => {
   test.setTimeout(240_000);
@@ -140,6 +145,7 @@ test("a late upload that no longer fits, or whose screen was left, is said to be
   const made = await (await page.request.post(`${api}/catalog`, { headers: { origin }, data: { kind: "download", slug: `full-${Date.now().toString(36)}`, title: "Full pack", visibility: "unlisted", fileIds: ids.slice(0, 18) } })).json() as { id: string };
   await page.goto(`/workspaces/${tenant}/products/${made.id}`);
   await expect(blocks(page)).toHaveCount(18, { timeout: 60_000 });
+  await fieldReady(page);
   const gate = await holdFirstUpload(page);
   await page.getByLabel("Choose a file to upload").first().setInputFiles(pdfFile("late.pdf"));
   await expect.poll(gate.held, { timeout: 60_000 }).toBe(true);
