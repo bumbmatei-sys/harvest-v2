@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { z } from "zod";
 import { recallView, rememberView } from "@/lib/remembered-view";
 
 type Value = string | boolean | readonly string[];
@@ -20,9 +19,9 @@ export function useRemembered<T extends Value>(name: string, initial: T, allowed
   const value = useMemo(() => {
     if (own !== undefined) return own;
     if (stored === null) return initial;
-    const one = allowed ? z.string().refine((item) => allowed.includes(item)) : z.string().max(200);
-    const schema = Array.isArray(initial) ? z.array(one).max(40) : typeof initial === "boolean" ? z.boolean() : one;
-    return (recallView({ getItem: () => stored }, key, schema as unknown as z.ZodType<T>) ?? initial) as T;
+    const one = (item: unknown) => typeof item === "string" && (allowed ? allowed.includes(item) : item.length <= 200);
+    const fits = (kept: unknown) => Array.isArray(initial) ? Array.isArray(kept) && kept.length <= 40 && kept.every(one) : typeof initial === "boolean" ? typeof kept === "boolean" : one(kept);
+    return recallView<T>({ getItem: () => stored }, key, { safeParse: (kept) => fits(kept) ? { success: true, data: kept as T } : { success: false } }) ?? initial;
     // `initial` and `allowed` are constants of the screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [own, stored, key]);

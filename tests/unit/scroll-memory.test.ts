@@ -37,7 +37,8 @@ describe("scroll memory (U01-09)", () => {
   });
 });
 
-import { recallView, rememberView, ledgerFiltersSchema } from "../../src/lib/remembered-view";
+import { recallView, rememberView } from "../../src/lib/remembered-view";
+import { ledgerFiltersSchema } from "../../src/lib/ledger-filters-schema";
 describe("remembered views (U01-09)", () => {
   const store = () => { const data = new Map<string, string>(); return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value), removeItem: (key: string) => void data.delete(key) }; };
   it("keeps the ledger filters and gives them back through the schema", () => {

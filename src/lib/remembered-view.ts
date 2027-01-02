@@ -1,4 +1,5 @@
-import { z } from "zod";
+/** What reads a stored value back: a zod schema fits, and so does a plain check (which keeps the validation library out of most pages). */
+export type Reads<T> = { safeParse: (value: unknown) => { success: true; data: T } | { success: false } };
 
 /**
  * The filters and view a person chose on a list, kept for this tab (sessionStorage) so Back or a later visit starts where they left it (U01-09). Values are read
@@ -10,7 +11,7 @@ export function rememberView(storage: Pick<Storage, "setItem" | "removeItem"> | 
     else storage?.setItem(`hv:view:${key}`, JSON.stringify(value));
   } catch { /* storage is a convenience only */ }
 }
-export function recallView<T>(storage: Pick<Storage, "getItem"> | undefined, key: string, schema: z.ZodType<T>): T | null {
+export function recallView<T>(storage: Pick<Storage, "getItem"> | undefined, key: string, schema: Reads<T>): T | null {
   try {
     const raw = storage?.getItem(`hv:view:${key}`);
     if (!raw) return null;
@@ -19,16 +20,14 @@ export function recallView<T>(storage: Pick<Storage, "getItem"> | undefined, key
   } catch { return null; }
 }
 
-/** The Income and expenses filters (src/lib/ministry-ledger.ts LedgerFilters). */
-export const ledgerFiltersSchema = z.object({
-  type: z.enum(["income", "expense"]).optional(), from: z.iso.date().optional(), to: z.iso.date().optional(),
-  category: z.string().min(1).max(80).optional(), campaignId: z.uuid().optional(),
-}).strict();
-
 /** A list's address query (filters, sort, page), kept so a link back to the list from a record can carry it. */
 export function rememberQuery(storage: Pick<Storage, "setItem" | "removeItem"> | undefined, path: string, search: string) {
   rememberView(storage, `${path}#query`, { q: search.replace(/^\?/, "") });
 }
+const query: Reads<{ q: string }> = { safeParse: (value) => {
+  const q = (value as { q?: unknown } | null)?.q;
+  return typeof q === "string" && q.length <= 2000 ? { success: true, data: { q } } : { success: false };
+} };
 export function recallQuery(storage: Pick<Storage, "getItem">, path: string): string {
-  return recallView(storage, `${path}#query`, z.object({ q: z.string().max(2000) }))?.q ?? "";
+  return recallView(storage, `${path}#query`, query)?.q ?? "";
 }

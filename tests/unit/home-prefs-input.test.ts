@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { favoritesInput } from "../../src/lib/home-layout";
+import { favoritesInput } from "../../src/lib/home-layout-input";
 
 describe("the Home's saves to /home-layout/favorites", () => {
   it("accepts pins, folded groups or both, and nothing else", () => {
