@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **2 January 2027, 06:45 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **2 January 2027, 09:55 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,15 +11,15 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `1bd230e7` (#1363, 0446, event lists ask for rights once). This night: #1311, #1323, #1337, #1340 (0442), #1347, #1349, #1342 (0443), #1354 (0444, the same people file twice), #1357 (words typed before a page is ready stay), #1360 (community overview reads only to the next event), #1356 (0445, Directory listings for ministries that are not churches, off) |
-| Test site | serves `96ece59c` (deploy run 53241726074). Do not deploy a newer `main` before `0444`, `0445` and `0446` are applied there |
+| `main` | `4b668c1b` (#1378, Directory listing screen for ministries that are not churches, founder approved 2 Jan). Since 06:45: the joined screens #1328 (`6807066d`, founder approved), #1380 (Inbox test), #1377 (`0447`, `a045a19d`) |
+| Test site | serves `6807066d`. Do not deploy a newer `main` before `0447` (and `0448` if merged) is applied there, after a new restore point and a rehearsal |
 | Night work | The founder ended the pause on 1 Jan, evening: B1, B2, B4 build, B5 fixes bugs, R1 and R2 review. Not a screen: merged with MERGE-OK on the exact head and green checks. Anything people see waits for the founder, with pictures |
-| Waits for the founder (screens) | All reviewed screens are joined on `claude/pb1-joint-screens-179884612323010` (#1328; do not merge before the founder's yes): #1247, #1293 (#1281, #1270), #1298, #1302, #1303, #1313 (#1300), #1310, #1314, #1316, #1317, #1321, #1322, #1324, #1325, #1327, #1329, #1331, #1332, #1333, #1335, #1338, #1343, #1344, #1348, #1301, #1287, #1345, #1346, #1350, #1351, #1352, #1353, #1355, #1358, #1359, #1362, #1365 (drawer with 12 tiles), #1366 (names), #1368. Full round 53254209981 on `1c049b22`: 27 green, 1 red (the + pressed again right after its menu closed; real bug in the shared drawer, fixed in #1371, in review). Next full round after #1371. Still to join after review: #1367 (invitation page), #1361 (Inbox list sooner), #1369 (main buttons in the brand color), #1372 (menu for a helper with one area), #1364 (Harvest was updated). Overview pictures: branch `claude/pictures-r2`, folder `pictures-morning/overview` |
-| Joint check, no screen | none running |
+| Waits for the founder (screens) | **Approved 2 Jan, merge when reviewed and green:** #1383 (form views bar, Made with Harvest, Reports; R3 OK on `ede40df9`, full run 53276655258 restarted, because only the short set had finished) and #1384 (drawer, full width, soft tints; sent back at `28b34bc2` for sharpness, Home favorites, Forms and Events icons, focus rings). **Reviewed, pictures to show:** #1376 (names, R2 OK `7592fa1c`), #1364 (Harvest was updated, R1 OK `a1484c3d`). **In review:** #1369 (main buttons), #1372 (helper menus), #1387 (Helium, search finds communities and posts), #1389 and #1390 (newsletter blocks; held until the broken block previews are fixed), #1392 (ministry clock in automatic steps), #1393 (link in bio tabs), #1394 (event editor, Back stays). **Not ready:** #1391 (Helium, form cover and logo: must become `0454`, pictures missing), #1375 (drawer Edit, after #1384) |
+| Joint check, no screen | none running. Single: #1381 (Events and Forum, R2 OK `10267425`), #1361 (Inbox list, `d707bdf0`, R2 to confirm the new head), #1385 (Overview, R2), #1374 (`0448`, R1 OK `02b089b8`, R2 open), #1370 (`0449`, R1 and R2), #1382 (`0453`, R1) |
 | Fresh runs | A rerun of a run started before a migration was merged fails on the journal check: start a new run instead |
-| Test site database | at `0443` (412 records, restore point `cf-staging-pre-0442-0443-20270102`). `0444`, `0445` and `0446` rehearsed there and rolled back. 10 of 10 database branches in use: an old restore point must go before the next one and before the Neon check can run (founder's yes) |
-| Next free migration | `0454`. Given: `0447` B5, `0448` B4, `0449` B2 directory places (#1370), `0453` B4 second part, `0450` B1 order of the drawer, `0451` B4 project notice, `0452` B5 paused communities part two. Later, number when ready: currency (#1305), B5 file clean-up. O gives out numbers, ask right before finishing |
-| Current wave | PB1 nearly done; PB2 under way: 12-tile drawer (built, in review), Public hub, personal Directory, link in bio. Community speed: first of three parts merged |
+| Test site database | at `0446` (415 records, restore point `cf-staging-pre-0444-0446-20270102`). 8 of 10 database branches in use. An old restore point goes only with the founder's yes |
+| Next free migration | `0455`. Order: `0448` #1374, `0449` #1370, then by readiness `0450` B1 order of the drawer (#1375), `0451` B4 project notice, `0452` B5 paused communities part two, `0453` #1382, `0454` Helium form cover and logo (#1391). Later, number when ready: currency (#1305), B5 file clean-up. O gives out numbers, ask right before finishing |
+| Current wave | PB1 nearly done; PB2 under way: drawer, Public hub, personal Directory, link in bio. Builder B6 (since 2 Jan): ministry time zone in automatic messages, saves whose answer was lost, articles and lessons like the newsletter. **Helium** builds U03-08, U03-10 (list only) and U03-11: nobody else touches these |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
 ## Never without a separate founder yes
