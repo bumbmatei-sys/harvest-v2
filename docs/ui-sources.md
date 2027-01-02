@@ -2309,12 +2309,8 @@ No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shar
 
 **Onboarding picture and swipe (26 Dec 2026).** No new kit code: the name step uses the shared `ImageSlot` (above) over the existing profile-photo route, and the sideways swipe (`src/components/onboarding/use-step-swipe.ts`) takes the touch handling of `ui/sheet-swipe.ts`.
 
-## App icons (27 December 2026, #1166)
+## Ministry drawer tiles (30 December 2026)
 
-The founder approved the app menu drawing on 27 December 2026 (docs/design/reference/app-icons, commit 23cdaafa on the founder feedback branch). `app-icon-art.tsx` and `tile-shape.ts` are that drawing's vectors, one to one; colours are the `--hv-icon-*` theme tokens.
+The founder approved the twelve-tile ministry drawer on PR #1165 (30 December 2026; "Public" replaced "Website" in the latest amendment there). Each tile is a flat coloured rounded square (`--hv-drawer-*` theme tokens) with a white line glyph from the shell's own set (`src/lib/phone-icons.tsx`, Hugeicons free, MIT), and no card behind it. The size is the one the drawer had. `ministryDrawerTiles` (`src/lib/phone-apps.ts`) says which tools stand behind each tile.
 
-- **Ionicons 8.1.1**, MIT, © Ionic (https://github.com/ionic-team/ionicons): the symbols of Projects, Social, Newsletter, Courses, Store, Events, Docs, Reports and Booking.
-- **Phosphor 2.1.1**, MIT, © Phosphor Icons (https://github.com/phosphor-icons/core): Tasks, Finance, Giving, Forms, Communities, Reading plans and Website.
-- Calendar, Files and Browser are Harvest's own.
-
-Symbol paths are copied into the source; no package is installed. These icons are drawn in the ministry app menu only; the + menu, Find, Home favorites, Settings, Saved and the personal app come later.
+This replaces the drawn app icons of 27 December 2026 (#1166); their drawing stays under `docs/design/reference/app-icons`.

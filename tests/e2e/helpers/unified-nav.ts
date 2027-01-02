@@ -126,7 +126,9 @@ export async function pressHidden(locator: ReturnType<Page["locator"]>) {
 
 /** The phone dock (R1, founder's navigation reference): Home, Inbox, People, the tools button and the +. */
 export const phoneDock = (page: Page) => page.locator("[data-app-dock]");
-/** Opens an app from the dock's grid the way a person does: the tools button, then the app. */
+/** Tools that share a tile in the ministry drawer (founder's twelve tiles): the tile opens the first, the header's title lists the rest. */
+const inTile: Record<string, string> = { Projects: "Workspace", Tasks: "Workspace", Calendar: "Workspace", Finance: "Finances", Giving: "Finances", Communities: "Products", Courses: "Products" };
+/** Opens an app from the dock's grid the way a person does: the tools button, then the app (or its tile, then the app in the header's list). */
 export async function openDockApp(page: Page, name: string) {
   const tools = phoneDock(page).getByRole("button", { name: "Open applications" });
   // A click before the page has hydrated does nothing on a slow (dev) server, so the open is retried.
@@ -134,5 +136,10 @@ export async function openDockApp(page: Page, name: string) {
     if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
     await expect(page.locator("[data-app-grid]")).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
-  await page.locator("[data-app-grid]").getByRole("link", { name, exact: true }).click();
+  const grid = page.locator("[data-app-grid]"), own = grid.getByRole("link", { name, exact: true });
+  if (await own.count()) return own.click();
+  await grid.getByRole("link", { name: inTile[name]!, exact: true }).click();
+  await expect(grid).toHaveCount(0);
+  await page.locator("button[data-phone-identity]").click();
+  await page.locator("[data-phone-page-sheet]").getByRole("link", { name, exact: true }).click();
 }

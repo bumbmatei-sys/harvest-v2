@@ -13,6 +13,12 @@ import MessageMultiple01Icon from "@hugeicons/core-free-icons/MessageMultiple01I
 import Award01Icon from "@hugeicons/core-free-icons/Award01Icon";
 import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
 import SecurityCheckIcon from "@hugeicons/core-free-icons/SecurityCheckIcon";
+import Briefcase01Icon from "@hugeicons/core-free-icons/Briefcase01Icon";
+import Wallet01Icon from "@hugeicons/core-free-icons/Wallet01Icon";
+import Megaphone01Icon from "@hugeicons/core-free-icons/Megaphone01Icon";
+import ClipboardListIcon from "@hugeicons/core-free-icons/ClipboardListIcon";
+import ShoppingBag01Icon from "@hugeicons/core-free-icons/ShoppingBag01Icon";
+import Compass01Icon from "@hugeicons/core-free-icons/Compass01Icon";
 import Building03Icon from "@hugeicons/core-free-icons/Building03Icon";
 import WorkflowSquare01Icon from "@hugeicons/core-free-icons/WorkflowSquare01Icon";
 import AlarmClockIcon from "@hugeicons/core-free-icons/AlarmClockIcon";
@@ -66,6 +72,13 @@ function icon(svg: IconSvgElement): AppIcon {
   });
 }
 
+/** The ministry drawer's glyphs that no other part of the shell uses (the founder's twelve tiles, 30 Dec 2026). */
+export const WorkspaceTileIcon = icon(Briefcase01Icon);
+export const FinancesTileIcon = icon(Wallet01Icon);
+export const SocialTileIcon = icon(Megaphone01Icon);
+export const FormsTileIcon = icon(ClipboardListIcon);
+export const ProductsTileIcon = icon(ShoppingBag01Icon);
+export const BrowserTileIcon = icon(Compass01Icon);
 export const InboxMark = icon(InboxIcon);
 export const PeopleIcon = icon(UserMultiple02Icon);
 export const ProjectsIcon = icon(FolderKanbanIcon);

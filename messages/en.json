@@ -442,7 +442,11 @@
       "settings": "Settings",
       "more": "More",
       "page": "Your page",
-      "readingPlans": "Reading plans"
+      "readingPlans": "Reading plans",
+      "workspace": "Workspace",
+      "finances": "Finances",
+      "products": "Products",
+      "public": "Public"
     },
     "phoneAppsOpen": "Open applications",
     "phoneSwitchAccount": "{name}, switch account",

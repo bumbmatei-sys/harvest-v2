@@ -1,7 +1,7 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
   ActivityIcon, BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
-  ReportsIcon, SavedIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
+  ReportsIcon, SavedIcon, BrowserTileIcon, FinancesTileIcon, FormsTileIcon, ProductsTileIcon, SocialTileIcon, WorkspaceTileIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
 
@@ -110,6 +110,41 @@ export function personalApps(model: { fixed: readonly CompactGroup[]; tools: rea
     .map((app) => app.id === "communities" && gates.connect ? { ...app, active: false } : app)
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
+}
+
+/**
+ * The ministry drawer's twelve tiles in the founder's order (30 Dec 2026; "Public" replaced "Website"): the one place that says which tools stand behind
+ * a tile, in what order they are listed and what the tile looks like. A tile is a way in, never a tool: Home favorites, search and the dock keep the
+ * tools themselves. `pin` is the stored favorite a tile's Edit switch sets (`ministryAppIds`), in the order it is looked for.
+ */
+export const ministryDrawerTiles = [
+  { id: "workspace", tools: ["projects", "tasks", "calendar"], pin: ["projects", "tasks", "calendar"], icon: WorkspaceTileIcon },
+  { id: "finances", tools: ["finance", "giving"], pin: ["finance", "giving"], icon: FinancesTileIcon },
+  { id: "social", tools: ["social"], pin: ["social"], icon: SocialTileIcon },
+  { id: "newsletter", tools: ["newsletter"], pin: ["newsletter"], icon: NewsletterIcon },
+  { id: "forms", tools: ["forms"], pin: ["forms"], icon: FormsTileIcon },
+  { id: "products", tools: ["store", "courses", "communities", "readingPlans", "booking"], pin: ["store", "courses", "communities"], icon: ProductsTileIcon },
+  { id: "events", tools: ["events"], pin: ["events"], icon: CalendarIcon },
+  { id: "docs", tools: ["docs"], pin: ["docs"], icon: DocsIcon },
+  { id: "files", tools: ["files"], pin: ["files"], icon: FilesIcon },
+  { id: "public", tools: ["website"], pin: ["website"], icon: WebsiteIcon },
+  { id: "reports", tools: ["reports"], pin: ["reports"], icon: ReportsIcon },
+  { id: "browser", tools: ["browser"], pin: [], icon: BrowserTileIcon },
+] as const;
+export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
+export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
+/** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. */
+export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "active" | "pinnable">[]): DrawerTile[] {
+  return ministryDrawerTiles.flatMap((tile) => {
+    const own = tile.tools.flatMap((id) => apps.filter((app) => app.id === id && app.href !== null));
+    if (!own.length) return [];
+    const pin = (tile.pin as readonly string[]).find((id) => own.some((app) => app.id === id && app.pinnable)) ?? null;
+    return [{ id: tile.id, icon: tile.icon, href: (own.find((app) => app.active) ?? own[0]).href!, active: own.some((app) => app.active), pin, tools: own.map((app) => app.id) }];
+  });
+}
+/** The tools listed beside the open one in the header's picker: its whole tile (Workspace: Projects, Tasks, Calendar). */
+export function tileTools(tool: string | null | undefined): readonly string[] {
+  return ministryDrawerTiles.find((tile) => (tile.tools as readonly string[]).includes(tool ?? ""))?.tools ?? (tool ? [tool] : []);
 }
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
