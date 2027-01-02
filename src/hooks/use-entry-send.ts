@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRequest, type RequestResult } from "@/hooks/use-request";
 import { readAgainIfReachable } from "@/hooks/use-once";
+import { entryTimeLimit } from "@/lib/time-limit";
 
 const unanswered = new Map<string, symbol>();
 const newOpening = () => ({ id: Symbol(), key: crypto.randomUUID(), lost: false, held: false });
@@ -25,7 +26,7 @@ export function useEntrySend() {
       setAsking(null);
       if (!yes) { now.held = true; return { ok: false, status: 0, error: "" }; }
     }
-    const result = await request<T>(url, { method, body, ...(method === "POST" ? { headers: { "Idempotency-Key": now.key } } : {}) });
+    const result = await request<T>(url, { method, body, limit: entryTimeLimit, ...(method === "POST" ? { headers: { "Idempotency-Key": now.key } } : {}) });
     if (!result.ok && (result.status === 0 || result.status >= 500)) {
       now.lost = true;
       if (content) unanswered.set(content, now.id);

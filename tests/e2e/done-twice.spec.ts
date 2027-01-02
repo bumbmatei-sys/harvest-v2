@@ -335,3 +335,28 @@ test("a shift and a new document pressed again after a lost answer are one each"
   const list = await get<{ docs?: unknown[]; items?: unknown[] }>("/docs");
   expect(list.docs ?? list.items).toHaveLength(1);
 });
+
+// A dead connection: the request neither fails nor answers. The clock is moved past the limit.
+test("a pledge save that gets no answer asks nothing on Back, and ends with a message", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenant, post } = await ministry(page);
+  await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" });
+  await page.clock.install();
+  await ready(page, `/workspaces/${tenant}/giving/pledges`);
+  await page.route(/\/pledges$/, (route) => { if (route.request().method() !== "POST") return route.continue(); });
+  await page.locator("[data-pledge-new]:visible").first().click();
+  const drawer = page.locator("[data-pledge-new-drawer]"), add = drawer.getByRole("button", { name: "Add", exact: true });
+  await drawer.getByLabel("Or type a name").fill("Paul Synthetic");
+  await drawer.getByLabel("Amount").fill("75");
+  await add.click();
+  await expect(add).toBeDisabled();
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(drawer).toContainText(saidLost);
+  await expect(add).toBeEnabled();
+  await expect(drawer.getByLabel("Or type a name")).toHaveValue("Paul Synthetic");
+  await expect(drawer.locator("[data-sheet-dismiss]")).toBeVisible();
+});

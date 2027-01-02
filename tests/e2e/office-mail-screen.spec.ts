@@ -1257,3 +1257,40 @@ test("office mail: after no answer only the very same mail keeps its key; anythi
   refuseNext = true;
   await sendAgain();
 });
+
+// A dead connection: the request neither fails nor answers. The clock is moved past the limit.
+test("office mail: a send that gets no answer ends with a message (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach");
+  await page.clock.install();
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: caps, send: "available" }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Retreat", messages: [{ ref: "m1", subject: "Retreat", body: "Rooms.", from: "Pat <pat@example.test>", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "reviewMail": return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
+        default: return 404;
+      }
+    },
+  });
+  let asked = 0;
+  await page.route(/\/api\/workspaces\/[^/]+\/office$/, (route) => {
+    if (route.request().method() === "POST" && (route.request().postDataJSON() as { action: string }).action === "sendMail") { asked++; return; }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/workspaces/${tenant}/mail`);
+  await page.getByTestId("row").first().click();
+  await page.getByTestId("forward").click();
+  const composer = page.getByTestId("composer");
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  await composer.getByRole("textbox", { name: "Message" }).fill("Synthetic words");
+  await composer.getByTestId("send").click();
+  await expect.poll(() => asked).toBe(1);
+  await page.clock.fastForward(91_000);
+  await expect(composer.getByTestId("composer-error")).toContainText("No answer came back");
+  await expect(composer.getByTestId("send")).toBeEnabled();
+});

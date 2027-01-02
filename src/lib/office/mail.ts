@@ -1,3 +1,4 @@
+import { mailTimeLimit, timeLimit } from "../time-limit";
 // Browser side of the Office routes for personal mail (docs/acceptance/office-server.md). Types mirror the route responses; nothing here validates: the server
 // is the only authority. Mail content is fetched live, held in component state only and never written to browser storage.
 export type Health = "healthy" | "unavailable" | "reconnect_needed";
@@ -48,13 +49,15 @@ export class OfficeApiError extends Error {
 
 export async function call<T>(tenantId: string, init: { method: "GET" | "POST"; body?: unknown; signal?: AbortSignal }): Promise<T> {
   let response: Response;
+  // A write that brings no signal of its own does not wait for ever.
+  const limited = init.method === "POST" && !init.signal ? timeLimit(mailTimeLimit) : null;
   try {
-    response = await fetch(`/api/workspaces/${tenantId}/office`, { method: init.method, signal: init.signal, cache: "no-store",
+    response = await fetch(`/api/workspaces/${tenantId}/office`, { method: init.method, signal: init.signal ?? limited?.signal, cache: "no-store",
       headers: init.body === undefined ? undefined : { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (!limited && error instanceof DOMException && error.name === "AbortError") throw error;
     throw new OfficeApiError(0);
-  }
+  } finally { limited?.done(); }
   if (!response.ok) throw new OfficeApiError(response.status);
   return await response.json() as T;
 }
