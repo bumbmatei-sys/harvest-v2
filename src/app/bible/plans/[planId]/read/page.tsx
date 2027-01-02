@@ -18,7 +18,7 @@ export default async function ReadPlanPage({ params, searchParams }: { params: P
   const asked = Number(query.day), day = sample ? 1 : Number.isInteger(asked) && asked >= 1 && asked <= days.length ? asked : nextDay(mine!.done, days.length);
   const content = days[day - 1], read = sample ? [] : mine!.parts[day] ?? (mine!.done.includes(day) ? dayParts(content) : []);
   return <PlanFrame owner={session?.user.id ?? null}>
-    <PlanReader key={`${day}-${sample}`} sample={sample} startPart={query.part} signedIn={session !== null}
+    <PlanReader key={`${day}-${sample}`} sample={sample} startPart={query.part} owner={session?.user.id ?? null}
       plan={{ id, title: plan.title, cover: plan.cover, total: days.length, day, content, read, done: sample ? [] : mine!.done, stars: mine?.stars ?? null }} />
   </PlanFrame>;
 }

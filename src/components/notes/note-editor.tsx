@@ -1,5 +1,6 @@
 /** Harvest-owned composition of the Docs editor surface (the one editor: toolbar, phone keyboard row, insert drawer, Markdown shortcuts) with shadcn parts and the phone sheet; no new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useBackOnline } from "@/hooks/use-back-online";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -123,6 +124,8 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     longest.current ??= window.setTimeout(() => void flush(), 4000);
   }, [flush]);
   useSignedInAgain(() => { if (dirty.current) void flush(); });
+  // A save that found no connection is made again when it comes back.
+  useBackOnline(() => { if (dirty.current) void flush(); });
   // Until the screen is live, the server's title field takes no typing: it would land in front of the old title.
   const [ready, setReady] = useState(false);
   useEffect(() => { const start = window.setTimeout(() => setReady(true)); return () => window.clearTimeout(start); }, []);

@@ -170,6 +170,10 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     });
     await check(page, `none-${width}-${mode}`);
     await context.setOffline(false);
+    // The screen goes on by itself; the next address is opened once it has.
+    await expect(page).toHaveURL(/\/account\/resources$/);
+    await expect(page.getByRole("heading", { name: "You’re offline" })).toHaveCount(0);
+    await page.waitForLoadState("load");
 
     for (const item of [sold, free]) {
       await page.goto(`/account/resources/${item.slug}/${item.fileId}`);
@@ -257,6 +261,9 @@ test("a copy goes once access has ended, and another person never sees it", asyn
   await page.goto("/account/resources");
   await saysWhichPage(page, () => expect(page.getByText("Files you save open here.")).toBeVisible());
   await context.setOffline(false);
+  // The screen goes on by itself; signing in starts once it has.
+  await expect(page.getByRole("heading", { name: "You’re offline" })).toHaveCount(0);
+  await page.waitForLoadState("load");
   // Someone else signs in on the same device: the first person's copy is deleted.
   await signIn(page);
   await page.goto("/account/resources");

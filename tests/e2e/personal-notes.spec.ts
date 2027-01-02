@@ -256,9 +256,18 @@ test("Notes: saving survives non-stop typing, a cut answer and leaving offline",
   await expect(leave).toBeVisible();
   await leave.getByRole("button", { name: "Stay" }).click();
   await expect(body).toContainText("unsent");
+  // Back online it is saved without pressing anything.
   await page.context().setOffline(false);
-  await editor.getByRole("button", { name: "Try again" }).click();
+  await expect(status).toHaveAttribute("data-note-status", "saved");
   await expect.poll(async () => (await notes(page)).notes[0].body).toContain("unsent");
+
+  // With a connection and a save that still fails, "Try again" saves.
+  await page.route("**/api/account/notes", (route) => route.request().method() === "POST" ? route.abort("connectionreset") : route.continue());
+  await body.pressSequentially(" later");
+  await expect(status).toHaveAttribute("data-note-status", "failed");
+  await page.unrouteAll({ behavior: "wait" });
+  await editor.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(async () => (await notes(page)).notes[0].body).toContain("later");
 });
 
 test("Notes: a long note in another script saves, and Back waits for every save under way", async ({ page }) => {

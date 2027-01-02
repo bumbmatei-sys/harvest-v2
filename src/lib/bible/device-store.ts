@@ -16,9 +16,10 @@ function keys(storage: DeviceStorage) {
   for (let index = 0; index < storage.length; index++) { const key = storage.key(index); if (key?.startsWith(BIBLE_DEVICE_PREFIX)) found.push(key); }
   return found;
 }
-/** Deletes every Bible key on this device except `owner`'s own. Never throws. */
+/** Deletes every Bible key on this device except `owner`'s own (their key, and any kept beside it under `key:`). Never throws. */
 export function forgetOtherBibleData(owner: string | null, storage: DeviceStorage | null = deviceStorage()) {
-  try { if (storage) for (const key of keys(storage)) if (key !== bibleDeviceKey(owner)) storage.removeItem(key); } catch { /* nothing stored */ }
+  const own = bibleDeviceKey(owner);
+  try { if (storage) for (const key of keys(storage)) if (key !== own && !key.startsWith(`${own}:`)) storage.removeItem(key); } catch { /* nothing stored */ }
 }
 /** Deletes every person's Bible data on this device (sign-out). Never throws. */
 export function deleteBibleDeviceData(storage: DeviceStorage | null = deviceStorage()) {

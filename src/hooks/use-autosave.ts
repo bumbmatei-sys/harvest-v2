@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState } from "react";
+import { useBackOnline } from "@/hooks/use-back-online";
 import { quietly, signedInAgain } from "@/lib/session-held";
 
 export type AutosaveResult = boolean | "retry";
@@ -73,12 +74,7 @@ export function useAutosave(save: () => Promise<AutosaveResult>, delay: number, 
     return () => window.removeEventListener(signedInAgain, back);
   }, [autosave]);
 
-  useEffect(() => {
-    if (!retryEnabled) return;
-    const online = () => { void autosave.reconnect().catch(() => undefined); };
-    window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
-  }, [autosave, retryEnabled]);
+  useBackOnline(() => { if (retryEnabled) void autosave.reconnect().catch(() => undefined); });
 
   return autosave;
 }
