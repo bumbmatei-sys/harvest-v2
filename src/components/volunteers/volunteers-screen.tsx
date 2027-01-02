@@ -3,11 +3,10 @@
 import { useRemembered } from "@/hooks/use-remembered";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { ChevronLeft, ChevronRight, Ellipsis, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis, Plus, Search, X } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 import { theirSave } from "@/lib/their-save";
@@ -18,7 +17,7 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Button } from "@/components/ui/button";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { RotaView } from "./rota";
 import { TeamsView } from "./teams";
 import { RequestsView } from "./requests";
@@ -41,8 +40,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const t = useTranslations("Volunteers"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
   const [typed, setQuery] = useRemembered<string>("search", "");
-  // Below 1024px there is no search field, so what was typed on a wider screen filters nothing there.
-  const query = useMediaQuery("(max-width: 1023.98px)") ? "" : typed;
+  const query = typed;
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null), [copying, setCopying] = useState<RosterSlot | null>(null);
 
   const errors = useTranslations("SaveAnswer");
@@ -115,8 +113,9 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
         </SegmentedTabsList>
       </div>
       {stepper}
-      {searchable && <InputGroup className="w-56 max-lg:hidden"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" value={typed} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} /></InputGroup>}
+      {searchable && <InputGroup className="w-full max-lg:h-11 max-lg:rounded-[13px] max-lg:bg-card max-lg:shadow-search lg:w-56"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" value={typed} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="max-lg:h-11" />
+        {typed && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="max-lg:size-11" aria-label={t("clearSearch")} onClick={() => setQuery("")}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}</InputGroup>}
     </div>
 
     <TabsContent value={tab} tabIndex={-1} className="flex-none">
