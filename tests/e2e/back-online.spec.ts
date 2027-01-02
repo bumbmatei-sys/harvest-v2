@@ -89,3 +89,35 @@ test("a course edited without a connection is saved soon after it comes back", a
   await expect(status).toHaveText("Saved", { timeout: 8_000 });
   expect(JSON.stringify(await (await page.request.get(`/api/workspaces/${tenant}/catalog/${id}`)).json())).toContain("Welcome home");
 });
+
+test("after saves the server refused for a while, Mark day read sends what was kept", async ({ page }) => {
+  test.setTimeout(300_000);
+  const mark = randomUUID().slice(0, 4), planId = (await seedPlans(mark))["Peace in the storm"];
+  await page.goto("/sign-in?personal=1");
+  await signInHere(page, `reading-refused-${randomUUID()}@example.test`);
+  expect((await page.request.post("/api/account/reading-plans", { headers: { origin }, data: { planId, startDate: new Date().toISOString().slice(0, 10) } })).ok()).toBe(true);
+  // The connection is up; only the server's answer to the progress save fails.
+  let down = true;
+  await page.route(`**/api/account/reading-plans/${planId}`, (route) => down && route.request().method() === "PATCH" ? route.fulfill({ status: 503, json: {} }) : route.fallback());
+  await page.goto(`/bible/plans/${planId}/read?day=1`);
+  const parts = page.locator("[data-plan-part]");
+  await expect(parts.nth(1)).toHaveAttribute("data-ready", "true");
+  await expect(parts.nth(2)).toHaveAttribute("data-ready", "true");
+  const scroller = page.locator("[data-plan-scroller]");
+  for (const index of [0, 1, 2, 3]) {
+    await scroller.evaluate((node, at) => { const part = node.querySelectorAll<HTMLElement>("[data-plan-part]")[at]; node.scrollTo({ top: part.offsetTop + part.offsetHeight - node.clientHeight }); }, index);
+    await page.waitForTimeout(400);
+  }
+  const notice = page.locator("[data-sonner-toast]").filter({ hasText: "Could not save" });
+  const button = page.getByRole("button", { name: "Mark day read" });
+  const done = () => database(async (admin) => JSON.stringify((await admin.query("select done_days, parts from personal_reading_plans where plan_id = $1", [planId])).rows[0]));
+  // Still down: the press says so.
+  await expect(notice).toHaveCount(0, { timeout: 30_000 });
+  await button.click();
+  await expect(notice).toHaveCount(1);
+  expect(await done()).not.toContain("PSA");
+  down = false;
+  await button.click();
+  await expect.poll(async () => (JSON.parse(await done()) as { done_days: string[] }).done_days.length).toBe(1);
+  await expect(page.locator("[data-plan-day-done]")).toContainText("Day 1 complete");
+});
