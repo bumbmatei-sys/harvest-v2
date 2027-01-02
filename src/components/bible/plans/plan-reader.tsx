@@ -27,7 +27,9 @@ import { PlanCover } from "./plan-cover";
 import { PlanMenu } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { useSharePlan } from "./share-plan";
-import { usePlanRequest } from "./use-plan-request";
+import { planSaveNotice, usePlanRequest } from "./use-plan-request";
+import { dropPart, keepPart, sendKept, sendPart } from "@/lib/bible/pending-progress";
+import { notify } from "@/lib/toast";
 import { goUp } from "@/lib/go-up";
 
 export type ReaderPlan = { id: string; title: string; cover: string | null; total: number; day: number; content: PlanDay; read: string[]; done: number[]; stars: number | null };
@@ -52,7 +54,8 @@ function PassagePart({ passage, loaded, onRetry }: { passage: PlanPassage; loade
   </div>;
 }
 
-export function PlanReader({ plan, sample, startPart, signedIn }: { plan: ReaderPlan; /** Reading day 1 without starting: nothing is kept. */ sample: boolean; startPart?: string; signedIn: boolean }) {
+export function PlanReader({ plan, sample, startPart, owner }: { /** The signed-in reader, null for a visitor. */ owner: string | null; plan: ReaderPlan; /** Reading day 1 without starting: nothing is kept. */ sample: boolean; startPart?: string }) {
+  const signedIn = owner !== null;
   const t = useTranslations("ReadingPlans"), router = useRouter(), client = useBibleClient(), { send } = usePlanRequest(), share = useSharePlan();
   const parts = useMemo(() => dayParts(plan.content), [plan.content]);
   // The page after the parts is "Day complete"; a sample ends at its last part.
@@ -90,11 +93,23 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   const finish = useCallback(async (part: string) => {
     if (sample || sent.current.has(part)) return;
     sent.current.add(part);
-    const saved = await send<{ done: number[] }>(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: plan.content.id ?? plan.day, part, read: true });
-    if (!saved) { sent.current.delete(part); return; }
+    const item = { plan: plan.id, day: plan.content.id ?? plan.day, part };
+    const saved = await sendPart(item);
+    if (saved.state !== "saved") notify.error(t("failed"), { id: planSaveNotice });
+    // Refused: reading it again asks again. Not answered: it stays on this device and is sent when the connection returns, not on each scroll.
+    if (saved.state === "refused" || (saved.state === "later" && !owner)) { sent.current.delete(part); return; }
+    if (owner) { if (saved.state === "later") keepPart(owner, item); else dropPart(owner, item); }
     // One save per part, and the answers can arrive out of order. Reading only adds, so an older answer never takes a finished day back.
-    setRead((now) => [...new Set([...now, part])]); setDone((now) => [...new Set([...now, ...saved.done])]);
-  }, [sample, send, plan.id, plan.day, plan.content.id]);
+    setRead((now) => [...new Set([...now, part])]);
+    if (saved.state === "saved") setDone((now) => [...new Set([...now, ...saved.done])]);
+  }, [sample, t, owner, plan.id, plan.day, plan.content.id]);
+  useEffect(() => {
+    if (!owner || sample) return;
+    const again = () => void sendKept(owner, (item, days) => { if (item.plan === plan.id) setDone((now) => [...new Set([...now, ...days])]); });
+    again();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [owner, sample, plan.id]);
 
   /** Where the reading stands: which page, how far into it, and whether its end has been on screen. */
   const measure = useCallback(() => {

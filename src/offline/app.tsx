@@ -43,6 +43,14 @@ function Offline() {
   useEffect(() => { void (user ? listOfflineFiles(user) : Promise.resolve([])).then(setFiles, () => setFiles([])); }, [user]);
   // The phone's own Back closes the reader, as it does elsewhere in Harvest.
   useEffect(() => { const back = () => setOpen(null); window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
+  // The connection is back: the page is tried once, as "Try again" would, but never from under a file being read. Only the change from no
+  // connection to one does this, so a server that still does not answer shows this screen again and it waits.
+  const reading = open !== null;
+  useEffect(() => {
+    if (reading) return;
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [reading]);
   if (open && user) return <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col" data-offline-reader="">
     <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => { if ((window.history.state as { reading?: boolean } | null)?.reading) window.history.go(-1); else setOpen(null); }} testId="file-viewer-header" /></div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView key={open.key} file={open} load={() => readOfflineFile(user, open.key)} /></div>
