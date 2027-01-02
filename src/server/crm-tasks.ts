@@ -6,7 +6,7 @@ import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, 
 import type { Database, Transaction } from "../db/client";
 import { campaignArchiveLock } from "../lib/campaign-wizard";
 import { MAX_TASKS_PER_CAMPAIGN, MAX_TASKS_PER_COLUMN } from "../lib/campaign-boards";
-import { canBeGiven, checkAssignee } from "./campaign-boards";
+import { canBeGiven, checkAssignee } from "./board-assignee";
 import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, notificationMutes, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
@@ -40,7 +40,7 @@ function pgMessage(error: unknown): string {
   const constraint = "constraint" in error && typeof error.constraint === "string" ? ` ${error.constraint}` : "";
   return "cause" in error ? `${own}${constraint} ${pgMessage(error.cause)}` : `${own}${constraint}`;
 }
-function guarded(error: unknown): never {
+export function guarded(error: unknown): never {
   const text = pgMessage(error);
   if (text.includes("assignee is not a member")) throw notMember();
   if (text.includes("contact is unavailable")) throw missingRelated();
@@ -203,7 +203,8 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
  * links, its subtasks copied unticked and the series kept; due on the next repeat day on or after today. An archived deal link or an assignee who
  * left the ministry is not carried forward.
  */
-async function rollForward(tx: Transaction, userId: string, tenantId: string, done: TaskRow) {
+/** What follows a finish, the same from Tasks and from a project's board: a repeating task's next one, or why there is none. */
+export async function nextAfterFinish(tx: Transaction, userId: string, tenantId: string, done: TaskRow) {
   if (done.repeat === "none" || !done.dueAt || !done.seriesId) return null;
   const repeat = done.repeat as Exclude<TaskRepeat, "none">;
   let opportunityId = done.opportunityId, assigneeUserId = done.assigneeUserId;
@@ -216,7 +217,8 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
     if (!member || (done.campaignId && !await canBeGiven(tx, tenantId, assigneeUserId))) assigneeUserId = null;
   }
   // A full project still takes the finish; it just gets no next one, and the person is told.
-  if (done.campaignId && await boardFull(tx, tenantId, done.campaignId, done.projectId!, "open", true)) return { full: true as const };
+  const full = done.campaignId ? await boardFull(tx, tenantId, done.campaignId, done.projectId!, "open", true) : null;
+  if (full) return { full: full === "CampaignBoards.columnFull" ? "column" as const : "project" as const };
   // A repeating task's next occurrence is a new record: it needs room under the tasks cap, and a full ministry refuses the completion.
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
@@ -271,7 +273,7 @@ type Change = Omit<ReturnType<typeof taskPatch.parse>, "version" | "archived" | 
  * column (the board move); otherwise a task that changes column or project goes to the end of its new column.
  */
 async function applyTaskChange(tx: Transaction, userId: string, tenantId: string, access: string, id: string, version: number,
-  input: Change, archived: boolean | undefined, subtasks: SubtaskInput | undefined, position?: number) {
+  input: Change, archived: boolean | undefined, subtasks: SubtaskInput | undefined, position?: number, /** Undo of a finish puts the task back where it was, full or not. */ undoing = false) {
   const [current] = await tx.select().from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
   if (!current) throw missingTask();
   await checkLiveCampaign(tx, tenantId, current.campaignId);
@@ -305,7 +307,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
     const joining = !current.campaignId, assignee = changed.includes("assigneeUserId") ? input.assigneeUserId : current.assigneeUserId;
     if (assignee && (joining || changed.includes("assigneeUserId"))) await checkAssignee(tx, tenantId, assignee);
     const shown = archive ? archive === "restore" : !current.archivedAt;
-    if (shown && !current.isMilestone && (joining || moved || archive === "restore")) await checkBoardRoom(tx, tenantId, targetCampaign, projectId!, status, joining || archive === "restore", id);
+    if (!undoing && shown && !current.isMilestone && (joining || moved || archive === "restore")) await checkBoardRoom(tx, tenantId, targetCampaign, projectId!, status, joining || archive === "restore", id);
   }
   const boardPosition = position !== undefined ? position : moved ? await endOfColumn(tx, tenantId, projectId, status, id) : current.boardPosition;
   const repositioned = boardPosition !== current.boardPosition;
@@ -323,12 +325,12 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
   const counts = subtaskChange ? { total: subtaskChange.total, done: subtaskChange.done } : undefined;
   const relations = relationMetadata({ contactId: row.contactId, companyId: row.companyId, opportunityId: row.opportunityId });
   const key = (event: string) => `crm:task:${id}:v${row.version}:${event}`;
-  let next: Awaited<ReturnType<typeof rollForward>> = null;
+  let next: Awaited<ReturnType<typeof nextAfterFinish>> = null;
   if (completing || reopening) {
     await audit(tx, tenantId, userId, completing ? "task.complete" : "task.reopen", id, relations);
     if (completing) await emitCrmEvent(tx, tenantId, "crm.task.completed", key("completed"), taskPayload(row, userId, counts));
     // Archiving an occurrence never creates the next one; completing an archived one does not either.
-    if (completing && !row.archivedAt) next = await rollForward(tx, userId, tenantId, row);
+    if (completing && !row.archivedAt) next = await nextAfterFinish(tx, userId, tenantId, row);
   }
   if (changed.includes("assigneeUserId")) {
     await audit(tx, tenantId, userId, "task.reassign", id, { ...relations, ...(row.assigneeUserId ? { toUserId: row.assigneeUserId } : {}), ...(current.assigneeUserId ? { fromUserId: current.assigneeUserId } : {}) });
@@ -349,7 +351,7 @@ async function applyTaskChange(tx: Transaction, userId: string, tenantId: string
       ...(subtaskChange ? ["subtasks"] : []), ...(repositioned && !moved ? ["boardPosition"] : [])];
     await emitCrmEvent(tx, tenantId, "crm.task.updated", key("updated"), { ...taskPayload(row, userId, counts), fields: fields.join(",") });
   }
-  return { id, version: row.version, ...(next && "id" in next ? { nextTaskId: next.id } : {}), ...(next && "full" in next ? { noNext: true } : {}) };
+  return { id, version: row.version, ...(next && "id" in next ? { nextTaskId: next.id } : {}), ...(next && "full" in next ? { noNext: next.full } : {}) };
 }
 
 /**
@@ -391,7 +393,7 @@ export function undoCompletion(db: Database, userId: string, workspace: string, 
       }
       await applyTaskChange(tx, userId, tenantId, access, nextTaskId, 1, {}, true, undefined);
     }
-    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined);
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined, undefined, true);
   });
 }
 

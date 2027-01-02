@@ -35,7 +35,7 @@ test("the old Ministry page address opens Your page, and a ministry that is not 
   await mkdir("audit-shots", { recursive: true });
   await page.goto(`/workspaces/${tenant}/pages`);
   await expect(page.locator('[data-website-row="bio"]')).toContainText("Draft");
-  await expect(page.locator('[data-website-row="page"]')).toContainText("Ministry profile");
+  await expect(page.locator('[data-website-row="page"]')).toContainText("Public profile");
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const mode of ["light", "dark"] as const) {

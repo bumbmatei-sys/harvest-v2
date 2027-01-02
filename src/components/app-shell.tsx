@@ -21,7 +21,7 @@ import { SectionPageMenu } from "@/components/shell/section-page-menu";
 import { PhoneCreateMenu, QuickCreateProvider } from "@/components/phone-nav/create-menu";
 import { PhoneHeaderRow, PhoneHomeSearchRow } from "@/components/phone-nav/phone-header";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
-import { appsFromGroups, ministryAppIds } from "@/lib/phone-apps";
+import { appsFromGroups, ministryAppIds, tileOf, tileTools } from "@/lib/phone-apps";
 import { userKey } from "@/lib/scroll-memory";
 import { MinistryPhoneDock } from "@/components/phone-nav/ministry-dock";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
@@ -64,7 +64,7 @@ type Workspace = { tenantId: string; name: string; role: string; audience?: Audi
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
-  "fundraising", "gifts", "recurringGifts", "pledges", "donors", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics", "bookings"]);
+  "fundraising", "gifts", "recurringGifts", "pledges", "donors", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics", "bookings", "articles"]);
 
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
   const { setOpenMobile, isMobile, state } = useSidebar();
@@ -435,6 +435,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The apps the phone search suggests and matches: the model's dock destinations and tools (never Home), only those this person can open.
   const searchApps = useMemo(() => (compact ? appsFromGroups([...compact.fixed.filter((group) => group.id !== "home").sort((a, b) => Number(b.id === "people") - Number(a.id === "people")), ...compact.tools], ministryAppIds) : []), [compact]);
   const compactPages = useMemo(() => (compact ? [...compact.fixed, ...compact.tools].find((group) => group.id === compactActive)?.pages ?? [] : []), [compact, compactActive]);
+  // The header's picker lists the whole drawer tile of the open tool (Workspace: Projects, Tasks and Calendar), so each is one tap from the others.
+  const pickerPages = useMemo(() => tileTools(compactActive).flatMap((id) => [...(compact?.fixed ?? []), ...(compact?.tools ?? [])].find((group) => group.id === id)?.pages ?? []), [compact, compactActive]);
+  const pickerTile = tileOf(compactActive);
   // These pages name themselves in the phone header, not their app (UI walk, 23 Dec 2026): "Gifts", not "Giving". The page picker keeps the app's name.
   const namedPage = compactPages.find((page) => page.active && namedPhonePages.has(page.id));
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
@@ -503,11 +506,11 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     <SidebarInset data-phone-shell={phoneShell ? (pills ? "list" : "page") : undefined} data-unified-phone={unifiedPhone || plainPhone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
-      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", (unifiedPhone || plainPhone) && "phone-header-curve max-lg:relative max-lg:z-20", phoneShell && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && headerPills && unifiedPhone && "max-lg:flex-wrap max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:px-4 max-[399.98px]:px-4! max-lg:pt-[13px] max-lg:pb-0 max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px] max-[365px]:px-[13px]!")}>
+      <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", (unifiedPhone || plainPhone) && "phone-header-curve max-lg:relative max-lg:z-20", phoneShell && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && headerPills && unifiedPhone && "max-lg:flex-wrap max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:px-4 max-[399.98px]:px-4! max-lg:pt-[13px] max-lg:pb-0 max-[365px]:px-4! max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px]")}>
         {phoneShell && !headerPills && <PhoneBackButton up={upPath(pathname, searchParams)} />}
         {phone && headerPills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && headerPills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/crm/settings/pipelines") ? t("navStages") : pathname.endsWith("/crm/pipelines") ? t("navPipelines") : pathname.endsWith("/browser") ? t("phoneApps.browser") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && headerPills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pagesTitle={pickerTile && pickerTile.tools.length > 1 ? t(`phoneApps.${pickerTile.id}` as never) : undefined} pages={pickerPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/crm/settings/pipelines") ? t("navStages") : pathname.endsWith("/crm/pipelines") ? t("navPipelines") : pathname.endsWith("/browser") ? t("phoneApps.browser") : pathname.endsWith(`/${selected}/pages`) || pathname.endsWith(`/${selected}/site`) ? t("navPublic") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
@@ -518,8 +521,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             // The one-screen editor names what is being written, with its list behind it.
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <BreadcrumbLink asChild className="text-foreground"><IntentLink href={`/workspaces/${selected}/newsletter/campaigns`}>{t("newsletters")}</IntentLink></BreadcrumbLink></BreadcrumbItem>
             : unified?.section && unified.section.pages.length > 1
-            // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
-            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
+            // The current page is a real control here, so it is not BreadcrumbPage (a disabled link). Public names itself: no "Publish /" before it.
+            ? <BreadcrumbItem className="font-medium text-foreground">{unified.section.id !== "pages" && <>{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> </>}<SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {headerPills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
@@ -557,7 +560,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     </SidebarInset>
     </UnifiedMenuProvider>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={allCreate} />}
+    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} tiled={unifiedNav} create={allCreate} />}
   </AppFrame>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

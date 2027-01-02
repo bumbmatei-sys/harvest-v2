@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BRAND_THEMES, homeHeroVars, phoneChrome, themeRegistry } from "@/lib/theme-registry";
 
@@ -52,5 +53,24 @@ describe("the dock accent follows every theme's primary colour", () => {
   it("keeps no fixed colour in the accent", () => {
     for (const mode of ["light", "dark"] as const) for (const name of ["--hv-dock-active", "--hv-dock-active-fg", "--hv-dock-glow", "--hv-dock-icon-glow", "--hv-accent-text", "--hv-dot", "--hv-blue", "--hv-fab-shadow"] as const)
       expect(phoneChrome[mode][name].replace("0 5px 16px", ""), `${mode} ${name}`).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+  it("keeps profile initials on the theme primary with readable contrast (4.5:1) and avoids brown avatar-1", () => {
+    for (const mode of ["light", "dark"] as const) {
+      expect(phoneChrome[mode]["--hv-avatar-grad"], `${mode} avatar grad`).toBe("linear-gradient(140deg, var(--primary), var(--primary))");
+      expect(phoneChrome[mode]["--hv-avatar-fg"], `${mode} avatar fg`).toBe("var(--primary-foreground)");
+      expect(phoneChrome[mode]["--hv-avatar-1"], `${mode} avatar 1`).not.toMatch(/906e59|816250|8a5f50|a57666|593d43/i);
+    }
+    for (const brand of BRAND_THEMES) for (const mode of ["light", "dark"] as const) {
+      const tokens: Record<string, string> = themeRegistry[brand][mode];
+      expect(contrast(color(tokens["--primary-foreground"], tokens), color(tokens["--primary"], tokens)), `${brand} ${mode} initials contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("keeps the initials on the four list colours readable in every theme (4.5:1), whatever the theme's primary is", () => {
+    // The four colours are the Original pair in light and dark; every other palette takes the dark four (theme-registry.ts).
+    for (const mode of ["light", "dark"] as const) for (const tone of [1, 2, 3, 4] as const) for (const stop of phoneChrome[mode][`--hv-avatar-${tone}`].match(/#[0-9a-f]{6}/gi)!)
+      expect(contrast(color(phoneChrome[mode]["--hv-avatar-tone-fg"], {}), color(stop, {})), `${mode} tone ${tone} ${stop}`).toBeGreaterThanOrEqual(4.5);
+    // The screens that draw a list colour take that text colour, not the one made for the primary circle.
+    for (const file of ["src/components/connect-chats/connect-chats.tsx", "src/app/account/welcome/page.tsx", "src/app/globals.css"])
+      expect(readFileSync(file, "utf8"), file).toContain("--hv-avatar-tone-fg");
   });
 });

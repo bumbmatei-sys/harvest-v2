@@ -103,20 +103,15 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   await page.screenshot({ path: `${shots}/event-form-390.png` });
 });
 
-test("the Churches chips work before the page's scripts run", async ({ browser }) => {
+test("what the Directory shows is in its address, also before the page's scripts run", async ({ browser }) => {
   test.setTimeout(240_000);
-  // Wide screens show the chips beside the map at once; a phone keeps them in the map's list.
   const context = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, viewport: { width: 1440, height: 900 } }), page = await context.newPage();
   try {
     await signIn(page);
-    await page.goto("/account/churches");
-    const chips = page.getByRole("navigation", { name: "Church filters" });
-    await chips.getByRole("link", { name: "Following" }).click();
-    await expect(page).toHaveURL(/show=following/);
-    await expect(chips.getByRole("link", { name: "Following" })).toHaveAttribute("aria-current", "page");
+    await page.goto("/account/churches?show=following");
     await expect(page.getByText("You are not following any church").filter({ visible: true }).first()).toBeVisible();
-    await chips.getByRole("link", { name: "All" }).click();
-    await expect(page).toHaveURL(/\/account\/churches$/);
+    await page.goto("/account/churches");
+    await expect(page.getByText("You are not following any church")).toHaveCount(0);
   } finally { await context.close(); }
 });
 

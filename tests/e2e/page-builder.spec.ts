@@ -85,8 +85,8 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await shot(page, "4-add-block");
   await page.locator('[data-builder-tile="link"]').click();
   const drawer = page.locator("[data-builder-drawer]");
-  await drawer.getByLabel("Link (https)").fill("youtube.com/@openfields");
-  await drawer.getByLabel("Link (https)").blur();
+  await drawer.getByLabel("Link", { exact: true }).fill("youtube.com/@openfields");
+  await drawer.getByLabel("Link", { exact: true }).blur();
   // The site's name is only suggested, in grey.
   await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("");
   await expect(drawer.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "YouTube");
@@ -141,9 +141,9 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
 
   await add("link");
   await drawer.getByLabel("Label", { exact: true }).fill("Our news");
-  await drawer.getByLabel("Link (https)").fill("not a link");
-  await drawer.getByLabel("Link (https)").blur();
-  await expect(drawer.getByLabel("Link (https)")).toHaveAttribute("aria-invalid", "true");
+  await drawer.getByLabel("Link", { exact: true }).fill("not a link");
+  await drawer.getByLabel("Link", { exact: true }).blur();
+  await expect(drawer.getByLabel("Link", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("Escape");
   await expect(builder.locator("[data-builder-block]")).toContainText(["Needs attention"]);
   await add("text");
@@ -157,7 +157,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   // Publish lists only what stops it, and a line opens the place that fixes it.
   await page.locator("[data-builder-publish]").click();
   await page.locator("[data-builder-problems]").getByRole("button", { name: "Fix Our news" }).click();
-  await expect(drawer.getByLabel("Link (https)")).toHaveValue("not a link");
+  await expect(drawer.getByLabel("Link", { exact: true })).toHaveValue("not a link");
   await page.keyboard.press("Escape");
 
   // A slow save: what is typed while it runs stays on screen and is saved next.

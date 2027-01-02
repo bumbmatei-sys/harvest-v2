@@ -7,6 +7,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { formatCents, progressPercent, type FundraisingRow } from "@/lib/fundraising";
 
+const noCents = /[.,]00(?!\d)/;
+/** The same text, with a whole amount's ".00" hidden on a phone. */
+function amount(text: string) {
+  const found = noCents.exec(text);
+  return found ? <>{text.slice(0, found.index)}<span className="max-sm:hidden">{found[0]}</span>{text.slice(found.index + found[0].length)}</> : text;
+}
+
 /**
  * Goal, raised (gifts confirmed by the ministry, net of corrections) and open pledges as the kit's usage tiles. Raised figures exist only for owners and
  * admins (`totals` is null otherwise); pledges are never added to "raised" and get no bar toward the goal.
@@ -31,10 +38,11 @@ export function FundraisingProgress({ row }: { row: Pick<FundraisingRow, "goalCe
         const high = item.percentage !== null && item.percentage >= 100;
         return (
           <Card key={item.name}>
-            <CardContent className="space-y-3 max-sm:space-y-1 max-sm:px-2.5">
+            <CardContent className="@container space-y-3 max-sm:space-y-1 max-sm:px-2.5">
               <p className="text-muted-foreground truncate text-sm max-sm:text-xs">{item.name}</p>
-              <p className="text-xl font-semibold tracking-tight tabular-nums max-sm:text-[15px] max-sm:break-words">
-                {item.stat}
+              {/* An amount never breaks: on a phone ".00" is left off and a long one is set smaller, to the width of its box. */}
+              <p className="text-xl font-semibold tracking-tight tabular-nums max-sm:text-[length:min(15px,var(--fit))]" style={{ "--fit": `${(165 / item.stat.replace(noCents, "").length).toFixed(2)}cqi` } as React.CSSProperties}>
+                <span className="whitespace-nowrap" data-stat-amount>{amount(item.stat)}</span>
                 {item.limit && (
                 <span className="text-muted-foreground text-sm font-normal max-sm:sr-only">
                   {" "}

@@ -3,6 +3,7 @@
 import { DayTimeField } from "@/components/day-time-field";
 import { SignInAgainLine } from "@/components/sign-in-again";
 import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -238,6 +239,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
 
   // The zone is named only to someone whose own clock is somewhere else.
   const readerZone = useSyncExternalStore(never, browserTimeZone, () => undefined);
+  // Before the page is ready a typed word is replaced by the empty field the server drew, so the words wait until then.
+  const hydrated = useHydrated();
   const starts = fromLocalInput(fields.startsAt, fields.timeZone), ends = fromLocalInput(fields.endsAt, fields.timeZone), zone = fields.timeZone;
   const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const day = starts ? format.dateTime(new Date(starts), { weekday: "long", day: "numeric", month: "long", timeZone: zone }) : t("noDate");
@@ -347,9 +350,9 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </div>
         <div className="relative grid gap-1 max-lg:-mx-4 max-lg:-mt-8 max-lg:rounded-t-[25px] max-lg:bg-background max-lg:px-4 max-lg:pt-3 lg:-mt-3 lg:rounded-b-[18px] lg:border lg:border-t-0 lg:border-border lg:bg-card lg:p-3">
           <p className="px-1 text-xs text-muted-foreground lg:hidden" role="status">{status}</p>
-          <input id="event-title" aria-label={events("fieldTitle")} placeholder={t("titlePlaceholder")} value={fields.title} maxLength={120} disabled={cancelled} onChange={(event) => set("title", event.target.value)}
+          <input id="event-title" aria-label={events("fieldTitle")} placeholder={t("titlePlaceholder")} value={fields.title} maxLength={120} disabled={cancelled} readOnly={!hydrated} onChange={(event) => set("title", event.target.value)}
             className="min-h-11 w-full min-w-0 rounded-md bg-transparent px-1 text-2xl font-bold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
-          <textarea id="event-description" aria-label={events("fieldDescription")} placeholder={events("fieldDescription")} value={fields.description} maxLength={4000} rows={2} disabled={cancelled} onChange={(event) => set("description", event.target.value)}
+          <textarea id="event-description" aria-label={events("fieldDescription")} placeholder={events("fieldDescription")} value={fields.description} maxLength={4000} rows={2} disabled={cancelled} readOnly={!hydrated} onChange={(event) => set("description", event.target.value)}
             className="field-sizing-content min-h-11 w-full min-w-0 resize-none rounded-md bg-transparent px-1 py-2 text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:text-sm" />
         </div>
         {copiedJoinLink && !data && fields.joinUrl === copiedJoinLink && <Alert role="status" data-event-copied-link=""><AlertDescription className="break-all">{events("copiedJoinLink", { link: copiedJoinLink })}</AlertDescription></Alert>}

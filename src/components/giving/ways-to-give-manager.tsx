@@ -34,7 +34,7 @@ import { useServerRows } from "@/hooks/use-server-rows";
 const detail = (m: GivingMethod) => m.iban ? `${formatIban(m.iban).slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? shortGivingUrl(m.url) : "");
 
 /** What the computer's preview shows above the Give card: the ministry as its public page draws it. */
-export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: string | null; coverFileId: string | null; follows: boolean; /** What Settings holds, shown where the page has no picture of its own. */ logo: string | null; cover: string | null };
+export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: string | null; coverFileId: string | null; /** What Settings holds, shown where the page has no picture of its own. */ logo: string | null; cover: string | null };
 
 function Row({ method, busy, onOpen, onToggle }: { method: GivingMethod; busy: boolean; onOpen: () => void; onToggle: (value: boolean) => void }) {
   const t = useTranslations("WaysToGive");
@@ -140,8 +140,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
       </div>
       <PreviewCard className="hidden max-w-[400px] lg:block" cover={<PageCover cover={coverSrc} seed={page.handle} name={page.view.name} />} data-giving-preview="">
         <PageHeader view={page.view} photo={photoSrc} preview Title="h2">
-          {enabled.length > 0 && !standing.hidden && <Button type="button" tabIndex={-1} data-accent-action="" className="h-12 rounded-full text-base font-semibold">{pub("give")}</Button>}
-          {page.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 rounded-full border-0 bg-card text-base shadow-soft">{pub("follow")}</Button> : null}
+          {enabled.length > 0 && !standing.hidden && page.view.giveButton !== false && <Button type="button" tabIndex={-1} data-accent-action="" className="h-12 rounded-full text-base font-semibold">{pub("give")}</Button>}
         </PageHeader>
         <div className="pb-4">{enabled.length > 0 && !standing.hidden && <WaysToGive methods={enabled} ministryName={ministryName} inert headingLevel={3} />}</div>
       </PreviewCard>

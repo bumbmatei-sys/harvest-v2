@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
 import type { ReportTable } from "@/lib/crm-reports-csv";
+import { downloadOnClick } from "@/lib/download";
 
 export type ReportExport = { table: ReportTable; label: string };
 
@@ -39,7 +40,7 @@ export function ReportPhoneBar({ tenantId, period, onPeriod, exports, scope }: {
           <DropdownMenuLabel className="text-xs text-muted-foreground">{t("phone.exports")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {exports.map(({ table, label }) => <DropdownMenuItem key={table} asChild className="min-h-11">
-            <a href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`} download data-testid={`phone-report-export-${table}`}><Download aria-hidden="true" />{label}</a>
+            <a href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`} download onClick={downloadOnClick} data-testid={`phone-report-export-${table}`}><Download aria-hidden="true" />{label}</a>
           </DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>

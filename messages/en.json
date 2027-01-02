@@ -182,7 +182,7 @@
     "socialAccounts": "Social accounts",
     "inbox": "Inbox",
     "autoDm": "Auto-DM",
-    "articles": "Blog",
+    "articles": "Articles",
     "website": "Website",
     "linkInBio": "Your page",
     "newsletter": "Newsletter",
@@ -388,7 +388,7 @@
     "navEmail": "Email",
     "navTeam": "Team",
     "navContent": "Content",
-    "navPages": "Pages",
+    "navPublic": "Public",
     "navFinance": "Finance",
     "navFiles": "Files",
     "navAutomations": "Automations",
@@ -421,11 +421,11 @@
       "forms": "Forms",
       "communities": "Communities",
       "courses": "Courses",
-      "store": "Store",
+      "store": "Products",
       "events": "Events",
       "docs": "Docs",
       "files": "Files",
-      "website": "Website",
+      "website": "Public",
       "reports": "Reports",
       "discover": "Discover",
       "connect": "Connect",
@@ -441,7 +441,11 @@
       "settings": "Settings",
       "more": "More",
       "page": "Your page",
-      "readingPlans": "Reading plans"
+      "readingPlans": "Reading plans",
+      "workspace": "Workspace",
+      "finances": "Finances",
+      "products": "Products",
+      "public": "Public"
     },
     "phoneAppsOpen": "Open applications",
     "phoneSwitchAccount": "{name}, switch account",
@@ -1174,7 +1178,7 @@
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
     "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
-    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes} minutes.",
+    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
@@ -2190,6 +2194,7 @@
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
     "completedNoNext": "Task completed. The project is full, so no next one was made.",
+    "completedNoNextColumn": "Task completed. The To do column is full, so no next one was made.",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
@@ -2595,6 +2600,9 @@
       "alreadyOrganizations": "Already in Organizations",
       "fill": "Fill in what is missing",
       "skipThem": "Skip them",
+      "addedBefore": "{count, plural, one {# row added before} other {# rows added before}}",
+      "addedBeforeChoice": "Rows an earlier import already added",
+      "addAgain": "Add them again",
       "done": "Done",
       "new": "New",
       "changed": "Changed",
@@ -2660,6 +2668,7 @@
     },
     "rowWarnings": {
       "possible_duplicate_name": "A record with the same name exists. A new one will be created; merge them later if they are the same.",
+      "imported_before": "Imported earlier.",
       "company_not_found": "No organization matches this name or domain, so no link will be made.",
       "company_ambiguous": "Several organizations have this name, so no link will be made. Use the organization's domain."
     },
@@ -8201,6 +8210,7 @@
       "choose": "Choose a ministry",
       "wrong": "What is wrong",
       "shouldBe": "What it should be",
+      "shared": "Your name and email go to the ministry with the request.",
       "send": "Send",
       "sending": "Sending…",
       "sent": "Sent",
@@ -8851,6 +8861,10 @@
     "followUp": "Follow up",
     "followUpHint": "Give it to someone",
     "keptUntil": "Kept until {date}"
+  },
+  "ListHeader": {
+    "search": "Search",
+    "filters": "Filters"
   },
   "CrmForms": {
     "phone": {
@@ -9579,7 +9593,9 @@
       "unavailable": "Drafts are not available for this mailbox.",
       "discardTitle": "Discard this message?",
       "discardBody": "Unsaved changes are lost.",
-      "discard": "Discard"
+      "discard": "Discard",
+      "maybeSent": "This mail may already be sent. Send again?",
+      "sendAgain": "Send again"
     },
     "folderPicker": "Folders: {name}"
   },
@@ -10476,7 +10492,8 @@
     "sharedDone": "Done",
     "sharedNotDone": "Not done",
     "coverNotUsed": "{name} could not be used as the cover. Ask someone who can open it to choose it again.",
-    "chosenFile": "That file"
+    "chosenFile": "That file",
+    "renamedMeanwhile": "Somebody else renamed this to “{name}”. Save again to use yours."
   },
   "NewsletterCampaigns": {
     "pageTitle": "Newsletter",
@@ -10611,7 +10628,7 @@
       "saving": "Saving",
       "saved": "Saved",
       "saveFailed": "Not saved",
-      "conflict": "Changed elsewhere. Reload to continue.",
+      "conflict": "Changed elsewhere.",
       "fixFields": "Fix the highlighted fields to save.",
       "notSavedPart": "Not saved: check {part}",
       "notSavedPicture": "Not saved: describe the picture in {part}",
@@ -12266,7 +12283,7 @@
       "heading": "Links",
       "add": "Add link",
       "label": "Label",
-      "url": "Link (https)",
+      "url": "Link",
       "icon": "Icon",
       "noIcon": "No icon",
       "hide": "Hide",
@@ -12289,7 +12306,7 @@
       "socials": "Social icons",
       "addSocial": "Add social icon",
       "network": "Network",
-      "socialUrl": "Profile link (https)",
+      "socialUrl": "Profile link",
       "removeSocial": "Remove {network} icon",
       "maxLinks": "Up to {max} blocks.",
       "maxBlocks": "Up to {max} items.",
@@ -12335,14 +12352,15 @@
       "messageHint": "No email is sent to the visitor or to you. Messages appear in Messages.",
       "eventTitle": "Event name",
       "eventWhen": "Date and time",
-      "eventUrl": "Event link (https)",
+      "eventUrl": "Event link",
       "communityPick": "Community",
       "noCommunities": "No communities yet.",
       "communityDraft": "Not published yet: visitors will not see it until it is.",
       "newsletterPick": "Sign-up form",
       "noSignups": "No published sign-up forms.",
       "signupPlaceholder": "The sign-up form appears here.",
-      "already": "Already added",
+      "already": "Added",
+      "noneYet": "None yet",
       "hiddenBadge": "Hidden",
       "messageTab": "Partnership",
       "giving": "Give",
@@ -12373,7 +12391,7 @@
       "address": "Address",
       "addressProblem": "Add the address.",
       "liveTitle": "Label",
-      "liveUrl": "Live stream link (https)",
+      "liveUrl": "Live stream link",
       "liveOn": "Live now",
       "liveOff": "Visitors see this only while it is on.",
       "quote": "Quote",
@@ -12471,7 +12489,8 @@
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colors."
+      "brandNote": "Uses your ministry's brand colors.",
+      "giveButton": "Give button"
     },
     "cover": {
       "label": "Photo",
@@ -12611,7 +12630,6 @@
       "share": "Share",
       "give": "Give",
       "madeWith": "Made with Harvest",
-      "follow": "Follow",
       "getDirections": "Get directions",
       "articlesLabel": "Articles",
       "eventsLabel": "Events",
@@ -12950,10 +12968,15 @@
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",
-    "title": "Website",
+    "title": "Public",
     "search": "Search website…",
     "publicPage": "Public ministry page",
-    "journal": "Journal",
+    "journal": "Articles",
+    "publicProfile": "Public profile",
+    "linkInBio": "Link in bio",
+    "directory": "Directory listing",
+    "domains": "Domains",
+    "domainsDetail": "For newsletter senders",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
     "views": "Website views",
@@ -13013,7 +13036,7 @@
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",
     "phoneSearchCourses": "Search courses…",
-    "phoneSearchStore": "Search store…",
+    "phoneSearchStore": "Search products…",
     "offer": {
       "course": "Course",
       "freeCourse": "Free course",
@@ -14853,7 +14876,6 @@
     "pageTitle": "Project invitation",
     "loading": "Opening your invitation",
     "back": "Back",
-    "closePage": "Close",
     "title": "{ministry} invites you to help with a project",
     "titleProject": "{ministry} invites you to help with {project}",
     "from": "From {name}",
@@ -14878,8 +14900,9 @@
     "otherTitle": "This invitation is for another account",
     "otherBody": "It was sent to {email}.",
     "acceptedTitle": "You joined",
-    "placed": "You are the {role, select, leader {leader} other {team member}} of {department}.",
-    "joined": "You now have access to this project only.",
+    "alreadyTitle": "You already joined",
+    "placed": "{role, select, leader {You are the leader of {department}.} other {You are on the {department} team.}}",
+    "joined": "{ministry} will contact you.",
     "closedTitle": "This invitation can't be used",
     "closedBody": "Ask the person who invited you for a new one.",
     "signOutFailed": "Could not sign out. Try again."
@@ -14889,7 +14912,6 @@
     "metaTitle": "Ministry invitation",
     "loading": "Opening your invitation",
     "back": "Back",
-    "closePage": "Close",
     "title": "{ministry} invites you to the team",
     "from": "From {name}",
     "yourRole": "Your role: {role}",
@@ -15023,7 +15045,9 @@
     "listTab": "List",
     "boardTab": "Board",
     "reload": "Reload",
-    "reloadedKept": "Reloaded. What you changed is still here. Check it and save."
+    "reloadedKept": "Reloaded. What you changed is still here. Check it and save.",
+    "noNextProject": "Task completed. The project is full, so no next one was made.",
+    "noNextColumn": "Task completed. The To do column is full, so no next one was made."
   },
   "CampaignBudget": {
     "raisedIn": "Raised ({currency})",
@@ -16096,6 +16120,11 @@
     "label": "Directory",
     "churches": "Churches",
     "ministers": "Ministers",
+    "add": "Add to the directory",
+    "addChurch": "Add my church",
+    "addMinister": "List myself as a minister",
+    "addTitle": "Add",
+    "title": "Directory",
     "findChurch": "Find a church",
     "findMinisters": "Find ministers"
   },
@@ -16519,7 +16548,8 @@
       "amount": "Amount raised",
       "cover": "Cover",
       "unsaved": "You have unsaved changes.",
-      "allSaved": "Everything is saved."
+      "allSaved": "Everything is saved.",
+      "changedElsewhere": "Someone else changed this page."
     },
     "public": {
       "by": "By {ministry}",
@@ -16582,10 +16612,10 @@
     "body": "It may be incomplete or no longer in use."
   },
   "Blog": {
-    "title": "Blog",
-    "pageTitle": "Blog",
+    "title": "Articles",
+    "pageTitle": "Articles",
     "typeLabel": "Article",
-    "back": "Blog",
+    "back": "Articles",
     "editorTitle": "Edit article",
     "untitled": "Untitled article",
     "newArticle": "New article",
@@ -16820,7 +16850,7 @@
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
-    "phoneSearch": "Search website…",
+    "phoneSearch": "Search articles…",
     "addressUnavailable": "The address could not be made from the title. Try again.",
     "byline": "Show my name on my articles",
     "album": {
@@ -20154,7 +20184,7 @@
     "search": "Search churches",
     "searchPlaceholder": "Search churches…",
     "clearSearch": "Clear search",
-    "chipsLabel": "Church filters",
+    "show": "Show",
     "chips": {
       "all": "All",
       "following": "Following"
@@ -20168,6 +20198,8 @@
     "emptyFiltered": "No churches found",
     "ministryTitle": "Ministry",
     "noLongerPublic": "No longer available",
+    "noDetails": "No public details",
+    "searchShort": "Search",
     "handle": "@{handle}",
     "viewPage": "View page",
     "searchArea": "Search this area",
@@ -20175,8 +20207,7 @@
     "areaFailed": "Could not search here",
     "radiusLabel": "Distance",
     "anyDistance": "Any distance",
-    "distanceChosen": "Distance: {distance}",
-    "filters": "Filters",
+        "filters": "Filters",
     "filtersActive": "Filters {count}",
     "denomination": "Denomination",
     "serviceDay": "Service day",
@@ -20415,7 +20446,7 @@
     "suspendTitle": "Suspend {name}"
   },
   "PublishPages": {
-    "title": "Pages",
+    "title": "Public",
     "yourPage": "Your page",
     "churchProfile": "Church profile",
     "ministryProfile": "Ministry profile",
@@ -22461,5 +22492,11 @@
     "discardBody": "What you entered here will be lost.",
     "cancel": "Cancel",
     "saved": "Your last change is saved."
+  },
+  "TheirVersion": {
+    "load": "Load their version",
+    "title": "Load their version?",
+    "body": "What you changed here will be lost.",
+    "keep": "Keep mine"
   }
 }

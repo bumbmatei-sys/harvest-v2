@@ -145,5 +145,8 @@ test("already chosen is said; while a new search runs the old rows cannot be tak
 
   await form.getByRole("button", { name: "Change person" }).click();
   await search.fill("Daniel Park");
-  await expect(list.getByRole("status")).toHaveText("Already chosen");
+  await expect(list.getByRole("status")).toHaveText("Daniel ParkAlready chosen");
+  // Part of the name still says who is already chosen, so a second Daniel is not made without knowing.
+  await search.fill("Dani");
+  await expect(list.getByRole("status")).toHaveText("Daniel ParkAlready chosen");
 });

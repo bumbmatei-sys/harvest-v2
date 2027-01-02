@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { CopyButton } from "@/components/copy-button";
+import { LoadTheirVersion } from "@/components/load-their-version";
 import { StatusBadge } from "@/components/status-badge";
 import { EventCoverPicker } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
@@ -85,21 +86,24 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
   const [slug, setSlug] = useState(page?.slug ?? suggestGiveSlug(title)), [description, setDescription] = useState(page?.description ?? "");
   const [showAmount, setShowAmount] = useState(page?.showAmount ?? true), [version, setVersion] = useState(page?.version ?? null);
   const [coverFileId, setCoverFileId] = useState(page?.coverFileId ?? null), [coverBusy, setCoverBusy] = useState(false);
-  const [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [attempted, setAttempted] = useState(false), [previewOpen, setPreviewOpen] = useState(false);
+  const [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false), [attempted, setAttempted] = useState(false), [previewOpen, setPreviewOpen] = useState(false);
   const cover = useEventCoverUrl(endpoint, coverFileId);
   const archived = status === "archived", locked = Boolean(page) && status !== "draft", live = Boolean(page) && status === "published";
   const problem = giveSlugProblem(slug.trim().toLowerCase());
   const url = `${origin}${givePath(page?.slug ?? slug)}`;
-  const changed = !page || slug !== page.slug || (description.trim() || null) !== page.description || showAmount !== page.showAmount;
+  // Compared with what the form opened with: before the first save that is the suggested address, no words, and the amount shown.
+  const edited = slug !== (page?.slug ?? suggestGiveSlug(title)) || (description.trim() || null) !== (page?.description ?? null) || showAmount !== (page?.showAmount ?? true);
+  /** A page that was never saved can be saved as it stands. */
+  const changed = !page || edited;
   const left = giveLimits.description - description.length;
 
   async function onSubmit(event: React.FormEvent) {
-    event.preventDefault(); setAttempted(true); setError("");
+    event.preventDefault(); setAttempted(true); setError(""); setStale(false);
     if (problem) return;
     setSubmitting(true);
     const result = await request<GivePageSettings>(endpoint, { method: "PUT", body: { slug: slug.trim().toLowerCase(), description, showAmount, ...(version ? { version } : {}) } });
     setSubmitting(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
     // What was typed while the save ran stays.
     setSlug((current) => current === slug ? result.data.slug : current); setDescription((current) => current === description ? result.data.description ?? "" : current); setVersion(result.data.version);
     notify.success(t("saved")); router.refresh();
@@ -111,7 +115,8 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 flex-1 sm:flex-none lg:min-h-9"
+        data-round=""
+        className="min-h-11 flex-1 rounded-full px-5 sm:flex-none"
         onClick={() => setPreviewOpen(true)}
       >
         <Eye />
@@ -121,7 +126,8 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
       {!archived && (
       <Button
         type="submit"
-        className="min-h-11 flex-1 sm:flex-none lg:min-h-9"
+        data-round=""
+        className="min-h-11 flex-1 rounded-full px-5 sm:flex-none"
         disabled={!changed || isSubmitting || coverBusy}
       >
         {isSubmitting && <Spinner />}
@@ -164,14 +170,6 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
         </div>
 
         <CardContent className="pt-6">
-          {error && (
-            <Alert variant="destructive" role="alert" className="mb-6">
-              <AlertDescription className="break-all">
-                {error}
-              </AlertDescription>
-            </Alert>
-          )}
-
           <div className="divide-y">
             <ProfileRow
               title={t("address")}
@@ -279,8 +277,17 @@ export function GivePageSection({ tenantId, fundraisingId, title, status, origin
         </CardContent>
 
         <CardFooter className="mt-6 flex-wrap gap-3">
+          {/* By the button that was pressed: at the top of a long card it would go unseen. */}
+          {error && (
+            <Alert variant="destructive" role="alert" className="w-full">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3 break-words">
+                <span>{stale ? t("changedElsewhere") : error}</span>
+                {stale && <LoadTheirVersion />}
+              </AlertDescription>
+            </Alert>
+          )}
           <p className="text-muted-foreground mr-auto text-sm">
-            {changed ? t("unsaved") : t("allSaved")}
+            {edited ? t("unsaved") : page ? t("allSaved") : null}
           </p>
           <div className="flex w-full gap-2 sm:w-auto">{actions}</div>
         </CardFooter>

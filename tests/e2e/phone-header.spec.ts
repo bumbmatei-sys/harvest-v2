@@ -237,7 +237,7 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   expect((await picker.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
-test("a one-page app's title is plain text; Home and a many-page app keep theirs, and switching stays behind the picture", async ({ page }) => {
+test("a one-page app's title is plain text; Home, a many-page app and the tools of one drawer tile keep theirs, and switching stays behind the picture", async ({ page }) => {
   test.setTimeout(420_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -246,15 +246,17 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
   const root = `/workspaces/${tenant}`;
   const row = page.locator("[data-phone-header-row]"), identity = row.locator("[data-phone-identity]"), switcher = page.locator("[data-phone-switcher]");
   const titles: Record<string, { y: number; size: string; x: number }> = {};
-  for (const [name, path, title] of [["tasks", "crm/tasks", "Tasks"], ["projects", "campaigns", "Projects"], ["giving", "giving/fundraising", "Giving"], ["home", "home", "Grace Community Church"]] as const) {
+  for (const [name, path, title] of [["tasks", "crm/tasks", "Tasks"], ["projects", "campaigns", "Projects"], ["browser", "browser", "Browser"], ["giving", "giving/fundraising", "Giving"], ["home", "home", "Grace Community Church"]] as const) {
     await page.goto(`${root}/${path}`);
     await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     const words = row.locator("[data-phone-destination]");
     await expect(words).not.toBeEmpty();
     if (name !== "giving") await expect(words).toHaveText(title);
     const box = (await words.boundingBox())!;
-    titles[name] = { x: box.x, y: box.y + box.height / 2, size: await words.evaluate((node) => getComputedStyle(node).fontSize) };
-    const onePage = name === "tasks" || name === "projects", plain = onePage || name === "home";
+    const whole = (await identity.boundingBox())!;
+    titles[name] = { x: Math.round(whole.x + whole.width / 2), y: box.y + box.height / 2, size: await words.evaluate((node) => getComputedStyle(node).fontSize) };
+    // Tasks and Projects share the Workspace tile, so their titles list its tools; Browser stands alone.
+    const onePage = name === "browser", plain = onePage || name === "home";
     // One page: no button, no arrow, nothing for a screen reader to press, and pressing the words opens nothing.
     await expect(row.locator("button[data-phone-identity]")).toHaveCount(plain ? 0 : 1);
     await expect(identity.locator("span.sr-only")).toHaveCount(plain ? 0 : 1);
@@ -272,14 +274,14 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
     expect(await small(page, "[data-phone-header-row]")).toEqual([]);
     await checks(page, `title-${name}`);
   }
-  // Same place and size, button or not.
+  // Same middle, height and size, button or not (the titles are centred since 31 December 2026).
   expect(titles.tasks).toEqual(titles.giving);
   expect(titles.projects).toEqual(titles.giving);
+  expect(titles.browser).toEqual(titles.giving);
 
-  // The ministry's own picture stands on Home and in the switcher as soon as it has one.
+  // Home names the ministry with no square beside it (founder, 31 Dec 2026); its picture stands in the switcher as soon as it has one.
   await page.goto(`${root}/home`);
-  const mark = identity.locator("[data-ministry-mark]");
-  await expect(mark).toHaveText("GC");
+  await expect(identity.locator("[data-ministry-mark]")).toHaveCount(0);
   const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer();
   const created = await (await page.request.post(`/api/workspaces/${tenant}/files`, { headers, data: { name: "logo.png", mime: "image/png", size: png.length, checksum: createHash("sha256").update(png).digest("hex"), visibility: "private" } })).json() as { file: { id: string }; upload: { url: string; headers: Record<string, string> } };
   expect((await page.request.put(created.upload.url, { headers: created.upload.headers, data: png })).ok()).toBe(true);
@@ -287,12 +289,12 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
   const version = (await (await page.request.get(`/api/workspaces/${tenant}/profile`)).json() as { version: number }).version;
   expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version, fields: { logo: { value: created.file.id, visibility: "public" } } } })).status()).toBe(200);
   await page.reload();
-  await expect(mark.locator("img")).toHaveAttribute("src", `/api/workspaces/${tenant}/profile/images/logo?v=${created.file.id}`);
-  await expect.poll(() => mark.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await checks(page, "title-home-picture");
   await row.locator("[data-phone-account]").click();
   await page.locator("[data-phone-account-sheet]").getByRole("button", { name: /^Switch account/ }).click();
-  await expect(switcher.locator("[data-ministry-mark] img")).toBeVisible();
+  const mark = switcher.locator("[data-ministry-mark] img");
+  await expect(mark).toHaveAttribute("src", `/api/workspaces/${tenant}/profile/images/logo?v=${created.file.id}`);
+  await expect.poll(() => mark.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
 
 test("desktop is unchanged at 1280: no phone header or dock, the sidebar as before", async ({ page }) => {

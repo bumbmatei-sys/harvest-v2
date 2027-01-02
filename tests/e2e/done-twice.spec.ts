@@ -71,6 +71,135 @@ test("a gift corrected after a lost answer is refused, not recorded a second tim
   expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
 });
 
+test("the same gift entered again after a lost answer and a closed window is asked about first", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, get } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/gifts`);
+  await loseAnswer(page, /\/giving\/gifts$/);
+  const form = page.getByRole("dialog", { name: "Record gift" }), question = page.getByRole("alertdialog", { name: "This gift may already be recorded." });
+  const enter = async () => {
+    await page.getByRole("button", { name: "Record gift" }).first().click();
+    await form.locator("#qg-amount").fill("37");
+    await form.getByRole("checkbox").first().check();
+    await form.getByRole("button", { name: "Record gift" }).click();
+  };
+  await enter();
+  await expect(form).toContainText("No answer came back");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(form).toBeHidden();
+  await enter();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(form).toBeVisible();
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(1);
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await question.getByRole("button", { name: "Record another" }).click();
+  await expect(form).toBeHidden();
+  expect((await get<{ count: number }>("/giving/gifts")).count).toBe(2);
+});
+
+test("a pledge entered again after a lost answer is asked about, and a corrected one says an earlier try was saved", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, post } = await ministry(page);
+  await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" });
+  await ready(page, `/workspaces/${tenant}/giving/pledges`);
+  const drawer = page.locator("[data-pledge-new-drawer]"), add = drawer.getByRole("button", { name: "Add", exact: true });
+  const enter = async (name: string, amount: string) => {
+    await page.locator("[data-pledge-new]:visible").first().click();
+    await drawer.getByLabel("Or type a name").fill(name);
+    await drawer.getByLabel("Amount").fill(amount);
+    await add.click();
+  };
+  await loseAnswer(page, /\/pledges$/);
+  await enter("Paul Synthetic", "75");
+  await expect(drawer).toContainText(saidLost);
+  await drawer.getByLabel("Amount").fill("57");
+  await add.click();
+  await expect(drawer).toContainText("An earlier try was saved with other details. Check the list");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(drawer).toHaveCount(0);
+  await enter("Paul Synthetic", "75");
+  const question = page.getByRole("alertdialog", { name: "This pledge may already be recorded." });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await expect(page.locator('[data-pledge="Paul Synthetic"]')).toHaveCount(1);
+});
+
+test("after Cancel at the question the sheet still says what is wrong with the next press", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/recurring`);
+  await loseAnswer(page, /\/giving\/recurrences$/);
+  const form = page.getByRole("dialog", { name: "Add a recurring gift" });
+  const enter = async () => {
+    await page.getByRole("button", { name: "Add recurring gift" }).first().click();
+    await form.getByLabel("Name", { exact: true }).fill("Daniel Synthetic");
+    await form.getByLabel("Amount").fill("40");
+    await form.getByRole("button", { name: "Add recurring gift" }).click();
+  };
+  await enter();
+  await expect(form).toContainText(saidLost);
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(form).toBeHidden();
+  await enter();
+  const question = page.getByRole("alertdialog", { name: "This recurring gift may already be recorded." });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await form.getByLabel("Amount").fill("abc");
+  await form.getByRole("button", { name: "Add recurring gift" }).click();
+  await expect(form).toContainText("Enter an amount like 125");
+});
+
+test("a refused second press does not forget the gift that got no answer", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await ministry(page);
+  await ready(page, `/workspaces/${tenant}/giving/gifts`);
+  await loseAnswer(page, /\/giving\/gifts$/);
+  const form = page.getByRole("dialog", { name: "Record gift" });
+  const enter = async () => {
+    await page.getByRole("button", { name: "Record gift" }).first().click();
+    await form.locator("#qg-amount").fill("37");
+    await form.getByRole("checkbox").first().check();
+    await form.getByRole("button", { name: "Record gift" }).click();
+  };
+  await enter();
+  await expect(form).toContainText("No answer came back");
+  await page.route(/\/giving\/gifts$/, (route) => route.request().method() === "POST" ? route.fulfill({ status: 429, json: { error: "Too many tries" } }) : route.fallback(), { times: 1 });
+  await form.getByRole("button", { name: "Record gift" }).click();
+  await expect(form).toContainText("Something went wrong");
+  await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(form).toBeHidden();
+  await enter();
+  await expect(page.getByRole("alertdialog", { name: "This gift may already be recorded." })).toBeVisible();
+});
+
+test("the new pledge drawer stays while its save is on the way", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant, post } = await ministry(page);
+  await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" });
+  await ready(page, `/workspaces/${tenant}/giving/pledges`);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/pledges$/, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
+  await page.locator("[data-pledge-new]:visible").first().click();
+  const drawer = page.locator("[data-pledge-new-drawer]");
+  await drawer.getByLabel("Or type a name").fill("Paul Synthetic");
+  await drawer.getByLabel("Amount").fill("75");
+  await drawer.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(drawer.locator("[data-sheet-dismiss]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 5);
+  await expect(drawer).toBeVisible();
+  release();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('[data-pledge="Paul Synthetic"]')).toHaveCount(1);
+});
+
 test("an expense whose answer was lost is on the list when the sheet closes, and pressing again is safe", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, post } = await ministry(page);
@@ -205,4 +334,29 @@ test("a shift and a new document pressed again after a lost answer are one each"
   await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
   const list = await get<{ docs?: unknown[]; items?: unknown[] }>("/docs");
   expect(list.docs ?? list.items).toHaveLength(1);
+});
+
+// A dead connection: the request neither fails nor answers. The clock is moved past the limit.
+test("a pledge save that gets no answer asks nothing on Back, and ends with a message", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenant, post } = await ministry(page);
+  await post("/fundraising", { title: "New roof", goalCents: "2000000", currency: "USD" });
+  await page.clock.install();
+  await ready(page, `/workspaces/${tenant}/giving/pledges`);
+  await page.route(/\/pledges$/, (route) => { if (route.request().method() !== "POST") return route.continue(); });
+  await page.locator("[data-pledge-new]:visible").first().click();
+  const drawer = page.locator("[data-pledge-new-drawer]"), add = drawer.getByRole("button", { name: "Add", exact: true });
+  await drawer.getByLabel("Or type a name").fill("Paul Synthetic");
+  await drawer.getByLabel("Amount").fill("75");
+  await add.click();
+  await expect(add).toBeDisabled();
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(drawer).toContainText(saidLost);
+  await expect(add).toBeEnabled();
+  await expect(drawer.getByLabel("Or type a name")).toHaveValue("Paul Synthetic");
+  await expect(drawer.locator("[data-sheet-dismiss]")).toBeVisible();
 });

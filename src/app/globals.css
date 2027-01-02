@@ -200,7 +200,9 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="2"] { background: var(--hv-avatar-2); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="3"] { background: var(--hv-avatar-3); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone="4"] { background: var(--hv-avatar-4); }
-  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-initial); font-size: 12px; font-weight: 600; }
+  /* On one of the four list colours (all dark) the initials are white, whatever the theme's text on its primary colour is. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-avatar-tone] [data-slot="avatar-fallback"] { color: var(--hv-avatar-tone-fg); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
   /* Every phone header ends in a curve, like the Claude app (founder, 22 Dec 2026): the header is its own area in the theme's header colour, with no line under it,
@@ -449,6 +451,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* A toast keeps working over an open sheet or dialog, which switches pointer events off on the page behind it. */
 [data-sonner-toaster] { pointer-events: auto; }
+/* A phone message is only as wide as its words and buttons, in the middle (founder, 30 Dec 2026). */
+@media (max-width: 600px) { [data-sonner-toaster][data-sonner-toaster] { width: auto; }
+  [data-sonner-toaster] [data-sonner-toast][data-styled="true"] { width: fit-content; max-width: 100%; inset-inline: 0; margin-inline: auto; } }
 
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
 [data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
@@ -697,4 +702,35 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (pointer: coarse) and (max-width: 767px) {
   * { scrollbar-width: none; }
   *::-webkit-scrollbar { display: none; }
+}
+
+/* The phone's top row (founder, 31 December 2026): two equal side columns, so the title stands in the middle of the screen; the picture and the bell sit on
+   the 16px page edges with nothing drawn around them. A screen with a ••• as well gives both sides two 44px places. The community header is its own. */
+@media (max-width: 1023.98px) {
+  [data-top-row] { --top-side: 44px; grid-template-columns: var(--top-side) minmax(0, 1fr) var(--top-side); }
+  [data-top-row][data-top-more] { --top-side: 88px; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications]) { margin: 0; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button]) { justify-content: flex-start; }
+  :root [data-top-row][data-top-row] [data-phone-notifications] { justify-content: flex-end; }
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]) { min-width: 44px; min-height: 44px; padding: 0; background: transparent !important; background-image: none !important; border-color: transparent; }
+  /* No surface, but the keyboard's focus ring (a box-shadow) stays. */
+  :root [data-top-row][data-top-row] :is([data-phone-account], [data-phone-account] [data-button], [data-phone-notifications], [data-round]):not(:focus-visible) { box-shadow: none !important; }
+  :root [data-top-row][data-top-row] :is([data-phone-account] [data-button], [data-phone-notifications], [data-round])::before { display: none !important; background: none !important; box-shadow: none !important; }
+  :root [data-top-row][data-top-row] [data-phone-notifications] svg { width: 24px; height: 24px; }
+}
+/* A download link while the limit is being asked (src/lib/download.ts): busy, and a second tap does nothing. */
+a[aria-busy="true"] { cursor: progress; opacity: 0.5; }
+/* The desktop list header (founder, point 56.2): one 52px row with the title and count, then Search, Filters and the add button, 36px high with a
+   10px radius. The card's header and toolbar share that row; saved views take a second, compact row; everything else follows at full width. */
+@media (width >= 64rem) {
+  [data-list-card][data-list-card] { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; padding-block: 0; }
+  [data-list-card] [data-head-flat] { display: contents; }
+  [data-list-card] > *, [data-list-card] [data-head-flat] > * { order: 10; flex: 0 0 100%; min-width: 0; }
+  [data-list-card] [data-head-flat][data-head-flat] { display: contents; }
+  [data-list-card] [data-head="title"][data-head="title"] { order: 1; flex: 1 1 0; min-width: max-content; display: flex; align-items: center; min-height: 52px; padding-inline-start: 16px; }
+  [data-list-card] [data-head="search"][data-head="search"] { order: 2; flex: 1 1 9rem; min-width: 9rem; max-width: 18rem; margin: 0; }
+  [data-list-card] [data-head="filters"][data-head="filters"] { order: 3; flex: 0 0 auto; display: flex; }
+  [data-list-card] [data-head="add"][data-head="add"] { order: 4; flex: 0 0 auto; align-self: center; padding-inline-end: 16px; }
+  [data-list-card] [data-head="views"][data-head="views"] { order: 5; flex: 0 0 100%; padding: 0 16px 8px; }
+  [data-list-card] [data-head="search"] [data-slot="input-group"], [data-list-card] :is([data-head="filters"], [data-head="add"]) [data-button] { border-radius: 10px; }
 }

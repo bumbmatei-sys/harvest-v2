@@ -10,9 +10,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 
 /** Show, hide and reorder columns (Name is fixed first) and pick row density. */
-export function ColumnsMenu({ available, visible, density, onChange }: {
+export function ColumnsMenu({ available, visible, density, onChange, named }: {
   available: { key: string; label: string }[]; visible: string[]; density: Density;
   onChange: (next: { columns?: string[]; density?: Density }) => void;
+  /** Draw the word next to the icon (inside the computer's Filters popover). */
+  named?: boolean;
 }) {
   const t = useTranslations("Crm");
   const label = (key: string) => available.find((item) => item.key === key)?.label ?? key;
@@ -23,7 +25,7 @@ export function ColumnsMenu({ available, visible, density, onChange }: {
     onChange({ columns: next });
   }
   return <Popover>
-    <PopoverTrigger asChild><Button variant="outline" size="icon-responsive" aria-label={t("columns")} title={t("columns")} data-phone-icon><Columns3 aria-hidden="true" /></Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button variant="outline" size={named ? "responsive" : "icon-responsive"} aria-label={t("columns")} title={t("columns")} data-phone-icon={named ? undefined : true}><Columns3 aria-hidden="true" />{named ? t("columns") : null}</Button></PopoverTrigger>
     <PopoverContent align="end" className="w-[min(20rem,calc(100vw-2rem))] p-0">
       <div className="max-h-[min(28rem,70vh)] overflow-y-auto p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">{t("shownColumns")}</p>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
+import { useClockLocale, useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Check, ChevronRight, Clock, Flag, Loader2, Mail, Pause, Play, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -187,6 +188,7 @@ function Activity({ tenantId, automationId, a }: { tenantId: string; automationI
     void request<{ items: RunRow[] }>(`/api/workspaces/${tenantId}/newsletter/automations/${automationId}/runs`, { method: "GET" }).then((result) => { if (!live) return; if (result.ok) setRows(result.data.items); else setFailed(true); });
     return () => { live = false; };
   }, [request, tenantId, automationId]);
+  const clock = useClockLocale(), zone = useMinistryTimeZone();
   async function show(row: RunRow) {
     setOpen(row); setLog(null);
     const result = await request<{ items: LogRow[] }>(`/api/workspaces/${tenantId}/newsletter/automations/${automationId}/runs/${row.id}`, { method: "GET" });
@@ -197,10 +199,13 @@ function Activity({ tenantId, automationId, a }: { tenantId: string; automationI
     const wait = /^(\d+) (hours|days)$/.exec(item.reason ?? "");
     return wait ? e("waitSummary", { amount: Number(wait[1]), unit: e(wait[2] as "hours" | "days") }) : a(`reasons.${item.reason}` as "reasons.suppressed");
   };
+  /** In the ministry's time zone, which is named to a reader whose device is in another. */
+  const stamp = (at: string) => new Date(at).toLocaleString(clock, { timeZone: zone, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    ...(Intl.DateTimeFormat().resolvedOptions().timeZone === zone ? {} : { timeZoneName: "short" }) });
   const columns: DataTableColumn[] = [{ id: "person", header: a("person"), card: "title" }, { id: "status", header: a("status") }, { id: "step", header: a("step"), showFrom: "@md" }, { id: "started", header: a("started"), showFrom: "@lg" }];
   const tableRows: DataTableRow[] = (rows ?? []).map((row) => ({ id: row.id, label: row.name, cells: {
     person: <button type="button" aria-label={a("view", { name: row.name })} onClick={() => void show(row)} className="flex min-h-11 min-w-0 items-center truncate text-left font-medium hover:underline">{row.name}</button>,
-    status: <StatusBadge tone={runTones[row.state] ?? "neutral"} label={state(row)} />, step: String(row.stepIndex + 1), started: new Date(row.startedAt).toLocaleString() } }));
+    status: <StatusBadge tone={runTones[row.state] ?? "neutral"} label={state(row)} />, step: String(row.stepIndex + 1), started: stamp(row.startedAt) } }));
   return <section className="space-y-3" aria-label={a("title")} data-activity>
     <h2 className="text-lg font-semibold">{a("title")}</h2>
     {failed ? <Alert variant="destructive"><AlertDescription>{a("loadFailed")}</AlertDescription></Alert> : rows === null ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : rows.length === 0 ? <EmptyState icon={Mail} size="compact" title={a("empty")} /> : <DataTable label={a("title")} columns={columns} rows={tableRows} />}
@@ -208,7 +213,7 @@ function Activity({ tenantId, automationId, a }: { tenantId: string; automationI
       <SheetHeader><SheetTitle>{a("log", { name: open?.name ?? "" })}</SheetTitle></SheetHeader>
       <ol className="space-y-3 p-4" data-run-log>{log === null ? <li><Loader2 className="size-4 animate-spin" aria-hidden="true" /></li> : log.map((item) => <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border p-3 text-sm">
         <span className="font-medium">{item.reason ? a("withReason", { outcome: a(`outcome.${item.outcome}` as "outcome.sent"), reason: reason(item) }) : a(`outcome.${item.outcome}` as "outcome.sent")}</span>
-        <time className="text-muted-foreground" dateTime={item.at}>{new Date(item.at).toLocaleString()}</time></li>)}</ol>
+        <time className="text-muted-foreground" dateTime={item.at}>{stamp(item.at)}</time></li>)}</ol>
     </SheetContent></Sheet>
   </section>;
 }

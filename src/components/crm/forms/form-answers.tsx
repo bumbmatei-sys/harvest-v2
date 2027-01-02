@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { downloadOnClick } from "@/lib/download";
 
 const screen = "mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 lg:pb-6";
 /** Rows with a line between them that stops short of the card's edges. */
@@ -49,13 +50,13 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
   return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-tablet-screen="list" data-form-answers="">
     <div className="lg:hidden">
       <BuilderHeader title={title} status={t("count", { count })} backHref={form}
-        menu={count > 0 ? <PhoneRoundButton asChild label={t("export")}><a href={file} download data-answers-export=""><Download aria-hidden="true" className="size-5" /></a></PhoneRoundButton> : undefined} />
+        menu={count > 0 ? <PhoneRoundButton asChild label={t("export")}><a href={file} download onClick={downloadOnClick} data-answers-export=""><Download aria-hidden="true" className="size-5" /></a></PhoneRoundButton> : undefined} />
     </div>
     <div className="max-lg:hidden"><Button asChild variant="ghost" className="-ms-3 min-h-11"><Link href={form} prefetch={false}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" />{t("backToForm")}</Link></Button></div>
     <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <div className="min-w-0"><h1 className="truncate text-2xl font-semibold">{title}</h1>
         <p data-phone-keep="" className="text-sm text-muted-foreground">{t("count", { count })}</p></div>
-      {count > 0 && <Button asChild variant="outline" data-round="" className="min-h-11 rounded-full"><a href={file} download data-answers-export=""><Download aria-hidden="true" />{t("export")}</a></Button>}
+      {count > 0 && <Button asChild variant="outline" data-round="" className="min-h-11 rounded-full"><a href={file} download onClick={downloadOnClick} data-answers-export=""><Download aria-hidden="true" />{t("export")}</a></Button>}
     </header>
     {count === 0 ? <EmptyState icon={User} illustration="emptyList" title={t("empty")} /> : <>
       <div className="relative">
