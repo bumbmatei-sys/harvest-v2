@@ -674,6 +674,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }
 [data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) svg { filter: none !important; }
 [data-glass-moving][data-glass-moving] > [data-phone-tab][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
+[data-glass-moving][data-glass-moving] > [data-app-tools][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
 [data-glass-moving] > [data-phone-tab][data-glass-pending] svg:first-child { filter: var(--hv-dock-icon-glow) !important; }
 [data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
 [data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }

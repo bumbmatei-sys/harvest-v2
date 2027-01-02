@@ -12,6 +12,7 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
+import { onDockIntent } from "./dock-intent";
 import { useSheetSwipe } from "@/components/ui/sheet-swipe";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import { drawerTiles, ministryToolIcons, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
@@ -140,7 +141,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
       <div ref={panel} data-app-dock-panel="" data-phone-tabs-slot="" className={cn(dockPanelClass, "rounded-[31px]", expanded ? "bg-[var(--hv-dock-open)]" : "bg-[var(--hv-dock)]")}>
         <GlassRim />
         <nav ref={row} aria-label={t("phoneMenu")} data-phone-tabs="" className={dockRowClass}>
-          <GlassSelection scrub items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
+          <GlassSelection scrub onIntent={onDockIntent} items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {fixed.map((app) => {
             const Icon = app.icon, cls = dockTabClass(app.active && !expanded);
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className={dockDotClass} />}</>;

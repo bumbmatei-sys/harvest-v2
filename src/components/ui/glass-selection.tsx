@@ -12,12 +12,20 @@ const choices = "[data-chip], [data-phone-tab], [data-community-tab]"
 const scrubItems = "a[href], button:not(:disabled)"
 /** A page that has not arrived by then is not coming: the selection goes back to the page on screen. */
 const giveUpMs = 10_000
-/** Minimum pointer travel before a touch becomes a glide rather than a tap. */
-const scrubThresholdPx = 8
+/** Pointer travel before the highlight leaves its item and lies under the finger. */
+const followThresholdPx = 3
+/** Travel past which a touch is a glide, no longer a tap. */
+const scrubThresholdPx = 10
+/** A release faster than this (px per ms, over the last moments) is a flick: if the finger has not reached the next item yet, it goes one on. */
+const flickSpeed = 0.5
+const flickWindowMs = 80
+const spring = "transform 320ms cubic-bezier(0.22, 1.2, 0.36, 1), width 320ms cubic-bezier(0.22, 1.2, 0.36, 1)"
 /** Vertical distance outside the bar that cancels a glide without navigating. */
 const scrubCancelMarginPx = 48
 
 type Box = { x: number; y: number; width: number; height: number; radius: string; moved: boolean }
+/** An item of a scrubbing row as it was at touch down: its highlight and its middle across the screen. */
+type Stop = { item: HTMLElement; box: Omit<Box, "moved">; middle: number }
 /** Where the selection last lay, by name, for a row that is mounted again on the next screen. */
 const remembered = new Map<string, { box: Box; at: number }>()
 
@@ -35,19 +43,23 @@ function measureBox(row: HTMLElement, item: HTMLElement, target?: string): Omit<
     height: part.offsetHeight - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
 }
 
-function itemAtX(row: HTMLElement, clientX: number): HTMLElement | null {
-  const candidates = [...row.querySelectorAll<HTMLElement>(scrubItems)].filter((el) => el.offsetWidth > 0 && el.getAttribute("aria-disabled") !== "true")
-  if (!candidates.length) return null
-  const clamped = Math.max(candidates[0].getBoundingClientRect().left, Math.min(clientX, candidates[candidates.length - 1].getBoundingClientRect().right - 1))
-  let closest: HTMLElement | null = null, bestDist = Infinity
-  for (const el of candidates) {
-    const rect = el.getBoundingClientRect()
-    if (clamped >= rect.left && clamped <= rect.right) return el
-    const dist = Math.abs(clamped - (rect.left + rect.width / 2))
-    if (dist < bestDist) { bestDist = dist; closest = el }
-  }
-  return closest
+const scrubStops = (row: HTMLElement, target?: string): Stop[] => [...row.querySelectorAll<HTMLElement>(scrubItems)]
+  .filter((item) => item.offsetWidth > 0 && item.getAttribute("aria-disabled") !== "true")
+  .flatMap((item) => { const box = measureBox(row, item, target), rect = item.getBoundingClientRect(); return box ? [{ item, box, middle: rect.left + rect.width / 2 }] : [] })
+
+const nearest = (stops: Stop[], x: number) => stops.reduce((best, stop) => (Math.abs(stop.middle - x) < Math.abs(best.middle - x) ? stop : best))
+
+/** The highlight with its middle under `x`: between two items it is between them in width and height too. */
+function under(stops: Stop[], x: number): Omit<Box, "moved"> {
+  const first = stops[0], last = stops[stops.length - 1], at = Math.max(first.middle, Math.min(x, last.middle))
+  const right = stops.find((stop) => stop.middle >= at) ?? last, left = stops[Math.max(0, stops.indexOf(right) - 1)]
+  const share = right === left ? 0 : (at - left.middle) / (right.middle - left.middle)
+  const mix = (from: number, to: number) => from + (to - from) * share
+  const width = mix(left.box.width, right.box.width)
+  return { x: mix(left.box.x + left.box.width / 2, right.box.x + right.box.width / 2) - width / 2, y: mix(left.box.y, right.box.y), width, height: mix(left.box.height, right.box.height), radius: nearest(stops, at).box.radius }
 }
+
+const reducedNow = () => window.matchMedia(REDUCED_MOTION_QUERY).matches
 
 /**
  * The glass selection that glides from one choice to the next (founder, 22 Dec 2026). Put it as the first child of a `relative` row: it measures the
@@ -55,15 +67,23 @@ function itemAtX(row: HTMLElement, clientX: number): HTMLElement | null {
  * marks the row `data-glass-on` so the item stops drawing that fill itself. Until the chunk is there, or with no single chosen item, nothing is
  * drawn and the row keeps its plain look. A tapped link takes the glass while its page loads and gives it back if nothing arrives; a question asked
  * before leaving stops the tap before it gets here. `aria-current` stays on the page on screen. `target` picks the part of the item that carries the fill (a tab's inner pill).
- * With `scrub`, sliding horizontally along the row glides the highlight under the finger and navigates on release; sliding vertically outside cancels.
+ * With `scrub`, sliding along the row keeps the highlight exactly under the finger (moved outside React, once per frame) and opens the nearest item on
+ * release, a flick the next one; sliding up or down off the row cancels. Such a row needs no glass to do this: without it the plain highlight is drawn
+ * only while something is under way. `onIntent` hears which link the finger is on.
  */
-export function GlassSelection({ className, target, items = chosen, as: Tag = "span", remember, scrub = false }: { className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li"; /** Glide on from where the last row of this name had it (the phone dock). */ remember?: string; /** Allow horizontal pointer scrubbing along the bottom bar. */ scrub?: boolean }) {
+export function GlassSelection({ className, target, items = chosen, as: Tag = "span", remember, scrub = false, onIntent }: { /** The link under the finger: at touch down and each time the gliding highlight rests on another. */ onIntent?: (href: string) => void; className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li"; /** Glide on from where the last row of this name had it (the phone dock). */ remember?: string; /** Allow horizontal pointer scrubbing along the bottom bar. */ scrub?: boolean }) {
   const glass = useGlass()
   const node = React.useRef<HTMLElement | null>(null)
   const arrived = React.useRef<{ box: Box; at: number } | null | undefined>(undefined)
   const [box, setBox] = React.useState<Box | null>(null)
   const [reduced, setReduced] = React.useState(false)
-  const previewRef = React.useRef<((item: HTMLElement | null) => void) | null>(null)
+  // While a finger has the highlight, nothing else moves it.
+  const dragging = React.useRef(false)
+  // A render while the finger is down (the glass arriving) must not take the highlight away from it.
+  const redraw = React.useRef<(() => void) | null>(null)
+  React.useLayoutEffect(() => { if (dragging.current) redraw.current?.() })
+  const intent = React.useRef(onIntent)
+  React.useLayoutEffect(() => { intent.current = onIntent })
 
   React.useEffect(() => {
     const query = window.matchMedia(REDUCED_MOTION_QUERY)
@@ -73,42 +93,41 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     return () => query.removeEventListener("change", sync)
   }, [])
 
-  React.useEffect(() => {
+  // Before paint, so a row mounted again on the next screen never shows a frame without its highlight.
+  React.useLayoutEffect(() => {
     const own = node.current, row = own?.parentElement
-    if (!glass || !own || !row) return
+    if ((!glass && !scrub) || !own || !row) return
     let frame = 0, glide = 0
     // The tapped link while its page loads, and what was chosen when it was tapped.
     let pending: { item: HTMLElement; was: Element | null } | null = null, timer = 0, dialogs: MutationObserver | null = null
-    // The item currently under the finger during an active scrub.
-    let scrubbed: HTMLElement | null = null
     const settle = () => {
-      pending?.item.removeAttribute("data-glass-pending"); row.removeAttribute("data-glass-moving")
+      pending?.item.removeAttribute("data-glass-pending")
+      if (!dragging.current) row.removeAttribute("data-glass-moving")
       pending = null; clearTimeout(timer); dialogs?.disconnect()
     }
     const measure = () => {
+      if (dragging.current) return
       const found = row.querySelectorAll<HTMLElement>(items)
       const chosenNow = found.length === 1 ? found[0] : null
-      if (!scrubbed && pending && (!row.contains(pending.item) || chosenNow !== pending.was)) settle()
-      const item = scrubbed ?? pending?.item ?? chosenNow
+      if (pending && (!row.contains(pending.item) || chosenNow !== pending.was)) settle()
+      // Without the glass, a scrubbing row at rest keeps its own plain look.
+      const item = pending?.item ?? (glass ? chosenNow : null)
       const next = item ? measureBox(row, item, target) : null
-      if (!next) { row.removeAttribute("data-glass-on"); setBox(null); return }
+      if (!next) { row.removeAttribute("data-glass-on"); own.hidden = true; setBox(null); return }
+      own.hidden = false
       row.setAttribute("data-glass-on", "")
       // Read once for this row, and kept until the glide has happened: a second run of the effect (strict mode) must not read its own answer.
       if (arrived.current === undefined) arrived.current = (remember && remembered.get(remember)) || null
-      if (remember && !scrubbed) remembered.set(remember, { box: { ...next, moved: false }, at: performance.now() })
+      if (remember) remembered.set(remember, { box: { ...next, moved: false }, at: performance.now() })
       // A row just mounted starts where the last one left the selection, then glides.
       const before = arrived.current
-      if (!scrubbed && before && performance.now() - before.at < 60_000) {
+      if (before && performance.now() - before.at < 60_000) {
         setBox(before.box)
         // Two frames, so the start is painted; its own handles, so a size change meanwhile does not put the glide off.
         if (!glide) glide = requestAnimationFrame(() => { glide = requestAnimationFrame(() => { glide = 0; arrived.current = null; measure() }) })
         return
       }
       setBox((was) => (was && was.x === next.x && was.y === next.y && was.width === next.width && was.height === next.height ? was : { ...next, moved: Boolean(was) }))
-    }
-    previewRef.current = (item: HTMLElement | null) => {
-      scrubbed = item
-      measure()
     }
     const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
     const tapped = (event: MouseEvent) => {
@@ -130,116 +149,125 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     row.addEventListener("click", tapped)
     measure()
     const changes = new MutationObserver(later)
-    changes.observe(row, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed", "aria-selected", "aria-checked", "data-state", "data-dock-chosen"] })
+    changes.observe(row, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed", "aria-selected", "aria-checked", "data-state", "data-dock-chosen", "data-glass-rest"] })
     const sizes = new ResizeObserver(later)
     sizes.observe(row)
     for (const child of row.children) if (child !== own) sizes.observe(child)
     return () => {
-      previewRef.current = null
-      cancelAnimationFrame(frame); cancelAnimationFrame(glide); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on")
+      cancelAnimationFrame(frame); cancelAnimationFrame(glide); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect()
+      if (!dragging.current) row.removeAttribute("data-glass-on")
     }
-  }, [glass, items, target, remember])
+  }, [glass, items, target, remember, scrub])
 
-  // Pointer scrubbing runs independently of Glisse loading so reduced-motion users can still glide and navigate on release.
+  // The glide runs with or without the glass and with reduced motion (then without the spring). It writes the highlight's place straight to the element.
   React.useEffect(() => {
-    const row = node.current?.parentElement
-    if (!scrub || !row) return
-    let drag: { pointerId: number; startX: number; startY: number; active: boolean; captured: boolean; hovered: HTMLElement | null } | null = null
-    let suppressClick = false, suppressTimer = 0, dispatching = false
+    const own = node.current, row = own?.parentElement
+    if (!scrub || !own || !row) return
+    type Drag = { pointerId: number; startX: number; startY: number; x: number; stops: Stop[]; following: boolean; active: boolean; hovered: Stop | null; trail: { x: number; at: number }[] }
+    let drag: Drag | null = null
+    let suppressClick = false, suppressTimer = 0, restTimer = 0, frame = 0, dispatching = false
 
-    const clearHover = (target = drag) => {
-      target?.hovered?.removeAttribute("data-glass-pending")
-      if (target) target.hovered = null
+    const place = (box: Omit<Box, "moved">, glide: boolean) => {
+      own.hidden = false
+      Object.assign(own.style, { position: "absolute", left: "0px", top: "0px", width: `${box.width}px`, height: `${box.height}px`, borderRadius: box.radius, transform: `translate(${box.x}px, ${box.y}px)`,
+        transition: glide && !reducedNow() ? spring : "none", pointerEvents: "none", zIndex: "0" })
     }
-    const release = (target: NonNullable<typeof drag>) => {
-      if (target.captured) {
-        target.captured = false
-        try { row.releasePointerCapture(target.pointerId) } catch { /* already released */ }
-      }
+    const hover = (current: Drag, next: Stop | null) => {
+      if (next?.item === current.hovered?.item) return
+      current.hovered?.item.removeAttribute("data-glass-pending")
+      current.hovered = next
+      if (!next) return
+      next.item.setAttribute("data-glass-pending", "")
+      navigator.vibrate?.(8)
+      if (next.item instanceof HTMLAnchorElement) intent.current?.(next.item.getAttribute("href")!)
     }
-    const cancelScrub = () => {
-      const current = drag
-      if (!current) return
+    const draw = () => {
+      frame = 0
+      if (!drag) return
+      row.setAttribute("data-glass-on", "")
+      place(under(drag.stops, drag.x), false)
+      hover(drag, nearest(drag.stops, drag.x))
+    }
+    redraw.current = draw
+    // The row's own state, drawn again (or, without the glass, nothing): an attribute the observer watches is touched.
+    const rest = () => { const chosenNow = row.querySelector<HTMLElement>(items); chosenNow?.toggleAttribute("data-glass-rest") }
+    /** Ends the finger's hold and lays the highlight on `stop`, or back on the chosen item. */
+    const end = (current: Drag, stop: Stop | null) => {
       drag = null
-      clearHover(current)
-      release(current)
-      if (current.active) {
-        row.removeAttribute("data-glass-moving")
-        previewRef.current?.(null)
+      cancelAnimationFrame(frame); frame = 0
+      current.hovered?.item.removeAttribute("data-glass-pending")
+      row.removeAttribute("data-glass-moving")
+      if (!current.following) return
+      dragging.current = false
+      const chosenNow = row.querySelectorAll<HTMLElement>(items)
+      const to = stop ?? current.stops.find((each) => chosenNow.length === 1 && each.item === chosenNow[0]) ?? null
+      if (to) {
+        row.setAttribute("data-glass-on", "")
+        place(to.box, true)
+        setBox({ ...to.box, moved: true })
+        // The next screen's bar starts where this one ends.
+        if (remember) remembered.set(remember, { box: { ...to.box, moved: false }, at: performance.now() })
       }
+      clearTimeout(restTimer)
+      restTimer = window.setTimeout(rest, stop ? 320 : 0)
     }
+    const cancel = () => { if (drag) end(drag, null) }
     const onDown = (event: PointerEvent) => {
       if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return
       suppressClick = false
       clearTimeout(suppressTimer)
+      cancel()
       const hit = event.target instanceof Element ? event.target.closest<HTMLElement>(scrubItems) : null
       if (hit && !row.contains(hit)) return
-      drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, active: false, captured: false, hovered: null }
+      const stops = scrubStops(row, target)
+      if (!stops.length) return
+      drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, stops, following: false, active: false, hovered: null, trail: [{ x: event.clientX, at: event.timeStamp }] }
+      if (hit instanceof HTMLAnchorElement) intent.current?.(hit.getAttribute("href")!)
     }
     const onMove = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.pointerId) return
       const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY
-      if (!drag.active) {
-        if (Math.hypot(dx, dy) < scrubThresholdPx) return
-        const rect = row.getBoundingClientRect()
-        if (Math.abs(dy) > Math.abs(dx) && (event.clientY < rect.top - 12 || event.clientY > rect.bottom + 12)) {
-          drag = null
-          return
-        }
+      const rect = row.getBoundingClientRect()
+      if (!drag.following) {
+        if (Math.hypot(dx, dy) < followThresholdPx) return
+        if (Math.abs(dy) > Math.abs(dx)) return
+        drag.following = dragging.current = true
+        clearTimeout(restTimer)
+      }
+      if (!drag.active && Math.hypot(dx, dy) >= scrubThresholdPx) {
         drag.active = true
-        try { row.setPointerCapture(event.pointerId); drag.captured = true } catch { /* unsupported or already released */ }
+        try { row.setPointerCapture(event.pointerId) } catch { /* unsupported or already released */ }
         row.setAttribute("data-glass-moving", "")
       }
-      const rect = row.getBoundingClientRect()
-      if (event.clientY < rect.top - scrubCancelMarginPx || event.clientY > rect.bottom + scrubCancelMarginPx) {
-        cancelScrub()
-        return
-      }
-      const next = itemAtX(row, event.clientX)
-      if (next !== drag.hovered) {
-        drag.hovered?.removeAttribute("data-glass-pending")
-        drag.hovered = next
-        if (next) next.setAttribute("data-glass-pending", "")
-        previewRef.current?.(next)
-      }
+      if (event.clientY < rect.top - scrubCancelMarginPx || event.clientY > rect.bottom + scrubCancelMarginPx) return cancel()
+      drag.x = event.clientX
+      drag.trail = [...drag.trail.filter((sample) => event.timeStamp - sample.at <= flickWindowMs), { x: event.clientX, at: event.timeStamp }]
+      frame ||= requestAnimationFrame(draw)
     }
     const onUp = (event: PointerEvent) => {
       const current = drag
       if (!current || event.pointerId !== current.pointerId) return
-      if (!current.active) { drag = null; return }
-      const targetItem = current.hovered
-      const wasCaptured = current.captured
-      const found = row.querySelectorAll<HTMLElement>(items)
-      const chosenNow = found.length === 1 ? found[0] : null
-      drag = null
-      clearHover(current)
-      release(current)
-      if (wasCaptured || targetItem !== chosenNow) {
-        suppressClick = true
-        clearTimeout(suppressTimer)
-        suppressTimer = window.setTimeout(() => { suppressClick = false }, 250)
-      }
-      row.removeAttribute("data-glass-moving")
-      previewRef.current?.(null)
-      if (targetItem && targetItem !== chosenNow && row.contains(targetItem)) {
-        const isSameHref = targetItem instanceof HTMLAnchorElement && targetItem.href === location.href
-        if (!isSameHref) {
-          dispatching = true
-          try { targetItem.click() } finally { dispatching = false }
-        }
+      // A tap: the item takes its own click, and the highlight goes where the page says.
+      if (!current.active) return end(current, null)
+      const recent = current.trail.filter((sample) => event.timeStamp - sample.at <= flickWindowMs)
+      const travel = recent.length > 1 ? recent[recent.length - 1].x - recent[0].x : 0
+      const speed = recent.length > 1 ? Math.abs(travel) / Math.max(1, recent[recent.length - 1].at - recent[0].at) : 0
+      const reached = nearest(current.stops, event.clientX), started = nearest(current.stops, current.startX)
+      const onward = current.stops[current.stops.indexOf(started) + Math.sign(travel)]
+      const to = speed > flickSpeed && reached === started && onward ? onward : reached
+      const chosenNow = row.querySelectorAll<HTMLElement>(items)
+      // The chosen link is where the person already is; the chosen tools button still opens.
+      const opens = !(to.item instanceof HTMLAnchorElement && (to.item.href === location.href || (chosenNow.length === 1 && chosenNow[0] === to.item)))
+      suppressClick = true
+      suppressTimer = window.setTimeout(() => { suppressClick = false }, 250)
+      end(current, to)
+      if (opens && row.contains(to.item)) {
+        dispatching = true
+        try { to.item.click() } finally { dispatching = false }
       }
     }
-    const onCancel = (event: PointerEvent) => {
-      if (!drag || event.pointerId !== drag.pointerId) return
-      cancelScrub()
-    }
-    const onLostCapture = (event: PointerEvent) => {
-      if (!drag || event.pointerId !== drag.pointerId) return
-      cancelScrub()
-    }
-    const onDragStart = (event: DragEvent) => {
-      event.preventDefault()
-    }
+    const onCancel = (event: PointerEvent) => { if (drag && event.pointerId === drag.pointerId) cancel() }
+    const onDragStart = (event: DragEvent) => { event.preventDefault() }
     const onClickCapture = (event: MouseEvent) => {
       if (!suppressClick || dispatching) return
       event.preventDefault()
@@ -252,27 +280,27 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     row.addEventListener("pointermove", onMove)
     row.addEventListener("pointerup", onUp)
     row.addEventListener("pointercancel", onCancel)
-    row.addEventListener("lostpointercapture", onLostCapture)
     row.addEventListener("dragstart", onDragStart)
     row.addEventListener("click", onClickCapture, { capture: true })
     return () => {
-      cancelScrub()
-      clearTimeout(suppressTimer)
+      cancel()
+      redraw.current = null
+      dragging.current = false
+      clearTimeout(suppressTimer); clearTimeout(restTimer)
       row.removeEventListener("pointerdown", onDown)
       row.removeEventListener("pointermove", onMove)
       row.removeEventListener("pointerup", onUp)
       row.removeEventListener("pointercancel", onCancel)
-      row.removeEventListener("lostpointercapture", onLostCapture)
       row.removeEventListener("dragstart", onDragStart)
       row.removeEventListener("click", onClickCapture, { capture: true })
     }
-  }, [scrub, items])
+  }, [scrub, items, target, remember])
 
   const Surface = glass?.GlassSurface
   const keep = (element: HTMLElement | null) => { node.current = element }
-  return <Tag ref={keep} aria-hidden="true" data-glass-selection="" hidden={!box || !Surface}
+  return <Tag ref={keep} aria-hidden="true" data-glass-selection="" hidden={!box || (!Surface && !scrub)}
     className={className} style={box ? { position: "absolute", left: 0, top: 0, width: box.width, height: box.height, borderRadius: box.radius, transform: `translate(${box.x}px, ${box.y}px)`,
-      transition: box.moved && !reduced ? "transform 320ms cubic-bezier(0.22, 1.2, 0.36, 1), width 320ms cubic-bezier(0.22, 1.2, 0.36, 1)" : "none", pointerEvents: "none", zIndex: 0 } : { position: "absolute" }}>
+      transition: box.moved && !reduced ? spring : "none", pointerEvents: "none", zIndex: 0 } : { position: "absolute" }}>
     {box && Surface && <Surface variant="clear" style={{ position: "absolute", inset: 0, borderRadius: "inherit" }} />}
   </Tag>
 }
