@@ -421,7 +421,7 @@
       "forms": "Forms",
       "communities": "Communities",
       "courses": "Courses",
-      "store": "Store",
+      "store": "Products",
       "events": "Events",
       "docs": "Docs",
       "files": "Files",
@@ -13027,7 +13027,7 @@
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",
     "phoneSearchCourses": "Search courses…",
-    "phoneSearchStore": "Search store…",
+    "phoneSearchStore": "Search products…",
     "offer": {
       "course": "Course",
       "freeCourse": "Free course",
