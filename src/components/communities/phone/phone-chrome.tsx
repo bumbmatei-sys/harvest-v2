@@ -4,7 +4,7 @@
  * menu, search, more; underline tabs Overview / Products / About on Home) and the bottom bar (Home, Chat, Forum, Events, Messages). The sheets (menu,
  * members, member profile, rules, invite, notifications, search) open from here and from the Overview and About screens through `useCommunityPhone`.
  */
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { Switch } from "@/components/ui/switch";
 import * as React from "react";
@@ -307,6 +307,7 @@ function ActivityList({ slug, active, go }: { slug: string; active: boolean; go:
   async function markAll() {
     const response = await fetch(`${base}/read`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: null }) }).catch(() => null);
     if (!response?.ok) { failure("allRead", () => void markAll()); return; }
+    worked("allRead");
     setItems((list) => list?.map((item) => ({ ...item, read: true })) ?? list); router.refresh();
   }
   if (items === null) return <p className="cp-p" role="status">{t("loading")}</p>;
