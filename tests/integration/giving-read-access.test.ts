@@ -75,6 +75,18 @@ async function everything() {
   return read;
 }
 
+// First: the comparison below writes the new rules itself when it puts them back.
+it("asks the person's access once per query, not once per row", async () => {
+  for (const table of tables) {
+    const plan = await f.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${p.owner}, true), set_config('app.tenant_id', ${p.tenant}, true)`);
+      return (await tx.execute<{ "QUERY PLAN": string }>(sql`explain select * from ${sql.identifier(table)}`)).rows.map((row) => row["QUERY PLAN"]).join("\n");
+    });
+    expect(plan, table).toContain("InitPlan");
+    expect(plan, table).not.toMatch(/(Filter|Cond):.*giving_can/);
+  }
+});
+
 it("gives every role exactly the rows the row-by-row rules gave", async () => {
   const now = await everything();
   for (const table of tables) await f.admin.query(`alter policy ${policies[table]} on public.${table} using (public.giving_can(tenant_id, 'owner_admin'))`);
@@ -96,16 +108,5 @@ it("gives every role exactly the rows the row-by-row rules gave", async () => {
     }
     const readers = Object.entries(now).filter(([label, found]) => label.startsWith(`app | ${table} |`) && found.length).map(([label]) => label.split(" | ").slice(2).join(" in the "));
     expect(readers.sort(), table).toEqual(["admin in the first", "another ministry's owner in the second", "owner in the first"]);
-  }
-});
-
-it("asks the person's access once per query, not once per row", async () => {
-  for (const table of tables) {
-    const plan = await f.db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('app.user_id', ${p.owner}, true), set_config('app.tenant_id', ${p.tenant}, true)`);
-      return (await tx.execute<{ "QUERY PLAN": string }>(sql`explain select * from ${sql.identifier(table)}`)).rows.map((row) => row["QUERY PLAN"]).join("\n");
-    });
-    expect(plan, table).toContain("InitPlan");
-    expect(plan, table).not.toMatch(/(Filter|Cond):.*giving_can/);
   }
 });
