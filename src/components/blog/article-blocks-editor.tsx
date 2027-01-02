@@ -140,7 +140,7 @@ export function ArticleBlocksEditor({
   );
 
   const addPart = useCallback(
-    (block: EmailBlock) => {
+    (block: EmailBlock, write = false) => {
       if (adding) focusInsertedRef.current = true;
       const slashTarget = slashTargetRef.current;
       slashTargetRef.current = null;
@@ -153,6 +153,7 @@ export function ArticleBlocksEditor({
         return at >= 0 ? [...cleaned.slice(0, at + 1), block, ...cleaned.slice(at + 1)] : [...cleaned, block];
       });
       setSelected(block.id);
+      if (write) setEditingId(block.id);
       setAdding(false);
       setAddView("tiles");
     },
