@@ -33,7 +33,7 @@ export default async function PersonalProfile() {
   const authorChoices = await listMyAuthorChoices(getDb(), session.user.id).catch(() => null);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
   const ministries = await listWorkspaces(getDb(), session.user.id);
-  return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
+  return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
     <div className="mx-auto max-w-xl space-y-6 max-lg:space-y-5 lg:max-w-2xl" data-account-screen="profile">
       <AccountPhoneHeader title={t("profileTitle")} backHref="/account/welcome" backLabel={screens("back")} />
       <h1 className="text-3xl font-semibold max-lg:sr-only">{t("profileTitle")}</h1>
