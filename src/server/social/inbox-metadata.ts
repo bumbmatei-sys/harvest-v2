@@ -270,7 +270,7 @@ export function getInboxHours(db: Database, user: string, workspace: string, con
     await accountExists(tx, tenantId, connectionId);
     const [row] = await tx.select().from(socialInboxHours)
       .where(and(eq(socialInboxHours.tenantId, tenantId), eq(socialInboxHours.connectionId, connectionId)));
-    return { settings: row ?? { connectionId, version: 0, timezone: "UTC", hours: [], awayTemplate: null } };
+    return { settings: row ?? { connectionId, version: 0, timezone: await ministryTimeZone(tx, tenantId), hours: [], awayTemplate: null } };
   });
 }
 export function saveInboxHours(db: Database, user: string, workspace: string, connectionId: string, body: unknown, deps = defaultSocialDeps()) {

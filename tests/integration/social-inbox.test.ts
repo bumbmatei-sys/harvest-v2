@@ -233,6 +233,14 @@ it("enforces FORCE RLS and worker/app grants under the restricted migration owne
   } finally { await client.query("rollback"); client.release(); }
 });
 
+it("offers the ministry's time zone for working hours that were never saved", async () => {
+  const before = (await f.admin.query("select time_zone from workspaces where tenant_id=$1", [people.tenant])).rows[0].time_zone;
+  await f.admin.query("update workspaces set time_zone='Pacific/Auckland' where tenant_id=$1", [people.tenant]);
+  try {
+    expect((await getInboxHours(f.db, people.owner, people.tenant, accounts("facebook"), deps)).settings).toMatchObject({ version: 0, timezone: "Pacific/Auckland" });
+  } finally { await f.admin.query("update workspaces set time_zone=$2 where tenant_id=$1", [people.tenant, before]); }
+});
+
 it("manages account hours and renders saved replies using explicit variables", async () => {
   const settings = { version: 0, timezone: "Europe/Berlin", hours: [{ day: 5, start: "09:00", end: "16:00" }], awayTemplate: "Back Monday" };
   await saveInboxHours(f.db, people.owner, people.tenant, accounts("facebook"), settings, deps);

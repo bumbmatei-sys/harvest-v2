@@ -58,3 +58,20 @@ export function timeZoneChoices(current?: string): string[] {
   try { list = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? []; } catch { /* older runtime */ }
   return [...new Set([DEFAULT_TIME_ZONE, ...(current ? [current] : []), ...list])];
 }
+
+/** The short name of the ministry's zone at that moment ("GMT+2"), or nothing for a reader whose device is in the same zone. */
+export function ministryZoneName(iso: string, timeZone: string, locale: string, deviceZone: string | undefined = browserTimeZone() ?? undefined) {
+  if (deviceZone === timeZone) return "";
+  return new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: "short" }).formatToParts(new Date(iso)).find((part) => part.type === "timeZoneName")?.value ?? "";
+}
+
+/**
+ * A stored moment for a screen: on the ministry's clock, with the zone named to a reader whose device is in another one (`zoneName: false` where a title
+ * already says it). The year is said only when it is not this year.
+ */
+export function ministryMoment(iso: string, timeZone: string, locale: string, deviceZone: string | undefined = browserTimeZone() ?? undefined,
+  { zoneName = true, now = Date.now() }: { zoneName?: boolean; now?: number } = {}) {
+  const at = new Date(iso), thisYear = parts(at, timeZone).year === parts(new Date(now), timeZone).year;
+  return new Intl.DateTimeFormat(locale, { timeZone, ...(thisYear ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    ...(zoneName && deviceZone !== timeZone ? { timeZoneName: "short" } : {}) }).format(at);
+}
