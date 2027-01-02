@@ -591,3 +591,15 @@ describe("giving goal amounts", () => {
     expect(html).toContain(`>${raised}</strong> of ${goal} on`);
   });
 });
+
+describe("a verse of several verses", () => {
+  const verse = (length: number) => ({ id: "b-verse", type: "verse", text: "a".repeat(length), reference: "John 3:16", imageUrl: "", alt: "" }) as EmailDocument["blocks"][number];
+  it("is held up to 600 characters and no further", () => {
+    expect(emailDocumentSchema.safeParse(doc([verse(600)])).success).toBe(true);
+    expect(emailDocumentSchema.safeParse(doc([verse(601)])).success).toBe(false);
+  });
+  it("is set in smaller letters the longer it is, and a short one as before", () => {
+    const size = (length: number) => /class="em-verse(?:-long(?: em-verse-longest)?)?"[^>]*?font-size:(\d+)px/.exec(render([verse(length)]).html)![1];
+    expect([size(200), size(201), size(401)]).toEqual(["44", "30", "24"]);
+  });
+});
