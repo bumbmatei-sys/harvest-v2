@@ -299,6 +299,7 @@
   "creator_listings": "creator-page.test.ts",
   "crm_consent_evidence": "before-real-data.test.ts",
   "crm_form_public_form": "crm-hosted-forms.test.ts",
+  "crm_form_public_media": "crm-hosted-forms.test.ts",
   "crm_form_public_ministry": "crm-hosted-forms.test.ts",
   "crm_form_purge_expired": "crm-hosted-forms.test.ts via purgeCrmFormResponses",
   "crm_form_submit": "crm-hosted-forms.test.ts",

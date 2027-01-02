@@ -20,6 +20,8 @@ type PublishedForm = {
   versionId: string;
   ministryName: string | null;
   definition: FormDefinition;
+  hasCover?: boolean;
+  hasLogo?: boolean;
   notice: { version: number; body: string; hash: string };
 };
 
@@ -33,16 +35,28 @@ export async function resolveCrmForm(db: Database, slug: string, charge: CrmForm
   return definition.success ? { ...row.result, definition: definition.data } : null;
 }
 
+export type CrmFormMediaKind = "cover" | "logo";
+export type ResolvedFormMedia = { key: string; mime: string; size: number; versionId: string };
+/** Resolves the cover or logo picture attached to the currently published version of a form; null for drafts, retired forms, or missing pictures. */
+export async function resolveCrmFormMedia(db: Database, slug: string, kind: CrmFormMediaKind): Promise<ResolvedFormMedia | null> {
+  const { rows: [row] } = await db.execute<{ result: ResolvedFormMedia | null }>(
+    sql`select public.crm_form_public_media(${slug}, ${kind}) as result`);
+  return row?.result ?? null;
+}
+
 function sign(key: Buffer, slug: string, payload: string) {
   return createHmac("sha256", key).update(`crm-form-presentation:${slug}:${payload}`).digest();
 }
 
 export function crmFormManifest(form: PublishedForm, slug: string, key: Buffer, now = Date.now()) {
   const payload = `${form.versionId}.${randomUUID()}.${now}`;
-  const { title, description, cover, logoUrl, endTitle, endBody, blocks, settings } = form.definition;
+  const { title, description, cover, logoUrl: rawLogoUrl, endTitle, endBody, blocks, settings } = form.definition;
   const { buttonLabel, startLabel, showResubmit, spamCheck, layout, theme, background, buttonColor, hiddenCampaign, hiddenSource, redirectUrl } = settings;
+  const encodedSlug = encodeURIComponent(slug), versionQuery = `?v=${encodeURIComponent(form.versionId)}`;
+  const coverUrl = form.hasCover ? `/api/f/${encodedSlug}/media/cover${versionQuery}` : null;
+  const logoUrl = form.hasLogo ? `/api/f/${encodedSlug}/media/logo${versionQuery}` : rawLogoUrl;
   return {
-    title, description, cover, logoUrl, endTitle, endBody, ministryName: form.ministryName,
+    title, description, cover, coverUrl, logoUrl, endTitle, endBody, ministryName: form.ministryName,
     // The question that holds the visitor's name, and whether the ministry wrote its own words for the end.
     nameField: blocks.find(block => block.mapTo === "name")?.id ?? null,
     ownEnd: { title: endTitle !== message("CrmForms.defaults.endTitle"), body: endBody !== message("CrmForms.defaults.endBody") }, notice: { ...form.notice, purpose: "form_response_processing" },

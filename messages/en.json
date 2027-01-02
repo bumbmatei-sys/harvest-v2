@@ -9089,7 +9089,10 @@
       "destination": "Choose a destination that exists in this ministry.",
       "template": "Choose a valid template.",
       "tooLarge": "This form is too large to save. Remove some questions or options.",
-      "lists": "Choose lists that exist in this ministry."
+      "lists": "Choose lists that exist in this ministry.",
+      "media": "Choose a ready image from this ministry.",
+      "mediaCover": "The cover picture is missing or not ready. Choose a ready image or remove it.",
+      "mediaLogo": "The logo picture is missing or not ready. Choose a ready image or remove it."
     },
     "bar": {
       "more": "More actions",
@@ -9354,6 +9357,15 @@
         "landing": "Default landing page",
         "preview": "Preview",
         "build": "Build"
+      },
+      "media": {
+        "title": "Cover and logo",
+        "cover": "Cover",
+        "logo": "Logo",
+        "presets": "Cover color",
+        "removeLogo": "Remove logo picture",
+        "removeCover": "Remove cover picture",
+        "scanning": "Your picture is still being checked. Try again in a moment."
       }
     },
     "newsletter": {

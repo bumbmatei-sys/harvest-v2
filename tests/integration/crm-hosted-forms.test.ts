@@ -26,8 +26,10 @@ import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
+const openPrivateFileMock = vi.fn<() => Promise<ReadableStream<Uint8Array> | null>>(async () => null);
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
+vi.mock("../../src/server/storage", () => ({ openPrivateFile: (...args: []) => openPrivateFileMock(...args) }));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
 let fetchSpy: ReturnType<typeof noNetwork>;
@@ -681,3 +683,198 @@ it("tells a served form's visitor about the ministry only what its published, li
   expect(await asked("ministry-card-form")).toBeNull();
   expect(await asked("no-such-form")).toBeNull();
 });
+
+it("keeps draft form cover and logo pictures private until published and blocks cross-tenant file IDs (U03-11)", async () => {
+  const { resolveCrmFormMedia } = await import("../../src/server/crm-form-submission");
+  const { GET: GET_MEDIA } = await import("../../src/app/api/f/[slug]/media/[kind]/route");
+  const makeFile = async (tenantId: string, ownerId: string, opts: { mime?: string; status?: string; key?: string } = {}) => {
+    const id = randomUUID(), key = opts.key ?? `workspaces/${tenantId}/files/${id}`;
+    await fixture.admin.query(
+      `insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility)
+       values ($1,$2,$3,$4,'pic.png',$5,123,$6,$7,'private')`,
+      [id, tenantId, ownerId, key, opts.mime ?? "image/png", "a".repeat(64), opts.status ?? "ready"],
+    );
+    return { id, key };
+  };
+
+  const cover1 = await makeFile(people.tenant, people.admin);
+  const cover2 = await makeFile(people.tenant, people.admin);
+  const logo1 = await makeFile(people.tenant, people.admin);
+  const pdf = await makeFile(people.tenant, people.admin, { mime: "application/pdf" });
+  const pending = await makeFile(people.tenant, people.admin, { status: "pending" });
+
+  // Seed another ministry and its private file.
+  const otherTenant = randomUUID(), otherOwner = `media-other-${randomUUID()}`;
+  await fixture.admin.query("insert into users(id,name,email) values($1,'Other Owner',$2)", [otherOwner, `${otherOwner}@example.test`]);
+  await fixture.admin.query("insert into workspaces(tenant_id,name,created_by) values($1,'Other Ministry',$2)", [otherTenant, otherOwner]);
+  await fixture.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'owner')", [otherTenant, otherOwner]);
+  const otherFile = await makeFile(otherTenant, otherOwner);
+
+  // Draft with private cover + logo is NOT accessible anonymously.
+  const form = await draft(d => { d.coverFileId = cover1.id; d.logoFileId = logo1.id; d.cover = "dawn"; d.logoUrl = "https://example.org/fallback.png"; });
+  expect(await resolveCrmFormMedia(fixture.db, "media-privacy-form", "cover")).toBeNull();
+  expect(await resolveCrmFormMedia(fixture.db, "media-privacy-form", "logo")).toBeNull();
+  expect((await GET_MEDIA(new Request(`${origin}/api/f/media-privacy-form/media/cover`), { params: Promise.resolve({ slug: "media-privacy-form", kind: "cover" }) })).status).toBe(404);
+
+  // Cross-tenant, non-image, and non-ready file IDs are rejected on save.
+  await expect(saveCrmForm(fixture.db, people.admin, people.tenant, form.id, { definition: { ...form.definition, coverFileId: otherFile.id }, revision: form.revision })).rejects.toMatchObject({ status: 400 });
+  await expect(saveCrmForm(fixture.db, people.admin, people.tenant, form.id, { definition: { ...form.definition, logoFileId: pdf.id }, revision: form.revision })).rejects.toMatchObject({ status: 400 });
+  await expect(saveCrmForm(fixture.db, people.admin, people.tenant, form.id, { definition: { ...form.definition, coverFileId: pending.id }, revision: form.revision })).rejects.toMatchObject({ status: 400 });
+
+  // Publish: media resolver now serves ONLY the published cover and logo, and manifest hides raw file UUIDs.
+  await publish(form.id, "media-privacy-form", form.revision);
+  const manifestRes = await get("media-privacy-form");
+  expect(manifestRes.status).toBe(200);
+  const manifestText = await manifestRes.text();
+  expect(manifestText).not.toContain(cover1.id);
+  expect(manifestText).not.toContain(logo1.id);
+  const manifest = JSON.parse(manifestText) as { coverUrl: string | null; logoUrl: string };
+  expect(manifest.coverUrl).toMatch(/^\/api\/f\/media-privacy-form\/media\/cover\?v=/);
+  expect(manifest.logoUrl).toMatch(/^\/api\/f\/media-privacy-form\/media\/logo\?v=/);
+  expect((await resolveCrmFormMedia(fixture.db, "media-privacy-form", "cover"))?.key).toBe(cover1.key);
+  expect((await resolveCrmFormMedia(fixture.db, "media-privacy-form", "logo"))?.key).toBe(logo1.key);
+
+  // Replacing draft cover does NOT expose the new draft picture before republishing.
+  const updated = await saveCrmForm(fixture.db, people.admin, people.tenant, form.id, {
+    definition: { ...form.definition, coverFileId: cover2.id, logoFileId: null },
+    revision: form.revision,
+  });
+  expect((await resolveCrmFormMedia(fixture.db, "media-privacy-form", "cover"))?.key).toBe(cover1.key);
+  expect((await resolveCrmFormMedia(fixture.db, "media-privacy-form", "logo"))?.key).toBe(logo1.key);
+
+  // Republishing switches to cover2 and stops serving the old logo picture.
+  await publish(form.id, "media-privacy-form", updated.revision);
+  expect((await resolveCrmFormMedia(fixture.db, "media-privacy-form", "cover"))?.key).toBe(cover2.key);
+  expect(await resolveCrmFormMedia(fixture.db, "media-privacy-form", "logo")).toBeNull();
+  const afterRepublish = await (await get("media-privacy-form")).json() as { logoUrl: string };
+  expect(afterRepublish.logoUrl).toBe("https://example.org/fallback.png");
+
+  // Unpublishing (retiring) immediately cuts off anonymous media access.
+  await transitionCrmForm(fixture.db, people.admin, people.tenant, form.id, { action: "retire" });
+  expect(await resolveCrmFormMedia(fixture.db, "media-privacy-form", "cover")).toBeNull();
+
+  // Database trigger blocks cross-tenant file IDs on crm_form_publications even via privileged SQL.
+  const pubRow = (await fixture.admin.query("select version_id from crm_form_publications where tenant_id=$1 and form_id=$2 limit 1", [people.tenant, form.id])).rows[0];
+  await expect(fixture.admin.query("update crm_form_publications set cover_file_id=$1 where tenant_id=$2 and form_id=$3 and version_id=$4", [otherFile.id, people.tenant, form.id, pubRow.version_id])).rejects.toThrow(/form media/);
+});
+
+it("cuts off media for archived forms, denies unreadable files via mayRead, and returns safe media headers (U03-11)", async () => {
+  const { resolveCrmFormMedia } = await import("../../src/server/crm-form-submission");
+  const { GET: GET_MEDIA } = await import("../../src/app/api/f/[slug]/media/[kind]/route");
+  const { changeMemberAccess } = await import("../../src/server/access");
+  const makePng = async (ownerId: string) => {
+    const id = randomUUID(), key = `workspaces/${people.tenant}/files/${id}`;
+    await fixture.admin.query(
+      `insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility)
+       values ($1,$2,$3,$4,'pic.png','image/png',4,$5,'ready','private')`,
+      [id, people.tenant, ownerId, key, "b".repeat(64)],
+    );
+    return { id, key };
+  };
+
+  // 1. Response headers on 200 OK
+  const cover = await makePng(people.admin);
+  const form = await draft(d => { d.coverFileId = cover.id; });
+  await publish(form.id, "media-headers-form", form.revision);
+  openPrivateFileMock.mockImplementationOnce(async () => new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([137, 80, 78, 71])); controller.close(); },
+  }));
+  const mediaRes = await GET_MEDIA(new Request(`${origin}/api/f/media-headers-form/media/cover`), { params: Promise.resolve({ slug: "media-headers-form", kind: "cover" }) });
+  expect(mediaRes.status).toBe(200);
+  expect(mediaRes.headers.get("content-type")).toBe("image/png");
+  expect(mediaRes.headers.get("cache-control")).toBe("no-store");
+  expect(mediaRes.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(mediaRes.headers.get("referrer-policy")).toBe("no-referrer");
+
+  // 2. Archived form immediately cuts off resolveCrmFormMedia and GET_MEDIA
+  await fixture.admin.query("update forms set archived_at = now() where tenant_id = $1 and id = $2", [people.tenant, form.id]);
+  expect(await resolveCrmFormMedia(fixture.db, "media-headers-form", "cover")).toBeNull();
+  expect((await GET_MEDIA(new Request(`${origin}/api/f/media-headers-form/media/cover`), { params: Promise.resolve({ slug: "media-headers-form", kind: "cover" }) })).status).toBe(404);
+
+  // 3. No permission (mayRead denial): collaborator with crm:manage only cannot attach another user's private file
+  const collab = `media-collab-${randomUUID()}`;
+  await fixture.admin.query("insert into users(id,name,email) values($1,'Forms Collab',$2)", [collab, `${collab}@example.test`]);
+  await fixture.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'member')", [people.tenant, collab]);
+  await changeMemberAccess(fixture.db, people.owner, people.tenant, { userId: collab, role: "collaborator", grants: { crm: "manage" } });
+  const collabForm = await draft(undefined, collab);
+  const adminPrivateFile = await makePng(people.admin);
+  await expect(saveCrmForm(fixture.db, collab, people.tenant, collabForm.id, {
+    definition: { ...collabForm.definition, coverFileId: adminPrivateFile.id },
+    revision: collabForm.revision,
+  })).rejects.toMatchObject({ status: 400 });
+});
+
+it("handles deleted pictures, social uploads, narrowed read rule, fallback flags, and helper preview (U03-11)", async () => {
+  const { resolveCrmFormMedia } = await import("../../src/server/crm-form-submission");
+  const { GET: GET_MEDIA } = await import("../../src/app/api/f/[slug]/media/[kind]/route");
+  const { changeMemberAccess } = await import("../../src/server/access");
+  const { formMediaPicture } = await import("../../src/server/crm-forms");
+
+  const makeFile = async (opts: { ownerId?: string; status?: string; mime?: string; socialUpload?: boolean } = {}) => {
+    const id = randomUUID(), key = `workspaces/${people.tenant}/files/${id}`;
+    await fixture.admin.query(
+      `insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility, social_upload, media_metadata)
+       values ($1,$2,$3,$4,'pic.png',$5,4,$6,$7,'private',$8,$9::jsonb)`,
+      [id, people.tenant, opts.ownerId ?? people.admin, key, opts.mime ?? "image/png", "c".repeat(64), opts.status ?? "ready", opts.socialUpload ?? false, opts.socialUpload ? JSON.stringify({ width: 10, height: 10 }) : null],
+    );
+    return { id, key };
+  };
+
+  // Fix 3: social_upload file cannot be attached, published, or served.
+  const socialPic = await makeFile({ socialUpload: true });
+  const socialForm = await draft();
+  await expect(saveCrmForm(fixture.db, people.admin, people.tenant, socialForm.id, {
+    definition: { ...socialForm.definition, coverFileId: socialPic.id },
+    revision: socialForm.revision,
+  })).rejects.toMatchObject({ status: 400 });
+  const pubTarget = await draft();
+  await publish(pubTarget.id, "social-guard-form", pubTarget.revision);
+  const pubRow = (await fixture.admin.query("select version_id from crm_form_publications where tenant_id=$1 and form_id=$2 limit 1", [people.tenant, pubTarget.id])).rows[0];
+  await expect(fixture.admin.query("update crm_form_publications set cover_file_id=$1 where tenant_id=$2 and form_id=$3 and version_id=$4", [socialPic.id, people.tenant, pubTarget.id, pubRow.version_id])).rejects.toThrow(/form media/);
+
+  // Fix 4: crm_form_definer_files_read policy explicitly filters ready, not social_upload, and allowed image mimes.
+  const policyDef = (await fixture.admin.query<{ qual: string }>(
+    "select qual from pg_policies where schemaname = 'public' and tablename = 'files' and policyname = 'crm_form_definer_files_read'",
+  )).rows[0]?.qual ?? "";
+  expect(policyDef).toMatch(/ready/);
+  expect(policyDef).toMatch(/social_upload/);
+  expect(policyDef).toMatch(/image\/jpeg/);
+
+  // Fix 2 & Fix 5: deleted picture does not block saving other edits; publish names cover or logo; visitor gets fallback flags.
+  const liveCover = await makeFile();
+  const liveLogo = await makeFile();
+  const f = await draft(d => { d.coverFileId = liveCover.id; d.logoFileId = liveLogo.id; d.cover = "sea"; d.logoUrl = "https://example.org/logo.png"; });
+  await publish(f.id, "deleted-media-form", f.revision);
+  await fixture.admin.query("update files set status='deleted', deleted_at=now() where tenant_id=$1 and id=$2", [people.tenant, liveCover.id]);
+
+  // Saving unrelated title change while deleted cover is already attached succeeds.
+  const savedAfterDelete = await saveCrmForm(fixture.db, people.admin, people.tenant, f.id, {
+    definition: { ...f.definition, title: "Updated Title" },
+    revision: f.revision,
+  });
+  expect(savedAfterDelete.revision).toBe(f.revision + 1);
+
+  // Publishing with deleted cover fails with a message naming "cover".
+  await expect(publish(f.id, "deleted-media-form", savedAfterDelete.revision)).rejects.toThrow(/cover/i);
+
+  // Fix 5: visitor manifest sets hasCover=false (coverUrl=null) and keeps hasLogo=true for the live logo.
+  const manifest = await (await get("deleted-media-form")).json() as { cover: string; coverUrl: string | null; logoUrl: string };
+  expect(manifest.cover).toBe("sea");
+  expect(manifest.coverUrl).toBeNull();
+  expect(manifest.logoUrl).toMatch(/^\/api\/f\/deleted-media-form\/media\/logo\?v=/);
+  expect(await resolveCrmFormMedia(fixture.db, "deleted-media-form", "cover")).toBeNull();
+  expect((await GET_MEDIA(new Request(`${origin}/api/f/deleted-media-form/media/cover`), { params: Promise.resolve({ slug: "deleted-media-form", kind: "cover" }) })).status).toBe(404);
+
+  // Fix 6: collaborator with crm:manage only (no office:files) can preview THIS form's attached cover via formMediaPicture.
+  const helper = `media-helper-${randomUUID()}`;
+  await fixture.admin.query("insert into users(id,name,email) values($1,'Form Helper',$2)", [helper, `${helper}@example.test`]);
+  await fixture.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'member')", [people.tenant, helper]);
+  await changeMemberAccess(fixture.db, people.owner, people.tenant, { userId: helper, role: "collaborator", grants: { crm: "manage" } });
+  const logoPreview = await formMediaPicture(fixture.db, helper, people.tenant, f.id, "logo");
+  expect(logoPreview).toMatchObject({ key: liveLogo.key, mime: "image/png" });
+  // Deleted cover returns 404 via formMediaPicture too.
+  await expect(formMediaPicture(fixture.db, helper, people.tenant, f.id, "cover")).rejects.toMatchObject({ status: 404 });
+});
+
+
+

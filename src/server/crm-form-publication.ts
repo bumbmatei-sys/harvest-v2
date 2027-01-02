@@ -9,7 +9,7 @@ import { FORM_KIND, formIssues, type FormBlock } from "../lib/crm-forms";
 import { answerText, questions, type FormAnswers } from "../lib/crm-form-answers";
 import { CSV_BOM, csvLine } from "../lib/csv";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
-import { checkDestination, checkNewsletterDefinition, loadCrmForm, lockCrmForm } from "./crm-forms";
+import { checkDestination, checkFormMedia, checkNewsletterDefinition, loadCrmForm, lockCrmForm } from "./crm-forms";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -36,6 +36,7 @@ export async function transitionFormIn(tx: Transaction, tenantId: string, id: st
       throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "invalid_definition" });
     }
     await checkDestination(tx, tenantId, definition.destination);
+    await checkFormMedia(tx, tenantId, definition);
     if (definition.newsletter) {
       // The texts are frozen with the publication, so make them current for the ministry's name right now, in place (the revision does not change).
       const stamped = await checkNewsletterDefinition(tx, tenantId, definition);

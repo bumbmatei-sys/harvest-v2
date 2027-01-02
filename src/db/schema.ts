@@ -1720,6 +1720,7 @@ export const crmFormPublications = pgTable("crm_form_publications", {
   tenantId: uuid("tenant_id").notNull(), formId: uuid("form_id").notNull(), versionId: uuid("version_id").notNull(),
   noticeVersionId: uuid("notice_version_id").notNull(), publishedBy: text("published_by").notNull().references(() => users.id),
   definition: jsonb("definition").notNull(), publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
+  coverFileId: uuid("cover_file_id"), logoFileId: uuid("logo_file_id"),
 }, t => [primaryKey({ columns: [t.tenantId, t.formId, t.versionId] }),
   foreignKey({ name: "crm_form_publication_form_fk", columns: [t.tenantId, t.formId], foreignColumns: [forms.tenantId, forms.id] }),
   foreignKey({ name: "crm_form_publication_version_fk", columns: [t.tenantId, t.versionId], foreignColumns: [formVersions.tenantId, formVersions.id] }),
