@@ -257,6 +257,9 @@ test("Wave 4 offline to online reconnection recovery", async ({ page, context })
   await saysWhichPage(page, () => expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible());
 
   await context.setOffline(false);
+  // The screen goes on to the page by itself; only then is it opened again.
+  await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+  await page.waitForLoadState("load");
   await page.goto(peopleUrl);
   await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
   await expect(page.locator("[data-shell-header]")).toBeVisible();

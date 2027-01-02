@@ -18,6 +18,7 @@ const places: Record<string, Entry> = {
   "components/communities/chat/chat-layout.tsx draftKey": { person: "`harvest-chat-drafts:${me}:${slug}`" },
   "components/communities/chat/chat-layout.tsx retryKey": { person: "`${draftKey}:retries`" },
   "lib/bible/device-personal.ts storageKey": { person: "bibleDeviceKey(owner)" },
+  "lib/bible/pending-progress.ts keyOf(owner)": { person: "`${bibleDeviceKey(owner)}:plan-progress`" },
   "lib/phone-memory.ts toolKey(user, mode)": { person: "toolKey(user, mode)" },
   "lib/offline-files.ts cacheName(user)": { person: "`${prefix}${user}`" },
   "lib/event-checkin/idb-store.ts CHECKIN_DB": { without: "Rows are sealed to one person and ministry, and wiped when another opens the queue." },

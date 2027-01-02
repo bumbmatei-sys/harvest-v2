@@ -27,7 +27,11 @@ import { PlanCover } from "./plan-cover";
 import { PlanMenu } from "./plan-menu";
 import { planHref } from "./plan-rows";
 import { useSharePlan } from "./share-plan";
-import { usePlanRequest } from "./use-plan-request";
+import { planSaveNotice, usePlanRequest } from "./use-plan-request";
+import { useBackOnline } from "@/hooks/use-back-online";
+import { useSignedInAgain } from "@/hooks/use-signed-in-again";
+import { dropPart, keepPart, pendingParts, sendKept, sendPart } from "@/lib/bible/pending-progress";
+import { notify } from "@/lib/toast";
 import { goUp } from "@/lib/go-up";
 
 export type ReaderPlan = { id: string; title: string; cover: string | null; total: number; day: number; content: PlanDay; read: string[]; done: number[]; stars: number | null };
@@ -52,7 +56,8 @@ function PassagePart({ passage, loaded, onRetry }: { passage: PlanPassage; loade
   </div>;
 }
 
-export function PlanReader({ plan, sample, startPart, signedIn }: { plan: ReaderPlan; /** Reading day 1 without starting: nothing is kept. */ sample: boolean; startPart?: string; signedIn: boolean }) {
+export function PlanReader({ plan, sample, startPart, owner }: { /** The signed-in reader, null for a visitor. */ owner: string | null; plan: ReaderPlan; /** Reading day 1 without starting: nothing is kept. */ sample: boolean; startPart?: string }) {
+  const signedIn = owner !== null;
   const t = useTranslations("ReadingPlans"), router = useRouter(), client = useBibleClient(), { send } = usePlanRequest(), share = useSharePlan();
   const parts = useMemo(() => dayParts(plan.content), [plan.content]);
   // The page after the parts is "Day complete"; a sample ends at its last part.
@@ -90,11 +95,23 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   const finish = useCallback(async (part: string) => {
     if (sample || sent.current.has(part)) return;
     sent.current.add(part);
-    const saved = await send<{ done: number[] }>(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: plan.content.id ?? plan.day, part, read: true });
-    if (!saved) { sent.current.delete(part); return; }
+    const item = { plan: plan.id, day: plan.content.id ?? plan.day, part };
+    const saved = await sendPart(item);
+    if (saved.state !== "saved") notify.error(t("failed"), { id: planSaveNotice });
+    // Refused: reading it again asks again. Not answered: it stays on this device and is sent when the connection returns, not on each scroll.
+    if (saved.state === "refused" || (saved.state === "later" && !owner)) { sent.current.delete(part); return; }
+    if (owner) { if (saved.state === "later") keepPart(owner, item); else dropPart(owner, item); }
     // One save per part, and the answers can arrive out of order. Reading only adds, so an older answer never takes a finished day back.
-    setRead((now) => [...new Set([...now, part])]); setDone((now) => [...new Set([...now, ...saved.done])]);
-  }, [sample, send, plan.id, plan.day, plan.content.id]);
+    setRead((now) => [...new Set([...now, part])]);
+    if (saved.state === "saved") setDone((now) => [...new Set([...now, ...saved.done])]);
+  }, [sample, t, owner, plan.id, plan.day, plan.content.id]);
+  // What the device still keeps goes on opening, when the connection or the tab comes back, and after signing in again.
+  const sendAgain = useCallback(async () => {
+    if (owner && !sample) await sendKept(owner, (item, days) => { if (item.plan === plan.id) setDone((now) => [...new Set([...now, ...days])]); });
+  }, [owner, sample, plan.id]);
+  useEffect(() => { void sendAgain(); }, [sendAgain]);
+  useBackOnline(() => void sendAgain());
+  useSignedInAgain(() => void sendAgain());
 
   /** Where the reading stands: which page, how far into it, and whether its end has been on screen. */
   const measure = useCallback(() => {
@@ -150,7 +167,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
       <span className="relative size-24 overflow-hidden rounded-2xl shadow-soft"><PlanCover id={plan.id} title="" cover={plan.cover} />
         {complete && <span className="absolute inset-0 grid place-items-center"><span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground"><Check aria-hidden="true" className="size-7" /></span></span>}</span>
       <h2 className="text-2xl font-bold">{planDone ? t("planComplete") : complete ? t("dayComplete", { day: plan.day }) : t("dayNumber", { day: plan.day })}</h2>
-      {!complete && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => { for (const [i, item] of parts.entries()) if (!read.includes(item) && ready(i)) void finish(item); }}>{t("markDay")}</Button>}
+      {!complete && <Button type="button" variant="outline" className="min-h-11 rounded-full bg-transparent" onClick={() => void markDay()}>{t("markDay")}</Button>}
       {planDone && <div role="radiogroup" aria-label={t("rate")} className="flex">{[1, 2, 3, 4, 5].map((value) =>
         <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={t("rateStar", { count: value })} onClick={() => void rate(value)}
           className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -159,6 +176,12 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
       <Button type="button" variant="ghost" className="min-h-11 rounded-full" onClick={() => void share(plan.id, plan.title)}><Share aria-hidden="true" />{t("share")}</Button>
     </div>;
   };
+  /** "Mark day read": what could not be saved earlier goes first, and it says so when it still cannot; then any part not yet read. */
+  async function markDay() {
+    await sendAgain();
+    if (owner && pendingParts(owner).some((item) => item.plan === plan.id)) { notify.error(t("failed"), { id: planSaveNotice }); return; }
+    for (const [i, item] of parts.entries()) if (!read.includes(item) && ready(i)) void finish(item);
+  }
   const ready = (index: number) => { const part = parts[index]; return !part || part === DEVOTIONAL_PART || (passages[part] !== undefined && !passages[part]!.failed); };
   const section = (index: number) => <section key={index} ref={(node) => { sections.current[index] = node; }} data-plan-part={parts[index] ?? "done"} data-ready={ready(index)} aria-label={partName(index)}
     className={cn("relative flex min-h-full flex-col justify-center py-8 pr-11 pl-6 lg:px-11", paged && "snap-start snap-always", index < parts.length && parts[index] === DEVOTIONAL_PART && "justify-start")}>

@@ -1,6 +1,7 @@
 /** Harvest-owned: autosave for the shared builder. It saves what it is given a moment after it changes, one save at a time, tries a failed one again, and never writes back over what is being typed. */
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useBackOnline } from "@/hooks/use-back-online";
 import { quietly, signedInAgain } from "@/lib/session-held";
 
 const waits = [5_000, 15_000, 30_000];
@@ -32,5 +33,7 @@ export function useAutosave<T>({ value, dirty, enabled, save, delay = 1200 }: {
     window.addEventListener(signedInAgain, retry);
     return () => window.removeEventListener(signedInAgain, retry);
   }, []);
+  // A save that failed is not left waiting out its delay once the connection or the person is back. The server refuses one older than what it holds.
+  useBackOnline(() => { if (failed) retry(); });
   return { saving, settle, failed, retry };
 }
