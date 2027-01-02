@@ -201,7 +201,7 @@ it("resumes multipart uploads with trusted metadata and a clean scan before maki
   expect(storage.presignPart.mock.calls.at(-1)).toEqual([fileKey(p.tenant, file.id), "upload-test", 3, 6 * 1024 * 1024]);
   const parts = [1, 2, 3].map(partNumber => ({ partNumber, etag: "b".repeat(32) }));
   const inspectMedia = async () => ({ checksum, size, mime: "video/mp4", metadata: { durationMs: 42_000, width: 1080, height: 1920 } });
-  const unscanned = await confirmSocialUpload(f.db, p.owner, p.tenant, file.id, { parts }, { storage, inspectMedia }, deps);
+  const unscanned = await confirmSocialUpload(f.db, p.owner, p.tenant, file.id, { parts }, { storage, inspectMedia, env: { NODE_ENV: "production", HARVEST_ENV: "production" } }, deps);
   expect(unscanned.file.status).toBe("uploaded");
   const ready = await confirmSocialUpload(f.db, p.owner, p.tenant, file.id, {}, { storage, inspectMedia, scanner: { scan: async () => "clean" } }, deps);
   expect(ready.file).toMatchObject({ status: "ready", mediaMetadata: { durationMs: 42_000, width: 1080, height: 1920 } });

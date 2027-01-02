@@ -77,8 +77,10 @@ test("public community picture: the public page and the Discover card, a letter 
   await signIn(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}/communities`, suffix = randomUUID().slice(0, 6);
+  // The suffix is in the names too: other tests and earlier tries leave communities of their own in Discover.
+  const youth = `Harvest Youth ${suffix}`, circle = `Prayer Circle ${suffix}`;
   const made: { id: string; slug: string }[] = [];
-  for (const [name, slug, tagline] of [["Harvest Youth", `harvest-youth-${suffix}`, "Friday nights for teenagers"], ["Prayer Circle", `prayer-circle-${suffix}`, "Praying together every week"]]) {
+  for (const [name, slug, tagline] of [[youth, `harvest-youth-${suffix}`, "Friday nights for teenagers"], [circle, `prayer-circle-${suffix}`, "Praying together every week"]]) {
     const { id } = (await (await post(page, api, { name, slug })).json()) as { id: string };
     let current = (await (await page.request.get(`${api}/${id}`)).json()) as { version: number };
     current = await (await page.request.patch(`${api}/${id}`, { headers: { origin }, data: { version: current.version, visibility: "listed", discoverOptIn: true, allowOpen: true, tagline } })).json();
@@ -108,7 +110,7 @@ test("public community picture: the public page and the Discover card, a letter 
   await test.step("public page: the picture beside the name; the other community shows its first letter", async () => {
     for (const width of [390, 1440]) await shots(guest, "public-page", width, async () => {
       await guest.goto(`/communities/${withPicture.slug}`);
-      await expect(guest.getByRole("heading", { level: 1, name: "Harvest Youth" })).toBeVisible();
+      await expect(guest.getByRole("heading", { level: 1, name: youth })).toBeVisible();
       if (!before) await decoded(guest, "[data-community-picture]");
       if (!before) await decoded(guest, "[data-community-cover]");
     });
@@ -116,7 +118,7 @@ test("public community picture: the public page and the Discover card, a letter 
       await guest.setViewportSize({ width: 390, height: 844 });
       await tapTargets(guest);
       await guest.goto(`/communities/${without.slug}`);
-      await expect(guest.getByRole("heading", { level: 1, name: "Prayer Circle" })).toBeVisible();
+      await expect(guest.getByRole("heading", { level: 1, name: circle })).toBeVisible();
       await expect(guest.locator("[data-community-picture]")).toHaveCount(0);
       await expect(guest.locator("main").getByText("P", { exact: true })).toBeVisible();
       // The picture route answers a visitor with a redirect; the page's HTML never carries a storage key.
@@ -129,14 +131,26 @@ test("public community picture: the public page and the Discover card, a letter 
   });
 
   await test.step("Discover: the card shows the picture; a card without one keeps the initials band", async () => {
+    // On a computer, with enough listings left by other tests, the shelves above show the same card again: the full list is what counts. A phone has one list.
+    const all = guest.locator("section[aria-labelledby=discover-all], [data-discover-phone]").filter({ visible: true });
+    // Each community's own card: what other listings show, or whether their pictures have loaded yet, is not this test's matter.
+    const card = (name: string) => all.getByRole("listitem").filter({ has: guest.getByText(name, { exact: true }) }).filter({ visible: true });
+    const picture = (name: string) => card(name).locator("[data-community-picture], [data-listing-cover]");
     for (const width of [390, 1440]) await shots(guest, "discover", width, async () => {
       await guest.goto("/discover?type=community");
-      await expect(shown(guest, "Harvest Youth")).toBeVisible();
-      await expect(shown(guest, "Prayer Circle")).toBeVisible();
-      if (!before) await decoded(guest, "main [data-community-picture], main [data-listing-cover]");
+      await expect(card(youth)).toBeVisible();
+      await expect(card(circle)).toBeVisible();
+      // A picture loads when it comes near the screen; with many listings this card starts further down.
+      await card(youth).scrollIntoViewIfNeeded();
+      if (!before) {
+        await expect(picture(youth)).toHaveCount(1);
+        await expect.poll(() => picture(youth).evaluate((img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 0)).toBe(true);
+      }
     });
     if (!before) {
-      await expect(guest.locator("main").locator("[data-community-picture], [data-listing-cover]").filter({ visible: true })).toHaveCount(1);
+      await expect(card(youth)).toHaveCount(1);
+      await expect(card(circle)).toHaveCount(1);
+      await expect(picture(circle)).toHaveCount(0);
       await guest.setViewportSize({ width: 390, height: 844 });
       await tapTargets(guest);
     }
@@ -148,8 +162,8 @@ test("public community picture: the public page and the Discover card, a letter 
     expect((await page.request.patch(`${api}/${withPicture.id}`, { headers: { origin }, data: { version: current.version, visibility: "hidden" } })).ok()).toBe(true);
     expect((await guest.request.get(`/communities/${withPicture.slug}/picture`, { maxRedirects: 0 })).status()).toBe(404);
     await guest.goto("/discover?type=community");
-    await expect(shown(guest, "Prayer Circle")).toBeVisible();
-    await expect(guest.locator("main").getByText("Harvest Youth", { exact: true })).toHaveCount(0);
+    await expect(shown(guest, circle)).toBeVisible();
+    await expect(guest.locator("main").getByText(youth, { exact: true })).toHaveCount(0);
     current = (await (await page.request.get(`${api}/${withPicture.id}`)).json()) as { version: number };
     expect(current.version).toBeGreaterThan(0);
   });

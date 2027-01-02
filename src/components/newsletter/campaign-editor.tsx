@@ -293,14 +293,19 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const pendingFocusRef = useRef<{ blockId: string; hand: () => void; isHolderFocused: () => boolean } | null>(null);
   useEffect(() => () => { cleanupFocusRef.current?.(); }, []);
   const handleEditorReady = useCallback((blockId: string, editor: Editor | null) => {
-    const pending = pendingFocusRef.current;
-    if (!pending || pending.blockId !== blockId || !editor) return;
-    const mine = pending.isHolderFocused();
-    flushSync(pending.hand);
-    if (mine && !editor.isDestroyed) {
-      editor.commands.setTextSelection(editor.state.doc.content.size);
-      editor.view.focus();
-    }
+    if (!editor) return;
+    // The writing box reports from inside React's own work, where the screen cannot be brought up to date at once: the cursor is handed over a moment
+    // later, before anything else the person does. A box thrown away in the meantime (React mounts twice while developing) leaves it to the next one.
+    queueMicrotask(() => {
+      const pending = pendingFocusRef.current;
+      if (!pending || pending.blockId !== blockId || editor.isDestroyed) return;
+      const mine = pending.isHolderFocused();
+      flushSync(pending.hand);
+      if (mine && !editor.isDestroyed) {
+        editor.commands.setTextSelection(editor.state.doc.content.size);
+        editor.view.focus();
+      }
+    });
   }, []);
   function addPart(block: EmailBlock) {
     cleanupFocusRef.current?.();
@@ -386,7 +391,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const statusLine = locked ? <span data-save-status="locked" className={missed ? "font-semibold text-destructive" : undefined}>{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
     // A new newsletter says nothing about saving until the first change.
     : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{blank && !history.past.length && (shown === "saving" || shown === "saved") ? null
-      : leads ? <button type="button" onClick={fix} data-save-reason="" className="relative text-start font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{status}</button> : status}</span>;
+      : leads ? <button type="button" onClick={fix} data-save-reason="" className="relative text-start font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3.5">{status}</button> : status}</span>;
 
   const panelProps = { tenantId, campaignId: campaign.id, campaignName: draft.name, senders, listIds: draft.listIds, segmentIds: draft.segmentIds, senderId: draft.senderId,
     replyToId: draft.replyToId, noSubject, checks, when, timeZone, dispatch, onDispatch: changeDispatch, testResult, onSendTest: sendTest, beforeReview,
@@ -448,7 +453,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     {phone ? <BuilderHeader title={draft.name || d("name")} savedNote="" status={statusLine} backHref={back} menu={menu} />
       : <header className="sticky top-0 z-30 -mx-1 flex items-center gap-3 bg-background px-1 py-2">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
+        <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="truncate text-[13px] text-muted-foreground has-[[data-save-reason]]:overflow-visible has-[[data-save-reason]]:whitespace-normal has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
         {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
         <div role="group" aria-label={e("previewTitle")} data-density="comfortable" className="inline-grid shrink-0 grid-cols-2 gap-1 rounded-3xl bg-muted p-1">

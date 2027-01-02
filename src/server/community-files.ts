@@ -61,14 +61,25 @@ export async function confirmCommunityUpload(db: Database, storage: StorageAdapt
   return { id: file.id, name: file.name, mime: file.mime, size: file.size, status: file.status, kind: file.kind };
 }
 
+/**
+ * Who reads a post's files: its row must be one this reader can see (row security decides that); a removed post's files are the hosts' alone, and a
+ * post held for review shows them to its writer and the hosts.
+ */
+function postShown(post: { authorId: string | null; heldAt: Date | null; removedAt: Date | null } | null, userId: string, host: boolean) {
+  if (!post) return false;
+  if (post.removedAt) return host;
+  return !post.heldAt || host || post.authorId === userId;
+}
+
 /** A short-lived download URL for a ready file, for readers of the community only. */
 export async function communityFileUrl(db: Database, storage: StorageAdapter, userId: string, slug: string, fileId: string) {
   const ctx = await forumContext(db, userId, slug), id = z.uuid().safeParse(fileId);
   if (!ctx || !id.success) throw unavailable();
   const [file] = await withUser(db, userId, (tx) => tx.select({ key: communityFiles.key, name: communityFiles.name, uploaderId: communityFiles.uploaderId,
-    postId: communityFiles.postId, postRemovedAt: communityPosts.removedAt }).from(communityFiles).leftJoin(communityPosts, eq(communityPosts.id, communityFiles.postId))
+    postId: communityFiles.postId, post: { id: communityPosts.id, authorId: communityPosts.authorId, heldAt: communityPosts.heldAt, removedAt: communityPosts.removedAt } })
+    .from(communityFiles).leftJoin(communityPosts, eq(communityPosts.id, communityFiles.postId))
     .where(and(eq(communityFiles.id, id.data), eq(communityFiles.communityId, ctx.id), eq(communityFiles.status, "ready"))));
-  // A file follows its post: unattached files only for the uploader; a removed post's files only for hosts.
-  if (!file || (!file.postId && file.uploaderId !== userId) || (file.postRemovedAt && !ctx.canModerate)) throw unavailable();
+  // A file follows its post, so it is read only where the post is. Unattached files are the uploader's only.
+  if (!file || !(file.postId ? postShown(file.post, userId, ctx.canModerate) : file.uploaderId === userId)) throw unavailable();
   return storage.presignDownload(file.key, file.name);
 }

@@ -24,6 +24,12 @@ it("tells a church search from opening the directory", () => {
     expect(churchScope(body), String(body)).toBe("church-directory-search");
 });
 
+it("never fails on a body of the wrong shape, which is not a search", () => {
+  for (const name of [{ toString: null }, { a: 1 }, true, [], [{ toString: null }], null])
+    expect(churchScope({ name }), JSON.stringify(name)).toBe("church-directory");
+  expect(churchScope({ serviceDay: 0 })).toBe("church-directory-search");
+});
+
 it("gives the event picture, the heaviest of these reads, no more than other public files", () => {
   expect(publicReadLimits["event-cover"]).toBeLessThanOrEqual(publicReadLimits["public-file"]);
 });

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { getFileStorage, getStorage, imageStorage } from "../../src/server/storage";
 import { R2FileStorage, type FileBucket } from "../../src/server/storage/r2";
+import { transferTimeoutMs } from "../../src/lib/put-file";
 import { readWorkerSettings, workerSettings, type WorkerBindings } from "../../src/server/worker-settings";
 import { checkForLeaks } from "../cf03/leak-scan";
 
@@ -13,6 +14,7 @@ const fakeBucket: FileBucket = {
     return { body: new Response(bytes).body!, size: bytes.length, httpMetadata: { contentType: "text/plain" } };
   },
   put: async () => { throw new Error("Unexpected test write"); },
+  delete: async () => { throw new Error("Unexpected test delete"); },
 };
 
 const secret = () => randomBytes(40).toString("hex");
@@ -26,6 +28,8 @@ const fixture = (): WorkerBindings => ({
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it("checks every required production binding and rejects QA settings and another Harvest login", () => {
@@ -99,6 +103,19 @@ it("rejects expired or wrong-method grants and reads bytes through the fake", as
     mime: "text/plain", size: 12, checksum: createHash("sha256").update("fake storage").digest("hex"),
   });
   await expect(storage.inspect("key", { mime: "application/pdf", size: 12, name: "fixture.pdf" })).rejects.toThrow();
+});
+
+it("gives a slow upload as long as the device waits for it, and no longer", async () => {
+  vi.stubGlobal("FixedLengthStream", class { constructor() { return new TransformStream(); } });
+  const limit = vi.spyOn(AbortSignal, "timeout");
+  const origin = "https://preview.example.invalid";
+  const bucket: FileBucket = { ...fakeBucket, put: async (_key, body) => { await new Response(body).arrayBuffer(); return {}; } };
+  const storage = new R2FileStorage(bucket, origin, secret(), "owner");
+  const upload = await storage.presignUpload("workspaces/test/files/slow", { name: "a.txt", mime: "text/plain", size: 4, checksum: "a".repeat(64), visibility: "private" });
+  const response = await storage.transfer(new Request(upload.url, { method: "PUT", headers: { origin, "content-type": "text/plain", "content-length": "4" }, body: "slow" }), async () => "owner");
+  expect(response.status).toBe(201);
+  expect(limit).toHaveBeenCalledWith(transferTimeoutMs);
+  expect(transferTimeoutMs).toBe(120_000);
 });
 
 it("serves an image grant inline with its own type and every other grant as an attachment", async () => {

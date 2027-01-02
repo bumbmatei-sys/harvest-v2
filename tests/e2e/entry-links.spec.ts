@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as check, test, type Browser, type Page } from "./helpers/test";
 import { discoverAdmin } from "./helpers/discover";
-import { origin, signIn } from "./helpers/session";
+import { origin, signIn, ownAddress } from "./helpers/session";
 
 // U09-01 and U09-06: a link from outside lands where it points, for a new person and an existing one, now or later,
 // never in a general first run; opening it changes nothing by itself; used, expired and wrong-account links say so.
@@ -21,6 +21,7 @@ async function visitor(browser: Browser, errors: string[], email: string) {
 
 /** The sign-in page itself, as a person uses it: the address they came from is kept by the page, not by the test. */
 async function signInHere(page: Page, email: string) {
+  await ownAddress(page);
   await page.getByLabel("Email address", { exact: true }).fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByLabel("Six-digit code", { exact: true })).toBeVisible();
@@ -31,6 +32,8 @@ async function signInHere(page: Page, email: string) {
     return code.length;
   }).toBe(6);
   await page.getByLabel("Six-digit code", { exact: true }).fill(code);
+  // Signed in: wait until the next page is there and its streamed pieces are in place (helpers/test.ts).
+  await page.waitForURL((url) => url.pathname !== "/sign-in");
 }
 
 const ministries = async (page: Page) => (await (await page.request.get("/api/workspaces")).json() as { tenantId: string }[]).map((w) => w.tenantId);

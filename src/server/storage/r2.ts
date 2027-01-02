@@ -3,12 +3,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { downloadDisposition } from "../../lib/download-filename";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE } from "../../lib/files";
+import { transferTimeoutMs } from "../../lib/put-file";
 import { coverMimes } from "../../lib/forum";
 import { InvalidStoredFile, downloadExpiry, type ImageMime, type StorageAdapter, type UploadObject } from "./adapter";
 import { inspectFileBytes } from "./inspect";
 
 // The subset of the native R2 binding used by the file adapter, also implemented by tests.
 export interface FileBucket {
+  delete(key: string): Promise<void>;
   get(key: string): Promise<{
     body: ReadableStream<Uint8Array>;
     size: number;
@@ -22,6 +24,10 @@ export interface FileBucket {
 }
 
 export const FILE_TRANSFER_PATH = "/api/files/transfer";
+// Social media also takes these; which types a route accepts is decided before it asks for a grant.
+const socialOnlyMimes = ["image/gif", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation"] as const;
+
 const grantSchema = z.object({
   key: z.string().min(1).max(400),
   expires: z.number().int(),
@@ -30,7 +36,7 @@ const grantSchema = z.object({
     // `inline`: an image shown in the page (a cover or picture checked at upload), served with its own type like the S3 adapter's inlineImage.
     z.object({ method: z.literal("GET"), name: z.string().max(200), inline: z.enum(coverMimes).optional() }),
     z.object({
-      method: z.literal("PUT"), mime: z.enum(FILE_MIME_TYPES), size: z.number().int().positive().max(MAX_FILE_SIZE),
+      method: z.literal("PUT"), mime: z.enum([...FILE_MIME_TYPES, ...socialOnlyMimes]), size: z.number().int().positive().max(MAX_FILE_SIZE),
       checksum: z.string().regex(/^[a-f0-9]{64}$/),
     }),
   ]),
@@ -114,7 +120,7 @@ export class R2FileStorage implements StorageAdapter {
     if (request.headers.get("content-type") !== transfer.mime) return new Response(null, { status: 415 });
     if (request.headers.get("content-length") !== String(transfer.size) || !request.body) return new Response(null, { status: 400 });
     return this.put(grant.key, request.body, transfer,
-      AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]));
+      AbortSignal.any([request.signal, AbortSignal.timeout(transferTimeoutMs)]));
   }
 
   private async put(key: string, body: ReadableStream<Uint8Array>, transfer: Extract<Grant["transfer"], { method: "PUT" }>,

@@ -10,13 +10,19 @@ import { draftTypes } from "../../lib/social/platforms";
 import { socialUploadLimits } from "../../lib/social/upload-limits";
 import { auditPublish, publishConflict, publishInvalid, recordId, unavailable, withPublish } from "../social/publish-access";
 import { defaultSocialDeps } from "../social/registry";
+import { removePrivateFile } from "../storage";
 import { InvalidStoredFile, type MultipartStorage, type StorageAdapter } from "../storage/adapter";
+import { communityUploadReleased } from "../community-files";
+import { workerSettings } from "../worker-settings";
 import { fileScanOn, holdForScan } from "./scan-gate";
 import { noOpScanner, type FileScanner, type ScanInput } from "./scanner";
 
 const partSize = 32 * 1024 * 1024;
 const grantSeconds = 300;
 const uploadMaxAgeMs = socialUploadLimits.abandonedHours * 3_600_000;
+/** An upload still pending this long after it last got a permission to send (grant) is abandoned: an hour after the grant ran out. */
+const staleAfterSeconds = grantSeconds + 3_600;
+export type RemoveStored = (key: string, multipartId: string | null) => Promise<void>;
 const destination = z.object({
   connectionId: z.uuid(), type: z.enum(draftTypes), format: z.enum(["reel", "short"]).optional(),
   use: z.enum(["attachment", "cover", "subtitle"]).default("attachment"),
@@ -33,12 +39,18 @@ const metadataInput = z.object({
   durationMs: z.number().int().positive().max(86_400_000).optional(),
 }).strict();
 type StoredFile = typeof files.$inferSelect;
-export type SocialUploadStorage = StorageAdapter & MultipartStorage;
+/** Storage without parts (R2) takes one request per file, up to MAX_FILE_SIZE. */
+export type SocialUploadStorage = StorageAdapter & Partial<MultipartStorage>;
+const inParts = (storage: SocialUploadStorage): storage is StorageAdapter & MultipartStorage => "startMultipart" in storage;
 type Inspector = (file: ScanInput & { name: string }) => Promise<{ checksum: string; mime: string; size: number; metadata: MediaMetadata }>;
 type UploadDeps = {
   storage: SocialUploadStorage;
   inspectMedia?: Inspector;
+  /** Which files `inspectMedia` can read; all of them when not said. */
+  inspects?: (mime: string, size: number) => boolean;
   scanner?: FileScanner;
+  /** Where this runs; the Worker's own settings, or the process environment, when not said. */
+  env?: Record<string, string | undefined>;
 };
 const present = ({ id, name, mime, size, status, mediaMetadata }: StoredFile) => ({ id, name, mime, size, status, mediaMetadata });
 
@@ -75,9 +87,29 @@ async function destinationLimits(tx: Transaction, tenantId: string, input: z.inf
   });
 }
 
-export function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps()) {
+/**
+ * A person's connection dropping must not use up the ministry's unfinished uploads: before a new one, the abandoned ones go, record first and then the
+ * stored object, so no record is ever left pointing at nothing. Only `pending` rows that no confirm holds and no post names; the delete checks again
+ * under the row's lock. A file that cannot be removed is left in storage and does not stop the new upload.
+ */
+async function removeAbandonedUploads(db: Database, user: string, workspace: string, deps: ReturnType<typeof defaultSocialDeps>, remove: RemoveStored) {
+  const gone = await withPublish(db, user, workspace, deps, async (tx, tenantId) => (await tx.execute<{ key: string; multipart_id: string | null }>(sql`
+    delete from public.files f where f.tenant_id = ${tenantId}::uuid and f.social_upload and f.status = 'pending' and f.social_retired_at is null
+      and f.updated_at < now() - make_interval(secs => ${staleAfterSeconds}) and coalesce(f.social_confirm_until, '-infinity') <= now()
+      and not exists (select 1 from public.social_drafts d where d.tenant_id = f.tenant_id and strpos(d.document::text, f.id::text) > 0)
+      and not exists (select 1 from public.social_posts p where p.tenant_id = f.tenant_id and strpos(p.delivery::text, f.id::text) > 0)
+    returning f.key, f.multipart_id`)).rows);
+  for (const file of gone) {
+    await remove(file.key, file.multipart_id).catch(() => console.warn({ event: "social.stale_upload_object_kept" }));
+  }
+}
+
+export async function createSocialUpload(db: Database, user: string, workspace: string, raw: unknown, deps = defaultSocialDeps(), storage?: SocialUploadStorage,
+  remove: RemoveStored = removePrivateFile) {
+  await removeAbandonedUploads(db, user, workspace, deps, remove);
   return withPublish(db, user, workspace, deps, async (tx, tenantId) => {
     const input = uploadInput.parse(raw);
+    if (storage && !inParts(storage) && input.size > MAX_FILE_SIZE) throw publishInvalid("MEDIA_TOO_LARGE", { maxBytes: MAX_FILE_SIZE });
     if (input.size > socialUploadLimits.fileBytes) throw publishInvalid("SOCIAL_UPLOAD_FILE_LIMIT", { maxBytes: socialUploadLimits.fileBytes });
     const limits = await destinationLimits(tx, tenantId, input);
     if (limits.length && !limits.some(limit => limit.accepted)) throw publishInvalid("SOCIAL_UPLOAD_NO_ACCEPTING_DESTINATION", { destinations: limits });
@@ -110,10 +142,17 @@ export async function signSocialUpload(db: Database, user: string, workspace: st
   const file = await lookup(db, user, workspace, id, deps);
   if (file.createdAt.getTime() + uploadMaxAgeMs <= deps.now().getTime() + grantSeconds * 1000) throw publishConflict("SOCIAL_UPLOAD_EXPIRED");
   if (file.status !== "pending") throw publishConflict("UPLOAD_ALREADY_CONFIRMED");
+  // Each permission to send starts the wait before an upload counts as abandoned again.
+  await withPublish(db, user, workspace, deps, async (tx, tenantId) => {
+    const [row] = await tx.update(files).set({ updatedAt: sql`now()` })
+      .where(and(eq(files.tenantId, tenantId), eq(files.id, file.id), eq(files.status, "pending"), isNull(files.socialRetiredAt))).returning({ id: files.id });
+    if (!row) throw unavailable();
+  });
   if (file.size <= MAX_FILE_SIZE) {
     if (request.partNumber !== undefined) throw publishInvalid("UNEXPECTED_UPLOAD_PART");
-    return { upload: await storage.presignUpload(file.key, { mime: file.mime, size: file.size }) };
+    return { upload: await storage.presignUpload(file.key, { mime: file.mime, size: file.size, checksum: file.checksum }) };
   }
+  if (!inParts(storage)) throw publishInvalid("MEDIA_TOO_LARGE", { maxBytes: MAX_FILE_SIZE });
   const partNumber = request.partNumber;
   if (!partNumber || partNumber > Math.ceil(file.size / partSize)) throw publishInvalid("INVALID_UPLOAD_PART");
   let uploadId = file.multipartId;
@@ -148,7 +187,7 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
   });
   if (file.status === "ready" || file.status === "quarantined") return { file: present(file) };
   if (file.size > MAX_FILE_SIZE && file.status === "pending") {
-    if (!file.multipartId || parts?.length !== Math.ceil(file.size / partSize) || parts.some((part, i) => part.partNumber !== i + 1)) {
+    if (!inParts(upload.storage) || !file.multipartId || parts?.length !== Math.ceil(file.size / partSize) || parts.some((part, i) => part.partNumber !== i + 1)) {
       throw publishInvalid("INVALID_UPLOAD_PARTS");
     }
     // Completion can succeed before its reply is lost. Inspection below still has to prove the immutable object.
@@ -158,11 +197,12 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
   }
   const input = { key: file.key, name: file.name, mime: file.mime, size: file.size, checksum: file.checksum };
   const needsProbe = mediaKind(file.mime) !== "document" || !["application/pdf", "text/plain"].includes(file.mime) || file.size > MAX_FILE_SIZE;
-  if (needsProbe && !upload.inspectMedia) throw publishConflict("MEDIA_INSPECTOR_UNAVAILABLE");
+  const probe = upload.inspectMedia && (upload.inspects?.(file.mime, file.size) ?? true) ? upload.inspectMedia : undefined;
+  if (needsProbe && !probe) throw publishConflict("MEDIA_INSPECTOR_UNAVAILABLE");
   let status: StoredFile["status"] = "uploaded";
   let metadata: MediaMetadata | null = null;
   try {
-    const inspected = upload.inspectMedia ? await upload.inspectMedia(input) : { ...await upload.storage.inspect(file.key, file), metadata: {} };
+    const inspected = probe ? await probe(input) : { ...await upload.storage.inspect(file.key, file), metadata: {} };
     if (inspected.checksum !== file.checksum || inspected.size !== file.size || inspected.mime !== file.mime) throw new InvalidStoredFile("MEDIA_VERIFICATION_FAILED");
     metadata = metadataInput.parse(inspected.metadata);
     const kind = mediaKind(file.mime);
@@ -170,9 +210,12 @@ export async function confirmSocialUpload(db: Database, user: string, workspace:
       throw new InvalidStoredFile("MEDIA_METADATA_UNAVAILABLE");
     }
     // With the virus check on, a file that passed inspection stays `uploaded` for it.
-    const verdict = fileScanOn() ? "skipped" : await (upload.scanner ?? noOpScanner).scan(input);
-    if (verdict === "clean") status = "ready";
-    if (verdict === "infected") status = "quarantined";
+    if (!fileScanOn()) {
+      // The same rule as community and cover pictures: a skipped scan releases outside production only, any other answer than clean blocks.
+      const verdict = await (upload.scanner ?? noOpScanner).scan(input);
+      if (communityUploadReleased(verdict, upload.env ?? workerSettings.getStore()?.features)) status = "ready";
+      else if (verdict !== "skipped") status = "quarantined";
+    }
   } catch (error) {
     if (!(error instanceof InvalidStoredFile || error instanceof z.ZodError)) throw publishConflict("MEDIA_UPLOAD_NOT_AVAILABLE");
     status = "quarantined";

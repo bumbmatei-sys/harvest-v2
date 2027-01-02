@@ -13,7 +13,8 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
 /**
  * The ministry page (profile fields, images, locations) for the Settings screens: loaded once, edited as a draft and saved by itself as the one whole-page PUT the
  * server expects (one version for the profile and its locations). A page changed elsewhere is never overwritten: the screen offers a reload. The ministry's name
- * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename.
+ * is `workspaces.name`; `canonicalName` fills an empty page name so publishing keeps a public name, and `rename` keeps the draft and its version in step with a rename; a public name chosen
+ * on the profile stays.
  */
 export function useMinistryPage(tenantId: string, owner: boolean, canonicalName: string) {
   const router = useRouter(), request = useRequest(), endpoint = `/api/workspaces/${tenantId}/profile`;
@@ -23,8 +24,14 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   // Held in a ref: a rename changes the name, and that must not load the page again (the reload would replace a draft holding unsaved typing).
   const nameRef = useRef(canonicalName);
   useEffect(() => { nameRef.current = canonicalName; }, [canonicalName]);
+  // Whether the public name was someone's own choice when the page was opened: then no rename from here touches it.
+  const chosenRef = useRef(false);
   const apply = useCallback((read: MinistryPageRead) => {
-    const draft = (() => { const next = toDraft(read); if (!next.text.name.value) next.text.name.value = nameRef.current; return next; })();
+    const draft = toDraft(read);
+    // The name read with the profile, not the one the page was opened with: a rename elsewhere may have moved both since.
+    nameRef.current = read.ministryName ?? nameRef.current;
+    chosenRef.current = draft.text.name.value !== "" && draft.text.name.value !== nameRef.current;
+    if (!draft.text.name.value) draft.text.name.value = nameRef.current;
     draftRef.current = draft; readRef.current = read; versionRef.current = read.version;
     setState({ status: "ready", draft, read, conflict: false, imageUrls: urls(read) });
   }, []);
@@ -104,12 +111,16 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
    * The ministry renamed from this screen: `ask` sends it and returns the answer, or null when refused. The page's version is taken on only when this screen
    * held the one from just before, so a screen that was already behind a colleague's change is still refused.
    */
-  const rename = useCallback((value: string, ask: () => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
+  const rename = useCallback((value: string, ask: (keepPublicName: boolean) => Promise<{ profileVersion?: { before: number; after: number } } | null>) => {
     const done = line.current.then(async () => {
-      const answer = await ask();
+      // Read before asking: the page refreshes with the new name while the answer is on its way.
+      const previous = nameRef.current;
+      const answer = await ask(chosenRef.current);
       if (!answer) return false;
       if (answer.profileVersion && versionRef.current === answer.profileVersion.before) versionRef.current = answer.profileVersion.after;
-      setText("name", { value });
+      nameRef.current = value;
+      // The draft's name follows only while it was the ministry's own: this draft is saved whole, and would overwrite a chosen one.
+      if (!chosenRef.current && draftRef.current?.text.name.value === previous) setText("name", { value });
       return true;
     });
     line.current = done.catch(() => undefined);

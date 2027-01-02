@@ -240,6 +240,20 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     selectedRef.current = selected;
     onEditorReadyRef.current = onEditorReady;
   }, [selected, onEditorReady]);
+  // Choosing a part takes the last one's tools out of the page and puts this one's in. The part being chosen stays where it is under the finger or pointer:
+  // the page scrolls by what it would have moved.
+  const held = useRef<{ part: HTMLElement; top: number } | null>(null);
+  const choose = (id: string, part: HTMLElement) => {
+    if (id !== selected) held.current = { part, top: part.getBoundingClientRect().top };
+    onSelect(id);
+  };
+  useLayoutEffect(() => {
+    const was = held.current;
+    held.current = null;
+    if (!was?.part.isConnected) return;
+    const moved = was.part.getBoundingClientRect().top - was.top;
+    if (Math.abs(moved) >= 1) (findScrollableAncestor(was.part) ?? window).scrollBy({ top: moved, behavior: "instant" });
+  }, [selected]);
   const keepEditor = useCallback((next: Editor | null) => {
     setEditor(next);
     if (selectedRef.current) onEditorReadyRef.current?.(selectedRef.current, next);
@@ -294,7 +308,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
       {doc.blocks.map((block, index) => { const chosen = selected === block.id && !disabled, label = types(block.type);
         const html = (chosen && typing ? typing : read).parts[index + 1] ?? "";
         return <Part key={block.id} id={block.id} hold={!grip && !disabled} gripLabel={t("drag", { label })} data-block-type={block.type} data-chosen={selected === block.id || undefined} aria-label={label}
-          onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
+          onFocusCapture={(event) => choose(block.id, event.currentTarget)} onClick={(event) => choose(block.id, event.currentTarget)}
           className={cn("relative p-1.5", selected === block.id && "z-10")}>
           {(handle) => <>
             <div className="relative" data-part-body="">
@@ -314,12 +328,12 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
             </div>
             {chosen && !toolsHidden && <>
               {/* Kept in clear flow under the selected block so toolbar and add-below never collide or obscure adjacent blocks. */}
-              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(88px + env(safe-area-inset-bottom))" } : { bottom: 16 }}
-                className={cn("sticky z-20 mx-auto mt-1.5 flex w-fit flex-col items-center gap-1", isArticle && "max-w-[calc(100vw-2rem)]")}>
-                {block.type === "text" && (writing || linking) ? <div className={cn("flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}><TextTools editor={editor} rich={isArticle} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink"), ...(isArticle ? { h2: rt("h2"), h3: rt("h3"), bullet: rt("bullet"), quote: rt("quote") } : {}) }} />
+              <div role="toolbar" aria-label={t("toolbar", { label })} data-canvas-toolbar="" style={docked ? { bottom: keyboard ? keyboard + 8 : "calc(5.5rem + env(safe-area-inset-bottom))" } : { bottom: 16 }}
+                className={cn("sticky z-20 mx-auto mt-1.5 flex w-fit max-w-full flex-col items-center gap-1", isArticle && "max-w-[calc(100vw-2rem)]")}>
+                {block.type === "text" && (writing || linking) ? <div className={cn("flex max-w-full flex-wrap items-center justify-center rounded-3xl border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}><TextTools editor={editor} rich={isArticle} onLinking={setLinking} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink"), ...(isArticle ? { h2: rt("h2"), h3: rt("h3"), bullet: rt("bullet"), quote: rt("quote") } : {}) }} />
                   {isArticle && <Tool label={rich("addBelow")} onClick={onAdd}><Plus aria-hidden="true" /></Tool>}
                   <Tool label={t("blockTools")} onClick={() => editor?.commands.blur()}><Ellipsis aria-hidden="true" /></Tool></div>
-                : <div className={cn("flex items-center rounded-full border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}>
+                : <div className={cn("flex max-w-full flex-wrap items-center justify-center rounded-3xl border bg-popover p-1 text-popover-foreground shadow-lg", isArticle && "max-w-full overflow-x-auto p-1.5")}>
                   <Tool label={rich("moveUp", { label })} disabled={index === 0} onClick={() => onMove(block.id, -1)}><ChevronUp aria-hidden="true" /></Tool>
                   <Tool label={rich("moveDown", { label })} disabled={index === doc.blocks.length - 1} onClick={() => onMove(block.id, 1)}><ChevronDown aria-hidden="true" /></Tool>
                   {grip && handle}

@@ -134,4 +134,23 @@ describe("reading a ministry file by its id", () => {
     await expect(saveDraft(f.db, helper, tenant, { type: "post", content: "Synthetic", connectionIds: [], media: [{ fileId: secret }] }, social)).rejects.toMatchObject({ status: 404 });
     expect(await reads(helper, secret)).toBe(404);
   });
+  it("reads only the file fields of a post: an id standing in its words is just words", async () => {
+    const secret = await file(), cover = await file(), track = await file();
+    const social = depsFor(new FakeProvider({ validSecret: "synthetic", accounts: [] }));
+    await give(helper, { social: "manage" });
+    const words = (content: string) => ({ type: "post", content, connectionIds: [], media: [] });
+    // Their own words with a file's id, and with an id of nothing, are answered the same way.
+    await expect(saveDraft(f.db, helper, tenant, words(secret), social)).resolves.toBeTruthy();
+    await expect(saveDraft(f.db, helper, tenant, words(randomUUID()), social)).resolves.toBeTruthy();
+    expect(await reads(helper, secret)).toBe(404);
+    const { draft } = await saveDraft(f.db, owner, tenant, words("Synthetic"), social);
+    const named = { ...words("Synthetic"), variants: { facebook: { mode: "same", options: { coverFileId: cover, subtitles: [{ fileId: track, language: "en" }] } } } };
+    for (const options of [named.variants.facebook.options]) for (const private_ of [{ coverFileId: secret }, { subtitles: [{ fileId: secret, language: "en" }] }]) {
+      await expect(saveDraft(f.db, helper, tenant, { ...named, variants: { facebook: { mode: "same", options: { ...options, ...private_ } } } }, social)).rejects.toMatchObject({ status: 404 });
+    }
+    // A cover and a subtitle of a post there is are still shown to whoever works on posts.
+    await f.admin.query("update social_drafts set document = $1, version = version + 1 where id = $2", [JSON.stringify(named), draft.id]);
+    expect(await reads(helper, cover)).toBe(200);
+    expect(await reads(helper, track)).toBe(200);
+  });
 });

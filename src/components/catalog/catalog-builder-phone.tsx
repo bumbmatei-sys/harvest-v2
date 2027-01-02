@@ -58,7 +58,7 @@ export function readingMinutes(body: unknown) {
 export type CatalogBuilderProps = {
   /** Someone who may only read: the lessons and files are not sent to them, so none are listed. */ readerOnly?: boolean; kind: CatalogKind; tenantId: string; /** Null until it is first saved. */ item: CatalogItem | null; /** A new one: saves it, for what needs a saved one. */ onCreate?: (lesson?: "video" | "text") => void; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
   backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
-  set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; /** Adds an upload to the download's files as they are when it ends. */ addFile: (fileId: string, replacing: string | null) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
+  set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; /** Adds an upload to the download's files as they are when it ends. */ addFile: (fileId: string, name: string, replacing: string | null) => void; /** Undoes the removal of one file. */ putBackFile: (fileId: string, at: number) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
   settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
@@ -66,7 +66,7 @@ export type CatalogBuilderProps = {
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; /** The sales page holds words that could not be saved: closing its drawer asks. */ salesUnsaved?: boolean; /** The person chose to discard those words. */ onSalesDiscard?: () => void; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; image: string | null; loading?: boolean }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode; /** Courses: the course offered after this one. */ nextCourse?: ReactNode;
 };
 
 /** The cover as the image slot needs it: it saves by its own route, after any running autosave, with the newest version. */
@@ -186,7 +186,7 @@ export function useCatalogUpload({ tenantId, addFile }: Pick<CatalogBuilderProps
     setFailed(null);
     const done = await work;
     await refresh();
-    if (done.ok) { addFile(done.id, old); return; }
+    if (done.ok) { addFile(done.id, name, old); return; }
     // The layout changed meanwhile: the reason is still said, with the file it is about.
     if (!open.current) { notify.error(t("notAdded", { name, reason: sentence(done) })); return; }
     const again = done.again;
@@ -245,7 +245,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
           {(form.summary || !props.readerOnly) && <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>}
         </button>
         {item && <button type="button" onClick={() => open("author")} data-builder-author="" aria-busy={props.authorRow.loading || undefined} aria-label={props.authorRow.loading ? props.authorRow.name : undefined} className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+          {props.authorRow.loading ? <Skeleton className="h-10 min-w-0 flex-1" /> : <><AuthorAvatar name={props.authorRow.name} image={props.authorRow.image} />
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span></>}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
         </button>}
@@ -261,7 +261,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         onToggle: course ? toggle : undefined,
         onRemove: (id) => {
           if (course) return remove(id);
-          const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
+          const at = chosen.current.indexOf(id); set("fileIds", chosen.current.filter((other) => other !== id)); return () => props.putBackFile(id, at);
         } }}
       add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], inline: true, full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
         secondary: editable && form.sections.length < maxSections ? { label: b("addSection", { label: form.labels.section.trim() || s("words.section") }), onClick: () => {
