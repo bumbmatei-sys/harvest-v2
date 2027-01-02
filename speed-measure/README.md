@@ -10,12 +10,16 @@ ZZ_PROF=normal ZZ_OUT=out npx tsx --import ./scripts/server-only-node.mjs tests/
 ZZ_PROF=slow   ZZ_OUT=out npx tsx --import ./scripts/server-only-node.mjs tests/perf/zz-moves.ts   # about 15 minutes
 node speed-measure/table.cjs <before normal> <before slow> <after normal> <after slow>
 ```
+Only some moves: `ZZ_MOVES='^Drawer: Docs$|^An event'` (four rounds; take the middle of the last three).
+
 Run before and after on the same machine with nothing else running. One run differs by up to a fifth from the next.
 
 | Script | Measures |
 |---|---|
 | `zz-moves.ts` | the most used moves inside the app, and back from each |
 | `zz-shell.ts` | the shared cost: pages without the app's frame, an empty ministry and the full one (slow phone); writes CPU profiles |
+| `zz-home.ts` | Home's very first opening: readable, a tap works, complete; both phones, middle of 5 |
+| `zz-when.ts` | which scripts are in the page and which come later |
 | `zz-first.ts` | the scripts of a first opening: size, how much ran, what is in every ministry page |
 | `zz-comm.ts` | a community as host and as member; table: `node speed-measure/communities-table.cjs <folder>` |
 | `zz-sql.ts` | the slowest database questions of 17 pages |
