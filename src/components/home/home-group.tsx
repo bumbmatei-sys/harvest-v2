@@ -49,7 +49,7 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
   );
 }
 
-/** The reference's app tile: the shared coloured app tile (`AppTile`, the tone's `--hv-tile-*` colour and a white icon) at the Home's three sizes. */
-export function HomeTile({ app, size = "md" }: { app: string; size?: "sm" | "md" | "lg" }) {
-  return <AppTile app={phoneAppPresentation(app)} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
+/** The reference's app tile: the shared coloured app tile (`AppTile`, the tone's `--hv-tile-*` colour and a white icon) at the Home's three sizes. `soft` is the drawer's tint, for favorites. */
+export function HomeTile({ app, size = "md", soft }: { app: string; size?: "sm" | "md" | "lg"; soft?: boolean }) {
+  return <AppTile app={phoneAppPresentation(app)} soft={soft} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
 }

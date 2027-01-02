@@ -224,3 +224,39 @@ test("personal dock: Home, Discover, Connect, the grid of tools", async ({ page 
   const prefs = await (await page.request.get("/api/account/home-prefs")).json();
   expect(prefs.favorites.includes("notes")).toBe(was !== "true");
 });
+
+test("Home favorites wear the drawer's soft tile, and no drawer glyph is heavier than the rest", async ({ page }) => {
+  test.setTimeout(420_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  // The tile's glyph colour and fill: a soft tile is never the solid module colour under a white glyph.
+  const soft = async (name: string) => {
+    for (const mode of ["light", "dark"] as const) {
+      await scheme(page, mode);
+      const tiles = await page.locator("[data-home-favorite] > span:first-child").evaluateAll((nodes) => nodes.map((n) => ({ soft: n.classList.contains("hv-soft-tile"), shadow: getComputedStyle(n).boxShadow, glyph: getComputedStyle(n).color })));
+      expect(tiles.length, `${name} has favorites`).toBeGreaterThan(0);
+      for (const tile of tiles) expect(tile, `${name} ${mode}`).toMatchObject({ soft: true, shadow: "none" });
+      for (const tile of tiles) expect(tile.glyph, `${name} ${mode}`).not.toBe("rgb(255, 255, 255)");
+    }
+    await scheme(page, "light");
+  };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("[data-home-favorite]").first()).toBeVisible();
+  await soft("ministry Home");
+  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  await expect(page.locator("[data-app-drawer][data-expanded]")).toBeVisible();
+  // A drawing made of a filled outline takes no second line on top of it: every shape ends up at the shell's 1.75.
+  const weights = await page.locator("[data-app-icon] svg > *").evaluateAll((nodes) => nodes.map((n) => {
+    const css = getComputedStyle(n), line = css.stroke === "none" ? 0 : parseFloat(css.strokeWidth);
+    // A filled outline is itself drawn 1.5 wide.
+    return { tile: n.closest("[data-app-icon]")!.getAttribute("data-app-icon"), weight: line + (css.fill === "none" ? 0 : 1.5) };
+  }));
+  expect(weights.length).toBeGreaterThan(20);
+  expect(weights.filter((shape) => Math.abs(shape.weight - 1.75) > 0.01)).toEqual([]);
+
+  expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  await page.goto("/account/welcome");
+  await expect(page.locator("[data-home-favorite]").first()).toBeVisible();
+  await soft("personal Home");
+});

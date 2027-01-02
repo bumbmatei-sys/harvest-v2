@@ -24,10 +24,14 @@ const toneBg: Record<PhoneTone, string> = {
   fuchsia: "bg-[var(--hv-tile-fuchsia)]", sky: "bg-[var(--hv-tile-sky)]", lime: "bg-[var(--hv-tile-lime)]", indigo: "bg-[var(--hv-tile-indigo)]",
 };
 /** The coloured app tile (36px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
-export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone" | "drawer">; className?: string }) {
+export function AppTile({ app, className, soft }: { app: Pick<DockApp, "icon" | "tone" | "drawer">; className?: string; soft?: boolean }) {
   const Icon = app.icon;
+  if (soft) return <span aria-hidden="true" style={{ "--tile": tileColour(app) } as React.CSSProperties} className={cn("hv-soft-tile grid size-8 shrink-0 place-items-center rounded-[9px]", className)}><Icon className="size-[18px] stroke-[1.75]" /></span>;
   return <span aria-hidden="true" style={app.drawer && { background: `var(--hv-drawer-${app.drawer})` }} className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
 }
+
+/** The module's own colour: what its soft tile is tinted from (the drawer and Home favorites). */
+const tileColour = (app: Pick<DockApp, "tone" | "drawer">) => app.drawer ? `var(--hv-drawer-${app.drawer})` : `var(--hv-tile-${app.tone})`;
 
 function subscribe(listener: () => void) {
   window.addEventListener(PHONE_MEMORY_EVENT, listener);
@@ -113,7 +117,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               // The founder's "Soft tinted" tile (31 December 2026): the module's colour very lightly behind a deeper glyph of the same colour; no card,
               // shadow, border or gradient. The personal app's tools are drawn the same way.
               const Icon = cell.icon;
-              const colour = cell.drawer ? `var(--hv-drawer-${cell.drawer})` : `var(--hv-tile-${cell.tone})`;
+              const colour = tileColour(cell);
               const slot = <span className={cn("relative grid size-[52px] place-items-center rounded-[14px]", (on || selected) && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]")}>
                 <span aria-hidden="true" data-app-icon={cell.id} style={{ "--tile": colour } as React.CSSProperties} className="hv-soft-tile grid size-full place-items-center rounded-[14px]"><Icon className="size-[26px] stroke-[1.75]" /></span>
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}

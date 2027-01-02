@@ -127,7 +127,7 @@ export const ministryDrawerTiles = [
   { id: "newsletter", tools: ["newsletter"], pin: ["newsletter"], icon: NewsletterIcon },
   { id: "forms", tools: ["forms"], pin: ["forms"], icon: FormsTileIcon },
   { id: "products", tools: ["store", "courses", "communities", "readingPlans", "booking"], pin: ["store", "courses", "communities"], icon: ProductsTileIcon },
-  { id: "events", tools: ["events"], pin: ["events"], icon: EventsIcon },
+  { id: "events", tools: ["events"], pin: ["events"], icon: CalendarIcon },
   { id: "docs", tools: ["docs"], pin: ["docs"], icon: DocsIcon },
   { id: "files", tools: ["files"], pin: ["files"], icon: FilesIcon },
   { id: "public", tools: ["website"], pin: ["website"], icon: WebsiteIcon },
