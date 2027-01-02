@@ -945,7 +945,7 @@ export const crmImportEntities = ["person", "company"] as const;
 export const crmImportStatuses = ["draft", "preview", "running", "completed", "failed", "rolled_back"] as const;
 export const crmImportRowStatuses = ["pending", "ready", "done", "error", "skipped", "rolled_back"] as const;
 export const crmImportActions = ["create", "update", "skip", "error", "conflict"] as const;
-export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept", number>>;
+export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept" | "importedBefore", number>>;
 /** What "Fill empty fields" changed on a matched record, so a rollback can revert exactly that. */
 export type CrmImportApplied = { notes?: boolean; kinds?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
 export const crmImports = pgTable("crm_imports", {

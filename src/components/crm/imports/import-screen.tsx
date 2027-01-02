@@ -26,7 +26,7 @@ import { downloadOnClick } from "@/lib/download";
 export type ImportScreenRow = { key: number; name: string; detail: string; badge: "new" | "changed" | "skipped" | "problem"; label: string; href?: string };
 export type ImportScreenData = {
   id: string; entity: ImportEntity; fileName: string; rowCount: number; status: "draft" | "preview" | "running" | "completed" | "failed" | "rolled_back"; version: number;
-  headers: string[]; mapping: (string | null)[]; onMatch: "skip" | "fill"; samples: string[][];
+  headers: string[]; mapping: (string | null)[]; onMatch: "skip" | "fill"; /** Rows an earlier import already added, and whether to add them again. */ addAgain: boolean; importedBefore: number; samples: string[][];
   counts: { key: string; label: string; value: number; outcome?: string }[]; ready: number; remaining: number; failed: number;
 };
 
@@ -41,7 +41,7 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
   const root = `/workspaces/${tenantId}/crm`, base = `${root}/imports/${id}`, endpoint = `/api/workspaces/${tenantId}/crm/imports/${id}`;
   const list = `${root}/${entity === "person" ? "people" : "companies"}`;
   const editable = status === "draft" || status === "preview", finished = status === "completed" || status === "failed" || status === "rolled_back";
-  const [sheet, setSheet] = useState<"columns" | "match" | "menu" | null>(openColumns && editable ? "columns" : null);
+  const [sheet, setSheet] = useState<"columns" | "match" | "again" | "menu" | null>(openColumns && editable ? "columns" : null);
   const [fileOpen, setFileOpen] = useState(false), [undoOpen, setUndoOpen] = useState(false);
   const [mapping, setMapping] = useState(data.mapping), [error, setError] = useState(""), [busy, setBusy] = useState(false), [done, setDone] = useState<number | null>(null);
   /** Columns where a job title was picked while no organization column is there to hold it. */
@@ -52,7 +52,7 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
   const check = mappingSchema(entity, data.headers.length).safeParse(mapping);
   const problems = check.success ? [] : [...new Set(check.error.issues.map((issue) => issue.message))].filter((code) => code === "name_required" || code === "duplicate_target" || code === "title_needs_company");
 
-  function save(next: { mapping?: (string | null)[]; onMatch?: "skip" | "fill" }) {
+  function save(next: { mapping?: (string | null)[]; onMatch?: "skip" | "fill"; addAgain?: boolean }) {
     setError("");
     pending.current = pending.current.then(async () => {
       const result = await request<{ version: number }>(endpoint, { method: "PATCH", body: { ...next, version: version.current } });
@@ -133,6 +133,7 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
           <SetupRow icon={Table2} tone="blue" title={s("columns")} summary={problems.length ? t(`mappingProblems.${problems[0] as "name_required"}`) : s("columnsSummary", { matched, left: data.headers.length - matched })}
             problem={problems.length > 0} onClick={editable ? () => setSheet("columns") : undefined} />
           <SetupRow icon={Users} tone="violet" title={s(entity === "person" ? "alreadyPeople" : "alreadyOrganizations")} summary={s(data.onMatch === "fill" ? "fill" : "skipThem")} onClick={editable ? () => setSheet("match") : undefined} />
+          {data.importedBefore > 0 && <SetupRow icon={History} tone="blue" title={s("addedBefore", { count: data.importedBefore })} summary={s(data.addAgain ? "addAgain" : "skipThem")} onClick={editable ? () => setSheet("again") : undefined} />}
         </ul>
       </>}>
           {(status === "running" || (busy && status === "preview" && done !== null)) && <div className="grid gap-1.5"><Progress value={data.ready ? Math.round((progress / data.ready) * 100) : 0} aria-label={t("progressLabel")} />
@@ -176,6 +177,12 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
         <BuilderChoices id="on-match" label={t("onMatch")} value={data.onMatch} options={[{ value: "fill", label: s("fill") }, { value: "skip", label: s("skipThem") }]}
           onChange={(value) => { setSheet(null); void save({ onMatch: value }).then(() => router.refresh()); }} />
         <p className="mt-3 text-xs text-muted-foreground">{t(data.onMatch === "fill" ? "fillEmptyHelp" : "skipMatchesHelp")}</p>
+      </PhoneSheetContent>}
+    </PhoneSheet>
+    <PhoneSheet open={sheet === "again"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
+      {sheet === "again" && <PhoneSheetContent fit data-accent-action="" onOpenAutoFocus={focusSheet} title={s("addedBefore", { count: data.importedBefore })} closeLabel={t("cancel")} data-import-again="">
+        <BuilderChoices id="add-again" label={s("addedBeforeChoice")} value={data.addAgain ? "add" : "skip"} options={[{ value: "skip", label: s("skipThem") }, { value: "add", label: s("addAgain") }]}
+          onChange={(value) => { setSheet(null); void save({ addAgain: value === "add" }).then(() => router.refresh()); }} />
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={sheet === "menu"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
