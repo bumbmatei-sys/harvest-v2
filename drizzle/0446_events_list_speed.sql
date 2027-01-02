@@ -14,7 +14,7 @@ BEGIN
     ['public.events_sources(p_event.tenant_id,p_event.id,p_actor,p_now)', 'CASE WHEN r.user_id IS NOT NULL THEN public.events_sources(p_event.tenant_id,p_event.id,p_actor,p_now) END']
   ] LOOP
     IF (pg_catalog.length(updated) - pg_catalog.length(pg_catalog.replace(updated, part[1], ''))) / pg_catalog.length(part[1]) <> 1 THEN
-      RAISE EXCEPTION '0447: events_project anchor not found once'; END IF;
+      RAISE EXCEPTION '0446: events_project anchor not found once'; END IF;
     updated := pg_catalog.replace(updated, part[1], part[2]);
   END LOOP;
   EXECUTE updated;
@@ -24,7 +24,7 @@ BEGIN
     def := pg_catalog.pg_get_functiondef(name::regprocedure);
     head := pg_catalog.split_part(def, '$function$', 1);
     body := pg_catalog.btrim(pg_catalog.split_part(def, '$function$', 2), E' \t\r\n;');
-    IF pg_catalog.strpos(head, 'LANGUAGE sql') = 0 OR body !~* '^SELECT' THEN RAISE EXCEPTION '0447: % is not the expected SQL function', name; END IF;
+    IF pg_catalog.strpos(head, 'LANGUAGE sql') = 0 OR body !~* '^SELECT' THEN RAISE EXCEPTION '0446: % is not the expected SQL function', name; END IF;
     -- The closing bracket stands on its own line, so that a comment ending the body cannot swallow it.
     EXECUTE pg_catalog.replace(head, 'LANGUAGE sql', 'LANGUAGE plpgsql') || E'$function$\nBEGIN\n  RETURN (' || body || E'\n  );\nEND\n$function$';
   END LOOP;

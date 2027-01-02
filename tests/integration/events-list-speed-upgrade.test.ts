@@ -7,7 +7,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { getEvent, listEvents, repeatEvent, saveEvent, transitionEvent } from "../../src/server/events";
 
-// 0447 makes lists of events faster. Who gets which event, with what in it, must be as before: both are asked of the same data, drawn at random.
+// 0446 makes lists of events faster. Who gets which event, with what in it, must be as before: both are asked of the same data, drawn at random.
 const functions = ["public.events_project(public.events,text,timestamptz)", "public.events_series_of(public.events)", "public.events_cover_of(public.events)",
   "public.events_occupied(uuid,uuid,timestamptz)", "public.events_waiting_ahead(public.events,text,timestamptz,timestamptz)"];
 const people = ["s-owner", "s-staff", "s-host", "s-member", "s-muted", "s-both", "s-paused", "s-guest", "s-out"];
@@ -34,9 +34,12 @@ async function told() {
   return out;
 }
 
+// Both kinds of database owner: one that row rules hold, and one they do not.
+describe.each([["an owner held by row rules", false], ["an owner that bypasses them", true]] as const)("0446, %s", (_, bypass) => {
 beforeAll(async () => {
+  events = []; seed = 20270102;
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
-  f = await testDatabase({ migrationOwner: true, beforeEventsListSpeedMigration: async (admin) => {
+  f = await testDatabase({ migrationOwner: true, ownerBypassesRowRules: bypass, beforeEventsListSpeedMigration: async (admin) => {
     await admin.query("create table b_before (def text)");
     for (const name of functions) await admin.query("insert into b_before select pg_get_functiondef($1::regprocedure)", [name]);
   } });
@@ -87,7 +90,6 @@ beforeAll(async () => {
 }, 600_000);
 afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
-describe("0447", () => {
   it("tells every person exactly what they were told before", async () => {
     const after = await told();
     for (const row of (await f.admin.query<{ def: string }>("select def from b_before")).rows) await f.admin.query(row.def);
