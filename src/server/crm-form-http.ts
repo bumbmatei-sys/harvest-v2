@@ -2,20 +2,34 @@ import { getDb } from "../db/client";
 import { message } from "../i18n/messages";
 import { crmFormMinistry } from "./crm-form-ministry";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
-import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } from "./crm-form-submission";
+import { crmFormManifest, resolveCrmForm, resolveCrmFormMedia, submitCrmForm, type CrmFormCharge } from "./crm-form-submission";
 import { crmFormVisitorKey } from "./crm-form-visitor";
 import { errorResponse, verifyOrigin } from "./http";
 import { readBoundedJson } from "./request-json";
 import { intakeClosed, openedAt, openedHeader, openingMark } from "./plan-intake";
 import { newsletterFormCountsClicks } from "./newsletter-clicks";
 import { signupTexts } from "../lib/newsletter-signup";
+import { openPrivateFile } from "./storage";
 import { workerSettings } from "./worker-settings";
 
 export type CrmFormContext = { params: Promise<{ slug: string }> };
+export type CrmFormMediaContext = { params: Promise<{ slug: string; kind: string }> };
 const bodyLimit = 32 * 1024;
 const unavailable = () => Response.json({ error: message("CrmForms.errors.notFound") }, { status: 404 });
 
 class BodyTooLarge extends Error {}
+
+export async function respondToCrmFormMedia(_request: Request, context: CrmFormMediaContext) {
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" };
+  if (workerSettings.getStore() || !syntheticCrmFormsKey()) return new Response(null, { status: 404, headers });
+  const { slug, kind } = await context.params;
+  if (!/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(slug) || (kind !== "cover" && kind !== "logo")) return new Response(null, { status: 404, headers });
+  const media = await resolveCrmFormMedia(getDb(), slug, kind);
+  if (!media) return new Response(null, { status: 404, headers });
+  const body = await openPrivateFile(media.key);
+  if (!body) return new Response(null, { status: 404, headers });
+  return new Response(body, { headers: { ...headers, "Content-Type": media.mime, "Content-Length": String(media.size), "Content-Disposition": "inline" } });
+}
 
 export async function respondToCrmForm(request: Request, context: CrmFormContext, submit: boolean, checkOrigin: (request: Request) => void = verifyOrigin) {
   const result = await handleCrmForm(request, context, submit, checkOrigin);

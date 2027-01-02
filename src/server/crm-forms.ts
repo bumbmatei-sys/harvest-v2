@@ -1,11 +1,13 @@
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
-import { auditLogs, forms, formVersions } from "../db/schema";
+import { auditLogs, files, forms, formVersions } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
 import { buildForm, FORM_KIND, formDefinitionSchema, isTemplateId, type FormDefinition, type FormDestination, type FormText } from "../lib/crm-forms";
+import { coverMimes } from "../lib/forum";
 import { z } from "zod";
 import { stampNewsletterForm } from "../lib/newsletter-signup";
+import { mayRead } from "./files/read-right";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -52,6 +54,32 @@ export async function checkDestination(tx: Parameters<Parameters<typeof withTena
   if (destination?.type !== "pipeline") return;
   const found = (await tx.execute(sql`select 1 from crm_pipelines where tenant_id = ${tenantId} and id = ${destination.pipelineId} and archived_at is null`)).rows;
   if (!found.length) throw new AccessError(400, message("CrmForms.errors.destination"));
+}
+
+const allowedMediaMimes = new Set<string>(coverMimes);
+/** Verifies optional coverFileId/logoFileId are ready image files belonging to this ministry (and readable by the actor when newly attached). */
+export async function checkFormMedia(
+  tx: Parameters<Parameters<typeof withTenant>[4]>[0],
+  tenantId: string,
+  definition: FormDefinition,
+  actor?: { userId: string; access: string; previous: FormDefinition },
+) {
+  const ids = [definition.coverFileId, definition.logoFileId].filter((id): id is string => typeof id === "string" && id.length > 0);
+  if (!ids.length) return;
+  const unique = [...new Set(ids)];
+  const rows = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, unique)));
+  if (rows.length !== unique.length) throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
+  for (const file of rows) {
+    if (file.status !== "ready" || !allowedMediaMimes.has(file.mime)) {
+      throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
+    }
+    if (actor) {
+      const alreadyAttached = file.id === actor.previous.coverFileId || file.id === actor.previous.logoFileId;
+      if (!alreadyAttached && !await mayRead(tx, tenantId, actor.access, actor.userId, file)) {
+        throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
+      }
+    }
+  }
 }
 
 export function listCrmForms(db: Database, userId: string, workspace: string): Promise<FormSummary[]> {
@@ -145,13 +173,14 @@ export function getCrmForm(db: Database, userId: string, workspace: string, form
 /** Saves the draft. `revision` is the revision the editor last saw; a different one means another editor saved first (409). */
 export async function saveCrmForm(db: Database, userId: string, workspace: string, formId: string, raw: unknown) {
   const input = saveInput.parse(raw);
-  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId, _role, access) => {
     const id = uuidInput.parse(formId);
     await lockCrmForm(tx, tenantId, id);
     const draft = await loadCrmForm(tx, tenantId, id);
     if (draft.form.definition.revision !== input.revision) throw stale();
     await checkDestination(tx, tenantId, input.definition.destination);
     await checkOwner(tx, tenantId, input.definition.settings.ownerId);
+    await checkFormMedia(tx, tenantId, input.definition, { userId, access, previous: draft.form.definition });
     // A form never turns into a sign-up form or back: the two are saved and published through different screens.
     if (Boolean(draft.form.definition.newsletter) !== Boolean(input.definition.newsletter)) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
     const stamped = await checkNewsletterDefinition(tx, tenantId, input.definition);

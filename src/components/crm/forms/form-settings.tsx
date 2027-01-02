@@ -1,7 +1,9 @@
 "use client";
 import { NewListRow } from "@/components/newsletter/new-list";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useCrmRequest } from "@/components/crm/request";
+import { ImageSlot } from "@/components/image-slot";
 import { SearchableSelect } from "@/components/searchable-select";
 import { InviteDialog } from "@/components/settings/members/invite-dialog";
 import { ChevronDown, Columns2, Moon, Rows3, Square, Sun, X } from "lucide-react";
@@ -18,8 +20,9 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { cn } from "@/lib/utils";
-import { backgroundClass, buttonClass } from "@/components/forms/public-form";
-import { backgroundIds, buttonColorIds, formLimits, layouts, type FormDefinition, type FormLayout, type FormSettings } from "@/lib/crm-forms";
+import { backgroundClass, buttonClass, coverClass } from "@/components/forms/public-form";
+import { backgroundIds, buttonColorIds, coverIds, formLimits, layouts, type FormDefinition, type FormLayout, type FormSettings } from "@/lib/crm-forms";
+import { uploadCatalogFile, type StoredUploadOutcome } from "@/lib/stored-upload";
 
 export type Destination = { value: string; label: string };
 export type Member = { id: string; name: string };
@@ -45,18 +48,78 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 }
 const layoutIcon = { one: Rows3, two: Columns2, paged: Square } as const;
 
+function FormMediaFields({ tenantId, form, onChange }: { tenantId: string; form: FormDefinition; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void }) {
+  const tf = useTranslations("CrmForms"), t = useTranslations("CrmForms.settings.media"), uploads = useTranslations("Uploads.problems");
+  const request = useCrmRequest();
+  const held = useRef(new WeakMap<File, () => Promise<StoredUploadOutcome>>());
+  const pictureUrl = (fileId?: string | null) => fileId ? `/api/workspaces/${tenantId}/files/${fileId}/picture` : null;
+
+  async function upload(kind: "cover" | "logo", file: File, onProgress: (percent: number) => void): Promise<string | null> {
+    const done = await (held.current.get(file)?.() ?? uploadCatalogFile(request, tenantId, file, { publicPicture: true, visibility: "private", onProgress }));
+    if (done.ok) {
+      held.current.delete(file);
+      onChange((f) => kind === "cover" ? { ...f, coverFileId: done.id } : { ...f, logoFileId: done.id });
+      return null;
+    }
+    if (done.again) held.current.set(file, done.again);
+    if (done.error) return done.error;
+    if (done.problem in { empty: 1, sourceTooLarge: 1, tooManyPixels: 1, outputTooLarge: 1, type: 1, heic: 1, unreadable: 1, moving: 1 }) {
+      return uploads(done.problem as Parameters<typeof uploads>[0], { mb: 5 });
+    }
+    return tf("errors.saveFailed");
+  }
+  const previousCover = form.coverFileId ?? null, previousLogo = form.logoFileId ?? null;
+  const logoPreview = pictureUrl(form.logoFileId) ?? (form.logoUrl && /^https:\/\//.test(form.logoUrl) ? form.logoUrl : null);
+
+  return <div className="space-y-4" data-form-media="">
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t("cover")}</p>
+      <ImageSlot shape="cover" ratio={2} pill label={t("cover").toLowerCase()} tenantId={tenantId} url={pictureUrl(form.coverFileId)} bytes={pictureUrl(form.coverFileId) ?? undefined}
+        onFile={(file, onProgress) => upload("cover", file, onProgress)}
+        onLibrary={async (fileId) => { onChange((f) => ({ ...f, coverFileId: fileId })); return null; }}
+        onRemove={form.coverFileId ? async () => { onChange((f) => ({ ...f, coverFileId: null })); return null; } : undefined}
+        onUndo={previousCover ? async () => { onChange((f) => ({ ...f, coverFileId: previousCover })); return null; } : undefined}
+        removeLabel={t("removeCover")}>
+        {form.cover !== "none" && <div className={cn("absolute inset-0", coverClass[form.cover])} aria-hidden="true" />}
+      </ImageSlot>
+      <div role="radiogroup" aria-label={t("presets")} className="grid grid-cols-3 gap-2">
+        {coverIds.map((id) => <button key={id} type="button" role="radio" aria-checked={form.cover === id} aria-label={tf(`cover.options.${id}`)} onClick={() => onChange((f) => ({ ...f, cover: id }))}
+          className={cn("h-11 rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", coverClass[id] || "bg-card", form.cover === id && "ring-2 ring-primary")}>{id === "none" && <X className="mx-auto size-4 text-muted-foreground" aria-hidden="true" />}</button>)}
+      </div>
+    </div>
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t("logo")}</p>
+      <div className="flex flex-wrap items-start gap-4">
+        <ImageSlot shape="circle" label={t("logo").toLowerCase()} tenantId={tenantId} url={logoPreview} bytes={pictureUrl(form.logoFileId) ?? undefined}
+          onFile={(file, onProgress) => upload("logo", file, onProgress)}
+          onLibrary={async (fileId) => { onChange((f) => ({ ...f, logoFileId: fileId })); return null; }}
+          onRemove={form.logoFileId ? async () => { onChange((f) => ({ ...f, logoFileId: null })); return null; } : undefined}
+          onUndo={previousLogo ? async () => { onChange((f) => ({ ...f, logoFileId: previousLogo })); return null; } : undefined}
+          removeLabel={t("removeLogo")} />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <Label htmlFor="form-logo" className="text-sm font-normal text-muted-foreground">{tf("logo.url")}</Label>
+          <Input id="form-logo" className="min-h-11" inputMode="url" placeholder={tf("logo.placeholder")} value={form.logoUrl} maxLength={formLimits.url} onChange={(e) => onChange((f) => ({ ...f, logoUrl: e.target.value.trim() }), "logo")} />
+          {form.logoUrl && !/^https:\/\//.test(form.logoUrl) && <p role="alert" className="text-sm text-destructive">{tf("logo.invalid")}</p>}
+        </div>
+      </div>
+    </div>
+  </div>;
+}
+
 /** The Settings sidebar: collapsible sections for what happens after submitting, submission options, layout, colours and the default view. */
-export function FormSettingsPanel({ form, destinations, members, invite, onSettings, onDestination, newsletter, endPage }: {
+export function FormSettingsPanel({ form, destinations, members, invite, onSettings, onDestination, newsletter, endPage, media }: {
   form: FormDefinition; destinations: Destination[]; members: Member[];
   /** Set for someone who may invite staff. */ invite?: { tenantId: string; owner: boolean } | null; onSettings: Update; onDestination: (value: string) => void;
   /** Phones: the end screen is edited here; desktop keeps it on Build. */
   endPage?: { title: string; fields: React.ReactNode };
+  /** Cover and logo picture controls (private ministry files until published). */
+  media?: { tenantId: string; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
   /** A newsletter sign-up form: its lists, wording and name questions replace the CRM destination, owner, labels and hidden-field settings. */
   newsletter?: { tenantId: string; lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
 }) {
   const t = useTranslations("CrmForms.settings"), s = form.settings;
   const [inviting, setInviting] = useState(false);
-  const [open, setOpen] = useState<Record<string, boolean>>({ after: true, submission: true, layout: true, colors: true, view: true, end: true, lists: true, names: true, consent: true });
+  const [open, setOpen] = useState<Record<string, boolean>>({ media: true, after: true, submission: true, layout: true, colors: true, view: true, end: true, lists: true, names: true, consent: true });
   const tn = useTranslations("CrmForms.newsletter");
   const [label, setLabel] = useState("");
   const set = (id: string) => (value: boolean) => setOpen((current) => ({ ...current, [id]: value }));
@@ -66,6 +129,9 @@ export function FormSettingsPanel({ form, destinations, members, invite, onSetti
   const config = form.newsletter, tenantId = newsletter?.tenantId ?? "";
   const toggleList = (id: string, on: boolean) => newsletter?.onChange((f) => f.newsletter ? { ...f, newsletter: { ...f.newsletter, listIds: on ? [...f.newsletter.listIds, id] : f.newsletter.listIds.filter((x) => x !== id) } } : f);
   return <div className="space-y-3" data-form-settings>
+    {media && <Section id="media" title={t("media.title")} open={open.media} onOpen={set("media")}>
+      <FormMediaFields tenantId={media.tenantId} form={form} onChange={media.onChange} />
+    </Section>}
     {newsletter && config && <>
       <Section id="lists" title={tn("lists")} open={open.lists} onOpen={set("lists")}>
         <NewListRow tenantId={tenantId} onCreated={(id) => toggleList(id, true)} />

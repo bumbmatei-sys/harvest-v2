@@ -268,15 +268,15 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true">{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" />
-        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
+        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} coverUrl={form.coverFileId ? `/api/workspaces/${tenantId}/files/${form.coverFileId}/picture` : null} logoUrl={form.logoFileId ? `/api/workspaces/${tenantId}/files/${form.logoFileId}/picture` : form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
       <div className="min-w-0 space-y-3">
-        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} media={{ tenantId, onChange: change }} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>
 
     <TabsContent value="preview"><div className={cn("mx-auto w-full", newsletter ? "max-w-3xl" : "max-w-sm")} data-preview-tab>{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="preview" />
-      : <VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="preview" preview embedded />}</div></TabsContent>
+      : <VisitorForm form={form} ministryName={ministryName ?? null} coverUrl={form.coverFileId ? `/api/workspaces/${tenantId}/files/${form.coverFileId}/picture` : null} logoUrl={form.logoFileId ? `/api/workspaces/${tenantId}/files/${form.logoFileId}/picture` : form.logoUrl} idPrefix="preview" preview embedded />}</div></TabsContent>
     {newsletter && <>
       <TabsContent value="share"><NewsletterSharePanel tenantId={tenantId} formId={formId} title={form.title} address={address} published={published && available} pending={pending} /></TabsContent>
       <TabsContent value="signups"><NewsletterSignupsPanel tenantId={tenantId} formId={formId} initial={newsletter.counts} /></TabsContent></>}

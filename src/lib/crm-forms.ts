@@ -38,6 +38,8 @@ export type FormSettings = {
 export type NewsletterConfig = { listIds: string[]; wordingVersion: string; consentText: string; fixedNotice: string };
 export type FormDefinition = {
   kind: typeof FORM_KIND; revision: number; updatedAt: string; title: string; description: string; cover: (typeof coverIds)[number]; logoUrl: string;
+  /** Optional uploaded picture IDs (private ministry files until the form is published). */
+  coverFileId?: string | null; logoFileId?: string | null;
   destination: FormDestination | null; endTitle: string; endBody: string; blocks: FormBlock[]; settings: FormSettings; newsletter?: NewsletterConfig;
   /** Ad lead form preset (a form published to a network's instant form, never hosted). */
   ads?: AdsFormConfig;
@@ -53,6 +55,7 @@ export const formDefinitionSchema = z.object({
   kind: z.literal(FORM_KIND), revision: z.number().int().min(1), updatedAt: z.string(),
   title: z.string().trim().min(1).max(formLimits.title), description: z.string().max(formLimits.description),
   cover: z.enum(coverIds), logoUrl: httpsUrl,
+  coverFileId: z.uuid().nullable().optional(), logoFileId: z.uuid().nullable().optional(),
   destination: z.object({ type: z.enum(["people", "organizations", "pipeline"]), pipelineId: z.uuid().optional() }).strict().nullable(),
   endTitle: z.string().trim().min(1).max(formLimits.title), endBody: z.string().max(formLimits.description),
   blocks: z.array(blockSchema).max(formLimits.blocks),

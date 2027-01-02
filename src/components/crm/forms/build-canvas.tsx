@@ -1,28 +1,24 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
-import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type DragStartEvent, type Announcements } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Ellipsis, GripVertical, ImageIcon, Lock, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Lock, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { coverClass } from "@/components/forms/public-form";
 import { FormField } from "@/components/forms/form-fields";
 import { AddQuestionMenu } from "@/components/crm/forms/add-question-menu";
 import { NEWSLETTER_BLOCK_IDS } from "@/lib/newsletter-signup";
-import { choiceTypes, coverIds, crmFields, formLimits, insertBlock, mappableTypes, moveBlock, newBlock, normalizeBlock, removeBlock, type CrmField, type FormBlock, type FormDefinition, type MenuItem } from "@/lib/crm-forms";
+import { choiceTypes, crmFields, formLimits, insertBlock, mappableTypes, moveBlock, newBlock, normalizeBlock, removeBlock, type CrmField, type FormBlock, type FormDefinition, type MenuItem } from "@/lib/crm-forms";
 
 type Change = (fn: (form: FormDefinition) => FormDefinition, key?: string) => void;
 
@@ -99,7 +95,6 @@ export function BuildCanvas({ form, change, selected, setSelected, notify, fixed
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const questions = form.blocks.filter((block) => block.type !== "consent"), consent = form.blocks.find((block) => block.type === "consent");
   const label = (id: string | number) => form.blocks.find((x) => x.id === id)?.label ?? "";
-  const [logoOpen, setLogoOpen] = useState(false);
   const optionPair = (): [string, string] => [t("defaults.optionOne"), t("defaults.optionTwo")];
   const announcements: Announcements = {
     onDragStart: ({ active }: DragStartEvent) => dnd("start", { label: label(active.id) }),
@@ -123,17 +118,6 @@ export function BuildCanvas({ form, change, selected, setSelected, notify, fixed
 
   return <div className="mx-auto w-full max-w-3xl space-y-6" data-build-canvas>
     <div className="space-y-4">
-      <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" className="min-h-11 text-muted-foreground"><ImageIcon aria-hidden="true" />{form.cover === "none" ? t("cover.add") : t("cover.change")}</Button></PopoverTrigger>
-        <PopoverContent align="start" className="w-72"><div role="radiogroup" aria-label={t("cover.label")} className="grid grid-cols-3 gap-2">
-          {coverIds.map((id) => <button key={id} type="button" role="radio" aria-checked={form.cover === id} aria-label={t(`cover.options.${id}`)} onClick={() => change((f) => ({ ...f, cover: id }))}
-            className={cn("h-14 rounded-md border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", coverClass[id] || "bg-card", form.cover === id && "ring-2 ring-primary")}>{id === "none" && <X className="mx-auto size-4 text-muted-foreground" aria-hidden="true" />}</button>)}</div></PopoverContent></Popover>
-      {form.cover !== "none" && <div className={cn("h-28 w-full rounded-xl sm:h-36", coverClass[form.cover])} aria-hidden="true" />}
-      <Popover open={logoOpen} onOpenChange={setLogoOpen}><PopoverTrigger asChild>
-        <button type="button" aria-label={form.logoUrl ? t("logo.change") : t("logo.add")} className="flex size-20 items-center justify-center overflow-hidden rounded-xl border bg-card text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          {form.logoUrl ? <img src={form.logoUrl} alt="" className="size-full object-cover" /> : <ImageIcon aria-hidden="true" />}</button></PopoverTrigger>
-        <PopoverContent align="start" className="w-80 space-y-2"><Label htmlFor="form-logo">{t("logo.url")}</Label>
-          <Input id="form-logo" className="min-h-11" inputMode="url" placeholder={t("logo.placeholder")} value={form.logoUrl} maxLength={formLimits.url} onChange={(e) => change((f) => ({ ...f, logoUrl: e.target.value.trim() }), "logo")} />
-          {form.logoUrl && !/^https:\/\//.test(form.logoUrl) && <p role="alert" className="text-sm text-destructive">{t("logo.invalid")}</p>}</PopoverContent></Popover>
       <Input aria-label={t("titleLabel")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.title} maxLength={formLimits.title}
         onChange={(e) => change((f) => ({ ...f, title: e.target.value }), "title")} />
       <Textarea aria-label={t("descriptionLabel")} placeholder={t("descriptionPlaceholder")} rows={2} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.description} maxLength={formLimits.description}
