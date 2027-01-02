@@ -18,16 +18,17 @@ const dockClearance = 132
 /** Distance from the screen edge plus the device safe area (notch, home indicator), so a toast never sits under either. */
 const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc(${gap}px + env(safe-area-inset-${side}, 0px))`
 
-/** The open dialog or drawer, if any. While one is open a phone message is drawn from the top, so it does not lie over what can be pressed in it. */
-const openDialog = () => [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')].at(-1)
+/** The open dialog, drawer, menu or list, if any. While one is open a phone message is drawn from the top, so it does not lie over what can be pressed in it. */
+const openDialog = () => [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"])[data-state="open"]')].at(-1)
 const pressable = 'a[href], button, input, textarea, select, label, [role="button"], [role="option"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"]'
 /** Below a tall panel's title, the first place from the top where the message lies over none of the panel's controls. */
 const insidePanel = (panel: Element) => {
   const height = document.querySelector<HTMLElement>("[data-sonner-toast]")?.offsetHeight || 64
   // A sheet that leaves the message room above itself: it goes to the top of the screen, over the dimmed page.
   if (panel.getBoundingClientRect().top >= height + 24) return 0
-  const title = panel.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
-  const start = title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 16
+  // Under the panel's head: its title and its close button, which a long message must not fall back onto either.
+  const head = [...panel.querySelectorAll('h1, h2, [data-slot$="title"], [data-sheet-dismiss], [data-slot="dialog-close"]')].map((part) => part.getBoundingClientRect()).filter((box) => box.height > 1 && box.top < 140)
+  const start = head.length ? Math.ceil(Math.max(...head.map((box) => box.bottom))) + 12 : 16
   let top = start
   for (const box of [...panel.querySelectorAll(pressable)].map((control) => control.getBoundingClientRect()).filter((box) => box.width && box.height).sort((a, b) => a.top - b.top))
     if (box.bottom > top - 4 && box.top < top + height + 4) top = Math.ceil(box.bottom) + 8
@@ -123,8 +124,9 @@ function watchPage(changed: () => void) {
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
  * On phones (founder, 30 Dec 2026): one compact message at the bottom center, above the keyboard, the dock and whatever else holds the bottom
- * (save and action bars), so it never covers the header. While a dialog or drawer is open, or with no room at the bottom, it is drawn from the top, over
- * none of that panel's controls: a message never lies over a button that can be pressed, whichever came first.
+ * (save and action bars), so it never covers the header.
+ * Added to that rule: while a dialog, drawer, menu or list is open, or with no room at the bottom, it is drawn from the top, over none of that panel's
+ * controls, whichever came first.
  * From 601px: bottom right, above the dock below lg. Every position keeps the safe-area insets.
  */
 function Toaster({ ...props }: ToasterProps) {

@@ -41,7 +41,7 @@ test("a phone toast is compact, at the bottom center, above the dock, the keyboa
   await bottomOf().toBeGreaterThan(500);
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(main.getByRole("checkbox").first()).not.toBeChecked();
-  // With a sheet open the message goes to the top: it covers none of the sheet's controls (founder, 2 January 2027).
+  // With a sheet open the message goes to the top: it covers none of the sheet's controls (review of #1247).
   await page.route("**/undo-completion", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The next task in this series has changed, so this was not undone." }) }));
   await main.getByRole("checkbox").first().click();
   await expect(toast).toContainText("Task completed");
@@ -224,7 +224,7 @@ test("a failure's Try again goes when the same thing works later", async ({ page
   await expect(failed).toHaveCount(0);
 });
 
-// A message never lies over a button that can be pressed, whichever came first, the drawer or the message (founder, 2 January 2027).
+// A message never lies over a button that can be pressed, whichever came first, the drawer or the message (review of #1247).
 test("a phone message covers no button of an open drawer, in both orders", async ({ page }) => {
   test.setTimeout(400_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -271,4 +271,54 @@ test("a phone message covers no button of an open drawer, in both orders", async
     await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-drawer-then-message-${mode}.png` });
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+});
+
+// An open ••• menu is covered no more than a drawer (review of #1247).
+test("a phone message covers no entry of an open menu, in both orders", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `menu-${Date.now().toString(36)}`;
+  const community = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Youth Group", slug } })).json()) as { id: string };
+  const api = `/api/workspaces/${tenant}/communities/${community.id}`;
+  const current = (await (await page.request.get(api)).json()) as { version: number };
+  expect((await page.request.post(`${api}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
+  const general = ((await (await page.request.get(`${api}/categories`)).json()) as { id: string }[])[0]!.id;
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hello everyone" }] }] };
+  for (const title of ["Welcome", "Supper on Friday"]) expect((await page.request.post(`/api/communities/${slug}/posts`, { headers: { origin }, data: { categoryId: general, title, body: doc, videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
+  await page.goto(`/communities/${slug}/forum`);
+  await expect(page.locator("[data-phone-post]")).toHaveCount(2, { timeout: 180_000 });
+  await page.waitForFunction(() => Object.keys(document.querySelector("[data-phone-post] button[aria-pressed]") ?? {}).some((key) => key.startsWith("__reactProps")), undefined, { timeout: 120_000 });
+  // Every like fails, so its message, which offers Try again, stays.
+  await page.route("**/likes", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  const heart = page.locator("[data-phone-post] button[aria-pressed]").first(), toast = page.locator('[data-sonner-toast][data-visible="true"]');
+  const menuButton = page.locator('[data-phone-post] [aria-haspopup="menu"]').last(), menu = page.getByRole("menu");
+  const covered = () => page.evaluate(() => {
+    const message = document.querySelector('[data-sonner-toast][data-visible="true"]')!.getBoundingClientRect(), open = document.querySelector('[role="menu"]')!;
+    return [...open.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((item) => {
+      const box = item.getBoundingClientRect();
+      return box.left < message.right && box.right > message.left && box.top < message.bottom && box.bottom > message.top;
+    }).map((item) => item.textContent?.trim());
+  });
+  // The message first, then the menu.
+  await heart.click();
+  await expect(toast).toContainText("Try again");
+  await menuButton.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await menuButton.click();
+  await expect(menu).toBeVisible();
+  await expect.poll(covered, { message: "message, then menu" }).toEqual([]);
+  await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-message-then-menu.png` });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await toast.locator("[data-close-button]").click();
+  await expect(toast).toHaveCount(0);
+  // The menu first, then the message.
+  await menuButton.click();
+  await expect(menu).toBeVisible();
+  await heart.evaluate((button) => (button as HTMLElement).click());
+  await expect(toast).toContainText("Try again");
+  await expect(menu).toBeVisible();
+  await expect.poll(covered, { message: "menu, then message" }).toEqual([]);
+  await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-menu-then-message.png` });
 });
