@@ -12,6 +12,8 @@ import { Illustration } from "../src/components/illustration/illustration";
 import { themeStyles } from "../src/lib/theme-registry";
 import { themeBootstrap } from "../src/lib/theme";
 import messages from "../messages/en.json";
+import { deferredNamespaces } from "../src/i18n/client-namespaces.generated";
+import { pickMessages } from "../src/i18n/pick-messages";
 
 // Generated from the same shadcn primitives, catalogue and semantic tokens as the app.
 // This file is public and contains no session, user or tenant data.
@@ -26,6 +28,9 @@ const content = renderToStaticMarkup(h("html", { lang: "en", "data-phone-curve":
       h(CardContent, null, h(Button, { asChild: true }, h("a", { href: "/workspaces" }, t.retry)))))),
     // The saved files and their reader, drawn over the card above once it loads; without it the card stays.
     h("script", { type: "module", src: "/offline/app.js" }))));
+// The words of the parts that load when opened (src/i18n/with-words.tsx). Built, never committed.
+await mkdir("src/i18n/words", { recursive: true });
+for (const [name, paths] of Object.entries(deferredNamespaces)) await writeFile(`src/i18n/words/${name}.generated.json`, JSON.stringify(pickMessages(messages, paths)));
 // The offline screen's script and the PDF worker it starts: built here, never committed (public/offline/ is ignored).
 await mkdir("public/offline", { recursive: true });
 const words = { name: "offline-words", setup(bundle: PluginBuild) {

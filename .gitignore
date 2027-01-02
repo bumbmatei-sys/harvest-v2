@@ -21,3 +21,5 @@ audit-shots/
 
 # The offline screen's built script and PDF worker (scripts/generate-offline.ts, run before every build)
 /public/offline/
+# Words of the parts that load when opened, written by the same script
+/src/i18n/words/*.generated.json
