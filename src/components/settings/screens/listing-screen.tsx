@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
+import { useUnsavedGuard } from "@/components/settings/settings-unsaved";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,13 @@ type Listing = ChurchListing & { help?: string | null };
 type Choice = { city: string; region: string; country: string; places: string[] };
 const choiceOf = (listing: Listing): Choice => ({ city: listing.area?.city ?? "", region: listing.area?.region ?? "", country: listing.area?.country ?? "",
   places: (listing.places ?? []).filter((place) => place.shown).map((place) => place.id) });
+
+/** Whether something differs from what is kept. */
+function differs(listing: Listing, choice: Choice, method: (typeof methods)[number], evidence: string) {
+  const kept = choiceOf(listing);
+  return choice.city.trim() !== kept.city || choice.region.trim() !== kept.region || choice.country !== kept.country
+    || [...choice.places].sort().join() !== [...kept.places].sort().join() || method !== (listing.method ?? "website") || (method !== "manual" && evidence.trim() !== (listing.evidence ?? ""));
+}
 
 /**
  * The Directory listing of a ministry that is not a church: how Harvest checks it, what it says about where it is (all optional), each public place
@@ -55,6 +63,16 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
     setBusy(false);
   }
 
+  // Only what saving would send can be lost: leaving the screen then asks, and so does a reload.
+  const unsaved = !!listing && owner && listing.state !== "suspended" && differs(listing, choice, method, evidence);
+  useUnsavedGuard(unsaved);
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [unsaved]);
+
   if (failed) return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setStamp((count) => count + 1)}>{t("retry")}</Button></AlertDescription></Alert>;
   if (!listing) return <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
   const { state } = listing, fresh = state === "off" || state === "rejected", current = state === "listed" || state === "due";
@@ -66,7 +84,7 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
   const parts = shownFields.filter((field) => listing.public?.fields[field] !== undefined);
   const line = "px-[15px] py-3 text-sm";
   /** What this place's switch means now: off, chosen and not yet sent, waiting for the check, or out in the Directory. */
-  const placeLine = (place: (typeof places)[number]) => !choice.places.includes(place.id) ? t("placeNotShown")
+  const placeLine = (place: (typeof places)[number]) => !choice.places.includes(place.id) ? t(place.shown && !place.waiting && current ? "placeHides" : "placeNotShown")
     : !place.shown ? t("placeWill") : place.waiting ? t("waiting") : current ? t("placeShown") : t("placeWill");
   /** The value as it will be given out. */
   const said = (field: typeof shownFields[number]) => {
@@ -76,8 +94,7 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
     return String(value);
   };
   // Saving is offered only when something differs from what is kept.
-  const kept = choiceOf(listing), changed = choice.city.trim() !== kept.city || choice.region.trim() !== kept.region || choice.country !== kept.country
-    || [...choice.places].sort().join() !== [...kept.places].sort().join() || method !== (listing.method ?? "website") || (method !== "manual" && evidence.trim() !== (listing.evidence ?? ""));
+  const changed = differs(listing, choice, method, evidence);
   const claim = () => ({ optedIn: true, method, evidence: method === "manual" ? "" : evidence.trim(), publicVenues: false, places: chosen.map((place) => place.id),
     area: { city: choice.city.trim(), region: choice.region.trim(), country: choice.country } });
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });

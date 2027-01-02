@@ -79,6 +79,16 @@ test("a missionary lists with no place, then confirms one place, and sees what b
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(screen.getByRole("button", { name: "Details are still correct" })).toHaveCount(0);
+  // A shown place switched off is still out until saved, and leaving asks first.
+  await place.click();
+  await expect(placeRow).toContainText("Will be hidden once saved");
+  await page.goBack();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Keep editing" }).click();
+  await expect(place).not.toBeChecked();
+  await place.click();
+  await expect(placeRow).toContainText("Shown in the Directory");
   await screen.getByRole("button", { name: "Remove listing" }).click();
   await page.screenshot({ path: `${shots}/remove-390.png` });
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove listing" }).click();

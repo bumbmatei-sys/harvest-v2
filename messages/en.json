@@ -20384,6 +20384,7 @@
     "placeShown": "Shown in the Directory",
     "placeNotShown": "Not shown in the Directory",
     "placeWill": "Will be shown in the Directory",
+    "placeHides": "Will be hidden once saved",
     "waiting": "Waiting for our check",
     "showNamed": "Show {place} in the Directory",
     "addPlace": "Add a public place",
