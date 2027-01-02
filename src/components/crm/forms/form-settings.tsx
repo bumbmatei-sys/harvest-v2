@@ -58,8 +58,6 @@ function FormMediaFields({ tenantId, mediaUrl, onRemember, form, onChange }: {
   const tf = useTranslations("CrmForms"), t = useTranslations("CrmForms.settings.media"), uploads = useTranslations("Uploads.problems");
   const request = useCrmRequest();
   const held = useRef(new WeakMap<File, () => Promise<StoredUploadOutcome>>());
-  const [removedCover, setRemovedCover] = useState<string | null>(null);
-  const [removedLogo, setRemovedLogo] = useState<string | null>(null);
   const remember = (kind: "cover" | "logo", fileId: string) => {
     onRemember(fileId);
     onChange((f) => kind === "cover" ? { ...f, coverFileId: fileId } : { ...f, logoFileId: fileId });
@@ -89,8 +87,8 @@ function FormMediaFields({ tenantId, mediaUrl, onRemember, form, onChange }: {
       <ImageSlot shape="cover" ratio={2} pill label={t("cover").toLowerCase()} tenantId={tenantId} url={coverPreview} bytes={coverPreview ?? undefined}
         onFile={(file, onProgress) => upload("cover", file, onProgress)}
         onLibrary={async (fileId) => { remember("cover", fileId); return null; }}
-        onRemove={form.coverFileId ? async () => { const removed = form.coverFileId!; setRemovedCover(removed); onChange((f) => ({ ...f, coverFileId: null })); return null; } : undefined}
-        onUndo={removedCover ? async () => { const restore = removedCover; setRemovedCover(null); onChange((f) => ({ ...f, coverFileId: restore })); return null; } : undefined}
+        onRemove={form.coverFileId ? async () => { onChange((f) => ({ ...f, coverFileId: null })); return null; } : undefined}
+        onUndo={form.coverFileId ? async () => { const restore = form.coverFileId; onChange((f) => ({ ...f, coverFileId: restore })); return null; } : undefined}
         removeLabel={t("removeCover")}>
         {form.cover !== "none" && <div className={cn("absolute inset-0", coverClass[form.cover])} aria-hidden="true" />}
       </ImageSlot>
@@ -105,8 +103,8 @@ function FormMediaFields({ tenantId, mediaUrl, onRemember, form, onChange }: {
         <ImageSlot shape="circle" label={t("logo").toLowerCase()} tenantId={tenantId} url={logoPreview} bytes={mediaUrl("logo", form.logoFileId) ?? undefined}
           onFile={(file, onProgress) => upload("logo", file, onProgress)}
           onLibrary={async (fileId) => { remember("logo", fileId); return null; }}
-          onRemove={form.logoFileId ? async () => { const removed = form.logoFileId!; setRemovedLogo(removed); onChange((f) => ({ ...f, logoFileId: null })); return null; } : undefined}
-          onUndo={removedLogo ? async () => { const restore = removedLogo; setRemovedLogo(null); onChange((f) => ({ ...f, logoFileId: restore })); return null; } : undefined}
+          onRemove={form.logoFileId ? async () => { onChange((f) => ({ ...f, logoFileId: null })); return null; } : undefined}
+          onUndo={form.logoFileId ? async () => { const restore = form.logoFileId; onChange((f) => ({ ...f, logoFileId: restore })); return null; } : undefined}
           removeLabel={t("removeLogo")} />
         <div className="min-w-0 flex-1 space-y-1.5">
           <Label htmlFor="form-logo" className="text-sm font-normal text-muted-foreground">{tf("logo.url")}</Label>
