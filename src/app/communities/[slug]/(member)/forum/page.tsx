@@ -1,4 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/social-media/page.tsx; code written for Harvest, no kit code copied. Centred feed of post cards (max-w-2xl) on a sunken page surface; categories as chips above the feed and the composer card at the top in place of the kit left column; the stories row and right-hand suggestions are not used. */
+import { OneSize } from "@/components/phone-nav/one-size";
+import { phoneDevice } from "@/server/reader-zone";
 import { forumAuthorName } from "@/components/forum/post-card";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { communityPostLink } from "@/lib/site-address";
@@ -61,8 +63,11 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const chips = [{ id: undefined, name: t("allPosts"), emoji: null, hostsOnly: false }, ...context.categories];
   const tp = await getTranslations("CommunityPhone.forum"), now = serverNow();
   const menuFor = (post: (typeof posts)[number]) => <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} saved={saved.has(post.id)} />;
+  // Only one of the two is built (OneSize).
+  const onPhone = await phoneDevice();
   // Phones (founder mockup): title with the Write button, category chips, post cards, Newer and Older. Writing keeps the existing composer window.
   const phone = <div className="cp cp-main lg:hidden" data-forum-phone="">
+    <OneSize show="phone" phoneDevice={onPhone}>
     <div className="cp-between"><div><h1 className="cp-h1">{tp("title")}</h1><p className="cp-sub">{tp("subtitle")}</p></div>
       {canPost && <PostComposer key={composeIn ?? "write"} phoneWrite openOn="phone" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category} canModerate={context.canModerate} author={me} unnamed={!session.user.name?.trim()} defaultOpen={Boolean(composeIn || seed)} seed={seed ?? undefined} people={people} />}
     </div>
@@ -77,8 +82,10 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {page > 1 ? <Link href={href({ page: page - 1 })} prefetch={false} className="cp-btn cp-secondary"><Ic name="back" />{tp("newer")}</Link> : <span />}
       {hasMore ? <Link href={href({ page: page + 1 })} prefetch={false} className="cp-btn cp-secondary">{tp("older")}<Ic name="right" /></Link> : <span />}
     </nav>}
+    </OneSize>
   </div>;
   return <>{phone}<div data-surface="sunken" className="min-w-0 p-4 lg:p-6 max-lg:hidden">
+    <OneSize show="computer" phoneDevice={onPhone}>
     <section className="mx-auto w-full min-w-0 space-y-4 lg:max-w-2xl" aria-labelledby="forum-title">
       <h2 id="forum-title" className="sr-only">{category ? categoryName(category)?.name : t("allPosts")}</h2>
       <WarningAlerts slug={context.slug} warnings={warnings} />
@@ -104,5 +111,6 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {(page > 1 || hasMore) && <div className="pt-2"><ForumPager label={t("pages")} newer={{ label: t("newer"), href: page > 1 ? href({ page: page - 1 }) : null }}
         older={{ label: t("older"), href: hasMore ? href({ page: page + 1 }) : null }} /></div>}
     </section>
+    </OneSize>
   </div></>;
 }
