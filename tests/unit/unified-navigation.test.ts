@@ -274,3 +274,21 @@ describe("Store screens on the desktop", () => {
     }
   });
 });
+
+describe("a switched-off tool opened by its own address", () => {
+  const tenantId = "t", at = (pathname: string) => resolveUnifiedPhoneNavigation({ tenantId, role: "owner", pathname: `/workspaces/t${pathname}`, features: ["organizationsOff", "pipelinesOff"] });
+  const listed = (nav: ReturnType<typeof at>) => nav.tabs.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((entry) => entry.id)));
+  it("keeps the phone's list layout and bottom bar on that page", () => {
+    for (const [path, id] of [["/crm/companies", "companies"], ["/crm/pipelines", "pipelines"]] as const) {
+      const nav = at(path);
+      expect(nav.dock, path).toBe(true);
+      expect(nav.tab?.sections.length, path).toBeGreaterThan(0);
+      expect(listed(nav), path).toContain(id);
+    }
+  });
+  it("stays out of the menu everywhere else, each by its own switch", () => {
+    expect(listed(at("/crm/people"))).not.toContain("companies");
+    expect(listed(at("/crm/people"))).not.toContain("pipelines");
+    expect(listed(at("/crm/companies"))).not.toContain("pipelines");
+  });
+});

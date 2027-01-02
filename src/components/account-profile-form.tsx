@@ -85,7 +85,9 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
     auto.schedule(true);
     auto.flush();
   }
-  const nameMissing = mode === "profile" && !name.trim();
+  // A person who arrives without a name is not warned before they have used the field.
+  const [nameUsed, setNameUsed] = useState(false);
+  const nameMissing = mode === "profile" && !name.trim() && (nameUsed || initial.name.trim() !== "");
   const welcome = `/account/welcome${from ? `?from=${encodeURIComponent(from)}` : ""}`;
   const values = () => ({ name: name.trim(), locale: locale === "auto" ? null : locale, cityRegion: city.trim() || null });
 
@@ -109,7 +111,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   return <form onSubmit={submit} className="space-y-5">
     {theirs && <SaveClash device theirs={both.map((key) => ({ label: labels[key], value: theirText(key) }))} onMine={() => choose("mine")} onTheirs={() => choose("theirs")} />}
     <Field><FieldLabel htmlFor="account-name">{t("name")}</FieldLabel>
-      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); change({ name: e.target.value }); }} onBlur={auto.flush} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} aria-invalid={nameMissing} aria-describedby={nameMissing ? "account-name-missing" : undefined} />
+      <Input id="account-name" className="min-h-11" value={name} onChange={(e) => { setName(e.target.value); setNameUsed(true); change({ name: e.target.value }); }} onBlur={() => { if (hydrated) setNameUsed(true); auto.flush(); }} maxLength={100} autoComplete="name" required disabled={!hydrated || busy} aria-invalid={nameMissing} aria-describedby={nameMissing ? "account-name-missing" : undefined} />
       {nameMissing && <p id="account-name-missing" role="alert" className="text-sm text-destructive">{t("nameMissing")}</p>}</Field>
     <Field><FieldLabel htmlFor="account-locale">{t("language")}</FieldLabel>
       <Select value={locale} onValueChange={(value) => { setLocale(value); change({ locale: value }, true); }} disabled={!hydrated || busy}>
