@@ -14,6 +14,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useBackLayer } from "@/hooks/use-back-layer";
+import { mergedHistoryState } from "@/lib/back-layers";
 import { usePolling } from "@/hooks/use-polling";
 import { channelInput, channelMutes } from "@/lib/chat";
 import { chatUnreadTotal, type ChatAccess, type ChatChannel, type ChatChannelSetting } from "@/lib/chat-view";
@@ -35,6 +37,16 @@ const fromSetting = (setting: ChatChannelSetting, previous?: ChatChannel): ChatC
   latestRev: previous?.latestRev ?? "0", mute: previous?.mute ?? "none", unread: previous?.unread ?? 0, mentions: previous?.mentions ?? 0,
 });
 const inOrder = (list: ChatChannelSetting[]) => list.filter(item => !item.archived).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+
+const onPhone = () => window.matchMedia("(max-width: 1023px)").matches;
+/** Writes (or removes) the open channel in the address, without a page change or a new history entry. */
+function writeChannel(id: string | undefined) {
+  const url = new URL(window.location.href);
+  if ((url.searchParams.get("channel") ?? undefined) === id) return;
+  if (id) url.searchParams.set("channel", id);
+  else url.searchParams.delete("channel");
+  window.history.replaceState(mergedHistoryState(window.history.state), "", url);
+}
 
 export function ChatLayout({ slug, me, access, initial, initialChannel, members, memberCount, hidden = [], manage: initialManage, initialDmUnread = 0, previews = {} }: {
   /** The newest message of each channel, for the phone list. */
@@ -134,6 +146,20 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
   const ordered = channels.filter(channel => !channel.archived).sort((a, b) => Number(a.mute === "all") - Number(b.mute === "all") || a.position - b.position || a.id.localeCompare(b.id));
   const channel = selected ? ordered.find(item => item.id === selected) : ordered[0];
   const channelId = channel?.id;
+
+  // A link to another channel arriving while the chat is open.
+  const [linked, setLinked] = useState(initialChannel);
+  if (initialChannel !== linked) {
+    setLinked(initialChannel);
+    if (initialChannel && initialChannel !== selected) { setSelected(initialChannel); setShowMobileThread(true); }
+  }
+
+  // On a phone the open channel is in the address, so a reload returns to it (and to the half-typed message), and Back goes to the list once.
+  const openChannel = showMobileThread ? channelId : undefined;
+  // Before the Back layer below makes its history entry: the entry underneath must be the list.
+  useEffect(() => { if (onPhone()) writeChannel(undefined); }, []);
+  useBackLayer({ open: !!openChannel, onOpenChange: open => { if (!open) backToChannels(); }, backCloses: onPhone });
+  useEffect(() => { if (onPhone()) writeChannel(openChannel); }, [openChannel]);
 
   function select(id: string) {
     setSelected(id);

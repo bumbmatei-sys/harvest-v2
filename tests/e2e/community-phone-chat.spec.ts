@@ -107,3 +107,42 @@ test("community phone screens, stage 3: Chat, channel room, Messages and a priva
   } finally { await context.close(); }
   expect(errors).toEqual([]);
 });
+
+test("a phone reload returns to the open channel with the half-typed message; Back goes to the list once", async ({ page }) => {
+  test.setTimeout(600_000);
+  await person(page, "Paul Grant");
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `cpc-${randomUUID().slice(0, 8)}`, api = `/api/workspaces/${tenant}`;
+  const community = await (await page.request.post(`${api}/communities`, { headers, data: { name: "Harvest Community", slug } })).json();
+  const settings = await (await page.request.patch(`${api}/communities/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
+  expect((await page.request.post(`${api}/communities/${community.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
+  expect((await page.request.put(`/api/communities/${slug}/chat/settings`, { headers, data: { chatEnabled: true, dmPolicy: "members" } })).ok()).toBe(true);
+  expect((await page.request.post(`/api/communities/${slug}/chat/channels`, { headers, data: { name: "Prayer requests", emoji: null, description: "Share what we can pray for." } })).ok()).toBe(true);
+
+  await page.goto(`/communities/${slug}/about`);
+  await page.goto(`/communities/${slug}/chat`);
+  const list = page.locator("[data-phone-channels]"), composer = page.getByRole("textbox", { name: "Write a message" });
+  await list.getByRole("button", { name: /^Prayer requests/ }).click();
+  await expect(page).toHaveURL(/\?channel=/);
+  await composer.fill("Half a thought");
+  await page.reload();
+  await expect(composer).toHaveValue("Half a thought");
+  await page.goBack();
+  await expect(list).toBeVisible();
+  await expect(composer).toBeHidden();
+  await expect(page).not.toHaveURL(/channel=/);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/communities/${slug}/about$`));
+
+  // The screen's own back button leaves no channel in the address, and an address naming no channel of theirs opens the list.
+  await page.goto(`/communities/${slug}/chat`);
+  await list.getByRole("button", { name: /^General/ }).click();
+  await expect(page).toHaveURL(/\?channel=/);
+  await page.getByRole("button", { name: /channels/i }).first().click();
+  await expect(list).toBeVisible();
+  await expect(page).not.toHaveURL(/channel=/);
+  await page.goto(`/communities/${slug}/chat?channel=${randomUUID()}`);
+  await expect(list).toBeVisible();
+  await expect(composer).toBeHidden();
+  await expect(page).not.toHaveURL(/channel=/);
+});
