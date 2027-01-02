@@ -80,8 +80,8 @@ function sample(key: Exclude<Key, Written>): { id: TemplateId; find: (block: Ema
   }
 }
 
-/** A small card shows the whole block: pictures are drawn lower, so the title under them is in view. */
-const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-pic table td{height:122px!important}.em-top,.em-live{height:150px!important}.em-top td{height:122px!important}.em-live td{height:40px!important}.em-play{height:70px!important}.em-verse-box,.em-verse-box-tall{height:210px!important}.em-verse-top,.em-verse-tall{height:130px!important}.em-h1,.em-title{font-size:30px!important;line-height:34px!important}.em-in{padding:16px 18px 18px!important}.em-bleed{margin:0!important}.em-bleed img{border-radius:22px!important}";
+/** A small card shows the whole block: pictures are drawn lower, so that the words and buttons under them are in view. */
+const previewCss = ".em-pic,.em-pic-tall,.em-big{height:150px!important}.em-pic table td{height:122px!important}.em-top,.em-live{height:110px!important}.em-top td{height:82px!important}.em-live td{height:36px!important}img[width=\"600\"][height=\"190\"]{height:140px!important}.em-photo-big{height:170px!important}.em-photo-small{height:120px!important}.em-play{height:70px!important}.em-verse-box,.em-verse-box-tall{height:210px!important}.em-verse-top,.em-verse-tall{height:130px!important}.em-h1,.em-title{font-size:30px!important;line-height:34px!important}.em-in{padding:16px 18px 18px!important}.em-bleed{margin:0!important}.em-bleed img{border-radius:22px!important}";
 
 /** One block drawn alone, as the renderer draws it, made small. */
 function BlockPreview({ kind, ministryName }: { kind: Key; ministryName: string }) {
