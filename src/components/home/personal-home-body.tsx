@@ -133,9 +133,9 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         </div>}
         </div>}
         <HomeGroup id="favorites" title={t("favorites")} open={open("favorites")} onOpenChange={(show) => toggle("favorites", show)} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
-          {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1">{shown.map((app) => <li key={app.id}>
-            <Link href={app.href} prefetch={false} data-home-favorite={app.id} className="flex min-h-[66px] min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <HomeTile app={app.id} size="lg" soft /><span className="max-w-[72px] truncate">{app.label}</span></Link></li>)}</ul>
+          {shown.length > 0 ? <ul className="grid grid-flow-col auto-cols-[calc((100%-12px)/4)] gap-1 overflow-x-auto pb-1 lg:flex">{shown.map((app) => <li key={app.id}>
+            <Link href={app.href} prefetch={false} data-home-favorite={app.id} className="flex min-h-[66px] min-w-0 lg:min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <HomeTile app={app.id} size="lg" soft /><span className="max-w-full truncate text-[min(0.75rem,3.4vw)] tracking-[-0.3px] lg:max-w-[72px] lg:text-xs lg:tracking-normal">{app.label}</span></Link></li>)}</ul>
             : <p className="text-muted-foreground flex min-h-12 items-center text-sm">{t("noFavorites")}</p>}
         </HomeGroup>
         {groups.map((group) => <HomeGroup key={group.id} id={group.id} title={group.title} open={open(group.id)} onOpenChange={(show) => toggle(group.id, show)} action={group.action ? { label: group.action.label, href: group.action.href } : undefined}>{group.node}</HomeGroup>)}

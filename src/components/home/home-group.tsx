@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import type { AppIcon } from "@/lib/phone-icons";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -50,6 +51,7 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
 }
 
 /** The reference's app tile: the shared coloured app tile (`AppTile`, the tone's `--hv-tile-*` colour and a white icon) at the Home's three sizes. `soft` is the drawer's tint, for favorites. */
-export function HomeTile({ app, size = "md", soft }: { app: string; size?: "sm" | "md" | "lg"; soft?: boolean }) {
-  return <AppTile app={phoneAppPresentation(app)} soft={soft} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
+export function HomeTile({ app, size = "md", soft, icon }: { app: string; size?: "sm" | "md" | "lg"; soft?: boolean; icon?: AppIcon }) {
+  const look = phoneAppPresentation(app);
+  return <AppTile app={{ ...look, icon: icon ?? look.icon }} soft={soft} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
 }

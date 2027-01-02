@@ -136,6 +136,9 @@ export const ministryDrawerTiles = [
 ] as const;
 export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
 export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
+/** A ministry draws one icon per tool: where a tool has a tile of its own name, the tile's (Events is the dotted calendar; the personal app keeps its own). */
+export const ministryToolIcon = (tool: string) => ministryDrawerTiles.find((tile) => tile.id === tool)?.icon;
+
 /** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. */
 export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "active" | "pinnable">[]): DrawerTile[] {
   return ministryDrawerTiles.flatMap((tile) => {

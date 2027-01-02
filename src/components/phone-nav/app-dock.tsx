@@ -14,7 +14,7 @@ import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootC
 import { useDockMotion } from "./dock-motion";
 import { useSheetSwipe } from "@/components/ui/sheet-swipe";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
-import { drawerTiles, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
+import { drawerTiles, ministryToolIcon, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
 
 export type DockApp = PhoneApp & { unread?: boolean };
 
@@ -57,7 +57,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const lastId = useSyncExternalStore(subscribe, useCallback(() => readLastTool(user, mode), [user, mode]), () => null);
   const current = apps.find((app) => app.active) ?? apps.find((app) => app.id === lastId) ?? null;
   // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
-  const CurrentIcon = current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
+  const CurrentIcon = (current && mode === "ministry" ? ministryToolIcon(current.id) : undefined) ?? current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
   // The drawer stays drawn while it slides away, and turns back from wherever it is if it is opened again.
   const [present, setPresent] = useState(false);
   if (expanded && !present) setPresent(true);
@@ -111,7 +111,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center rounded-full px-2 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className="grid max-h-[calc(100dvh-180px)] grid-cols-4 gap-x-0.5 gap-y-1.5 overflow-y-auto px-[9px] pt-1 pb-4 [mask-image:linear-gradient(black_calc(100%-16px),transparent)] @max-[15rem]:grid-cols-3">
+          <ul data-app-grid="" aria-label={title} className="grid max-h-[calc(100dvh-180px)] grid-cols-4 gap-x-0.5 gap-y-[16px] overflow-y-auto px-[9px] pt-1 pb-4 [mask-image:linear-gradient(black_calc(100%-16px),transparent)] @max-[15rem]:grid-cols-3">
             {cells.map((cell) => {
               const on = editing && cell.pin !== null && pinned.includes(cell.pin);
               const selected = !editing && current !== null && cell.tools.includes(current.id);
@@ -123,7 +123,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
                 <span aria-hidden="true" data-app-icon={cell.id} data-chosen={on || selected ? "" : undefined} style={{ "--tile": colour } as React.CSSProperties} className="hv-soft-tile grid size-full place-items-center rounded-[14px]"><Icon className="size-[26px] stroke-[1.75]" /></span>
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = cn("text-[var(--hv-tab-active)] flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
+              const cls = cn("text-[var(--hv-tab-active)] flex min-h-11 w-full min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
               const text = name(cell);
               // A name is never broken inside a word: with large text there are three columns, and the size gives way before a word does.
               const label = <span data-app-label="" className={cn("text-center text-[min(0.75rem,4cqw)] leading-tight @max-[15rem]:text-[min(0.75rem,4.4cqw)]", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;

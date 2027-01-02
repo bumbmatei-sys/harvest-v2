@@ -249,6 +249,24 @@ test("Home favorites wear the drawer's soft tile, and no drawer glyph is heavier
   await page.goto(`/workspaces/${tenant}/home`);
   await expect(page.locator("[data-home-favorite]").first()).toBeVisible();
   await soft("ministry Home");
+  // A ministry has one Events icon: the favorite wears the drawer tile's drawing.
+  await page.locator("[data-home-customize]").click();
+  const kept = page.waitForResponse((r) => r.url().includes("/home-layout") && r.request().method() === "PUT");
+  await page.locator('[data-home-customize-app="events"]').click();
+  expect((await kept).ok()).toBe(true);
+  await page.keyboard.press("Escape");
+  const eventsFavorite = await page.locator('[data-home-favorite="events"] svg').innerHTML();
+  // Favorites stand at equal distances, whatever their names' lengths, and no name runs into the next.
+  const row = () => page.locator("[data-home-favorite]").evaluateAll((links) => {
+    const tiles = links.map((link) => { const b = link.firstElementChild!.getBoundingClientRect(); return b.x + b.width / 2; });
+    const names = links.map((link) => { const range = document.createRange(); range.selectNodeContents(link.lastElementChild!); return range.getBoundingClientRect(); });
+    return { steps: [...new Set(tiles.slice(1).map((x, i) => Math.round(x - tiles[i]!)))], touching: names.slice(1).filter((name, i) => name.left < names[i]!.right + 2).length };
+  });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const seen = await row();
+    expect([seen.steps.length, seen.touching], `${width} favorites`).toEqual([1, 0]);
+  }
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   await expect(page.locator("[data-app-drawer][data-expanded]")).toBeVisible();
   // A drawing made of a filled outline takes no second line on top of it: every shape ends up at the shell's 1.75.
@@ -259,6 +277,18 @@ test("Home favorites wear the drawer's soft tile, and no drawer glyph is heavier
   }));
   expect(weights.length).toBeGreaterThan(20);
   expect(weights.filter((shape) => Math.abs(shape.weight - 1.75) > 0.01)).toEqual([]);
+  expect(await page.locator('[data-app-icon="events"] svg').innerHTML()).toBe(eventsFavorite);
+  // Four equal columns with every tile centered in its own, and air between a name and the tile under it.
+  await expect.poll(() => page.locator("[data-app-drawer]").evaluate((node) => node.getAnimations().length)).toBe(0);
+  const grid = await page.locator("[data-app-grid]").evaluate((list) => {
+    const cells = [...list.querySelectorAll("li")].map((li) => { const tile = li.querySelector("[data-app-icon]")!.getBoundingClientRect(), own = li.getBoundingClientRect(), label = li.querySelector("[data-app-label]")!.getBoundingClientRect(); return { off: Math.abs(tile.x + tile.width / 2 - own.x - own.width / 2), x: Math.round(tile.x), top: tile.top, bottom: label.bottom, width: Math.round(own.width) }; });
+    const rows = [...new Set(cells.map((cell) => Math.round(cell.top)))];
+    return { columns: new Set(cells.map((cell) => cell.x)).size, widths: new Set(cells.map((cell) => cell.width)).size, off: Math.max(...cells.map((cell) => cell.off)),
+      gap: Math.min(...rows.slice(1).map((top, i) => top - Math.max(...cells.filter((cell) => Math.round(cell.top) === rows[i]).map((cell) => cell.bottom)))) };
+  });
+  expect(grid.off).toBeLessThan(0.6);
+  expect([grid.columns, grid.widths]).toEqual([4, 1]);
+  expect(grid.gap).toBeGreaterThanOrEqual(15.5);
 
   expect((await page.request.post("/api/account/onboarding", { headers, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
   await page.goto("/account/welcome");
