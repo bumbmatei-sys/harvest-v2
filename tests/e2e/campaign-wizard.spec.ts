@@ -81,7 +81,11 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
 
   // Start: New project on the list; picking a type begins a draft and opens its page.
   await page.goto(root);
-  await expect(page.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
+  // On the computer Drafts is in Filters (founder, point 56.2), and it leads to the Drafts page.
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Drafts", exact: true }).click();
+  await expect(page).toHaveURL(/\/campaigns\/drafts$/);
+  await page.goBack();
   await page.getByRole("link", { name: "New project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New project", level: 1 })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(8);
