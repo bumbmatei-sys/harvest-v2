@@ -511,7 +511,7 @@ test("teams and tools: invitations by member and by email are pending until acce
     await expectAccessible(guest);
     await shoot(guest, "invitation-accept");
     await guest.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(guest.getByRole("main")).toContainText("You are on the Volunteers team. You now have access to this project only.");
+    await expect(guest.getByRole("main")).toContainText("You are on the Volunteers team. Teams Church will contact you.");
     await expect(guest.getByRole("link", { name: "Open project" })).toHaveCount(0);
     expect((await guest.request.get(`${api}/${draft.id}`)).status()).toBe(403);
     await shoot(guest, "invitation-accepted");
