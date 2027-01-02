@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
@@ -53,6 +54,20 @@ describe("CRM-06 schema and RLS", () => {
     const grants = await fixture.admin.query("select table_name, privilege_type from information_schema.role_table_grants where grantee = 'harvest_app' and table_name in ('crm_imports','crm_import_rows') and privilege_type = 'DELETE'");
     expect(grants.rows).toEqual([]);
     expect(await fixture.db.select().from(crmImports)).toEqual([]);
+  });
+});
+
+describe("the same file again (0445)", () => {
+  it("keeps a fingerprint of the file that the app cannot change, and lets the choice to add again be stored", async () => {
+    const text = "Name\nSynthetic Twice", upload = () => createImport(fixture.db, "owner-a", tenantA, { entity: "person", clientKey: randomUUID(), fileName: "twice.csv", csv: text });
+    const [first, second] = [await upload(), await upload()];
+    const { rows } = await fixture.admin.query("select file_hash, add_again from crm_imports where id = any($1)", [[first.id, second.id]]);
+    expect(rows.map((row) => row.add_again)).toEqual([false, false]);
+    expect(rows[0].file_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(rows[1].file_hash).toBe(rows[0].file_hash);
+    const write = (set: ReturnType<typeof sql>) => withTenant(fixture.db, "owner-a", tenantA, "crm:import", (tx) => tx.execute(sql`update crm_imports set ${set} where id = ${first.id}`));
+    await expect(write(sql`add_again = true`)).resolves.toMatchObject({ rowCount: 1 });
+    await expect(write(sql`file_hash = null`)).rejects.toMatchObject({ cause: { code: "42501" } });
   });
 });
 
