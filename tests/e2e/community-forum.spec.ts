@@ -299,8 +299,35 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
     await lossy.getByRole("button", { name: "Reply", exact: true }).click();
     await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
     await expect(lossy.getByText("Parking is behind the hall.", { exact: true }).filter({ visible: true })).toHaveCount(1);
+    // No connection at all: the words stay on the screen (reading the page again would load it whole, and lose them).
+    const repliesPage = lossy.url();
+    await reader.context.setOffline(true);
+    await lossy.getByLabel("Reply", { exact: true }).fill("Doors open at six.");
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByText(saidLost)).toBeVisible();
+    await lossy.waitForTimeout(2_000);
+    expect(lossy.url()).toBe(repliesPage);
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("Doors open at six.");
+    await reader.context.setOffline(false);
+    await lossy.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(lossy.getByLabel("Reply", { exact: true })).toHaveValue("");
     await lossy.goto(`/communities/${slug}/forum`);
     await expect(lossy.getByRole("heading", { name: "Lost and found" }).filter({ visible: true })).toHaveCount(1);
+    // The same for a post being written.
+    await lossy.getByRole("button", { name: /^(What's on your mind\?|New post)$/ }).click();
+    const offline = lossy.getByRole("dialog", { name: "New post" });
+    await offline.getByLabel("Title", { exact: true }).fill("Written without signal");
+    await offline.getByLabel("Category", { exact: true }).click();
+    await lossy.getByRole("option", { name: "General", exact: true }).click();
+    await offline.getByRole("textbox", { name: "Post", exact: true }).click();
+    await lossy.keyboard.type("Still here.");
+    await reader.context.setOffline(true);
+    await offline.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(offline.getByText(saidLost)).toBeVisible();
+    await lossy.waitForTimeout(2_000);
+    await expect(offline.getByLabel("Title", { exact: true })).toHaveValue("Written without signal");
+    await expect(offline.getByRole("textbox", { name: "Post", exact: true })).toContainText("Still here.");
+    await reader.context.setOffline(false);
   } finally { await author.context.close(); await reader.context.close(); }
   expect(errors).toEqual([]);
 });
