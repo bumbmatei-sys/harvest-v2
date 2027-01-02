@@ -10,7 +10,7 @@ import { listCampaigns } from "@/server/campaigns";
 import { getWorkspace } from "@/server/workspaces";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
-import { campaignPage } from "@/lib/campaigns";
+import { campaignPage } from "@/lib/campaigns-input";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CampaignPhoneList } from "@/components/campaigns/campaign-phone-list";

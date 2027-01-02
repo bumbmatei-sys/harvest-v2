@@ -3,7 +3,8 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { homeLayouts } from "../db/schema";
-import { defaultBlockOrder, defaultHomeLayout, defaultQuickActions, homeLayoutInput, favoritesInput, type HomeBlockId, type HomeGroupId, type HomeLayout, type QuickActionId } from "../lib/home-layout";
+import { defaultBlockOrder, defaultHomeLayout, defaultQuickActions, type HomeBlockId, type HomeGroupId, type HomeLayout, type QuickActionId } from "../lib/home-layout";
+import { favoritesInput, homeLayoutInput } from "../lib/home-layout-input";
 import type { MinistryAppId } from "../lib/phone-apps";
 import { withTenant } from "./tenancy";
 
