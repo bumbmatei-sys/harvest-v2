@@ -34,14 +34,15 @@ const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--h
 /** What a search finds, shared by the phone sheet and the desktop palette: the records this person can read, then apps, then pages by name. */
 export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { tabs: PhoneTab[]; tenantId?: string; apps: readonly PhoneApp[]; open: boolean; query: string }) {
   const t = useTranslations("ComponentsAppShell");
-  const [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[]; failed?: boolean } | null>(null), [attempt, setAttempt] = useState(0);
+  const [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[]; failed?: boolean; partial?: boolean } | null>(null), [attempt, setAttempt] = useState(0);
   const wanted = query.trim();
   useEffect(() => {
     if (!tenantId || !open || wanted.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetch(`/api/workspaces/${tenantId}/search?q=${encodeURIComponent(wanted)}`, { signal: controller.signal, cache: "no-store" })
-        .then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then((body: { hits: PhoneSearchHit[] }) => setFound({ q: wanted, hits: body.hits }))
+        .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+        .then((body: { hits: PhoneSearchHit[]; failed?: boolean }) => setFound({ q: wanted, hits: body.hits, failed: body.failed === true, partial: body.failed === true }))
         // A lost connection or a refused request ends the wait too, and is said; a request replaced by newer typing does neither.
         .catch(() => { if (!controller.signal.aborted) setFound({ q: wanted, hits: [], failed: true }); });
     }, 250);
@@ -62,15 +63,16 @@ export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { t
   // Until the answer for this text is in, nothing is "not found" yet.
   const loading = Boolean(tenantId) && wanted.length >= 2 && found?.q !== wanted;
   const failed = !loading && found?.q === wanted && found.failed === true;
+  const partial = failed && found?.partial === true;
   const empty = !loading && !failed && apps.length === 0 && records.length === 0 && pages.length === 0;
-  return { wanted, records, apps, pages, loading, failed, empty, reset: () => setFound(null), retry: () => { setFound(null); setAttempt((n) => n + 1); } };
+  return { wanted, records, apps, pages, loading, failed, partial, empty, reset: () => setFound(null), retry: () => { setFound(null); setAttempt((n) => n + 1); } };
 }
 
-/** Under the results: still looking, the records could not be searched, or nothing found. */
-export function SearchStatus({ results: { loading, failed, empty, retry } }: { results: ReturnType<typeof useAppSearch> }) {
+/** Under the results: still looking, some or all records could not be searched, or nothing found. */
+export function SearchStatus({ results: { loading, failed, partial, empty, retry } }: { results: ReturnType<typeof useAppSearch> }) {
   const t = useTranslations("ComponentsAppShell");
   if (loading) return <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground" data-search-loading=""><Spinner decorative />{t("phoneSearchLoading")}</div>;
-  if (failed) return <div role="alert" className="flex flex-col items-center gap-2 py-4 text-center text-sm text-muted-foreground" data-search-failed="">{t("phoneSearchFailed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={retry}>{t("phoneSearchRetry")}</Button></div>;
+  if (failed) return <div role="alert" className="flex flex-col items-center gap-2 py-4 text-center text-sm text-muted-foreground" data-search-failed={partial ? "partial" : ""}>{t(partial ? "phoneSearchPartialFailed" : "phoneSearchFailed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={retry}>{t("phoneSearchRetry")}</Button></div>;
   return empty ? <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div> : null;
 }
 

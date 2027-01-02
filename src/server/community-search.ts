@@ -91,23 +91,18 @@ export async function searchWorkspaceCommunityPosts(db: Database, userId: string
   const q = raw.trim().slice(0, 80);
   if (q.length < 2) return [];
   const id = z.uuid().parse(tenantId);
-  try {
-    return await withUser(db, userId, (tx) => tx.select({ id: communityPosts.id, slug: communities.slug, title: communityPosts.title })
-      .from(communityPosts)
-      .innerJoin(communities, and(eq(communities.tenantId, communityPosts.tenantId), eq(communities.id, communityPosts.communityId)))
-      .innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
-      .where(and(
-        readableOpenWhere(userId, id),
-        isNull(communityPosts.removedAt),
-        isNull(communityPosts.heldAt),
-        sql`not public.community_harvest_hidden(${communityPosts.id})`,
-        or(literalMatch(q, communityPosts.title), literalMatch(q, communityPosts.bodyText)),
-      ))
-      .orderBy(desc(communityPosts.createdAt), asc(communityPosts.id))
-      .limit(limit));
-  } catch {
-    console.error("workspace search source failed: communityPosts");
-    return [];
-  }
+  return withUser(db, userId, (tx) => tx.select({ id: communityPosts.id, slug: communities.slug, title: communityPosts.title })
+    .from(communityPosts)
+    .innerJoin(communities, and(eq(communities.tenantId, communityPosts.tenantId), eq(communities.id, communityPosts.communityId)))
+    .innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
+    .where(and(
+      readableOpenWhere(userId, id),
+      isNull(communityPosts.removedAt),
+      isNull(communityPosts.heldAt),
+      sql`not public.community_harvest_hidden(${communityPosts.id})`,
+      or(literalMatch(q, communityPosts.title), literalMatch(q, communityPosts.bodyText)),
+    ))
+    .orderBy(desc(communityPosts.createdAt), asc(communityPosts.id))
+    .limit(limit));
 }
 

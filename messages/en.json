@@ -338,6 +338,7 @@
     "phoneSearchLoading": "Searching…",
     "phoneSearchNoMatch": "No pages match",
     "phoneSearchFailed": "Couldn't search your records.",
+    "phoneSearchPartialFailed": "Couldn't search everything.",
     "phoneSearchRetry": "Try again",
     "phoneNotificationsBack": "Back",
     "notificationSettings": "Notification settings",

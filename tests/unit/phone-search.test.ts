@@ -35,7 +35,8 @@ vi.mock("@/server/community-search", () => ({
   },
 }));
 
-import { phoneSearchKinds, searchWorkspaceRecords } from "@/server/phone-search";
+import { AccessError } from "@/server/permissions";
+import { phoneSearchKinds, searchWorkspaceRecordsWithStatus } from "@/server/phone-search";
 import { recordKindApp } from "@/lib/phone-apps";
 
 describe("U03-08 phone search resilience and kinds", () => {
@@ -43,6 +44,7 @@ describe("U03-08 phone search resilience and kinds", () => {
     state.failCommunities = false;
     state.failPosts = false;
     state.failDocs = false;
+    vi.restoreAllMocks();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -53,11 +55,18 @@ describe("U03-08 phone search resilience and kinds", () => {
     expect(recordKindApp.communityPost).toBe("communities");
   });
 
-  it("keeps other results when a source throws an unexpected error", async () => {
+  it("returns failed: false when all sources succeed", async () => {
+    const { hits, failed } = await searchWorkspaceRecordsWithStatus({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    expect(failed).toBe(false);
+    expect(hits.map((h) => h.kind).sort()).toEqual(["community", "communityPost", "doc", "person"]);
+  });
+
+  it("keeps other results and sets failed: true when a source throws an unexpected error", async () => {
     const errorLog = vi.spyOn(console, "error");
     state.failCommunities = true;
     state.failDocs = true;
-    const hits = await searchWorkspaceRecords({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    const { hits, failed } = await searchWorkspaceRecordsWithStatus({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    expect(failed).toBe(true);
     expect(hits.map((h) => h.kind).sort()).toEqual(["communityPost", "person"]);
     expect(hits.find((h) => h.kind === "communityPost")).toEqual({
       id: "post-1",
@@ -71,10 +80,11 @@ describe("U03-08 phone search resilience and kinds", () => {
     expect(errorLog.mock.calls.flat().join(" ")).not.toContain("docs down");
   });
 
-  it("keeps communities and other records when community post search fails", async () => {
+  it("keeps communities and other records and sets failed: true when community post search fails", async () => {
     const errorLog = vi.spyOn(console, "error");
     state.failPosts = true;
-    const hits = await searchWorkspaceRecords({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    const { hits, failed } = await searchWorkspaceRecordsWithStatus({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    expect(failed).toBe(true);
     expect(hits.map((h) => h.kind).sort()).toEqual(["community", "doc", "person"]);
     expect(hits.find((h) => h.kind === "community")).toEqual({
       id: "c-1",
@@ -84,5 +94,15 @@ describe("U03-08 phone search resilience and kinds", () => {
     });
     expect(errorLog).toHaveBeenCalledWith("workspace search source failed: communityPosts");
     expect(errorLog.mock.calls.flat().join(" ")).not.toContain("Lantern");
+  });
+
+  it("treats AccessError 403/404 as permission omission (failed: false)", async () => {
+    const docs = await import("@/server/docs");
+    vi.spyOn(docs, "listDocs").mockRejectedValueOnce(new AccessError(403, "Forbidden"));
+    const errorLog = vi.spyOn(console, "error");
+    const { hits, failed } = await searchWorkspaceRecordsWithStatus({} as never, "u-1", "11111111-1111-4111-8111-111111111111", "Lantern");
+    expect(failed).toBe(false);
+    expect(hits.map((h) => h.kind).sort()).toEqual(["community", "communityPost", "person"]);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 });

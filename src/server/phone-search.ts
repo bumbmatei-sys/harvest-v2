@@ -21,20 +21,27 @@ export type PhoneSearchKind = "person" | "organization" | "task" | "project" | "
 export type PhoneSearchHit = { id: string; kind: PhoneSearchKind; title: string; href: string };
 export const phoneSearchKinds: readonly PhoneSearchKind[] = ["person", "organization", "task", "project", "event", "deal", "form", "doc", "file", "community", "communityPost"];
 
+export type PhoneSearchResponse = { hits: PhoneSearchHit[]; failed: boolean };
+
 /**
  * The phone and desktop global search over records: a read-only fan-out over the existing list and search functions. Each source runs its own permission check
- * inside its own function; a source this person may not read (403/404) or that fails simply contributes nothing, and nothing here widens what any module already returns.
+ * inside its own function; a source this person may not read (403/404) simply contributes nothing. An unexpected source error sets `failed: true` while keeping
+ * every result from succeeding sources, and nothing here widens what any module already returns.
  */
-export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchHit[]> {
+export async function searchWorkspaceRecordsWithStatus(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchResponse> {
   const q = raw.trim().slice(0, 100);
-  if (q.length < 2) return [];
+  if (q.length < 2) return { hits: [], failed: false };
   // Membership first: a caller who is not in this ministry is refused here; a member who may read none of the sources gets an empty list.
   const [ministry] = await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", async (tx, id) => tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines })
     .from(workspaces).where(eq(workspaces.tenantId, id)));
   const base = `/workspaces/${tenantId}`;
+  let failed = false;
   const guarded = async <T,>(source: string, read: () => Promise<T>): Promise<T | null> => {
     try { return await read(); } catch (error) {
-      if (!(error instanceof AccessError && [403, 404].includes(error.status))) console.error(`workspace search source failed: ${source}`);
+      if (!(error instanceof AccessError && [403, 404].includes(error.status))) {
+        failed = true;
+        console.error(`workspace search source failed: ${source}`);
+      }
       return null;
     }
   };
@@ -51,7 +58,7 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
     guarded("communities", () => searchWorkspaceCommunities(db, user, tenantId, q, PHONE_SEARCH_CAP)),
     guarded("communityPosts", () => searchWorkspaceCommunityPosts(db, user, tenantId, q, PHONE_SEARCH_CAP)),
   ]);
-  return [
+  const hits: PhoneSearchHit[] = [
     ...(people?.rows ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "person", title: row.name, href: `${base}/crm/people/${row.id}` })),
     ...(companies?.rows ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "organization", title: row.name, href: `${base}/crm/companies/${row.id}` })),
     ...(tasks?.tasks ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "task", title: row.title, href: `${base}/crm/tasks?status=all&assignee=any&q=${encodeURIComponent(q)}` })),
@@ -66,4 +73,9 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
     ...(communities ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "community", title: row.name, href: `/communities/${encodeURIComponent(row.slug)}` })),
     ...(communityPosts ?? []).slice(0, PHONE_SEARCH_CAP).map((row): PhoneSearchHit => ({ id: row.id, kind: "communityPost", title: row.title, href: `/communities/${encodeURIComponent(row.slug)}/posts/${row.id}` })),
   ];
+  return { hits, failed };
+}
+
+export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchHit[]> {
+  return (await searchWorkspaceRecordsWithStatus(db, user, tenantId, raw)).hits;
 }
