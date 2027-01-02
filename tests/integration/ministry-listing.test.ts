@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
 import { churchMapMarks, claimChurchListing, directoryChurch, directoryMinistry, nearbyChurches, previewMinistryListing, readChurchListing, reportChurchListing,
@@ -19,8 +19,10 @@ const everywhere = { west: -180, south: -90, east: 180, north: 90 };
 const venue = { name: "Hall", address1: "9 Hidden Lane", city: "Lincoln", region: "Midlands", country: "GB", primary: true, visibility: "public", latitude: 53.23, longitude: -0.54 };
 const found = async (question: Record<string, unknown>) => (await searchMinistryDirectory(f.db, question)).items.map(item => item.ministryId);
 
+// The database owner may or may not obey row rules: every case holds with both.
+describe.each([["an owner under row rules", true], ["an owner that bypasses row rules", false]])("%s", (_, restricted) => {
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: restricted });
   await passSecondCheck(f.admin);
   await f.db.insert(users).values([missionary, charity, maker, pastor, ann, staff].map(id => ({ id, name: id, email: `${id}@example.invalid` })));
   quiet = (await createWorkspace(f.db, missionary, "Quiet fixture", "evangelist_missionary")).tenantId;
@@ -88,8 +90,9 @@ it("shows a place only when it is confirmed by name, after staff saw it, and nev
   // A general yes confirms nothing, and somebody else's place is refused.
   expect((await claimChurchListing(f.db, charity, open, { ...claim, publicVenues: true })).places).toMatchObject([{ id: hall, shown: false }]);
   await expect(claimChurchListing(f.db, charity, open, { ...claim, places: [await place(quiet)] })).rejects.toMatchObject({ status: 400 });
-  expect(await claimChurchListing(f.db, charity, open, { ...claim, places: [hall] })).toMatchObject({ state: "pending", places: [{ id: hall, shown: true }] });
-  await expect(directoryMinistry(f.db, open)).rejects.toMatchObject({ status: 404 });
+  // The listing staff approved stays up; the newly confirmed place waits for them.
+  expect(await claimChurchListing(f.db, charity, open, { ...claim, area: { city: "Lincoln" }, places: [hall] })).toMatchObject({ state: "listed", places: [{ id: hall, shown: true, waiting: true }] });
+  expect((await directoryMinistry(f.db, open)).locations).toEqual([]);
   await staffVerifyChurch(f.db, staff, open, { verified: true });
   const card = await directoryMinistry(f.db, open);
   expect(card.locations).toMatchObject([{ city: "Lincoln", latitude: 53.23 }]);
@@ -99,11 +102,39 @@ it("shows a place only when it is confirmed by name, after staff saw it, and nev
   expect((await churchMapMarks(f.db, { area: everywhere })).points).toEqual([]);
 });
 
-it("does not show a place made public later until it is confirmed itself", async () => {
+it("does not show a place made public later until it is confirmed itself, and keeps the approved listing up meanwhile", async () => {
   await f.admin.query("insert into ministry_locations (tenant_id, name, address1, city, country, visibility, latitude, longitude) values ($1, 'Second', '2 Later Street', 'Boston', 'GB', 'public', 52.97, -0.02)", [open]);
   expect((await directoryMinistry(f.db, open)).locations).toHaveLength(1);
   expect(await found({ place: "Boston" })).toEqual([]);
   expect((await readChurchListing(f.db, charity, open)).places!.map(item => item.shown).sort()).toEqual([false, true]);
+  const both = (await f.admin.query("select id from ministry_locations where tenant_id = $1", [open])).rows.map(row => row.id as string);
+  const claimed = await claimChurchListing(f.db, charity, open, { ...claim, area: { city: "Lincoln" }, places: both });
+  // Still listed with what staff approved; only the new place waits, and staff see a change.
+  expect(claimed).toMatchObject({ state: "listed", changePending: true });
+  expect(claimed.places!.map(item => [item.name, item.shown, item.waiting]).sort()).toEqual([["Hall", true, false], ["Second", true, true]]);
+  expect((await directoryMinistry(f.db, open)).locations.map(item => item.city)).toEqual(["Lincoln"]);
+  expect(claimed.public!.locations.map(item => item.city)).toEqual(["Lincoln"]);
+  expect(await found({ place: "Boston" })).toEqual([]);
+  expect((await staffChurchDirectoryQueue(f.db, staff, "pending")).items.map(item => item.ministryId)).toContain(open);
+  await staffVerifyChurch(f.db, staff, open, { verified: true });
+  expect((await directoryMinistry(f.db, open)).locations).toHaveLength(2);
+  expect(await found({ place: "Boston" })).toEqual([open]);
+  // Taken back is gone at once, and coming back waits again.
+  const second = (await f.admin.query("select id from ministry_locations where tenant_id = $1 and name = 'Second'", [open])).rows[0].id as string;
+  const hall = both.find(id => id !== second)!;
+  await claimChurchListing(f.db, charity, open, { ...claim, area: { city: "Lincoln" }, places: [hall] });
+  expect(await found({ place: "Boston" })).toEqual([]);
+  expect(await claimChurchListing(f.db, charity, open, { ...claim, area: { city: "Lincoln" }, places: both })).toMatchObject({ state: "listed" });
+  expect(await found({ place: "Boston" })).toEqual([]);
+  await f.admin.query("delete from ministry_locations where id = $1", [second]);
+});
+
+it("shows no ministry that is closing", async () => {
+  await f.admin.query("insert into ministry_closings (tenant_id, closed_at, closed_by) values ($1, now(), 'ml-charity')", [open]);
+  expect(await found({})).not.toContain(open);
+  await expect(directoryMinistry(f.db, open)).rejects.toMatchObject({ status: 404 });
+  await f.admin.query("delete from ministry_closings where tenant_id = $1", [open]);
+  expect((await directoryMinistry(f.db, open)).ministryId).toBe(open);
 });
 
 it("drops the confirmation and the approved line when a place changes, is hidden or is taken back", async () => {
@@ -169,7 +200,7 @@ it("gives the application role no way to the helpers", async () => {
 });
 
 it("takes listings made before it out of the church list when they are not a church's, emptying their approval", async () => {
-  const old = await testDatabase({ migrationOwner: true, beforeMinistryListingMigration: async (admin) => {
+  const old = await testDatabase({ migrationOwner: restricted, beforeMinistryListingMigration: async (admin) => {
     for (const [id, audience] of [["00000000-0000-4000-8000-0000000000a1", "church"], ["00000000-0000-4000-8000-0000000000a2", "evangelist_missionary"], ["00000000-0000-4000-8000-0000000000a3", "creator"]]) {
       await admin.query("insert into users (id, name, email) values ($1, 'Old', 'ml-old@example.invalid') on conflict do nothing", ["ml-old"]);
       await admin.query("insert into workspaces (tenant_id, name, audience, created_by) values ($1, 'Old', $2, 'ml-old')", [id, audience]);
@@ -182,3 +213,4 @@ it("takes listings made before it out of the church list when they are not a chu
       { kind: "evangelist_missionary", opted_in: false, emptied: true, facts_gone: true, words_gone: true }, { kind: "church", opted_in: false, emptied: true, facts_gone: true, words_gone: true }]);
   } finally { await old.close(); }
 }, 120_000);
+});

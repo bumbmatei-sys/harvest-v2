@@ -74,7 +74,7 @@ export type ChurchListing = {
   verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
   kind?: ListingKind | null;
   /** Ministry listings only: the chosen area, exactly what the directory gives out (null until the page is published), and each public place with whether it is shown. */
-  area?: ListingArea; public?: MinistryCard | null; places?: { id: string; name: string; city: string; shown: boolean }[];
+  area?: ListingArea; public?: MinistryCard | null; places?: { id: string; name: string; city: string; shown: boolean; /** Confirmed, and not yet approved on a listing that is already shown. */ waiting: boolean }[];
 };
 export const ministryKinds = ["ministry_nonprofit", "evangelist_missionary"] as const;
 export type ListingKind = "church" | typeof ministryKinds[number];
