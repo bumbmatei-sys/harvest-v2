@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { EarlyTap } from "@/components/early-tap";
 
 /**
  * One conversation row of a chat list: a real button holding the avatar, the name with its time, and a second line (preview or status) with trailing
@@ -24,6 +25,7 @@ export function ChatListRow({
   buttonClassName,
   nameClassName,
   buttonProps,
+  earlyTap = false,
 }: {
   active: boolean | null;
   onSelect: () => void;
@@ -41,15 +43,10 @@ export function ChatListRow({
   buttonClassName?: string;
   nameClassName?: string;
   buttonProps?: Record<`data-${string}`, string | boolean | undefined>;
+  /** For a row that is drawn with the page: a tap made before the app is ready is played once when it is. */
+  earlyTap?: boolean;
 }) {
-  return (
-    <li
-      className={cn(
-        "flex items-center gap-1 pe-2 hover:bg-muted group min-w-0 relative",
-        { "bg-muted": active },
-        className
-      )}
-    >
+  const button = (
       <Button
         variant="ghost"
         onClick={onSelect}
@@ -70,6 +67,16 @@ export function ChatListRow({
         </span>
         {end && <span className="flex shrink-0 items-center self-center">{end}</span>}
       </Button>
+  );
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-1 pe-2 hover:bg-muted group min-w-0 relative",
+        { "bg-muted": active },
+        className
+      )}
+    >
+      {earlyTap ? <EarlyTap>{button}</EarlyTap> : button}
       {menu}
     </li>
   );
