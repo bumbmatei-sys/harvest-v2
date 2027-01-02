@@ -14,6 +14,7 @@ import { createFundraising, recordGift, recordGeneralGift, correctGeneralGift } 
 import {
   createBudgetLine, createExpense, deleteBudgetLine, deleteExpense, getCampaignBudget, updateBudgetLine, updateExpense,
 } from "../../src/server/campaign-budget";
+import { shownPlan } from "../../src/lib/campaign-budget";
 
 // Campaign budgets (PRD "What Happens After Clicking Finish?", item 4): budget lines and expenses, planned vs spent, and the dashboard's budget and
 // funding figures. Runs under a restricted (non-superuser) migration owner, so the policies are exercised as production applies them.
@@ -325,4 +326,24 @@ it("matches Finance after a direct campaign gift is corrected alongside a fundra
   expect(finance.totals).toContainEqual(expect.objectContaining({
     currency: budget.currency, incomeCents: budget.raisedCents, expenseCents: budget.totals.spentCents,
   }));
+});
+
+describe("what setup asked for", () => {
+  it("shows the estimate until the first budget line and the goal until a fundraiser is linked, never added to the totals", async () => {
+    const project = (await createCampaign(f.db, "b-owner", tenantA, { name: "Setup amounts", type: "conference" }, randomUUID())).id;
+    await draftFor(project, "EUR", "budget-setup");
+    const first = await getCampaignBudget(f.db, "b-owner", tenantA, project);
+    expect(first.setup).toEqual({ estimateCents: "500000", goalCents: "100000" });
+    expect(first.totals.plannedCents).toBe("0");
+    expect(shownPlan(first)).toEqual({ estimate: "500000", plannedCents: "500000", remainingCents: "500000" });
+    // A member reads the setup, so sees the estimate; the goal belongs to those who keep the money. A viewer reads no setup.
+    expect((await getCampaignBudget(f.db, "b-member", tenantA, project)).setup).toEqual({ estimateCents: "500000", goalCents: null });
+    expect((await getCampaignBudget(f.db, "b-viewer", tenantA, project)).setup).toEqual({ estimateCents: null, goalCents: null });
+    await createFundraising(f.db, "b-owner", tenantA, { title: "Setup amounts", goalCents: "100000", currency: "EUR", campaignId: project }, randomUUID());
+    await createBudgetLine(f.db, "b-owner", tenantA, project, { category: "venue", plannedCents: "20000" });
+    const after = await getCampaignBudget(f.db, "b-owner", tenantA, project);
+    expect(after.setup).toEqual({ estimateCents: null, goalCents: null });
+    expect(shownPlan(after)).toEqual({ estimate: null, plannedCents: "20000", remainingCents: "20000" });
+    expect((await getCampaignBudget(f.db, "b-member", tenantA, project)).setup).toEqual({ estimateCents: null, goalCents: null });
+  });
 });
