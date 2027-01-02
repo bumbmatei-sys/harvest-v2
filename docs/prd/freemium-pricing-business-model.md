@@ -37,6 +37,8 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 
 ## 3. Complete ministry entitlement matrix
 
+**28 December founder revision:** Admin seats, the additional administrator price in §4 and the newsletter allowance (0 / 5,000 / 15,000 / 30,000 monthly) are updated to the approved values. Other previously approved allowance revisions and their coordinated catalog/entitlement implementation remain recorded in [feedback PR #1165, point 57L](../plans/test-site-feedback.md); reconcile those rows during 57L. This documentation update does not activate billing or change existing runtime limits.
+
 | Entitlement | Free | Starter | Pro | Max |
 |---|---:|---:|---:|---:|
 | Admin seats | 1 | 2 | 5 | 15 |
@@ -161,7 +163,7 @@ Free demonstrates the integrated product: one admin, 100 contacts, one project/c
 
 ## 7. Unit economics and sustainability
 
-Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, with connections at $1:
+Goal: at least 70% gross margin, monthly and yearly. **The following is the historical 24 December founder estimate**, with connections at $1; it is not the latest forecast. The revised launch allowances, including the 28 December newsletter increase, and the recalculated normal-use, stress-case and portfolio contribution estimates are recorded in [point 57L](../plans/test-site-feedback.md). Revalidate them before paid activation; the new downside results require review and are not an approved exception to the 65% floor.
 
 | Plan | Month | Cost | Margin | Year | Cost | Margin |
 |---|---:|---:|---:|---:|---:|---:|
@@ -184,6 +186,32 @@ Also track database, hosting, sign-in, maps, support, safeguarding, refunds, pay
 Global pricing should consider local purchasing power without compromising sustainability. Proposal: regional discounts and hardship program with clear eligibility, self-service or reviewed requests, privacy and anti-abuse; exact countries/prices, currency, residency eligibility, tax, discount stacking and approval process TBD. No inferred religion/financial hardship from private personal data.
 
 Sponsored workspace: church/ministry/partner funds another ministry's software access (e.g. $19/month Starter). Recipient receives normal plan benefits; sponsor sees only necessary billing/recipient-consented status, never administrative, personal, donor, pastoral or church CRM data. Explicit consent, term, renewal/cancel, lapse/downgrade notification, transfer/replacement and hardship path. No assumption sponsorship is a tax-deductible donation; separate legal classification and invoice. Future enterprise for church networks with custom pricing and separately reviewed contractual/access controls. No preferential ranking in church directory for payment or sponsorship.
+
+### 8.1 Post-launch expansion tier — working name Unlimited (founder-approved direction, 28 December 2026)
+
+**Launch scope is unchanged.** Launch with the existing Personal, Free, Starter ($19/month), Pro ($49/month, recommended), Max ($99/month) and custom Enterprise structure, approved annual prices and all approved allowances/add-on prices, including the 57L revisions. Do not add a fourth paid self-service plan, change Max's launch limits, create a paid SKU/entitlement, show a coming-soon pricing card, or make this a launch dependency. This section records a future commercial option, not approval of implementation, exact price, activation or changed contracts.
+
+After launch, evaluate a higher-priced, high-capacity plan above Max and below bespoke Enterprise, provisionally named **Unlimited** at an illustrative **$199/month**. Make Max extremely generous but consider finite limits where operationally appropriate; reserve genuinely unlimited eligible capacity for the highest self-service tier where sustainable. Keep existing unlimited core CRM/project/task capacity and consider the following illustrative comparison, separate from the authoritative launch matrix:
+
+| Example future allowance (not approved for purchase) | Starter | Pro | Max | Unlimited |
+|---|---:|---:|---:|---:|
+| Administrators, including owner | 2 | 5 | 15 | 50 |
+| CRM contacts | Unlimited | Unlimited | Unlimited | Unlimited |
+| Communities | 3 | 12 | 100 | Unlimited |
+| Courses | 6 | Unlimited | Unlimited | Unlimited |
+| Digital products | 6 | Unlimited | Unlimited | Unlimited |
+| Unique active community members | 500 | 5,000 | 20,000 | Unlimited, subject to validation |
+| Storage | 10 GB | 25 GB | 50 GB | 150 GB |
+| Shared external connections | 2 | 4 | 8 | 16 |
+| Active automation definitions | 5 | 50 | 200 | 500 |
+
+These are scenario inputs for later testing, not binding limits, a public pricing table or a second catalog. If introducing finite caps for courses, digital products or other previously unlimited capabilities, explicitly review the entire tier ladder: no higher tier should be less generous than a lower one for the same capacity. Do not retroactively cap an existing paid customer's accepted unlimited allowance, silently reprice contracts or remove data/access; any later changed offer/eligibility, grandfathering or migration requires explicit founder and legal approval, informed terms and safe transition. Existing plan IDs and entitlements stay intact unless separately approved.
+
+Never offer unbounded provider-billed external connections, AI inference, storage, newsletter/email sending, Auto-DM executions, advertising or other material variable-cost resources; keep transparent finite included capacity, fair-use/abuse controls and existing optional add-ons where applicable. Even non-provider-billed unlimited resources need measured infrastructure and abuse/load validation, including community-member scale and content storage. If only some capacities are unlimited, make the scope and exclusions explicit; prefer a non-misleading tier name if Unlimited cannot accurately describe the offer. No spiritual or congregation-member billing, hidden overage or forced upgrade.
+
+**Avoid decision fatigue:** retain Starter, Pro and Max as the three primary pricing cards, keep Pro recommended and present the new tier separately below or alongside a clear high-capacity comparison/CTA, only after it becomes available. Make the differences benefit- and capacity-led, clearly show complete prices and relevant limits, and leave the custom Enterprise route for denominations/networks and multi-workspace contractual needs. Avoid competing recommendation labels or an additional checkout path; use the existing single catalog, pricing calculator, contextual upgrade, add-on, subscription and plan-selection experience.
+
+**Post-launch validation gate:** Observe actual paid ministry usage, Max utilization and customers approaching its limits, real upgrade/add-on demand, support needs, willingness to pay, retention and alternatives. Validate the proposed price and final allowances using the existing monthly/annual contribution model, normal/full-use and early/scale provider rates, international costs, billing fees, affiliate acquisition effects and support/infrastructure/downside scenarios. Maintain the existing approved service-margin targets; no assumption that $199 yields the required margin, that unbounded community scale is affordable or that an annual price/discount is approved. Test whether the fourth offer improves conversion and expansion revenue without hurting Pro/Max selection or overall conversion; compare against keeping three tiers and selling existing add-ons. Review exact commercial terms, versioned catalog/entitlements, contractual grandfathering, safe upgrade/downgrade and separate product/financial approval before implementation or publication. If evidence does not justify the added complexity, retain the three launch tiers. No new implementation ticket or change to the launch roadmap from this future direction.
 
 ## 9. Technical and UX implementation requirements
 
@@ -228,4 +256,4 @@ The founder approved the order of work and these six points:
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |
 | 6 | Add-ons on a yearly plan | Charged for the rest of that year, on one invoice |
 
-Revised in Point 57L (28 December 2026): Pro and Max newsletter allowances raised to 15,000 and 30,000 (from 10,000 and 11,000); Free still has no AI.
+The founder approved the revised monthly newsletter allowances on 28 December: Starter 5,000, Pro 15,000, Max 30,000 (Free 0). Max now has twice Pro's newsletter allowance, and Free still has no AI. Subscription and add-on prices remain unchanged; the historical 24 December margin exception does not automatically extend to the new downside scenarios in point 57L.

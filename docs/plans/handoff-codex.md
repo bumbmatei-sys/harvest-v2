@@ -1,7 +1,95 @@
 # What is left: handover for the next developer (Codex or Claude)
 
+> **Start here (26 December 2026):** the founder's own list from trying the test site, [test-site-feedback.md](test-site-feedback.md), comes before everything else on this page.
+
 Written 26 December 2026, updated after each merge. Check GitHub first: a merged PR wins over a line here.
 The founder reads on a phone: short, plain answers, only merges, screenshots, blockers and decisions.
+
+## 0. Start here: state on 1 January 2027 and open bugs
+
+**The founder ended the pause on 1 January 2027, evening:** 4 builders (B1, B2, B4 build, B5 fixes bugs) and 2 reviewers (R1, R2) work through this whole file. A change that is not a screen is merged once its review and the checks are good. A change people see waits for the founder, with pictures. What is merged, reviewed or waiting, with every commit: [`progress-ledger.md`](progress-ledger.md). That file wins over the older lists below. `main` is `b0f32961` (#1288).
+
+### Where things are (read from GitHub on 1 January, evening)
+
+After the pause other builders (Helium and Sonnet, started by the founder) worked on this list. Nothing was merged or deployed: `main` and the test site are still `b0f32961`. None of the new commits has an independent review yet.
+
+| PR | Head | What | Checks | Left |
+|---|---|---|---|---|
+| #1293 | `ca24e96c` | Fourth joint check: #1284, #1281, #1290, #1270, #1296, #1295 | all green; Neon check green on `b546fe4f` | look at its last commit (one test file), merge, then migration `0438` on the test database before its deploy |
+| #1303 | `cb0b851e` | bugs 1, 2, 3, 7 below (empty map, form editor row, rounded bar, search icon) | all green | R2 with pictures; the same button order in the other phone editors is not done |
+| #1302 | `2c6b2e4b` | phone top row; now also initials in the theme color and one title size | red: browser 9/16, `wave4-viewports-animations.spec.ts:256`, the offline page did not appear | find the cause; R2, R3; new pictures for the founder |
+| #1298 | `95c893f3` | task board follow-up, and bug 14 | all green | R1 reads the new commit |
+| #1304 | `9ae03917` | bugs 10 to 13 (double requests) | red: browser 9/16, `social-inbox-screens.spec.ts:375`, unread dots stay after "mark all read"; the change does not touch that screen | find the cause; two reviews (booking mail) |
+| #1305 | `d8eb8dac` | project totals in the ministry's currency, `0441` | red: its own new test, `cw-budget.test.ts:388`, expects 404 and gets 403 | fix, two reviews, Neon check; only after `0438`, `0439`, `0440`, with a new journal entry |
+
+Not started: bugs 4, 5, 6, 8, 9, 15; the corrections of #1287 and #1294; the reviews of #1292, #1297, #1299, #1300, #1301; the brand color buttons; `0440` and `0442`.
+
+### Bugs the founder found on a phone (first when work starts again)
+
+1. **Directory shows no map.** Personal app, Directory (`/account/churches`), when no church is listed yet.
+   Cause: `src/components/churches/churches-screen.tsx:145`, `const map = initial.length > 0 && streetsConfigured && …`.
+   Wanted: the map always shows; "No churches listed yet" stands small on the map. Keep the list and "Add my church" reachable. Phone and computer, light and dark.
+2. **Form editor on a phone: too many buttons in the top row.** `src/components/crm/forms/form-editor.tsx:209-210` and the row around it.
+   Wanted: Back, "Saved", Publish, then the three-dot menu on the far right, with clear space between Publish and the menu. Undo and Redo leave the row and go into that menu, as in the newsletter editor (`campaign-editor.tsx:427-428`), so nothing is lost. Same order in the other editors on phones.
+3. **Same screen: the Build / Settings / Preview bar has square corners over the rounded panel** when scrolled (`form-editor.tsx:233`, the sticky bar). Seen in the founder's picture.
+
+The founder checked the rest of the list on the test site and said the other fixes are correct. The third round (`b0f32961`) is on the test site since 1 January, 02:45 UTC; the founder has not tried it yet.
+
+### The founder's points on the new phone top row (1 January, #1302, before its merge)
+
+- **No profile picture: the circle with initials is brown; it must take the theme's main color** (blue in today's theme), and follow when the theme changes. The founder calls the brown horrible.
+  Source: `--hv-avatar-grad` in `src/lib/theme-registry.ts` (light `#8a5f50` to `#5c4650`, dark `#a57666` to `#503f48`), used in `phone-nav/phone-header.tsx:49`, `settings/screens/members-screens.tsx:61` and other places (search for the name). Use the theme's `--primary` with its own text color, light and dark, letters readable (4.5:1). Change the shared value, not each screen.
+  Also brown: `--hv-avatar-1`, one of the four colors other people get in lists. Replace that brown too; the other three may stay so that people can be told apart.
+- **Title size:** "People" and "Directory" are larger than the title on Home and on the personal Home. Make all titles in this row the same size.
+- **Bottom bar at 360 px:** the blue mark sits beside its icon, and on Directory in dark a square patch shows. Find out first whether it is real or only the moment of the picture.
+- **Long ministry names** end in "…" on Home. That stays: the full name does not fit between the picture and the bell.
+- The founder has the pictures; the look is not yet confirmed in words.
+
+### Bugs found by the reviewers on 1 January (main `705b4069`), not started
+
+4. Community post page: two back arrows, one in the community header and one beside "Discussion". Keep one.
+5. Event editor: the header with Back scrolls away with the page; the page ends 81 px above its bar.
+6. New reading plan: 52 px empty under the Save/Send buttons at the end of the page, should be 12.
+7. Form editor, "Add question" sheet at 360 px: the search icon sits outside its field.
+8. Profile page for a person without a name: the red warning shows before anything is typed; the page scrolls 60 px too far at 360 px.
+9. Organizations opened by a direct link while that tool is switched off: the old table, without the bottom bar.
+10. Booking: the same request arriving twice at once can make the emailed code stop working (`holdBooking`, `src/server/booking/public.ts`).
+11. Two admins inviting the same address at once: one gets a server error; one invitation exists, as it should (`inviteMember`, `src/server/access.ts`).
+12. Double tap on a free course or download: one of the two answers "not found"; the enrolment is right.
+13. Two ministries with the same name opening link in bio for the first time at once: one gets "address already taken" (`getBioPage`, `src/server/link-in-bio.ts`).
+14. Task board: clearing the due date of a repeating task gives a server error (`campaign-boards.ts:210`, rule `crm_task_repeat`).
+15. `glisse-switch.spec.ts:79` is unstable on the development server; once a switch in a disabled group changed its state. Find out whether that is the app or the test.
+
+Already fixed and waiting for a review or the next joint check, so do not build again: fundraiser "unsaved changes" (#1300), slow typing in long lessons (#1299), download limit (#1301), task board follow-ups (#1298), messages at the bottom (#1247), chosen public name (#1292), old broken uploads (#1297), iPhone profile photo (#1284).
+
+### The founder's choices for the headers (31 December and 1 January)
+
+**Top row on phones (approved 31 December, built: #1302, `7d2f4cc7`, not reviewed, full check not run; the founder has the pictures). Open points: see the founder's points above:**
+
+- Profile picture on the left, the title or its dropdown in the middle, the bell on the right.
+- **Nothing around the picture or the bell**: no circle, no box, no shared pill.
+- On all phone screens of the ministry app and of the personal app. The ministry's own list of Communities gets it too.
+- Home: without the small square with initials.
+- Inside a community everything stays as it is now.
+- Editors and the Bible reader keep their own tools.
+- The founder sees pictures (360 and 390 px, light and dark) before it is merged.
+
+**List header on phones (approved and on the test site):** People, Organizations and Forms: Search, then the filter icon, then Plus. The same order on every list.
+
+**List header on computers (approved 1 January, #1287):** People, Organizations, Forms and Audience in one row, with three small fixes before the merge: one Filters icon, the short word "Search" (the long name stays for screen readers), one look for the search box. Then the same header for Projects, Communities and the other newsletter lists, with pictures first.
+
+**Editors on phones (1 January):** Back, "Saved", Publish, then the three-dot menu on the far right, with space between them. Undo and Redo are in the menu, not in the row (bug 2 above).
+
+**Also decided:** one back or close button per screen; main buttons in the brand color, not black, delete buttons stay red; the map in the Directory always shows; the current map file (3.8 GB) is good enough, the 70 GB one is not approved.
+
+### Ministry Home redesign — Minimal metrics (founder approved)
+
+The founder selected **Minimal metrics**, not the unified 2×2 overview card or the action-list variant, after comparing three interactive Home mockups. This is a refinement of the existing PB2 Home/navigation work (point 56), not a new numbered task or a redesign of the already-approved phone header. The orchestrator must reconcile with current main and active PRs before assigning; #1384 already owns the drawer/soft-tinted Home-favorites treatment and #1375 owns drawer Edit, so do not repeat or overlap their work.
+
+- **Top overview:** replace the four individual quick-count cards (including the first-card hero gradient) with one flat, compact horizontal row of four equally spaced, individually tappable metrics: Tasks, Follow-ups, Messages, Events. No enclosing card, colored tile backgrounds, gradients or individual shadows; small neutral line icons, prominent tabular counts, readable short labels and secondary context (overdue, to do, unread, upcoming) with very subtle vertical dividers. Reserve semantic colour for actual attention states (e.g. overdue tasks in a contrast-safe red). Keep the live counts and destinations, permission/entitlement filtering, and meaningful zero states; don't invent metrics. Fewer authorized metrics redistribute evenly. Fit at 320/360/390px without horizontal scrolling, clipping or overlapping labels; accommodate long translations and text scaling using a sensible responsive wrap if needed.
+- **Rest of Home:** retain the existing personalized/collapsible sections and functionality. Keep Favorites as compact soft-tinted icon shortcuts consistent with the approved drawer (coordinate with #1384); use quiet section headings and compact grouped rows, clear chronological schedule times, interactive My work checklist, and Active projects with clean thin progress where an actual value exists. Keep meaningful analytics below the daily overview, recent/pinned compact, empty sections natural-height and honest, in line with previously merged point 56 work. Preserve individual section order, hide/show, favorites, reset, task completion, deep links, permissions, first-steps/onboarding, and all existing data. Don't force new default preferences on existing users.
+- **Implementation boundary:** the earlier code audit identified `src/components/home/ministry-home-body.tsx` calling `PhoneQuickCards` with `hero`, and `src/components/phone-nav/phone-quick-cards.tsx` also used by Tasks. Re-check actual HEAD; create/reuse a Home-only variant or component so the Tasks screen and other callers do not accidentally change. Keep the approved phone top row (picture/title/bell), existing dock and separate +, and responsive desktop/tablet Home. Match the same restrained metrics treatment on ministry Home across screen sizes; do not replace the personal Home verse or add four ministry metrics there. No new backend, migration, dependencies, new analytics, or duplicate PR.
+- **Acceptance:** screenshot before/after on 320/360/390px and tablet/desktop, light/dark, installed PWA safe areas and large text. Test counts, correct links, unauthorized metrics omitted, all zero and unread/overdue cases, preserved customization, keyboard/focus/touch targets and Tasks regression; keep existing performance and accessibility requirements. Reviewer checks exact head and green CI, founder approves screenshots before merging any visual change. Existing staging and production restrictions remain in force.
 
 ## 1. Where things stand
 
@@ -113,6 +201,7 @@ Run on the test site with **two accounts** (a new ministry owner + a separate pe
 - Plan limits on (`HARVEST_PLAN_ENFORCEMENT=enforced` in the deployment settings). Open question for the founder: which plan do the first 5 to 10 ministries get?
 - Cost warnings at the hosting, database and email companies. Dependency alerts on.
 - Phone test by the founder: Galaxy S22 Ultra, an older Android, an iPhone (Bible reader: the bars hide while scrolling).
+- **Intellectual property / anti-cloning (founder, 31 December 2026):** the existing [§B/C launch checklist](test-site-feedback.md#28-december-reconciliation--single-remaining-launch-checklist) owns this; the detailed acceptance is [infrastructure PRD §11.3](../prd/cloudflare-infrastructure-migration.md#113-intellectual-property-and-anti-cloning-launch-acceptance--founder-approved-31-december-2026). Verify server authority and entitlements, secrets/prompts, production browser artifacts and source maps, debug/comment cleanup, staff and unreleased code boundaries, internal API docs, route authorization, rate and response bounds; reuse existing security/build/plan owners and tests. Existing legal/brand owners handle anti-copy/scraping Terms, copyright/provenance and trademark assessment. Keep the repository public until launch cutover; no paid CI/tools or weaker tests. Make it private before public marketing/launch with founder approval; then run an independent site-only reconstruction review in an approved synthetic environment before unrestricted release. Keep findings private and fix material exposures; no new feature or activation implied.
 - Before the repository becomes private: the build needs up to 8.2 GB of memory, private runners have 8 GB.
 - Before real email: `#1120`, and booking mails must not be blocked by one address that always fails.
 - Before automatic messages: a STOP reply must be stored. Before a real social provider: a credential can be wiped between claim and call.
