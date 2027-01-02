@@ -1,7 +1,7 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
   ActivityIcon, BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
-  ReportsIcon, SavedIcon, FinancesTileIcon, FormsTileIcon, ProductsTileIcon, SocialTileIcon, WorkspaceTileIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
+  ReportsIcon, SavedIcon, FinancesTileIcon, FormsTileIcon, ProductsTileIcon, SocialTileIcon, WorkspaceTileIcon, ServingIcon, SettingsIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
 
@@ -29,22 +29,25 @@ export function defaultFavorites(audience: string | null | undefined): readonly 
 /** The tile colours of the grid, favorites and lists (theme tokens `--hv-tile-*`, theme-registry.ts). */
 export type PhoneTone = "blue" | "violet" | "rose" | "teal" | "orange" | "gold" | "slate" | "green" | "fuchsia" | "sky" | "lime" | "indigo";
 /** One dock destination or grid app. A null `href` is a tool without a screen yet: shown disabled ("coming soon"), never invented. */
-export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: AppIcon; tone: PhoneTone; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean; /** Shown only as the dock's open tool, with no tile in the grid. */ offGrid?: true };
+export type PhoneApp = { id: string; /** Key under ComponentsAppShell.phoneApps. */ label: string; icon: AppIcon; tone: PhoneTone; drawer?: DrawerColor; href: string | null; active: boolean; /** The Home favorites store accepts this id. */ pinnable: boolean; /** Shown only as the dock's open tool, with no tile in the grid. */ offGrid?: true };
+/** A tool's icon and tone; `drawer` names the ministry tile it shares its name with, whose colour and glyph it then wears wherever it is drawn. */
+export type Presentation = { icon: AppIcon; tone: PhoneTone; drawer?: DrawerColor };
+export type DrawerColor = "workspace" | "finances" | "social" | "newsletter" | "forms" | "products" | "events" | "docs" | "files" | "public" | "reports" | "browser";
 /**
  * How each group of the compact navigation model (`resolveCompactPhone`, src/lib/compact-phone-navigation.ts, the ONE page map: which registry pages sit in
  * which group, filtered by the viewer's role, area, audience and modules) is drawn: icon and tile colour. Nothing here decides which pages exist.
  */
-const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
+const presentation: Record<string, Presentation> = {
   // One app-colour map for the grid, the Create sheet and Search (founder, 20 Dec 2026): each app its own hue, no two neighbours alike.
   home: { icon: HomeIcon, tone: "blue" }, inbox: { icon: InboxMark, tone: "teal" }, people: { icon: PeopleIcon, tone: "blue" },
   projects: { icon: ProjectsIcon, tone: "gold" }, tasks: { icon: TasksIcon, tone: "violet" }, calendar: { icon: CalendarIcon, tone: "orange" },
-  finance: { icon: FinanceIcon, tone: "green" }, giving: { icon: GivingIcon, tone: "rose" }, social: { icon: SocialIcon, tone: "fuchsia" },
-  newsletter: { icon: NewsletterIcon, tone: "sky" }, forms: { icon: FormsIcon, tone: "indigo" }, communities: { icon: CommunitiesIcon, tone: "lime" },
-  courses: { icon: CoursesIcon, tone: "sky" }, readingPlans: { icon: ReadingPlansIcon, tone: "gold" }, store: { icon: StoreIcon, tone: "orange" }, events: { icon: EventsIcon, tone: "gold" },
-  docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
+  finance: { icon: FinanceIcon, tone: "green" }, giving: { icon: GivingIcon, tone: "rose" }, social: { icon: SocialTileIcon, tone: "fuchsia", drawer: "social" },
+  newsletter: { icon: NewsletterIcon, tone: "sky", drawer: "newsletter" }, forms: { icon: FormsTileIcon, tone: "indigo", drawer: "forms" }, communities: { icon: CommunitiesIcon, tone: "lime" },
+  courses: { icon: CoursesIcon, tone: "sky" }, readingPlans: { icon: ReadingPlansIcon, tone: "gold" }, store: { icon: ProductsTileIcon, tone: "orange", drawer: "products" }, events: { icon: EventsIcon, tone: "gold", drawer: "events" },
+  docs: { icon: DocsIcon, tone: "blue", drawer: "docs" }, files: { icon: FilesIcon, tone: "slate", drawer: "files" }, website: { icon: WebsiteIcon, tone: "teal", drawer: "public" }, reports: { icon: ReportsIcon, tone: "violet", drawer: "reports" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },
-  booking: { icon: CalendarIcon, tone: "rose" }, browser: { icon: DiscoverIcon, tone: "blue" },
+  booking: { icon: CalendarIcon, tone: "rose" }, browser: { icon: DiscoverIcon, tone: "blue", drawer: "browser" },
   more: { icon: GridIcon, tone: "slate" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
@@ -52,7 +55,7 @@ const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone
   settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
-export function phoneAppPresentation(id: string): { icon: AppIcon; tone: PhoneTone } {
+export function phoneAppPresentation(id: string): Presentation {
   return presentation[id] ?? personalExtraPresentation[id] ?? presentation.more;
 }
 /** The dock's fixed destinations or the grid's tools from the model's groups (each opens the group's current or first page). */
@@ -133,6 +136,9 @@ export const ministryDrawerTiles = [
 ] as const;
 export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
 export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
+/** A ministry draws one icon per tool: where a tool has a tile of its own name, the tile's (Events is the dotted calendar; the personal app keeps its own). */
+export const ministryToolIcons: Partial<Record<string, AppIcon>> = Object.fromEntries(ministryDrawerTiles.map((tile) => [tile.id, tile.icon]));
+
 /** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. */
 export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "active" | "pinnable">[]): DrawerTile[] {
   return ministryDrawerTiles.flatMap((tile) => {
