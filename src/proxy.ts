@@ -1,3 +1,4 @@
+import { buildHeader, thisBuild } from "@/lib/new-version";
 import { apiDenialRoute, apiDenialRouteHeader } from "@/lib/api-denial-route";
 import { apiMutationOriginError } from "@/lib/api-mutation-origin";
 import { capRequestBody, hasCappedBody } from "@/lib/request-caps";
@@ -49,6 +50,8 @@ function route(request: NextRequest) {
     return NextResponse.redirect(target, 301);
   }
   const response = NextResponse.next({ request: { headers } });
+  // Which build answered: an open page of an older one keeps its typed words (components/new-version.tsx).
+  if (path.startsWith("/api/")) response.headers.set(buildHeader, thisBuild);
   if (path.startsWith("/@") || path.startsWith("/creators/") || /^\/(?:c|s|f|subscribe|give|booking)\//.test(request.nextUrl.pathname) || /^\/(?:connect|account|newsletter\/confirm|newsletter\/link|newsletter\/unsubscribe|communities\/unsubscribe|invitations\/accept)(?:\/|$)/.test(request.nextUrl.pathname)) { response.headers.set("Cache-Control", "private, no-store"); response.headers.set("Referrer-Policy", "no-referrer"); }
   return response;
 }

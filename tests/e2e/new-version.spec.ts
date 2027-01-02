@@ -5,7 +5,7 @@ import { origin, signIn } from "./helpers/session";
 // A new version reaches the server while the app is open: a file it still asks for is gone. "Try again" has to get the person out.
 const expect = base.configure({ timeout: 60_000 });
 
-test("after an update, Try again on a failed screen loads the app again", async ({ page }) => {
+test("after an update, Reload on a failed screen loads the app again", async ({ page }) => {
   test.setTimeout(400_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, `update-${randomUUID()}@example.invalid`);
@@ -23,7 +23,7 @@ test("after an update, Try again on a failed screen loads the app again", async 
   page.on("request", (request) => { if (request.resourceType() === "document") loaded++; });
   await page.route("**/_next/static/**/*.js*", (route) => (loaded ? route.continue() : route.fulfill({ status: 404, body: "" })));
   await addText();
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Reload" }).click();
   await expect.poll(() => loaded).toBeGreaterThan(0);
   await expect(add).toBeVisible();
   await page.waitForLoadState("networkidle");
