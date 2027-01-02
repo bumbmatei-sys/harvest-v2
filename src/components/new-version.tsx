@@ -65,7 +65,7 @@ export function NewVersion() {
     release.maybe = () => newer && hasTypedWords(typed);
     release.held = () => {
       if (!release.maybe()) return false;
-      notify.info(t("updated"), { id: "new-version", duration: Infinity, description: savedLast ? t("saved") : undefined, action: { label: t("reload"), onClick: reload } });
+      notify.info(t("updated"), { id: "new-version", duration: Infinity, description: savedLast ? t("saved") : undefined, action: { label: t("reload"), onClick: reload, stays: true } });
       return true;
     };
 

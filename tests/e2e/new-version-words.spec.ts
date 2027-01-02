@@ -47,6 +47,9 @@ test("typed words survive a release: the refresh waits and one message offers th
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(field).toHaveValue("Half a sentence that must not");
   expect(await marked(page)).toBe(true);
+  // The page is still the old one, so the message stays.
+  await page.waitForTimeout(1_000);
+  await expect(page.getByText("Harvest was updated.")).toBeVisible();
   // The next refresh says it again, and this time the person reloads.
   await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
