@@ -30,6 +30,8 @@ test("a missionary lists with no place, then confirms one place, and sees what b
   await expect(screen.getByLabel("City")).toHaveValue("");
   const place = screen.getByRole("switch", { name: "Show Meeting hall in the Directory" });
   await expect(place).not.toBeChecked();
+  const placeRow = screen.locator("[data-listing-place]").filter({ hasText: "Meeting hall" });
+  await expect(placeRow).toContainText("Not shown in the Directory");
   const preview = screen.locator("[data-listing-preview]");
   await expect(preview).toContainText("No place on the map");
   await expect(preview).toContainText("No city, region or country");
@@ -46,6 +48,7 @@ test("a missionary lists with no place, then confirms one place, and sees what b
   await page.screenshot({ path: `${shots}/waiting-390.png` });
 
   await place.click();
+  await expect(placeRow).toContainText("Will be shown in the Directory");
   await screen.getByLabel("City").fill("Valletta");
   await expect(preview).toContainText("Meeting hall, Valletta");
   await screen.getByRole("button", { name: "Save changes" }).click();
@@ -56,6 +59,8 @@ test("a missionary lists with no place, then confirms one place, and sees what b
   await admin.end();
   await page.reload();
   await expect(screen.getByText("Listed", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(placeRow).toContainText("Shown in the Directory");
+  await expect(placeRow).not.toContainText("Will be");
   for (const width of [360, 390, 430, 1440]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     for (const mode of ["light", "dark"] as const) {

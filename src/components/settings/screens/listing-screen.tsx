@@ -65,6 +65,9 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
   const area = [choice.city.trim(), choice.region.trim(), choice.country && regionName(choice.country, locale)].filter(Boolean).join(", ");
   const parts = shownFields.filter((field) => listing.public?.fields[field] !== undefined);
   const line = "px-[15px] py-3 text-sm";
+  /** What this place's switch means now: off, chosen and not yet sent, waiting for the check, or out in the Directory. */
+  const placeLine = (place: (typeof places)[number]) => !choice.places.includes(place.id) ? t("placeNotShown")
+    : !place.shown ? t("placeWill") : place.waiting ? t("waiting") : current ? t("placeShown") : t("placeWill");
   /** The value as it will be given out. */
   const said = (field: typeof shownFields[number]) => {
     const value = listing.public?.fields[field];
@@ -101,7 +104,7 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
       <FieldCard title={t("places")}>
         {places.map((place) => <label key={place.id} className="st-item st-switch-row" data-listing-place="">
           <span className="st-grow"><span className="st-title">{[place.name, place.city].filter(Boolean).join(", ")}</span>
-            <span className="st-detail">{place.waiting ? t("waiting") : t("placeShown")}</span></span>
+            <span className="st-detail">{placeLine(place)}</span></span>
           <Switch checked={choice.places.includes(place.id)} aria-label={t("showNamed", { place: place.name || place.city })} className="after:absolute after:inset-0 after:content-['']"
             onCheckedChange={(on) => setChoice({ ...choice, places: on ? [...choice.places, place.id] : choice.places.filter((id) => id !== place.id) })} />
         </label>)}
