@@ -56,8 +56,10 @@ export async function setChurchDirectoryOptIn(db: Database, user: string, rawTen
 export const listingClaim = z.strictObject({
   method: z.enum(["website", "contact", "manual"]).default("manual"),
   evidence: z.string().trim().max(200).default(""),
-  // A church confirms that its meeting places are public venues (the database insists). Another ministry may have none, and then gets no location or pin.
+  // A church confirms that its meeting places are public venues (the database insists). Another ministry names each place to show instead.
   publicVenues: z.boolean(),
+  // Another ministry's places, confirmed one by one: only these are shown, and one made public later is not until it is named too.
+  places: z.array(z.uuid()).max(50).default([]),
   // Another ministry's own choice of what to say about where it is; every part may stay empty. Never filled in for it.
   area: z.strictObject({ city: z.string().trim().max(80).default(""), region: z.string().trim().max(80).default(""),
     country: z.string().trim().regex(/^([A-Za-z]{2})?$/).default("") }).optional(),
@@ -71,8 +73,8 @@ export type ChurchListing = {
   optedIn: boolean; publicVenues: boolean; published: boolean; changePending: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
   verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
   kind?: ListingKind | null;
-  /** Ministry listings only: the chosen area, and exactly what the directory gives out (null until the page is published). */
-  area?: ListingArea; public?: MinistryCard | null;
+  /** Ministry listings only: the chosen area, exactly what the directory gives out (null until the page is published), and each public place with whether it is shown. */
+  area?: ListingArea; public?: MinistryCard | null; places?: { id: string; name: string; city: string; shown: boolean }[];
 };
 export const ministryKinds = ["ministry_nonprofit", "evangelist_missionary"] as const;
 export type ListingKind = "church" | typeof ministryKinds[number];
@@ -83,12 +85,12 @@ export type MinistryCard = {
 };
 
 type Claim = z.infer<typeof listingClaim>;
-async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm" | "preview", claim?: Pick<Claim, "area" | "publicVenues"> & Partial<Claim>) {
+async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm" | "preview", claim?: Pick<Claim, "area" | "publicVenues" | "places"> & Partial<Claim>) {
   const tenant = z.uuid().safeParse(rawTenant);
   if (tenant.success) {
     const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ listing: ChurchListing | { refused: "kind" | "venue" } | null }>(
       sql`select public.church_listing_owner(${tenant.data}::uuid, ${action}, ${claim?.method ?? null}, ${claim?.evidence ?? null},
-        ${claim?.area ? JSON.stringify(claim.area) : null}::jsonb, ${claim?.publicVenues ?? true}) as listing`));
+        ${claim?.area ? JSON.stringify(claim.area) : null}::jsonb, ${claim?.publicVenues ?? true}, ${`{${(claim?.places ?? []).join(",")}}`}::uuid[]) as listing`));
     if (row.listing && "refused" in row.listing) {
       if (row.listing.refused === "venue") throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
     } else if (row.listing) return row.listing;
@@ -102,7 +104,7 @@ export async function claimChurchListing(db: Database, user: string, tenant: str
   if (!listing.published) throw new AccessError(409, message("ChurchListing.publishFirst"));
   return listing;
 }
-const listingPreview = z.strictObject({ publicVenues: z.boolean(), area: listingClaim.shape.area });
+const listingPreview = z.strictObject({ publicVenues: z.boolean(), places: listingClaim.shape.places, area: listingClaim.shape.area });
 /** What a ministry listing would make public with this choice, before anything is saved. */
 export async function previewMinistryListing(db: Database, user: string, tenant: string, input: unknown) {
   return (await ownerListing(db, user, tenant, "preview", listingPreview.parse(input))).public ?? null;

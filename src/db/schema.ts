@@ -6009,6 +6009,8 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   areaCity: text("area_city"),
   areaRegion: text("area_region"),
   areaCountry: text("area_country"),
+  // The places the owner confirmed one by one, as marks of each place as it then was (no address kept here). Ministry listings only.
+  venueMarks: text("venue_marks").array(),
 }, t => [check("church_listing_area", sql`${t.kind} in ('church','ministry_nonprofit','evangelist_missionary') and char_length(${t.areaCity}) <= 80 and char_length(${t.areaRegion}) <= 80 and ${t.areaCountry} ~ '^[A-Z]{2}$' and (${t.kind} <> 'church' or num_nonnulls(${t.areaCity}, ${t.areaRegion}, ${t.areaCountry}) = 0)`),
   check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 

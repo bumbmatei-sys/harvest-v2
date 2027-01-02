@@ -1,5 +1,5 @@
 {
-  "id": "17f2dfc2-4d2c-4d14-9449-effe2e4c6571",
+  "id": "cb53e04e-f665-450e-8107-93bdccadcc99",
   "prevId": "6ea71451-a20a-4788-811b-5c43a88a579b",
   "version": "7",
   "dialect": "postgresql",
@@ -14749,6 +14749,12 @@
         "area_country": {
           "name": "area_country",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "venue_marks": {
+          "name": "venue_marks",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         }
