@@ -21,7 +21,18 @@ setPdfWorker(() => new Worker("/offline/pdf.worker.min.mjs", { type: "module" })
 
 const t = messages.Pwa;
 const owner = () => { try { return window.localStorage.getItem(offlineOwnerKey); } catch { return null; } };
-const again = () => window.location.reload();
+// The worker is told first, so that it waits for this try however long it takes (public/sw.js), and the page is loaded once it has said so,
+// or after a second without an answer.
+const again = () => {
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) { window.location.reload(); return; }
+  let loading = false;
+  const load = () => { if (loading) return; loading = true; window.location.reload(); };
+  const channel = new MessageChannel();
+  channel.port1.onmessage = load;
+  worker.postMessage({ type: "try-again", url: window.location.href }, [channel.port2]);
+  window.setTimeout(load, 1_000);
+};
 const titleOf = (file: OfflineFile) => file.title ?? plainName(file.name);
 const lineOf = (file: OfflineFile) => file.source === "lesson" ? messages.Library.courseLine.replace("{title}", file.itemTitle) : file.ministry ?? file.itemTitle;
 
