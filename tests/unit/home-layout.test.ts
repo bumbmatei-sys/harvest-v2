@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { phoneCreateKinds } from "@/lib/navigation";
-import { ministryAppIds } from "@/lib/phone-apps";
+import { drawerTileIds, ministryAppIds } from "@/lib/phone-apps";
 import { homeGroupOrder, homeGroupIds, maxFavorites, arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
 
 describe("Edit Home layout (M19)", () => {
@@ -17,6 +17,10 @@ describe("Edit Home layout (M19)", () => {
     expect(sql).toContain(`ARRAY[${ministryAppIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(sql).toContain(`ARRAY[${homeGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(maxFavorites).toBe(17);
+  });
+
+  it("keeps the drawer's tile ids the database checks (0450) equal to the registry", () => {
+    expect(readFileSync("drizzle/0450_drawer_order.sql", "utf8")).toContain(`ARRAY[${drawerTileIds.map((id) => `'${id}'`).join(",")}]::text[]`);
   });
 
   it("keeps the group ids of the order and hidden checks (0318) equal to the list, and puts a group missing from a saved order back in its default place", () => {

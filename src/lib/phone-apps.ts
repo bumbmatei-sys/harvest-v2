@@ -132,6 +132,28 @@ export const ministryDrawerTiles = [
   { id: "browser", tools: ["browser"], pin: [], icon: DiscoverIcon },
 ] as const;
 export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
+/** The ids a person's own order stores (home_layouts.app_order, 0450); the database check lists the same, and a unit test keeps them equal. */
+export const drawerTileIds = ministryDrawerTiles.map((tile) => tile.id) as [DrawerTileId, ...DrawerTileId[]];
+/**
+ * The tiles in the person's order. A tile their order does not name (one added later, or switched on again) goes to its default place, after the tile
+ * that precedes it by default; an id no longer known is left out. `null` is the founder's order.
+ */
+export function drawerOrder(saved: readonly string[] | null): DrawerTileId[] {
+  const order = [...new Set(saved ?? [])].filter((id): id is DrawerTileId => (drawerTileIds as readonly string[]).includes(id));
+  drawerTileIds.forEach((id, index) => {
+    if (order.includes(id)) return;
+    const before = drawerTileIds.slice(0, index).reverse().find((earlier) => order.includes(earlier));
+    order.splice(before ? order.indexOf(before) + 1 : 0, 0, id);
+  });
+  return order;
+}
+/** The new saved order after `id` takes the place of `over`. Tiles this person does not see keep their places among the others. */
+export function movedTile(saved: readonly string[] | null, id: string, over: string): DrawerTileId[] {
+  const order = drawerOrder(saved), from = order.indexOf(id as DrawerTileId), to = order.indexOf(over as DrawerTileId);
+  if (from < 0 || to < 0 || from === to) return order;
+  order.splice(to, 0, ...order.splice(from, 1));
+  return order;
+}
 export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
 /** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. */
 export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "active" | "pinnable">[]): DrawerTile[] {

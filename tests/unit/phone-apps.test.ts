@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
 import { ministryCompactIds, resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
-import { phoneAppPresentation, appsFromGroups, drawerTiles, ministryDrawerTiles, tileTools, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, personalExtraApps, type PersonalAppGates } from "../../src/lib/phone-apps";
+import { phoneAppPresentation, appsFromGroups, drawerOrder, drawerTileIds, drawerTiles, ministryDrawerTiles, movedTile, tileTools, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, personalExtraApps, type PersonalAppGates } from "../../src/lib/phone-apps";
 import { resolveFreePhoneNavigation, type NavFeature } from "../../src/lib/navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -129,5 +129,19 @@ describe("the ministry drawer's twelve tiles", () => {
     expect(tileTools("tasks")).toEqual(["projects", "tasks", "calendar"]);
     expect(tileTools("people")).toEqual(["people"]);
     expect(tileTools(null)).toEqual([]);
+  });
+});
+
+describe("a person's own order of the drawer's tiles", () => {
+  it("is the founder's until they move one, and keeps every tile", () => {
+    expect(drawerOrder(null)).toEqual([...drawerTileIds]);
+    expect(movedTile(null, "finances", "workspace").slice(0, 3)).toEqual(["finances", "workspace", "social"]);
+    expect([...movedTile(null, "browser", "workspace")].sort()).toEqual([...drawerTileIds].sort());
+    expect(movedTile(null, "nothing", "workspace")).toEqual([...drawerTileIds]);
+  });
+  it("puts a tile the saved order does not name after its usual neighbour, and drops an unknown one", () => {
+    expect(drawerOrder(["files", "workspace"])).toEqual(["files", "public", "reports", "browser", "workspace", "finances", "social", "newsletter", "forms", "products", "events", "docs"]);
+    expect(drawerOrder(["gone", "browser"])).toContain("browser");
+    expect(drawerOrder(["gone"])).not.toContain("gone");
   });
 });

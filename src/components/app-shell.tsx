@@ -365,7 +365,7 @@ function UnifiedNavigationView({ nav, create, header, search, ministryName, open
 }
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
 const breadcrumbSlash = "/";
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features: serverFeatures = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, messageCommunities = [], phoneMenu = false, assistant = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features: serverFeatures = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, homeAppOrder = null, messageCommunities = [], phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -376,6 +376,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   /** The signed-in person's id, so the remembered sections are theirs on a shared device. */ memoryUser?: string;
   /** Communities where this member can start a private message (the Create sheet's New message row; none: no row). */ messageCommunities?: readonly { slug: string; name: string }[];
   /** The person's saved Home favorites for the phone dock's app grid (null: the ministry type's defaults). */ homeFavorites?: readonly string[] | null;
+  /** The person's own order of the drawer's tiles (null: the founder's). */ homeAppOrder?: readonly string[] | null;
   /** Harvest Mobile phone menu (bottom tabs, section and page pills, create button) below lg; on by default in the ministry layout. Off (HARVEST_PHONE_MENU=disabled) keeps the earlier phone layout. */
   phoneMenu?: boolean;
   /** Phase 0 S6 switch (src/server/assistant-panel.ts): the assistant view of the side pane. Off hides it entirely. */
@@ -560,7 +561,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     </SidebarInset>
     </UnifiedMenuProvider>
     <SidePane />
-    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={allCreate} />}
+    {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} appOrder={homeAppOrder} create={allCreate} />}
   </AppFrame>;
   // Editors register their sidebar through this provider only when the shell-modes flag is on; otherwise they render their own step list.
   const withEditor = (modeSwitcher || unified) && selected ? <EditorProvider>{shell}</EditorProvider> : shell;

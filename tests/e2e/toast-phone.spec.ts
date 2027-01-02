@@ -165,7 +165,8 @@ test("a failure's Try again leaves with its page, and one message shows at a tim
   const dock = page.locator("[data-app-dock]").first();
   await dock.getByRole("button", { name: "Open applications" }).click();
   await page.locator("[data-app-edit]").click();
-  await page.locator("[data-app-grid]").getByRole("button", { name: /^Docs, / }).click();
+  await page.locator("[data-app-favorites]").click();
+  await page.locator("[data-app-favorites-sheet]").getByRole("checkbox", { name: "Docs" }).click();
   const failed = page.locator("[data-sonner-toast]").filter({ hasText: "Your pinned apps were not saved." });
   await expect(failed).toBeVisible();
   await page.keyboard.press("Escape");
