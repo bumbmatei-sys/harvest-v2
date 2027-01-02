@@ -6,7 +6,7 @@ import { forumContext } from "@/server/community-forum";
 import { listComingEvents, listEvents } from "@/server/events";
 import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { pageSession } from "@/server/page-session";
-import { OneSize } from "@/components/phone-nav/one-size";
+import { ComputerVersion } from "@/components/phone-nav/computer-version";
 import { phoneDevice } from "@/server/reader-zone";
 import { EventsBoard } from "@/components/events/events-board";
 import { dateKey, monthKey, parseDate, parseEventsView, parseMonth, pastRange, viewRange, type EventItem } from "@/lib/event-view";
@@ -18,11 +18,6 @@ import { getLocale } from "next-intl/server";
 import { EventsScreen } from "@/components/communities/phone/events";
 import { toPhoneEvents } from "@/lib/phone-events";
 import { withMemberRsvpWays } from "@/server/personal-rsvp";
-
-/** The computer's screen, which a phone leaves out when it has its own (`only`). */
-function Sized({ only, phoneDevice, children }: { only: boolean; phoneDevice: boolean; children: React.ReactNode }) {
-  return only ? <OneSize show="computer" phoneDevice={phoneDevice}>{children}</OneSize> : children;
-}
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string }> };
 
@@ -46,11 +41,11 @@ export default async function EventsPage({ params, searchParams }: Props) {
   const answerable = cp ? await withMemberRsvpWays(getDb(), session.user.id, ctx.tenantId, events) : [];
   const phoneEvents = answerable.flatMap(({ event, way }) => toPhoneEvents([event], now, locale, clocks).map((row) =>
     way?.kind === "public" ? { ...row, publicRsvp: { handle: way.handle, slug: way.slug } } : way ? row : { ...row, open: false }));
-  // With a phone version, only one of the two is built (OneSize); the past list and the calendar have one layout for both.
-  const onPhone = await phoneDevice();
-  return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><OneSize show="phone" phoneDevice={onPhone}><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></OneSize></div>}
+  // A phone is not sent the computer's screen where it has its own (ComputerVersion).
+  const onPhone = cp && await phoneDevice();
+  return <>{cp && <div className={`cp cp-main ${onPhone ? "lg:has-[~*_[data-computer-version]]:hidden" : "lg:hidden"}`} data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></div>}
   <section data-phone-shell="list" className={`min-w-0 p-4 lg:p-6${cp ? " max-lg:hidden" : ""}`} aria-labelledby="events-title">
-    <Sized only={cp} phoneDevice={onPhone}>
+    <ComputerVersion phoneDevice={onPhone}>
       <PhoneListHead className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 max-lg:sr-only">
           <h2 id="events-title" className="text-xl font-semibold">{t(view === "list" ? (filter === "past" ? "pastEvents" : "upcoming") : "calendar")}</h2>
@@ -60,6 +55,6 @@ export default async function EventsPage({ params, searchParams }: Props) {
         <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now} clocks={clocks}
           phone={{ filter, past, menu: <span /> }} />
       </PhoneListHead>
-    </Sized>
+    </ComputerVersion>
   </section></>;
 }

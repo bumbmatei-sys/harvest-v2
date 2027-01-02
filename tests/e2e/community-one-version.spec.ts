@@ -7,7 +7,7 @@ import { origin, signIn } from "./helpers/session";
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 
-test("a phone builds only the phone version, a computer only its own", async ({ page, browser }) => {
+test("a phone builds only the phone version and keeps it at every width; a computer is as before", async ({ page, browser }) => {
   test.setTimeout(420_000);
   await signIn(page, `one-${randomUUID()}@example.invalid`);
   const headers = { origin };
@@ -35,23 +35,44 @@ test("a phone builds only the phone version, a computer only its own", async ({ 
       // Already in the server's page: the computer version is never sent to a phone.
       const html = await (await phone.request.get(`/communities/${slug}/${name}`)).text();
       expect(html, `${name} server page`).not.toContain(`id="${marks.computer.slice(1)}"`);
-      await phone.goto(`/communities/${slug}/${name}`);
+      // Upright and sideways it is the phone version, and only it. Opened or turned wider than a computer starts at, the computer version comes.
+      for (const width of [932, 390]) {
+        await phone.setViewportSize({ width, height: 600 });
+        await phone.goto(`/communities/${slug}/${name}`);
+        await expect(phone.locator(marks.phone).first(), `${name} opened at ${width}`).toBeVisible();
+        await expect(phone.locator(marks.computer)).toHaveCount(0);
+      }
+      await phone.setViewportSize({ width: 1100, height: 600 });
+      await expect(phone.locator(marks.computer), `${name} turned wide`).toHaveCount(1);
+      await expect(phone.locator(marks.phone).first()).toBeHidden();
+      await phone.setViewportSize({ width: 390, height: 600 });
       await expect(phone.locator(marks.phone).first()).toBeVisible();
-      await expect(phone.locator(marks.computer)).toHaveCount(0);
+      await phone.setViewportSize({ width: 1100, height: 600 });
+      await phone.goto(`/communities/${slug}/${name}`);
+      await expect(phone.locator(marks.computer), `${name} opened wide`).toHaveCount(1);
+      await expect(phone.locator(marks.phone).first()).toBeHidden();
+      await phone.setViewportSize(devices["Pixel 7"].viewport);
       if (process.env.B5_SHOTS) await phone.screenshot({ path: `${process.env.B5_SHOTS}/${name}-phone.png`, animations: "disabled" });
     }
+    // A post being written stays, with its window, through a turn and an unfolding.
+    await phone.goto(`/communities/${slug}/forum`);
+    await phone.locator("[data-forum-phone]").getByRole("button", { name: "Write" }).click();
+    const written = phone.getByRole("dialog").getByRole("textbox").first();
+    await written.fill("Half a thought");
+    for (const width of [932, 1100, 412]) {
+      await phone.setViewportSize({ width, height: 600 });
+      await expect(written, `draft at ${width}`).toHaveValue("Half a thought");
+    }
   } finally { await context.close(); }
+  // A computer is as before: the stylesheet shows one of the two, whatever the window.
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [name, marks] of Object.entries(versions)) {
     await page.goto(`/communities/${slug}/${name}`);
     await expect(page.locator(marks.computer)).toHaveCount(1);
-    await expect(page.locator(marks.phone)).toHaveCount(0);
+    await expect(page.locator(marks.phone).first()).toBeHidden();
     if (process.env.B5_SHOTS) await page.screenshot({ path: `${process.env.B5_SHOTS}/${name}-computer.png`, animations: "disabled" });
-    // A narrow window of a computer gets the phone version, and the wide one back.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(marks.phone).first()).toBeVisible();
-    await expect(page.locator(marks.computer)).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(page.locator(marks.computer)).toHaveCount(1);
   }
 });
