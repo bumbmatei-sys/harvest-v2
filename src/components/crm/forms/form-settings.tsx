@@ -48,17 +48,27 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 }
 const layoutIcon = { one: Rows3, two: Columns2, paged: Square } as const;
 
-function FormMediaFields({ tenantId, form, onChange }: { tenantId: string; form: FormDefinition; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void }) {
+function FormMediaFields({ tenantId, formId, form, onChange }: { tenantId: string; formId: string; form: FormDefinition; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void }) {
   const tf = useTranslations("CrmForms"), t = useTranslations("CrmForms.settings.media"), uploads = useTranslations("Uploads.problems");
   const request = useCrmRequest();
   const held = useRef(new WeakMap<File, () => Promise<StoredUploadOutcome>>());
-  const pictureUrl = (fileId?: string | null) => fileId ? `/api/workspaces/${tenantId}/files/${fileId}/picture` : null;
+  // Tracks IDs uploaded or picked in this session before the draft save completes, so the preview works immediately.
+  const [sessionIds, setSessionIds] = useState<Record<string, true>>({});
+  const pictureUrl = (kind: "cover" | "logo", fileId?: string | null) => {
+    if (!fileId) return null;
+    if (sessionIds[fileId]) return `/api/workspaces/${tenantId}/files/${fileId}/picture`;
+    return `/api/workspaces/${tenantId}/crm/forms/${formId}/media/${kind}?f=${encodeURIComponent(fileId)}`;
+  };
+  const remember = (kind: "cover" | "logo", fileId: string) => {
+    setSessionIds((current) => ({ ...current, [fileId]: true }));
+    onChange((f) => kind === "cover" ? { ...f, coverFileId: fileId } : { ...f, logoFileId: fileId });
+  };
 
   async function upload(kind: "cover" | "logo", file: File, onProgress: (percent: number) => void): Promise<string | null> {
     const done = await (held.current.get(file)?.() ?? uploadCatalogFile(request, tenantId, file, { publicPicture: true, visibility: "private", onProgress }));
     if (done.ok) {
       held.current.delete(file);
-      onChange((f) => kind === "cover" ? { ...f, coverFileId: done.id } : { ...f, logoFileId: done.id });
+      remember(kind, done.id);
       return null;
     }
     if (done.again) held.current.set(file, done.again);
@@ -70,14 +80,14 @@ function FormMediaFields({ tenantId, form, onChange }: { tenantId: string; form:
     return tf("errors.saveFailed");
   }
   const previousCover = form.coverFileId ?? null, previousLogo = form.logoFileId ?? null;
-  const logoPreview = pictureUrl(form.logoFileId) ?? (form.logoUrl && /^https:\/\//.test(form.logoUrl) ? form.logoUrl : null);
+  const logoPreview = pictureUrl("logo", form.logoFileId) ?? (form.logoUrl && /^https:\/\//.test(form.logoUrl) ? form.logoUrl : null);
 
   return <div className="space-y-4" data-form-media="">
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("cover")}</p>
-      <ImageSlot shape="cover" ratio={2} pill label={t("cover").toLowerCase()} tenantId={tenantId} url={pictureUrl(form.coverFileId)} bytes={pictureUrl(form.coverFileId) ?? undefined}
+      <ImageSlot shape="cover" ratio={2} pill label={t("cover").toLowerCase()} tenantId={tenantId} url={pictureUrl("cover", form.coverFileId)} bytes={pictureUrl("cover", form.coverFileId) ?? undefined}
         onFile={(file, onProgress) => upload("cover", file, onProgress)}
-        onLibrary={async (fileId) => { onChange((f) => ({ ...f, coverFileId: fileId })); return null; }}
+        onLibrary={async (fileId) => { remember("cover", fileId); return null; }}
         onRemove={form.coverFileId ? async () => { onChange((f) => ({ ...f, coverFileId: null })); return null; } : undefined}
         onUndo={previousCover ? async () => { onChange((f) => ({ ...f, coverFileId: previousCover })); return null; } : undefined}
         removeLabel={t("removeCover")}>
@@ -91,9 +101,9 @@ function FormMediaFields({ tenantId, form, onChange }: { tenantId: string; form:
     <div className="space-y-2">
       <p className="text-sm font-medium">{t("logo")}</p>
       <div className="flex flex-wrap items-start gap-4">
-        <ImageSlot shape="circle" label={t("logo").toLowerCase()} tenantId={tenantId} url={logoPreview} bytes={pictureUrl(form.logoFileId) ?? undefined}
+        <ImageSlot shape="circle" label={t("logo").toLowerCase()} tenantId={tenantId} url={logoPreview} bytes={pictureUrl("logo", form.logoFileId) ?? undefined}
           onFile={(file, onProgress) => upload("logo", file, onProgress)}
-          onLibrary={async (fileId) => { onChange((f) => ({ ...f, logoFileId: fileId })); return null; }}
+          onLibrary={async (fileId) => { remember("logo", fileId); return null; }}
           onRemove={form.logoFileId ? async () => { onChange((f) => ({ ...f, logoFileId: null })); return null; } : undefined}
           onUndo={previousLogo ? async () => { onChange((f) => ({ ...f, logoFileId: previousLogo })); return null; } : undefined}
           removeLabel={t("removeLogo")} />
@@ -114,7 +124,7 @@ export function FormSettingsPanel({ form, destinations, members, invite, onSetti
   /** Phones: the end screen is edited here; desktop keeps it on Build. */
   endPage?: { title: string; fields: React.ReactNode };
   /** Cover and logo picture controls (private ministry files until published). */
-  media?: { tenantId: string; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
+  media?: { tenantId: string; formId: string; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
   /** A newsletter sign-up form: its lists, wording and name questions replace the CRM destination, owner, labels and hidden-field settings. */
   newsletter?: { tenantId: string; lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
 }) {
@@ -131,7 +141,7 @@ export function FormSettingsPanel({ form, destinations, members, invite, onSetti
   const toggleList = (id: string, on: boolean) => newsletter?.onChange((f) => f.newsletter ? { ...f, newsletter: { ...f.newsletter, listIds: on ? [...f.newsletter.listIds, id] : f.newsletter.listIds.filter((x) => x !== id) } } : f);
   return <div className="space-y-3" data-form-settings>
     {media && <Section id="media" title={t("media.title")} open={open.media} onOpen={set("media")}>
-      <FormMediaFields tenantId={media.tenantId} form={form} onChange={media.onChange} />
+      <FormMediaFields tenantId={media.tenantId} formId={media.formId} form={form} onChange={media.onChange} />
     </Section>}
     {newsletter && config && <>
       <Section id="lists" title={tn("lists")} open={open.lists} onOpen={set("lists")}>

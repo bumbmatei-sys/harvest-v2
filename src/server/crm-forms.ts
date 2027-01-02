@@ -57,29 +57,58 @@ export async function checkDestination(tx: Parameters<Parameters<typeof withTena
 }
 
 const allowedMediaMimes = new Set<string>(coverMimes);
-/** Verifies optional coverFileId/logoFileId are ready image files belonging to this ministry (and readable by the actor when newly attached). */
+const mediaError = (slot: "cover" | "logo") =>
+  new AccessError(400, message(slot === "cover" ? "CrmForms.errors.mediaCover" : "CrmForms.errors.mediaLogo"), { reason: "invalid_media" });
+
+/**
+ * Verifies optional coverFileId/logoFileId are ready non-social image files belonging to this ministry.
+ * On save (`actor` supplied), pictures already attached to the previous draft are skipped so a deleted file never blocks unrelated edits;
+ * newly chosen pictures are checked including `mayRead`. On publish (`actor` omitted), both slots are checked and named if unavailable.
+ */
 export async function checkFormMedia(
   tx: Parameters<Parameters<typeof withTenant>[4]>[0],
   tenantId: string,
   definition: FormDefinition,
   actor?: { userId: string; access: string; previous: FormDefinition },
 ) {
-  const ids = [definition.coverFileId, definition.logoFileId].filter((id): id is string => typeof id === "string" && id.length > 0);
-  if (!ids.length) return;
-  const unique = [...new Set(ids)];
+  const slots: { slot: "cover" | "logo"; id: string | null | undefined; previousId: string | null | undefined }[] = [
+    { slot: "cover", id: definition.coverFileId, previousId: actor?.previous.coverFileId },
+    { slot: "logo", id: definition.logoFileId, previousId: actor?.previous.logoFileId },
+  ];
+  const toCheck = slots.filter((entry): entry is { slot: "cover" | "logo"; id: string; previousId: string | null | undefined } => {
+    if (typeof entry.id !== "string" || !entry.id.length) return false;
+    // On save, a picture already on the form never stops saving unrelated changes.
+    if (actor && entry.id === entry.previousId) return false;
+    return true;
+  });
+  if (!toCheck.length) return;
+  const unique = [...new Set(toCheck.map((entry) => entry.id))];
   const rows = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), inArray(files.id, unique)));
-  if (rows.length !== unique.length) throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
-  for (const file of rows) {
-    if (file.status !== "ready" || !allowedMediaMimes.has(file.mime)) {
-      throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  for (const { slot, id } of toCheck) {
+    const file = byId.get(id);
+    if (!file || file.status !== "ready" || file.socialUpload || !allowedMediaMimes.has(file.mime)) {
+      throw mediaError(slot);
     }
-    if (actor) {
-      const alreadyAttached = file.id === actor.previous.coverFileId || file.id === actor.previous.logoFileId;
-      if (!alreadyAttached && !await mayRead(tx, tenantId, actor.access, actor.userId, file)) {
-        throw new AccessError(400, message("CrmForms.errors.media"), { reason: "invalid_media" });
-      }
+    if (actor && !await mayRead(tx, tenantId, actor.access, actor.userId, file)) {
+      throw mediaError(slot);
     }
   }
+}
+
+/** Returns file metadata for this form's currently attached cover or logo picture, for someone with forms permission (no Files right required). */
+export function formMediaPicture(db: Database, userId: string, workspace: string, formId: string, kind: "cover" | "logo") {
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+    const { form } = await loadCrmForm(tx, tenantId, uuidInput.parse(formId));
+    const fileId = kind === "cover" ? form.definition.coverFileId : form.definition.logoFileId;
+    if (!fileId) throw new AccessError(404, message("Errors.fileNotFound"));
+    const [file] = await tx.select({ key: files.key, mime: files.mime, size: files.size, status: files.status, socialUpload: files.socialUpload })
+      .from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId)));
+    if (!file || file.status !== "ready" || file.socialUpload || !allowedMediaMimes.has(file.mime)) {
+      throw new AccessError(404, message("Errors.fileNotFound"));
+    }
+    return { key: file.key, mime: file.mime, size: file.size };
+  });
 }
 
 export function listCrmForms(db: Database, userId: string, workspace: string): Promise<FormSummary[]> {

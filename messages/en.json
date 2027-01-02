@@ -9090,7 +9090,9 @@
       "template": "Choose a valid template.",
       "tooLarge": "This form is too large to save. Remove some questions or options.",
       "lists": "Choose lists that exist in this ministry.",
-      "media": "Choose a ready image from this ministry."
+      "media": "Choose a ready image from this ministry.",
+      "mediaCover": "The cover picture is missing or not ready. Choose a ready image or remove it.",
+      "mediaLogo": "The logo picture is missing or not ready. Choose a ready image or remove it."
     },
     "bar": {
       "more": "More actions",

@@ -804,4 +804,77 @@ it("cuts off media for archived forms, denies unreadable files via mayRead, and 
   })).rejects.toMatchObject({ status: 400 });
 });
 
+it("handles deleted pictures, social uploads, narrowed read rule, fallback flags, and helper preview (U03-11)", async () => {
+  const { resolveCrmFormMedia } = await import("../../src/server/crm-form-submission");
+  const { GET: GET_MEDIA } = await import("../../src/app/api/f/[slug]/media/[kind]/route");
+  const { changeMemberAccess } = await import("../../src/server/access");
+  const { formMediaPicture } = await import("../../src/server/crm-forms");
+
+  const makeFile = async (opts: { ownerId?: string; status?: string; mime?: string; socialUpload?: boolean } = {}) => {
+    const id = randomUUID(), key = `workspaces/${people.tenant}/files/${id}`;
+    await fixture.admin.query(
+      `insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility, social_upload, media_metadata)
+       values ($1,$2,$3,$4,'pic.png',$5,4,$6,$7,'private',$8,$9::jsonb)`,
+      [id, people.tenant, opts.ownerId ?? people.admin, key, opts.mime ?? "image/png", "c".repeat(64), opts.status ?? "ready", opts.socialUpload ?? false, opts.socialUpload ? JSON.stringify({ width: 10, height: 10 }) : null],
+    );
+    return { id, key };
+  };
+
+  // Fix 3: social_upload file cannot be attached, published, or served.
+  const socialPic = await makeFile({ socialUpload: true });
+  const socialForm = await draft();
+  await expect(saveCrmForm(fixture.db, people.admin, people.tenant, socialForm.id, {
+    definition: { ...socialForm.definition, coverFileId: socialPic.id },
+    revision: socialForm.revision,
+  })).rejects.toMatchObject({ status: 400 });
+  const pubTarget = await draft();
+  await publish(pubTarget.id, "social-guard-form", pubTarget.revision);
+  const pubRow = (await fixture.admin.query("select version_id from crm_form_publications where tenant_id=$1 and form_id=$2 limit 1", [people.tenant, pubTarget.id])).rows[0];
+  await expect(fixture.admin.query("update crm_form_publications set cover_file_id=$1 where tenant_id=$2 and form_id=$3 and version_id=$4", [socialPic.id, people.tenant, pubTarget.id, pubRow.version_id])).rejects.toThrow(/form media/);
+
+  // Fix 4: crm_form_definer_files_read policy explicitly filters ready, not social_upload, and allowed image mimes.
+  const policyDef = (await fixture.admin.query<{ qual: string }>(
+    "select qual from pg_policies where schemaname = 'public' and tablename = 'files' and policyname = 'crm_form_definer_files_read'",
+  )).rows[0]?.qual ?? "";
+  expect(policyDef).toMatch(/ready/);
+  expect(policyDef).toMatch(/social_upload/);
+  expect(policyDef).toMatch(/image\/jpeg/);
+
+  // Fix 2 & Fix 5: deleted picture does not block saving other edits; publish names cover or logo; visitor gets fallback flags.
+  const liveCover = await makeFile();
+  const liveLogo = await makeFile();
+  const f = await draft(d => { d.coverFileId = liveCover.id; d.logoFileId = liveLogo.id; d.cover = "sea"; d.logoUrl = "https://example.org/logo.png"; });
+  await publish(f.id, "deleted-media-form", f.revision);
+  await fixture.admin.query("update files set status='deleted', deleted_at=now() where tenant_id=$1 and id=$2", [people.tenant, liveCover.id]);
+
+  // Saving unrelated title change while deleted cover is already attached succeeds.
+  const savedAfterDelete = await saveCrmForm(fixture.db, people.admin, people.tenant, f.id, {
+    definition: { ...f.definition, title: "Updated Title" },
+    revision: f.revision,
+  });
+  expect(savedAfterDelete.revision).toBe(f.revision + 1);
+
+  // Publishing with deleted cover fails with a message naming "cover".
+  await expect(publish(f.id, "deleted-media-form", savedAfterDelete.revision)).rejects.toThrow(/cover/i);
+
+  // Fix 5: visitor manifest sets hasCover=false (coverUrl=null) and keeps hasLogo=true for the live logo.
+  const manifest = await (await get("deleted-media-form")).json() as { cover: string; coverUrl: string | null; logoUrl: string };
+  expect(manifest.cover).toBe("sea");
+  expect(manifest.coverUrl).toBeNull();
+  expect(manifest.logoUrl).toMatch(/^\/api\/f\/deleted-media-form\/media\/logo\?v=/);
+  expect(await resolveCrmFormMedia(fixture.db, "deleted-media-form", "cover")).toBeNull();
+  expect((await GET_MEDIA(new Request(`${origin}/api/f/deleted-media-form/media/cover`), { params: Promise.resolve({ slug: "deleted-media-form", kind: "cover" }) })).status).toBe(404);
+
+  // Fix 6: collaborator with crm:manage only (no office:files) can preview THIS form's attached cover via formMediaPicture.
+  const helper = `media-helper-${randomUUID()}`;
+  await fixture.admin.query("insert into users(id,name,email) values($1,'Form Helper',$2)", [helper, `${helper}@example.test`]);
+  await fixture.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'member')", [people.tenant, helper]);
+  await changeMemberAccess(fixture.db, people.owner, people.tenant, { userId: helper, role: "collaborator", grants: { crm: "manage" } });
+  const logoPreview = await formMediaPicture(fixture.db, helper, people.tenant, f.id, "logo");
+  expect(logoPreview).toMatchObject({ key: liveLogo.key, mime: "image/png" });
+  // Deleted cover returns 404 via formMediaPicture too.
+  await expect(formMediaPicture(fixture.db, helper, people.tenant, f.id, "cover")).rejects.toMatchObject({ status: 404 });
+});
+
+
 

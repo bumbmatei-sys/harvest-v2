@@ -17,6 +17,7 @@ BEGIN
       WHERE tenant_id = NEW.tenant_id
         AND id = wanted
         AND status = 'ready'
+        AND NOT social_upload
         AND mime IN ('image/jpeg', 'image/png', 'image/webp');
     IF NOT FOUND THEN
       RAISE EXCEPTION 'form media must be a ready image in this ministry';
@@ -32,13 +33,17 @@ CREATE TRIGGER crm_form_guard_media
 DO $$
 BEGIN
   EXECUTE format(
-    'CREATE POLICY crm_form_definer_files_read ON public.files FOR SELECT TO %I USING (tenant_id = nullif(current_setting(''app.crm_forms_tenant'', true), '''')::uuid)',
+    $p$CREATE POLICY crm_form_definer_files_read ON public.files FOR SELECT TO %I
+      USING (tenant_id = nullif(current_setting('app.crm_forms_tenant', true), '')::uuid
+        AND status = 'ready'
+        AND NOT social_upload
+        AND mime IN ('image/jpeg', 'image/png', 'image/webp'))$p$,
     current_user
   );
 END $$;
 --> statement-breakpoint
 -- Update crm_form_transition_scoped to persist cover_file_id and logo_file_id on new publications
--- and verify they reference ready image files belonging to the same ministry.
+-- and verify they reference ready non-social image files belonging to the same ministry.
 DO $$
 DECLARE def text; patched text;
 BEGIN
@@ -59,6 +64,7 @@ BEGIN
       IF v_file IS NULL THEN CONTINUE; END IF;
       PERFORM 1 FROM public.files
         WHERE tenant_id = p_tenant AND id = v_file AND status = 'ready'
+          AND NOT social_upload
           AND mime IN ('image/jpeg', 'image/png', 'image/webp');
       IF NOT FOUND THEN RETURN 'invalid_media'; END IF;
     END LOOP;
@@ -82,7 +88,8 @@ BEGIN
   EXECUTE patched;
 END $$;
 --> statement-breakpoint
--- Update crm_form_public_form_scoped to strip private file UUIDs and expose hasCover / hasLogo booleans.
+-- Update crm_form_public_form_scoped to strip private file UUIDs and expose hasCover / hasLogo booleans
+-- that are true only when the referenced file is ready, non-social, and an allowed image MIME type.
 DO $$
 DECLARE def text; patched text;
 BEGIN
@@ -90,7 +97,10 @@ BEGIN
   patched := replace(
     def,
     'SELECT v.definition, v.notice_version_id, n.body, n.body_sha256, n.version INTO snapshot',
-    'SELECT v.definition, v.notice_version_id, (v.cover_file_id IS NOT NULL) AS has_cover, (v.logo_file_id IS NOT NULL) AS has_logo, n.body, n.body_sha256, n.version INTO snapshot'
+    $sel$SELECT v.definition, v.notice_version_id,
+      EXISTS (SELECT 1 FROM public.files f WHERE f.tenant_id = v.tenant_id AND f.id = v.cover_file_id AND f.status = 'ready' AND NOT f.social_upload AND f.mime IN ('image/jpeg', 'image/png', 'image/webp')) AS has_cover,
+      EXISTS (SELECT 1 FROM public.files f WHERE f.tenant_id = v.tenant_id AND f.id = v.logo_file_id AND f.status = 'ready' AND NOT f.social_upload AND f.mime IN ('image/jpeg', 'image/png', 'image/webp')) AS has_logo,
+      n.body, n.body_sha256, n.version INTO snapshot$sel$
   );
   IF patched = def THEN RAISE EXCEPTION 'public form select not found'; END IF;
   def := patched;
@@ -116,7 +126,7 @@ BEGIN
   IF current_database() !~ '^harvest_test(_|$)' OR public.valid_crm_form_slug(p_slug) IS NOT TRUE
     OR p_kind NOT IN ('cover', 'logo') THEN RETURN NULL; END IF;
   PERFORM set_config('app.crm_forms_slug', p_slug, true);
-  SELECT * INTO address FROM public.crm_form_addresses WHERE slug = p_slug AND retired_at IS NULL AND version_id IS NOT NULL;
+  SELECT * INTO address FROM shown.crm_form_addresses_shown WHERE slug = p_slug;
   IF NOT FOUND THEN RETURN NULL; END IF;
   PERFORM set_config('app.crm_forms_tenant', address.tenant_id::text, true);
   SELECT CASE WHEN p_kind = 'cover' THEN v.cover_file_id ELSE v.logo_file_id END INTO wanted
@@ -127,7 +137,7 @@ BEGIN
   SELECT f.key, f.mime, f.size INTO file
     FROM public.files f
     WHERE f.tenant_id = address.tenant_id AND f.id = wanted
-      AND f.status = 'ready' AND f.mime IN ('image/jpeg', 'image/png', 'image/webp');
+      AND f.status = 'ready' AND NOT f.social_upload AND f.mime IN ('image/jpeg', 'image/png', 'image/webp');
   IF NOT FOUND THEN RETURN NULL; END IF;
   RETURN jsonb_build_object('key', file.key, 'mime', file.mime, 'size', file.size, 'versionId', address.version_id);
 END $$;
