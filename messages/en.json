@@ -22452,5 +22452,9 @@
       },
       "someone": "someone"
     }
+  },
+  "NewVersion": {
+    "updated": "Harvest was updated.",
+    "reload": "Reload"
   }
 }

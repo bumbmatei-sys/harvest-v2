@@ -1,0 +1,57 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+
+// A release while a person is typing. The newer server is played by the test: our API's answers name another build, and Next's own refresh answer
+// carries another build id, which is what makes Next load the whole page.
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+
+async function release(page: Page) {
+  await page.route("**/api/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "x-harvest-build": "newer" } });
+  });
+  await page.route((url) => url.origin === new URL(origin).origin && !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/_next/"), async (route) => {
+    if (!route.request().headers().rsc) return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/"b":"[^"]*"/, '"b":"newer"') });
+  });
+}
+const marked = (page: Page) => page.evaluate(() => (window as unknown as { __same?: boolean }).__same === true);
+const mark = (page: Page) => page.evaluate(() => { (window as unknown as { __same: boolean }).__same = true; });
+
+test("typed words survive a release: the refresh waits and one message offers the reload", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const fund = await (await page.request.post(`/api/workspaces/${tenant}/fundraising`, { headers: { origin, "idempotency-key": randomUUID() }, data: { title: "Christmas meals", goalCents: "500000", currency: "USD" } })).json() as { id: string };
+  const address = `/workspaces/${tenant}/giving/fundraising/${fund.id}`;
+  await page.goto(address);
+  await expect(page.getByRole("heading", { name: "Christmas meals", level: 1 })).toBeVisible();
+
+  // ---- Words typed on the page, then another action on it saves and asks for the page again ---------------------------------
+  const field = page.getByRole("textbox", { name: "Description", exact: true });
+  await field.fill("Half a sentence that must not");
+  await release(page);
+  await mark(page);
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await page.waitForTimeout(5_000);
+  expect(await marked(page), "the page was loaded again").toBe(true);
+  await expect(field).toHaveValue("Half a sentence that must not");
+  await expect(page.getByText("Harvest was updated.")).toBeVisible();
+
+  // ---- The button is the person's choice to reload -----------------------------------------------------------------------
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect.poll(() => marked(page).catch(() => true)).toBe(false);
+  await expect(page.getByRole("heading", { name: "Christmas meals", level: 1 })).toBeVisible();
+
+  // ---- Nothing typed: the new version is loaded without a word --------------------------------------------------------------
+  await page.waitForLoadState("networkidle");
+  await mark(page);
+  await page.getByRole("button", { name: "Close campaign" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await expect.poll(() => marked(page).catch(() => true), { timeout: 30_000 }).toBe(false);
+  await expect(page.getByText("Harvest was updated.")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
