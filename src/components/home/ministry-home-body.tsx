@@ -14,7 +14,7 @@ import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, phon
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { completeTask } from "./home-focus";
-import { ministryToolIcon } from "@/lib/phone-apps";
+import { ministryToolIcons } from "@/lib/phone-apps";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { resetMinistryHomePrefs, saveMinistryHomePrefs, type MinistryPrefs } from "./home-prefs";
 
@@ -116,7 +116,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     favorites: <HomeGroup {...group("favorites")} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
       {shown.length > 0 ? <ul className="grid grid-flow-col auto-cols-[calc((100%-12px)/4)] gap-1 overflow-x-auto pb-1 lg:flex lg:flex-wrap">
         {shown.map((app) => <li key={app.id}><Link href={app.href} data-home-favorite={app.id} className="flex min-h-[66px] min-w-0 lg:min-w-[60px] flex-col items-center gap-[7px] rounded-xl px-1 py-1 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <HomeTile app={app.id} size="lg" soft icon={ministryToolIcon(app.id)} /><span className="whitespace-nowrap text-[min(0.75rem,3.4vw)] tracking-[-0.3px] lg:text-xs lg:tracking-normal">{app.label}</span></Link></li>)}
+          <HomeTile app={app.id} size="lg" soft icon={ministryToolIcons[app.id]} /><span className="whitespace-nowrap text-[min(0.75rem,3.4vw)] tracking-[-0.3px] lg:text-xs lg:tracking-normal">{app.label}</span></Link></li>)}
       </ul> : empty(t("noFavorites"))}
     </HomeGroup>,
     myWork: work && <HomeGroup {...group("myWork")} action={{ label: t("addTask"), href: `/workspaces/${tenantId}/crm/tasks?create=task` }}>
@@ -174,7 +174,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
             const chosen = favorites.includes(app.id as MinistryAppId), full = !chosen && favorites.length >= maxFavorites;
             return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id}
               className={cn(phoneSheetOption, "min-h-14 disabled:opacity-50")}>
-              <HomeTile app={app.id} icon={ministryToolIcon(app.id)} /><span className="flex-1 text-start">{app.label}</span>
+              <HomeTile app={app.id} icon={ministryToolIcons[app.id]} /><span className="flex-1 text-start">{app.label}</span>
               {chosen ? <Check aria-hidden="true" className="text-muted-foreground ms-auto size-[19px]" /> : <Plus aria-hidden="true" className="text-muted-foreground ms-auto size-[17px]" />}</button></li>;
           })}</ul>
           <Button type="button" variant="ghost" className="mt-2 h-11 w-full" data-home-reset="" onClick={reset}>{edit("reset")}</Button>

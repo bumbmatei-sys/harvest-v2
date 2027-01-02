@@ -14,7 +14,7 @@ import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootC
 import { useDockMotion } from "./dock-motion";
 import { useSheetSwipe } from "@/components/ui/sheet-swipe";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
-import { drawerTiles, ministryToolIcon, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
+import { drawerTiles, ministryToolIcons, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
 
 export type DockApp = PhoneApp & { unread?: boolean };
 
@@ -57,7 +57,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const lastId = useSyncExternalStore(subscribe, useCallback(() => readLastTool(user, mode), [user, mode]), () => null);
   const current = apps.find((app) => app.active) ?? apps.find((app) => app.id === lastId) ?? null;
   // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
-  const CurrentIcon = (current && mode === "ministry" ? ministryToolIcon(current.id) : undefined) ?? current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
+  const CurrentIcon = (current && mode === "ministry" ? ministryToolIcons[current.id] : undefined) ?? current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
   // The drawer stays drawn while it slides away, and turns back from wherever it is if it is opened again.
   const [present, setPresent] = useState(false);
   if (expanded && !present) setPresent(true);
