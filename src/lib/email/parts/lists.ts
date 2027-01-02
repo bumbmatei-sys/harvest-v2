@@ -5,7 +5,7 @@ import { emailColors as K } from "../email-theme-registry";
 
 const items = z.array(row).max(8);
 const summary = (rows: readonly Row[]) => rows.map((item) => item.title).join(", ");
-const rowSettings: Field[] = [["front", { select: rowFronts }], ["day", "text"], ["icon", { select: rowIcons }], ["color", { select: rowColors }], ["art", { select: artIds }], ["imageUrl", "picture"], ["title", "text"], ["detail", "text"], ["url", "url"]];
+const rowSettings: Field[] = [["front", { select: rowFronts }], ["date", "date"], ["day", "text"], ["icon", { select: rowIcons }], ["color", { select: rowColors }], ["art", { select: artIds }], ["imageUrl", "picture"], ["title", "text"], ["detail", "text"], ["url", "url"]];
 
 /** The four list blocks share one row, so any of them can carry a date, an icon, a picture or nothing in front; they differ in what a new row starts as. */
 function list<const T extends string>(type: T, start: (c: (key: string) => string) => Row, arrows: boolean) {

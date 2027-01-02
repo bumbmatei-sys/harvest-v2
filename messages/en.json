@@ -10848,7 +10848,8 @@
       "declineLabel": "Words on the second button",
       "declineText": "Words on the second button",
       "aForm": "A form",
-      "value": "Answer"
+      "value": "Answer",
+      "date": "Date"
     },
     "defaults": {
       "before": "Before",

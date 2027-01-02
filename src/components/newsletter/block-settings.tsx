@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
+import { DatePicker } from "@/components/date-field";
+import { dateWords } from "@/lib/email/schema";
 import { ImagePicker } from "@/components/newsletter/image-picker";
 import { RowList } from "@/components/newsletter/editor/row-list";
 import { GoesTo } from "@/components/newsletter/editor/goes-to";
@@ -89,6 +91,7 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     <ToggleGroup type="single" aria-labelledby={id} value={String(value ?? "")} onValueChange={(v) => { if (v) set(v); }} spacing={1} className="flex w-full flex-wrap justify-start">
       {options.map((o) => <ToggleGroupItem key={o} value={o} className="min-h-11 min-w-11 flex-1 rounded-full border data-[state=on]:border-primary">{t(`options.${o}`)}</ToggleGroupItem>)}
     </ToggleGroup></div>;
+  const dateField = (id: string, value: string, set: (date: string) => void) => <div key="date" className="space-y-2"><Label htmlFor={id}>{t("date")}</Label><DatePicker id={id} value={value} onChange={set} /></div>;
   const hero = block.type === "hero", hasSwitch = hero || block.type === "giving", buttonOff = record.noButton === true || !String(record.buttonLabel ?? "").trim(), hasArt = fields.some(([name]) => name === "art");
   const field = ([key, kind]: Field) => {
     const id = `${uid}-${key}`, value = record[key];
@@ -100,6 +103,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
       fileId={record.fileId as string | undefined} alt={String(record.alt ?? "")} decorative={record.decorative === true} onChange={(patch, k) => onChange(patch, k ? `${block.id}-${k}` : undefined)}
       art={record.art as ArtId | undefined} onArt={hasArt ? (art) => onChange({ art, fileId: undefined, [key]: "" }) : undefined}
       videoUrl={block.type === "video" ? block.videoUrl : undefined} suggestions={suggestions} needsAlt={blockPictures(block).some((one) => pictureNeedsAlt(one, block.type === "image"))} described={block.type !== "signoff"} />;
+    if (kind === "date") return dateField(id, String(value ?? ""), (date) => { if (!date) return onChange({ date: undefined }); const words = dateWords(date);
+      // "Are you coming?" draws the weekday small, in three letters.
+      onChange(block.type === "coming" ? { date, day: words.day, weekday: words.shortWeekday } : { date, day: words.day, weekday: words.weekday, month: words.month }); });
     if (kind === "switch") return <Label key={key} htmlFor={id} className="flex min-h-11 items-center justify-between gap-3">{t(key)}<Switch id={id} checked={value === true} onCheckedChange={(v) => onChange({ [key]: v })} /></Label>;
     if (typeof kind === "object") return choice(id, key, kind.select, value, (v) => onChange({ [key]: v }));
     if (kind === "url" && (key === "buttonUrl" || key === "linkUrl" || key === "url")) return <div key={key} className="space-y-2"><GoesTo tenantId={tenantId} origin={origin} id={id} label={t("goesTo")} value={String(value ?? "")} onChange={(v) => onChange({ [key]: v }, `${block.id}-${key}`)} />
@@ -137,7 +143,8 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     // Ready pictures are chosen inside ImagePicker's thumbnail grid, never as a cramped row of ToggleGroup pills.
     if (key === "art") return null;
     // Only what the choice in front needs is asked: a day for a date, an icon and its colour, or a picture. Team members always have their own picture.
-    if ((key === "day" && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || (key === "imageUrl" && !pictureRows && !teamRows && row.front !== "picture")) return null;
+    if (((key === "day" || key === "date") && row.front !== "date") || ((key === "icon" || key === "color") && row.front !== "icon") || (key === "imageUrl" && !pictureRows && !teamRows && row.front !== "picture")) return null;
+    if (kind === "date") return dateField(id, value, (date) => { const words = date ? dateWords(date) : null; setRow(index, words ? { date, day: `${words.shortWeekday} ${words.day}` } : { date: undefined }, name); });
     if (kind === "picture") return <ImagePicker key={key} tenantId={tenantId} id={id} row label={t("picture")} urlKey="imageUrl" url={value} fileId={row.fileId as string | undefined} alt={String(row.alt ?? "")}
       decorative={row.decorative === true} onChange={(patch, k) => setRow(index, patch, k ? `${block.id}-${index}-${k}` : undefined)}
       art={row.art as ArtId | undefined} artOptions={rowArtOptions} onArt={rowArtOptions ? (art) => setRow(index, { art, fileId: undefined, imageUrl: "" }, name) : undefined}

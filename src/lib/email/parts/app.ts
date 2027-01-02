@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { emailColors as K } from "../email-theme-registry";
 import { rowIconFiles } from "../rows";
-import { alt, art, base, optionalUrl, picture, text } from "../schema";
+import { alt, art, base, optionalUrl, picture, pickedDate, text } from "../schema";
 import type { EmailKit, Part } from "../kit";
 import { onColor } from "../colour";
 import { definePart, empty, type Field } from "./define";
@@ -100,8 +100,8 @@ function wordLink(kit: EmailKit, label: string, url: string, mark = "") {
 const calendarMark = '<span style="display:inline-block;width:12px;height:9px;margin-right:8px;vertical-align:middle;border-style:solid;border-width:4px 2px 2px;border-radius:3px;font-size:0;line-height:0">&nbsp;</span>';
 const lines = (kit: EmailKit, words: string[], label: string, url: string) => [...words.map((word) => kit.merge(word)), kit.link(url) && kit.merge(label).trim() ? `${kit.merge(label)}: ${kit.link(url)}` : ""].filter((word) => word.trim()).join("\n");
 
-const dated = { ...base, month: text(20), day: text(4), weekday: text(20), title: text(120), line: text(200), buttonLabel: text(60), url: optionalUrl };
-const dateFields: Field[] = [["month", "text"], ["day", "text"], ["weekday", "text"], ["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["url", "url"]];
+const dated = { ...base, date: pickedDate, month: text(20), day: text(4), weekday: text(20), title: text(120), line: text(200), buttonLabel: text(60), url: optionalUrl };
+const dateFields: Field[] = [["date", "date"], ["month", "text"], ["day", "text"], ["weekday", "text"], ["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["url", "url"]];
 const blank = { month: "", day: "", weekday: "", title: "", line: "", url: "" };
 
 /** A large date beside what happens then. */
@@ -133,7 +133,7 @@ function pill(kit: EmailKit, label: string, url: string, field: string, solid: b
 export const coming = definePart(z.object({ ...dated, type: z.literal("coming"), declineLabel: text(60), imageUrl: optionalUrl, ...picture, alt, art }).strict())({
   type: "coming",
   create: (id, c) => ({ id, type: "coming", ...blank, buttonLabel: c("comingButton"), declineLabel: c("declineButton"), imageUrl: "", alt: "", art: "wheat" }),
-  fields: [["imageUrl", "picture"], ["art", { select: ["wheat", "hills"] }], ["day", "text"], ["weekday", "text"], ["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["declineLabel", "text"], ["url", "url"]],
+  fields: [["imageUrl", "picture"], ["art", { select: ["wheat", "hills"] }], ["date", "date"], ["day", "text"], ["weekday", "text"], ["title", "text"], ["line", "text"], ["buttonLabel", "text"], ["declineLabel", "text"], ["url", "url"]],
   summary: (block) => block.title,
   pictures: (block) => [block],
   links: (block) => linked(block.buttonLabel, block.url),
