@@ -16,7 +16,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     test.setTimeout(600_000);
     await page.setViewportSize({ width, height });
     await signIn(page);
-    const headers = { origin }, phone = width < 768;
+    const headers = { origin };
     const created = await page.request.post("/api/workspaces", { headers, data: { name: "Harbour Light Church", audience: "church" }, timeout: 120_000 });
     expect(created.ok(), await created.text()).toBe(true);
     const tenant = (await created.json() as { tenantId: string }).tenantId, api = `/api/workspaces/${tenant}`;
@@ -28,9 +28,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     const posts = async () => ((await (await page.request.get(`${api}/blog`)).json()) as { posts: unknown[] }).posts.length;
 
     const fieldsOf = async (kind: typeof kinds[number], open: boolean) => {
-      if (phone) { if (open) await page.getByRole("button", { name: new RegExp(`^${kind.name}`) }).first().click(); return page.locator("[data-builder-drawer]"); }
-      if (open) await page.getByRole("button", { name: "Links and blocks" }).first().click();
-      return page.locator(`[data-bio-row="${kind.id}"]`);
+      if (open) await page.locator(`[data-builder-block="${kind.id}"] [data-builder-open]`).click();
+      return page.locator("[data-builder-drawer]");
     };
     for (const kind of kinds) {
       await page.goto(`/workspaces/${tenant}/link-in-bio`);

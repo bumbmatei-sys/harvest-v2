@@ -9,100 +9,57 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
 import { FormSection } from "@/components/form-section";
-import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
-import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
+import { bioIconStyles, bioLimits, bioNetworks, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 import { HttpsInput } from "@/components/link-in-bio/https-input";
 import { withHttps } from "@/lib/link-paste";
 import { cn } from "@/lib/utils";
-import { useCrmRequest } from "@/components/crm/request";
-import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
+import { type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 
-/** A label-left row (stacked on a phone): the name of the setting, then its control. */
+/** The name of the setting, then its control: stacked, because it stands in a drawer on every screen. */
 function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: string; children: ReactNode }) {
-  return <div className="grid gap-3 py-5 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-8">
+  return <div className="grid gap-3 py-5 first:pt-0 last:pb-0">
     <FieldContent>{htmlFor ? <FieldLabel htmlFor={htmlFor}>{title}</FieldLabel> : <FieldTitle>{title}</FieldTitle>}</FieldContent>
     <div className="flex min-w-0 flex-col gap-3">{children}</div>
   </div>;
 }
 
 /** Back to following Settings after "Use another". */
-function UseProfile({ onClick, busy }: { onClick: () => void; busy?: boolean }) {
+function UseProfile({ onClick }: { onClick: () => void }) {
   const t = useTranslations("LinkInBio.profile");
-  return <Button type="button" variant="outline" className="min-h-11 self-start" disabled={busy} onClick={onClick} data-bio-use-profile>{t("useProfile")}</Button>;
+  return <Button type="button" variant="outline" className="min-h-11 self-start" onClick={onClick} data-bio-use-profile>{t("useProfile")}</Button>;
 }
 
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
-function FromProfile({ children, onUseAnother, stacked = false, picture = false }: { children: ReactNode; onUseAnother: () => void; stacked?: boolean; picture?: boolean }) {
+function FromProfile({ children, onUseAnother, stacked = false }: { children: ReactNode; onUseAnother: () => void; stacked?: boolean }) {
   const t = useTranslations("LinkInBio.profile");
-  // The row wraps where it is narrow. Text (stacked) takes the whole line; a picture keeps its own size, so neither is squeezed.
+  // The row wraps where it is narrow. Text (stacked) takes the whole line.
   return <div className={cn("flex flex-wrap items-center", stacked ? "gap-x-2 gap-y-1" : "gap-3")} data-bio-from-profile>
-    <div className={cn("min-w-0 break-words", stacked && "sm:basis-full", picture && "shrink-0")}>{children}</div>
+    <div className={cn("min-w-0 break-words", stacked && "sm:basis-full")}>{children}</div>
     <span className="shrink-0 text-sm text-muted-foreground">{t("fromProfile")}</span>
     <Button type="button" variant="outline" className={cn("min-h-11 shrink-0", !stacked && "sm:ms-auto")} onClick={onUseAnother}>{t("useAnother")}</Button>
   </div>;
 }
 
-type Picture = { fileId: string | null; url: string | null; failed: () => void; onChange: (change: CoverChange) => void };
-
 /**
- * The Profile step of the link in bio editor: cover on or off with a small square upload, the required profile photo and its position, name and the
- * one-line short bio, then the social and website icons in one style for the whole page. Uploads take effect at once (their own requests); text is saved with the draft.
+ * The name, the one-line short bio, then the social and website icons in one style for the whole page. The cover and photo are changed on the page itself.
  */
-export function BioProfileStep({ pictures = true, definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
-  /** Off in the phone builder, where the cover and photo are changed on the page itself. */ pictures?: boolean; definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
-  onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
+export function BioProfileStep({ definition, setDefinition, touched, issues, settings }: {
+  definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
 }) {
   const t = useTranslations("LinkInBio");
-  const [own, setOwn] = useState({ name: false, photo: false, cover: false, bio: false, socials: false });
-  const request = useCrmRequest(), [clearing, setClearing] = useState(false), [clearFailed, setClearFailed] = useState("");
+  const [own, setOwn] = useState({ name: false, bio: false, socials: false });
   const followsBio = !own.bio && definition.bio === "" && settings.bio !== null;
   const followsSocials = !own.socials && definition.socials.length === 0 && settings.socials.length > 0;
-  // A picture uploaded for this page is taken off it, so the page follows Settings again.
-  async function takeProfilePicture(key: "photo" | "cover", picture: Picture) {
-    if (picture.fileId) {
-      setClearing(true); setClearFailed("");
-      const result = await request<CoverChange>(`${endpoint}/${key === "cover" ? "banner" : "photo"}/cover`, { method: "PUT", body: { fileId: null, version } });
-      setClearing(false);
-      if (!result.ok) { setClearFailed(result.error); return; }
-      picture.onChange(result.data);
-    }
-    setOwn((previous) => ({ ...previous, [key]: false }));
-  }
   const followsName = !own.name && settings.name !== null && definition.name === "";
-  const followsPhoto = !own.photo && !photo.fileId && settings.logo !== null, followsCover = !own.cover && !cover.fileId && settings.cover !== null;
-  const nameMissing = touched && !definition.name.trim() && settings.name === null, photoMissing = touched && pictureMissing(photo.fileId, settings);
+  const nameMissing = touched && !definition.name.trim() && settings.name === null;
   const taken = definition.socials.map((s) => s.network);
   const updateSocial = (index: number, patch: Partial<BioDefinition["socials"][number]>) => setDefinition({ socials: definition.socials.map((s, i) => i === index ? { ...s, ...patch } : s) });
   return <>
     <FormSection title={<span className="sr-only">{t("steps.profile")}</span>}>
       <div className="divide-y" data-bio-profile>
-        {pictures && <>
-        <ProfileRow title={t("profile.cover")}>
-          <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
-          {definition.cover && followsCover && <FromProfile picture onUseAnother={() => setOwn({ ...own, cover: true })}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
-            <img src={settings.cover!} alt="" className="size-16 rounded-md border object-cover" /></FromProfile>}
-          {definition.cover && !followsCover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
-          {definition.cover && !followsCover && settings.cover !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("cover", cover)} />}
-        </ProfileRow>
-        <ProfileRow title={t("profile.photoRow")}>
-          {followsPhoto ? <FromProfile picture onUseAnother={() => setOwn({ ...own, photo: true })}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
-            <img src={settings.logo!} alt="" className="size-16 rounded-full border object-cover" /></FromProfile>
-            : <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />}
-          {!followsPhoto && settings.logo !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("photo", photo)} />}
-          {clearFailed && <p className="text-sm text-destructive" role="alert">{clearFailed}</p>}
-          {photoMissing && <p className="text-sm text-destructive" role="alert">{t("publishing.checkPhoto")}</p>}
-          <RadioGroup value={definition.photoAlign} onValueChange={(value) => setDefinition({ photoAlign: value as BioDefinition["photoAlign"] })} className="grid grid-cols-2 gap-2" aria-label={t("profile.photoAlign")}>
-            {bioPhotoAligns.map((value) => <Label key={value} htmlFor={`bio-align-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
-              <RadioGroupItem id={`bio-align-${value}`} value={value} className={tapArea.box} />{t(`profile.aligns.${value}`)}</Label>)}
-          </RadioGroup>
-        </ProfileRow>
-        </>}
         <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
           {followsName ? <FromProfile stacked onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
             : <><Field data-invalid={nameMissing || undefined}>

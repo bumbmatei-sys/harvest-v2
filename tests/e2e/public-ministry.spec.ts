@@ -5,6 +5,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, ownAddress, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { addBioBlock, closeBioDrawer, publishBioPage, setBioPicture, setShortBio } from "./helpers/bio";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // The public ministry page (founder reference docs/design/public-page): header, hero, tabs, share dialog and floating pill, at 390 and 1440 px in both schemes.
@@ -24,9 +25,6 @@ async function drawn(page: Page, kind: "cover" | "logo") {
   return Buffer.from(data, "base64");
 }
 const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
-const step = (page: Page, name: string) => { const label = new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`);
-  return page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).or(page.getByRole("tab", { name: label })).first(); };
-const saved = (page: Page) => expect(page.locator('[data-save-state="saved"]:visible, [role="status"]:has-text("Draft saved.")').first()).toBeVisible();
 
 /** One scene at 390 and 1440 px in both schemes: axe (WCAG 2.0 to 2.2 A and AA), no sideways overflow, 44px targets on a phone, and a screenshot. */
 async function audit(pub: Page, name: string) {
@@ -79,24 +77,16 @@ test("public ministry page", async ({ page, browser }) => {
   for (const method of [{ kind: "paypal", label: "PayPal", url: "https://paypal.me/openfields" }, { kind: "bank_transfer", label: "Bank transfer", iban: "GB82WEST12345698765432", bic: "WESTGB2L", accountHolder: "Open Fields Ministry" }])
     expect((await post(page, `/api/workspaces/${tenant}/giving/methods`, { ...method, enabled: true })).ok()).toBe(true);
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.getByLabel("Short bio (one line)").fill("Preaching the Gospel. Making disciples.");
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: await drawn(page, "cover") });
-  await expect(page.getByText("Cover updated.").first()).toBeVisible({ timeout: 90_000 });
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await drawn(page, "logo") });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
-  await step(page, "Links and blocks").click();
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
-  await page.getByRole("button", { name: "Add block" }).click();
-  await page.getByRole("menuitem", { name: /^Give/ }).click();
-  await step(page, "Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await saved(page);
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await setShortBio(page, "Preaching the Gospel. Making disciples.");
+  await setBioPicture(page, "cover", await drawn(page, "cover"));
+  await setBioPicture(page, "circle", await drawn(page, "logo"));
+  const link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Watch services");
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/watch");
+  await closeBioDrawer(page);
+  await addBioBlock(page, "giving");
+  await closeBioDrawer(page);
+  await publishBioPage(page, handle);
 
   // One fundraiser with a public page (amount shown, so its currency is known) and one that stays a draft.
   const idem = () => ({ "idempotency-key": crypto.randomUUID() });

@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { addBioBlock, closeBioDrawer, openBioBlock, openBioSection, publishBioPage, setBioPicture } from "./helpers/bio";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Link in bio rework PR 2: the owner adds the new block types (video, contact, location, Live now, testimonials), publishes and a visitor sees them; axe at
@@ -15,8 +16,6 @@ const smallTargets = (page: Page) => page.evaluate(() => [...document.querySelec
   .filter((el) => !el.closest("[inert]") && el.getClientRects().length > 0).filter((el) => { const r = el.getBoundingClientRect(); return r.height < 44 || r.width < 44; })
   .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 30)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`));
 
-const step = (page: Page, name: string) => { const label = new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`);
-  return page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).or(page.getByRole("tab", { name: label })).first(); };
 /** axe, retried when the dev server reloads the page mid-run (a late compile or a restart); a real violation is returned, never retried away. */
 async function axe(page: Page) {
   for (let attempt = 0; ; attempt++) {
@@ -59,40 +58,42 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
     blocks: [{ type: "live", id: "live0001", hidden: false, tab: "home", title: "Live now", url: "https://example.org/old", on: false }] } } })).status()).toBe(200);
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "circle", png);
 
-  await step(page, "Links and blocks").click();
-  await page.getByRole("radio", { name: "Single page" }).click();
-  const add = async (name: string) => { await page.getByRole("button", { name: "Add block" }).click(); await page.getByRole("menuitem", { name }).click(); };
+  const design = await openBioSection(page, "design");
+  await design.getByRole("radio", { name: "Single page" }).click();
+  await closeBioDrawer(page);
   // Video: only a YouTube or VK link is accepted.
-  await add("Video");
-  await page.getByLabel("Video link (YouTube or VK)").fill("https://example.org/not-a-video");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Paste a YouTube or VK video link.")).toBeVisible();
-  await page.getByLabel("Video link (YouTube or VK)").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await page.getByLabel("Title (optional)").fill("Welcome to Hope Chapel");
+  let drawer = await addBioBlock(page, "video");
+  await drawer.getByLabel("Video link (YouTube or VK)").fill("https://example.org/not-a-video");
+  await closeBioDrawer(page);
+  drawer = await openBioBlock(page, "Video");
+  await expect(drawer.getByText("Paste a YouTube or VK video link.")).toBeVisible();
+  await drawer.getByLabel("Video link (YouTube or VK)").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  await drawer.getByLabel("Title (optional)").fill("Welcome to Hope Chapel");
+  await closeBioDrawer(page);
   // Contact and Locations are filled from Settings (the facts set above), not typed on the page.
-  await add("Contact");
-  await add("Locations");
-  await page.getByRole("button", { name: "Add block" }).click();
-  await expect(page.getByRole("menuitem", { name: "Livestream" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Live now" })).toHaveCount(0);
+  await addBioBlock(page, "contacts");
+  await closeBioDrawer(page);
+  await addBioBlock(page, "locations");
+  await closeBioDrawer(page);
+  await page.locator("[data-builder-add]").click();
+  await expect(page.locator('[data-builder-tile="stream"]')).toBeVisible();
+  await expect(page.locator('[data-builder-tile="live"]')).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByLabel("Live stream link", { exact: true }).fill("https://example.org/live");
-  await page.getByRole("switch", { name: /Live now/ }).click();
-  await add("Testimonials");
-  await page.getByLabel("Quote").fill("This church welcomed our family.");
-  await page.getByLabel("Name", { exact: true }).last().fill("Maria");
+  drawer = await openBioBlock(page, "Live now");
+  await drawer.getByLabel("Live stream link", { exact: true }).fill("https://example.org/live");
+  await drawer.getByRole("switch", { name: /Live now/ }).click();
+  await closeBioDrawer(page);
+  drawer = await addBioBlock(page, "testimonials");
+  await drawer.getByLabel("Quote").fill("This church welcomed our family.");
+  await drawer.getByLabel("Name", { exact: true }).last().fill("Maria");
+  await closeBioDrawer(page);
   await expect(page.locator("[data-bio-preview] [data-bio-live-badge]")).toBeVisible();
   await expect(page.locator("[data-bio-preview] [data-bio-reach]")).toBeVisible();
   await expect(page.locator("[data-bio-preview] [data-bio-places]")).toContainText("Rua Augusta 1");
 
-  await step(page, "Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await publishBioPage(page, handle);
 
   // The editor stays closed while the visitor page is audited: two open dev pages made the dev server's hot reload restart the visitor page every few seconds.
   await page.goto("about:blank");
@@ -112,10 +113,10 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
 
   // Live now switched off: the block leaves the public page.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await step(page, "Links and blocks").click();
-  await page.getByRole("switch", { name: /Live now/ }).click();
-  await page.getByRole("button", { name: "Publish changes", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  drawer = await openBioBlock(page, "Live now");
+  await drawer.getByRole("switch", { name: /Live now/ }).click();
+  await closeBioDrawer(page);
+  await publishBioPage(page);
   await pub.reload();
   await expect(pub.locator("[data-bio-live]")).toHaveCount(0);
   await visitor.close();
@@ -131,30 +132,32 @@ test("gallery with a full-screen viewer, share with QR code, and a countdown", a
   await page.context().setExtraHTTPHeaders({});
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
-  await step(page, "Links and blocks").click();
-  await page.getByRole("radio", { name: "Single page" }).click();
-  const add = async (name: string) => { await page.getByRole("button", { name: "Add block" }).click(); await page.getByRole("menuitem", { name }).click(); };
-  await add("Photo gallery");
-  // An empty gallery cannot be saved.
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Fix highlighted fields").first()).toBeVisible();
+  await setBioPicture(page, "circle", png);
+  const design = await openBioSection(page, "design");
+  await design.getByRole("radio", { name: "Single page" }).click();
+  await closeBioDrawer(page);
+  let drawer = await addBioBlock(page, "gallery");
+  // An empty gallery cannot be published.
+  await closeBioDrawer(page);
+  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await expect(page.locator("[data-builder-publish-drawer] [data-builder-problems]")).toContainText("Photo gallery");
+  await expect(page.locator("[data-builder-publish-drawer] [data-builder-confirm]")).toBeDisabled();
+  await closeBioDrawer(page);
+  drawer = await openBioBlock(page, "Photo gallery");
   // Several pictures at once: the ones that work are added, the one that does not is named with its reason.
-  await page.locator('[data-testid="gallery-input"]').setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png }, { name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, { name: "two.png", mimeType: "image/png", buffer: png }]);
-  await expect(page.locator("[data-bio-gallery-editor] li")).toHaveCount(2, { timeout: 90_000 });
-  await expect(page.locator('[data-bio-gallery-editor] [role="status"]')).toContainText("broken.png could not be added. Use a JPG, PNG or WebP image.");
+  await drawer.locator('[data-testid="gallery-input"]').setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png }, { name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, { name: "two.png", mimeType: "image/png", buffer: png }]);
+  await expect(drawer.locator("[data-bio-gallery-editor] li")).toHaveCount(2, { timeout: 90_000 });
+  await expect(drawer.locator('[data-bio-gallery-editor] [role="status"]')).toContainText("broken.png could not be added. Use a JPG, PNG or WebP image.");
+  await closeBioDrawer(page);
   await expect(page.locator("[data-bio-preview] [data-bio-gallery-thumb] img")).toHaveCount(2, { timeout: 30_000 });
-  await add("Share and QR code");
-  await add("Countdown");
-  await page.getByLabel("Label").last().fill("Easter Sunday");
+  await addBioBlock(page, "share");
+  await closeBioDrawer(page);
+  drawer = await addBioBlock(page, "countdown");
+  await drawer.getByLabel("Label").last().fill("Easter Sunday");
+  await closeBioDrawer(page);
   await expect(page.locator("[data-bio-preview] [data-bio-countdown-bar]")).toBeVisible();
 
-  await step(page, "Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await publishBioPage(page, handle);
 
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
@@ -200,27 +203,37 @@ test("pictures that arrive late keep what was typed meanwhile, too many are name
   const tenant = (await (await post(page, "/api/workspaces", { name: "Light Chapel", audience: "church" })).json()).tenantId as string;
   await page.context().setExtraHTTPHeaders({});
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await step(page, "Links and blocks").click();
-  await page.getByRole("radio", { name: "Single page" }).click();
-  const add = async (name: string) => { await page.getByRole("button", { name: "Add block" }).click(); await page.getByRole("menuitem", { name }).click(); };
-  await add("Photo gallery");
-  await add("Share and QR code");
+  const design = await openBioSection(page, "design");
+  await design.getByRole("radio", { name: "Single page" }).click();
+  await closeBioDrawer(page);
+  await addBioBlock(page, "gallery");
+  await closeBioDrawer(page);
+  await addBioBlock(page, "share");
+  await closeBioDrawer(page);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   const picture = (name: string) => ({ name, mimeType: "image/png", buffer: png });
   const gallery = page.locator("[data-bio-gallery-editor]"), photos = gallery.locator("li"), input = page.locator('[data-testid="gallery-input"]');
+  const remove = async (name: RegExp) => {
+    await page.locator("[data-builder-block]").filter({ hasText: name }).getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+  };
 
   let release: () => void = () => {}, held = false;
   const gate = new Promise<void>((done) => { release = done; });
   const storage = (url: URL) => url.pathname.startsWith("/harvest-files-test/");
   await page.route(storage, async (route) => { if (route.request().method() === "PUT" && !held) { held = true; await gate; } await route.fallback(); });
+  await openBioBlock(page, "Photo gallery");
   await input.setInputFiles(picture("first.png"));
   await expect.poll(() => held, { timeout: 90_000 }).toBe(true);
   await gallery.locator('[id^="gt-"]').fill("Our summer");
-  await page.getByRole("button", { name: /^Remove .*Share/ }).click();
+  // The drawer is closed and another block removed while the picture is still on its way.
+  await closeBioDrawer(page);
+  await remove(/Share/);
   release();
+  await openBioBlock(page, /Our summer|Photo gallery/);
   await expect(photos).toHaveCount(1, { timeout: 90_000 });
   await expect(gallery.locator('[id^="gt-"]')).toHaveValue("Our summer");
-  await expect(page.getByRole("button", { name: /^Remove .*Share/ })).toHaveCount(0);
+  await expect(page.locator("[data-builder-block]").filter({ hasText: /Share/ })).toHaveCount(0);
 
   // Eleven places are left: the broken file takes none of them, and the one picture too many is named.
   await input.setInputFiles([{ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("GIF89a") }, ...Array.from({ length: 12 }, (_, index) => picture(`p${index + 1}.png`))]);
@@ -235,7 +248,8 @@ test("pictures that arrive late keep what was typed meanwhile, too many are name
   await page.route("**/link-in-bio/gallery/cover/uploads", async (route) => { asked = true; await failing; await route.fulfill({ status: 500, contentType: "application/json", body: "{}" }); });
   await input.setInputFiles(picture("late.png"));
   await expect.poll(() => asked).toBe(true);
-  await page.getByRole("button", { name: /^Remove .*[Gg]allery/ }).click();
+  await closeBioDrawer(page);
+  await remove(/Our summer|Photo gallery/);
   fail();
   await expect(page.getByText("The image could not be uploaded. Try again.")).toBeVisible();
 });

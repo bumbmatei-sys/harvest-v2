@@ -124,9 +124,9 @@ export function EditorShell({ breadcrumb, title, status, actions, steps, current
           {preview && <Sheet><SheetTrigger asChild><Button variant="outline" className="min-h-11 xl:hidden"><Eye aria-hidden="true" />{previewLabel}</Button></SheetTrigger>
             <SheetContent className="w-full overflow-y-auto sm:max-w-md"><SheetHeader><SheetTitle>{previewLabel}</SheetTitle></SheetHeader><div className="p-4">{preview}</div></SheetContent></Sheet>}
           </>)}
-    <div className={cn("grid min-w-0 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]", preview && "xl:grid-cols-[13rem_minmax(0,1fr)_22rem]")}>
+    <div className={cn("grid min-w-0 gap-6", steps.length ? cn("lg:grid-cols-[13rem_minmax(0,1fr)]", preview && "xl:grid-cols-[13rem_minmax(0,1fr)_22rem]") : preview && "xl:grid-cols-[minmax(0,1fr)_22rem]")}>
       {stepControl && <div className="px-2 lg:hidden" data-editor-phone-steps="">{stepControl}</div>}
-      <Stepper layout="nav" steps={steps} current={current} onSelect={onStep} label={stepsLabel} className="max-lg:hidden" />
+      {steps.length > 0 && <Stepper layout="nav" steps={steps} current={current} onSelect={onStep} label={stepsLabel} className="max-lg:hidden" />}
       <section className={cn("min-w-0 space-y-6", phoneSteps && phoneTargets)} {...(phoneSteps ? { "data-phone-form": "" } : {})}><SignInAgainArea>{children}</SignInAgainArea></section>
       {preview && <aside aria-label={previewLabel} className="hidden min-w-0 xl:block"><div className="sticky top-4">{preview}</div></aside>}
     </div>

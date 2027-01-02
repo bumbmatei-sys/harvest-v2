@@ -118,3 +118,45 @@ test("a phone edits the page's tabs among its blocks", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(rows("partnership")).toHaveCount(2);
 });
+
+test("a computer has the same builder beside the live preview, with no steps", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(evidence, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, `bio-desk-${Date.now()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Lake Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-panel-screen]"), preview = page.locator("[data-bio-preview]");
+  await expect(builder).toBeVisible();
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Links and blocks/ })).toHaveCount(0);
+  await builder.locator('[data-builder-group="home"]').getByRole("button", { name: "Add block to Home" }).click();
+  await page.locator('[data-builder-tile="link"]').click();
+  const drawer = page.locator("[data-builder-drawer]");
+  await drawer.getByLabel("Label", { exact: true }).fill("Visit us");
+  await drawer.getByRole("textbox", { name: "Link" }).fill("example.org/visit");
+  await expect(preview).toContainText("Visit us");
+  await shot2(page, "3-computer-drawer");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator("[data-bio-saved]")).toHaveText("Saved");
+  await shot2(page, "4-computer");
+  // Publish opens the same checks as on a phone.
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.locator("[data-builder-publish-drawer]")).toBeVisible();
+  await shot2(page, "5-computer-publish");
+});
+
+async function shot2(page: Page, name: string) {
+  for (const width of [1024, 1440]) for (const scheme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, scheme);
+    await settleForAxe(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `${evidence}/${name}-${width}-${scheme}.png` });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+}

@@ -4,6 +4,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { addBioBlock, closeBioDrawer, publishBioPage, setBioPicture, setShortBio } from "./helpers/bio";
 
 // U07 event screens: one-screen editor. Synthetic events only; nothing is sent. Screenshots go to U07_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -33,7 +34,7 @@ async function pickDay(page: Page, button: string, day: Date) {
 async function publishBio(page: Page, tenant: string, handle: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.getByLabel("Short bio (one line)").fill("Gathering every week.");
+  await setShortBio(page, "Gathering every week.");
   // A plain synthetic mark as the ministry's picture.
   const picture = Buffer.from((await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = canvas.height = 600;
@@ -41,20 +42,12 @@ async function publishBio(page: Page, tenant: string, handle: string) {
     paint.fillStyle = "#2f6f4f"; paint.fillRect(0, 0, 600, 600); paint.fillStyle = "#ffffff"; paint.font = "600 240px sans-serif"; paint.textAlign = "center"; paint.textBaseline = "middle"; paint.fillText("GC", 300, 310);
     return canvas.toDataURL("image/png");
   })).split(",")[1], "base64");
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
-  const step = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`) }).first();
-  await step("Links and blocks").click();
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
-  await step("Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved.").first()).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "circle", picture);
+  const link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Watch services");
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/watch");
+  await closeBioDrawer(page);
+  await publishBioPage(page, handle);
 }
 
 for (const width of [390, 1440]) {
