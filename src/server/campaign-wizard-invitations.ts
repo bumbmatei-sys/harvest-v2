@@ -92,7 +92,8 @@ export type CampaignInvitationPreview =
 /** What the invitation page may say before anything is answered. Only the invited account is told the project and who invites. */
 export async function previewCampaignInvitation(db: Database, userId: string, token: string): Promise<CampaignInvitationPreview> {
   const out = await withUser(db, userId, async (tx) => (await tx.execute<{ r: CampaignInvitationPreview }>(sql`select public.campaign_invitation_preview(${hash(token)}) as r`)).rows[0].r);
-  return out.state === "closed" ? out : { ...out, email: maskEmail(out.email) };
+  // The database also says "joined" to the person who accepted (0443); the page has no words for it yet, so it reads as closed.
+  return out.state === "ready" || out.state === "other" ? { ...out, email: maskEmail(out.email) } : { state: "closed" };
 }
 
 /** The signed-in person accepts with the link's token. The database function checks it is their invitation, not expired and not closed. */

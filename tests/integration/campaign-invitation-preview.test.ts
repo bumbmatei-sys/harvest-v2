@@ -5,8 +5,9 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
-import { createDraft, saveDraftStep } from "../../src/server/campaign-wizard";
-import { inviteToDraft, previewCampaignInvitation, revokeInvitation } from "../../src/server/campaign-wizard-invitations";
+import { createDraft, getDraft, saveDraftStep } from "../../src/server/campaign-wizard";
+import { acceptInvitation, inviteToDraft, previewCampaignInvitation, revokeInvitation } from "../../src/server/campaign-wizard-invitations";
+import { removeMember } from "../../src/server/access";
 import { withTenant } from "../../src/server/tenancy";
 
 vi.mock("server-only", () => ({}));
@@ -15,7 +16,7 @@ let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, draft: string;
 let first = "";
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values(["p-owner", "p-invited", "p-other"].map((id) => ({ id, name: id === "p-owner" ? "Daniel Park" : id, email: `${id}@example.invalid`, emailVerified: true })));
+  await f.db.insert(users).values(["p-owner", "p-invited", "p-other", "p-second"].map((id) => ({ id, name: id === "p-owner" ? "Daniel Park" : id, email: `${id}@example.invalid`, emailVerified: true })));
   tenant = (await createWorkspace(f.db, "p-owner", "Grace Hill Church", "church")).tenantId;
   const made = await createDraft(f.db, "p-owner", tenant, { type: "evangelistic_crusade" }, "preview-1");
   draft = made.draft.id;
@@ -62,4 +63,33 @@ it("names nothing for a withdrawn, expired or closing ministry's invitation, and
   expect(settings ?? "").toBe("");
   const fn = "public.campaign_invitation_preview(text)";
   for (const [role, ok] of [["harvest_app", true], ["harvest_worker", false]] as const) expect((await f.admin.query("select has_function_privilege($1, $2, 'execute') ok", [role, fn])).rows[0].ok, role).toBe(ok);
+});
+
+it("tells the person who accepted that they joined, and nobody else, and not once they have left", async () => {
+  const closed = { state: "closed" };
+  // What the database says; the server still passes "joined" on as closed until the page has words for it.
+  const said = (user: string, token: string) => f.db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', ${user}, true)`);
+    return (await tx.execute<{ r: unknown }>(sql`select public.campaign_invitation_preview(${hashed(token)}) as r`)).rows[0]!.r;
+  });
+  await acceptInvitation(f.db, "p-invited", { token: first });
+  const joined = { state: "joined", tenantId: tenant, draftId: draft, department: "volunteers", role: "leader", member: false };
+  expect(await said("p-invited", first)).toEqual(joined);
+  expect(await previewCampaignInvitation(f.db, "p-invited", first)).toEqual(closed);
+  // The same link in other hands says nothing: no project, no name, no address.
+  for (const user of ["p-other", "p-owner"]) expect(await said(user, first), user).toEqual(closed);
+  const close = (on: boolean) => withTenant(f.db, "p-owner", tenant, "workspace:read", async (tx) => (await tx.execute(sql`select public.ministry_set_closing(${tenant}::uuid, 'Grace Hill Church', ${on})`)), { allowClosing: true });
+  await close(true);
+  expect(await said("p-invited", first)).toEqual(closed);
+  await close(false);
+  // Out of the ministry.
+  await removeMember(f.db, "p-owner", tenant, "p-invited");
+  expect(await said("p-invited", first)).toEqual(closed);
+  // Still in the ministry, but the department has left the project.
+  const second = (await invite("p-second@example.invalid")).token;
+  await acceptInvitation(f.db, "p-second", { token: second });
+  expect(await said("p-second", second)).toMatchObject({ state: "joined", member: false });
+  const current = await getDraft(f.db, "p-owner", tenant, draft);
+  await saveDraftStep(f.db, "p-owner", tenant, draft, { version: current.version, step: "leaders", data: { departments: [] } });
+  expect(await said("p-second", second)).toEqual(closed);
 });
