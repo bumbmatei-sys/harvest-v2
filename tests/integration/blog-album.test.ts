@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { describe, afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { testDatabase } from "../database";
+import { testDatabase, bothOwners } from "../database";
 import { changeBlogPostState, createBlogPost, latestBlogPosts, publicBlogImage, publicBlogIndex, saveBlogPost } from "../../src/server/blog";
 import { publicBlogAlbum, readAlbum, saveAlbum, type ReadStored } from "../../src/server/blog-album";
 import { createCampaign } from "../../src/server/campaigns";
@@ -31,9 +31,10 @@ const album = async (post: string, ids: string[], user = p.owner, extra: object 
   return saveAlbum(f.db, user, p.tenant, post, { rev, photos: ids.map((fileId, index) => ({ fileId, caption: `Photo ${index + 1}` })), ...extra }, read);
 };
 
+describe.each(bothOwners)("with %s", (_owner, ownerBypassesRowRules) => {
 beforeAll(async () => {
   spy = noNetwork();
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, ownerBypassesRowRules });
   p = await seedPeople(f, "alb");
   photos = [await file(p.tenant, p.owner), await file(p.tenant, p.owner), await file(p.tenant, p.owner)];
 }, 240_000);
@@ -148,4 +149,5 @@ it("is a mission report only when the writer says so, and can be published with 
   await album(bare.id, [photos[0]]);
   await changeBlogPostState(f.db, p.owner, p.tenant, bare.id, { action: "publish", version: titled.version, namesChecked: true });
   expect(await reports()).toContain("only-pictures");
+});
 });
