@@ -69,11 +69,27 @@ it("refuses an edit made over a newer one, and keeps the newer words", async () 
   await edit("From the second window", both);
   await expect(edit("From the first window", both)).rejects.toMatchObject({ status: 409, message: "This post changed since you opened it." });
   expect((await getPost(f.db, "g-one", "grace-forum", id)).post.title).toBe("From the second window");
+  // The same press again, its answer lost: what is stored is what is sent, so it is saved. Anyone else is told they may not, not that it changed.
+  await expect(edit("From the second window", both)).resolves.toMatchObject({ outcome: "ok", id });
+  await expect(savePost(f.db, "g-two", "grace-forum", { categoryId: general, title: "Mine now", body: body("Welcome all"), editedAt: both }, id)).rejects.toMatchObject({ status: 403 });
+  // Any other choice is still a different edit.
+  await expect(savePost(f.db, "g-one", "grace-forum", { categoryId: general, title: "From the second window", body: body("Welcome all"), commentsOff: true, editedAt: both }, id)).rejects.toMatchObject({ status: 409 });
   // Opened again, the same person may edit; and of two saves sent together from there, one wins and one is told.
   const again = await opened();
   const together = await Promise.allSettled([edit("Left", again), edit("Right", again)]);
   expect(together.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
   expect(together.find((r) => r.status === "rejected")).toMatchObject({ reason: { status: 409 } });
+});
+
+it("counts a repeated edit with photos and a place as saved, and another order as a change", async () => {
+  const one = await upload("g-one", "attachment", "one.png", "image/png"), two = await upload("g-one", "attachment", "two.png", "image/png");
+  const id = (await post("g-one", { title: "Trip" })).id!;
+  const edit = (photoIds: string[], editedAt: string | null) => savePost(f.db, "g-one", "grace-forum", { categoryId: general, title: "Trip", body: body("Welcome all"), editedAt,
+    postDetails: { photoIds, location: "Oradea", feeling: null, mentionIds: [], linkedItems: [] } }, id);
+  await edit([one.id, two.id], null);
+  await expect(edit([one.id, two.id], null)).resolves.toMatchObject({ outcome: "ok" });
+  await expect(edit([two.id, one.id], null)).rejects.toMatchObject({ status: 409 });
+  await expect(edit([one.id], null)).rejects.toMatchObject({ status: 409 });
 });
 
 it("lists pinned posts first for New, by likes this week for Best, and hides removed posts", async () => {

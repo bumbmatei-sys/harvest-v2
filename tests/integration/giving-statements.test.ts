@@ -314,3 +314,14 @@ it("lets a gift entered by hand cover the line no import has covered yet", async
   await recordGeneralGift(db, owner, tenant, { confirmed: true, giftDate: "2026-11-29", amountCents: "2400", currency: "RON", reference: "Synthetic later", supporterName: "Twin Donor" }, randomUUID());
   expect(await (await submit(csv(line, line))).json()).toEqual({ staged: 0, dropped: 0, duplicates: 2 });
 });
+
+it("lets a single gift taken back as a mistake cover no line at all, and a refunded one its line", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const alone = async (reference: string, reason: string) => {
+    const gift = await recordGeneralGift(db, owner, tenant, { confirmed: true, giftDate: "2026-11-30", amountCents: "2500", currency: "RON", reference, supporterName: "Twin Donor" }, randomUUID());
+    await correctGeneralGift(db, owner, tenant, gift.id, { reason, confirmed: true }, randomUUID());
+    return (await submit(csv(`2026-11-30,25.00,RON,${reference},Twin Donor,unused`))).json();
+  };
+  expect(await alone("Synthetic alone", "entered_in_error")).toEqual({ staged: 1, dropped: 0, duplicates: 0 });
+  expect(await alone("Synthetic returned", "refunded")).toEqual({ staged: 0, dropped: 0, duplicates: 1 });
+});
