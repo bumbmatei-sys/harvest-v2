@@ -7,4 +7,5 @@ it("marks a ministry without a logo with a whole first character, also when it i
   const drawn = (name: string) => /aria-hidden="true"[^>]*>([^<]*)</.exec(renderToStaticMarkup(createElement(MinistryHost, { name, logoUrl: null })))?.[1];
   expect(drawn("👩‍👩‍👧 Family Church")).toBe("👩‍👩‍👧");
   expect(drawn("grace")).toBe("G");
+  expect(drawn("ßeta Fellowship")).toBe("S");
 });
