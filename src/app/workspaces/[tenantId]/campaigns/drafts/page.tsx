@@ -12,7 +12,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { Button } from "@/components/ui/button";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { listCampaigns } from "@/server/campaigns";
-import { campaignPage } from "@/lib/campaigns";
+import { campaignPage } from "@/lib/campaigns-input";
 import { DraftsList } from "@/components/campaigns/drafts-list";
 
 export async function generateMetadata(): Promise<Metadata> {

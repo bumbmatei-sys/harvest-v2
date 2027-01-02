@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight, FileText, Flag, LayoutGrid, List, Plus, Search } from "lucide-react";
 import { DesktopListHeader } from "@/components/list-header";
-import { z } from "zod";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -33,7 +32,8 @@ export type CampaignPhoneRow = {
 const chips = ["all", "active"] as const;
 type ChipId = (typeof chips)[number];
 
-const layout = z.enum(["list", "cards"]);
+type Layout = "list" | "cards";
+const layout = { safeParse: (value: unknown) => value === "list" || value === "cards" ? { success: true as const, data: value as Layout } : { success: false as const } };
 const percentOf = (row: CampaignPhoneRow) => row.progress ? taskPercent(row.progress.done, row.progress.total) : null;
 
 /**
@@ -46,7 +46,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
-  const [shape, setShape] = useState<z.infer<typeof layout>>("list");
+  const [shape, setShape] = useState<Layout>("list");
   useEffect(() => { const saved = recallView(window.sessionStorage, "projects:layout", layout); if (saved) queueMicrotask(() => setShape(saved)); }, []);
   const chooseShape = (value: string) => { const next = layout.safeParse(value); if (next.success) { setShape(next.data); rememberView(window.sessionStorage, "projects:layout", next.data); } };
   const visible = useMemo(() => rows.filter((row) => (completed || archived || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed, archived]);
