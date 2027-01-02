@@ -8,6 +8,7 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { formatCents } from "@/lib/fundraising";
+import { formatCurrency } from "@/lib/money";
 import { categoryBars, monthlySeries, type LedgerAggregates, type LedgerTotal } from "@/lib/ministry-ledger";
 import { ReportBarsCard, ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 import { TrendFigures } from "@/components/home/home-giving-card";
@@ -57,7 +58,7 @@ export function LedgerCharts({ aggregates, total, currencies, ranged, onCurrency
     <div className="@container/ledger"><div className="grid gap-4 @[1040px]/ledger:grid-cols-3" data-ledger-charts="">
       <div className="min-w-0 @[1040px]/ledger:col-span-2">
         <ReportTrendCard id="ledger-months" title={t("charts.overview")} description={currencies.length > 1 ? period : t("charts.periodIn", { period, currency: total.currency })}
-          caption={t("charts.monthsCaption", { currency: total.currency })} dayHeader={t("charts.month")} points={points} period="month" variant="area" format={money} action={select}
+          caption={t("charts.monthsCaption", { currency: total.currency })} dayHeader={t("charts.month")} points={points} period="month" variant="area" format={money} axisFormat={(major) => formatCurrency(major, total.currency, locale, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })} action={select}
           series={[{ key: "income", label: t("totals.income"), color: incomeColor }, { key: "expenses", label: t("totals.expenses"), color: expenseColor }]}>
           <TrendFigures stats={stats} fourFrom="wide" data-ledger-figures="" />
         </ReportTrendCard>

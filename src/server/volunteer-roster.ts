@@ -223,7 +223,9 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
         return saved;
       };
       // A new team is made once per filled-in form; a change names the team it changes.
-      return id ? write() : once(tx, { tenantId: scope, userId: actor, kind: "volunteers.role", key, input: { ...data, people: input.people } }, write);
+      // A team archived meanwhile is gone for this form: entered again, it is made again.
+      return id ? write() : once(tx, { tenantId: scope, userId: actor, kind: "volunteers.role", key, input: { ...data, people: input.people } }, write,
+        async (made) => (await tx.select({ id: volunteerRoles.id }).from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, made), eq(volunteerRoles.archived, false)))).length > 0);
     }
     if (action === "volunteer") {
       const { id, roleId, userId, contactId, startDate, endDate, note } = input;
@@ -313,7 +315,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
           const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data, serviceId }).returning();
           await record(saved.id, changedFields(data));
           return saved;
-        });
+        }, async (made) => (await tx.select({ id: volunteerSlots.id }).from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, made), isNull(volunteerSlots.cancelledAt)))).length > 0);
       }
       const [before] = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, id)));
       if (!before || before.roleId !== roleId) throw notFound();

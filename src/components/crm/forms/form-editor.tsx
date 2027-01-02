@@ -200,18 +200,19 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={tb("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
       </div>
     </header>
-    {/* Phones (founder, 13 Dec): the shell's top bar holds Saved, Undo, Redo, More (open, copy link, unpublish) and the Publish pill; the desktop rows are hidden there. */}
-    <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center lg:hidden" data-form-phone-bar="">
-      {mobile && <>
-        {/* A saved form says the word, where there is room for it; only trouble and saving draw an icon. */}
-        <span role="status" className={cn("inline-flex justify-center px-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
-          {shown !== "saved" && <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" />}<span className={shown === "saved" ? "max-[389px]:sr-only" : "sr-only"}>{status}</span></span>
-        <PhoneRoundButton label={tb("undo")} disabled={!history.past.length} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
-        <PhoneRoundButton label={tb("redo")} disabled={!history.future.length} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
-      </>}
+    {/* Phones (founder, 1 Jan): Back, Saved, Publish, then More (with Undo, Redo, responses, open, copy link, unpublish) on the far right with clear spacing. */}
+    <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center gap-2 lg:hidden" data-form-phone-bar="">
+      {mobile && <span role="status" className={cn("inline-flex shrink-0 items-center justify-center px-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
+        {shown !== "saved" && <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" />}<span className={shown === "saved" ? "max-[359px]:sr-only" : "sr-only"}>{status}</span></span>}
+      {!available ? <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
+        : (!published || pending) ? <Button type="button" className="min-h-11 shrink-0 rounded-full px-4 max-[359px]:px-2.5 max-[359px]:text-xs" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
+        // With the Draft label gone, the live and unchanged state shows here; it opens More.
+        : mobile && <Button type="button" variant="outline" className="min-h-11 shrink-0 rounded-full px-4" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
       <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           {!signup && <DropdownMenuItem asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/crm/forms/${formId}/answers`} prefetch={false} data-form-answers-link=""><Inbox aria-hidden="true" />{tb("responses", { count: responseCount })}</Link></DropdownMenuItem>}
+          <DropdownMenuItem className="min-h-11" disabled={!history.past.length} onSelect={() => setHistory(undo)}><Undo2 aria-hidden="true" />{tb("undo")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" disabled={!history.future.length} onSelect={() => setHistory(redo)}><Redo2 aria-hidden="true" />{tb("redo")}</DropdownMenuItem>
           {canAddTask && <NextStepItems actions={[{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }]} onPick={setStepping} />}
           {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
@@ -219,10 +220,6 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
           {published && <DropdownMenuItem className="min-h-11" disabled={acting} onSelect={() => openDialog("unpublish")}><Upload aria-hidden="true" className="rotate-180" />{tb("unpublish")}</DropdownMenuItem>}
           {pinned !== undefined && <DropdownMenuItem className="min-h-11" data-pin-home="" disabled={pin.busy} onSelect={pin.toggle}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
-      {!available ? <Button type="button" variant="outline" className="min-h-11 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
-        : (!published || pending) ? <Button type="button" className="min-h-11 rounded-full px-3 max-[369px]:max-w-18 max-[369px]:px-2 max-[369px]:text-xs max-[369px]:leading-tight max-[369px]:whitespace-normal" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
-        // With the Draft label gone, the live and unchanged state shows here; it opens More.
-        : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
     </div></ShellHeaderPortal>
     {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
@@ -230,8 +227,12 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     <SignInAgainLine>{save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}</SignInAgainLine>
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-    <div className="sticky top-0 z-20 -mx-1 border-b bg-background px-1 py-2 lg:hidden" data-form-views="">
-      <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
+    {/* The outer strip is the page's own colour, edge to edge and from under the header, so nothing scrolls past beside the rounded bar (founder, 1 Jan).
+        It lies below the header (z-10), which keeps the panel's rounded corners on top. */}
+    <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pt-4 pb-1 lg:hidden" data-form-views-cover="">
+      <div className="rounded-2xl border bg-background px-2 py-1.5 shadow-soft" data-form-views="">
+        <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
+      </div>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
       {/* The count is plain text, so it and the state do not read as two options to choose between. */}

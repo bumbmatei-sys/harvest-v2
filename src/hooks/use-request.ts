@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { requestError, sharedMessage, type ErrorFallback } from "@/i18n/errors";
 import { reserveKeepalive } from "@/lib/keepalive";
+import { timeLimit } from "@/lib/time-limit";
 import { pagePersonHeader } from "@/lib/page-person";
 import { afterRefusal, pagePerson, rememberPerson, savingByItself } from "@/lib/session-held";
 
@@ -12,17 +13,18 @@ export type RequestResult<T> = { ok: true; data: T } | { ok: false; status: numb
  * Same-origin JSON request for mutations. Errors are mapped through the message
  * catalogue so provider or database text never reaches the screen.
  */
-export async function request<T>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback: ErrorFallback = "Errors.somethingWentWrongPleaseTryAgain"): Promise<RequestResult<T>> {
+export async function request<T>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal; /** Each try gets this long, in ms. */ limit?: number }, fallback: ErrorFallback = "Errors.somethingWentWrongPleaseTryAgain"): Promise<RequestResult<T>> {
   const body = init.body === undefined ? undefined : JSON.stringify(init.body);
   // keepalive is only a request: it is used while the body fits the page's keepalive budget (bytes, shared with the other requests in flight).
   const release = init.keepalive && body !== undefined ? reserveKeepalive(body) : null, person = pagePerson();
+  const limited = init.limit ? timeLimit(init.limit) : null, signal = limited?.signal ?? init.signal;
   try {
-    const response = await fetch(path, { method: init.method, headers: init.body === undefined && !init.headers && !person ? undefined : { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(person ? { [pagePersonHeader]: person } : {}), ...init.headers }, body, ...(release ? { keepalive: true } : {}), ...(init.signal ? { signal: init.signal } : {}) });
+    const response = await fetch(path, { method: init.method, headers: init.body === undefined && !init.headers && !person ? undefined : { ...(init.body === undefined ? {} : { "Content-Type": "application/json" }), ...(person ? { [pagePersonHeader]: person } : {}), ...init.headers }, body, ...(release ? { keepalive: true } : {}), ...(signal ? { signal } : {}) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return { ok: false, status: response.status, error: requestError(data.error, fallback), details: data.details };
     return { ok: true, data: data as T };
   } catch { return { ok: false, status: 0, error: sharedMessage("Errors.couldNotConnectPleaseTryAgain") }; }
-  finally { release?.(); }
+  finally { release?.(); limited?.done(); }
 }
 
 /**
@@ -32,7 +34,7 @@ export async function request<T>(path: string, init: { method: string; body?: un
 export function useRequest() {
   const router = useRouter();
   useEffect(() => { rememberPerson(); }, []);
-  return useCallback(async <T,>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal }, fallback?: ErrorFallback) => {
+  return useCallback(async <T,>(path: string, init: { method: string; body?: unknown; headers?: Record<string, string>; keepalive?: boolean; signal?: AbortSignal; limit?: number }, fallback?: ErrorFallback) => {
     const quiet = savingByItself();
     for (let again = false; ; again = true) {
       const result = await request<T>(path, init, fallback);

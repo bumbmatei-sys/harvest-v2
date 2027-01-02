@@ -15,6 +15,7 @@ import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
+import { DesktopListHeader, ListChoices } from "@/components/list-header";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -165,8 +166,10 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     <div className="grid min-w-0 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
       {!hosted && <aside className="max-lg:hidden">{panel}</aside>}
       <div className={`min-w-0 space-y-6 ${hosted ? "lg:col-span-2" : ""}`}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-page-title font-semibold tracking-tight">{t("forms")}</h1>
-          <Button asChild className="min-h-11"><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button></div>
+        {/* One row (founder, point 56.2): the title and count, then Search, Filters and New form, 36px with a 10px radius. */}
+        <DesktopListHeader title={t("forms")} count={forms.length} search={{ value: query, onChange: setQuery, name: t("searchLabel") }} filtersOn={sort !== "edited"}
+          filters={<ListChoices label={t("sort.label")} value={sort} options={sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`) }))} onChange={setSort} />}
+          add={<Button asChild><Link href={`${base}/new`}><Plus aria-hidden="true" />{t("newForm")}</Link></Button>} />
         <section aria-labelledby="forms-templates" className="space-y-2"><h2 id="forms-templates" className="text-sm font-medium text-muted-foreground">{t("templatesHeading")}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{templateIds.slice(0, 3).map((id) => <li key={id}>
             <Card className="p-0 transition-colors hover:bg-accent/40 focus-within:ring-[3px] focus-within:ring-ring/50"><Link href={`${base}/new?template=${id}`} data-template-card={id} className="flex min-h-16 items-center gap-3 rounded-xl p-4 outline-none">
@@ -175,10 +178,6 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={chips} />
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
-          toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 shadow-search focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
-            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none! focus-visible:ring-0 dark:bg-transparent" /></div>,
-            filters: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11"><ArrowUpDown aria-hidden="true" />{t("sort.label")}</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="start"><DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> }}
           empty={<EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
       </div>
     </div>

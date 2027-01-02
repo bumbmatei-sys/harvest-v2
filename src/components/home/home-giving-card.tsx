@@ -2,8 +2,9 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 
+import { formatCurrency } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 
@@ -25,7 +26,7 @@ export type HomeGiving = {
  * series); the chart, tooltip and screen-reader table come from the shared report trend card. `giving` null: the ledger has no gift yet.
  */
 export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; title: string }) {
-  const t = useTranslations("MinistryHome.dashboard"), format = useFormatter();
+  const t = useTranslations("MinistryHome.dashboard"), format = useFormatter(), locale = useLocale();
   if (!giving) {
     return (
       <Card data-testid="report-card-home-giving" className="h-full">
@@ -45,7 +46,7 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
   const points: TrendPoint[] = giving.weeks.map((row) => ({ day: row.week, values: { given: row.cents === null ? null : row.cents / 100 }, noData: row.cents === null }));
   return (
     <ReportTrendCard id="home-giving" title={title} description={t("weeklyGiving")} caption={t("givingCaption")} dayHeader={t("week")} points={points}
-      series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} legend={false} noDataLabel={t("notAvailable")}>
+      series={[{ key: "given", label: t("given"), color: "var(--primary)" }]} variant="area" format={money} axisFormat={(major) => formatCurrency(major, giving.currency, locale, { notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 })} legend={false} noDataLabel={t("notAvailable")}>
       <TrendFigures stats={stats} data-home-giving-stats="" />
       {giving.also && <p className="text-muted-foreground text-xs" data-home-also="">{giving.also}</p>}
     </ReportTrendCard>

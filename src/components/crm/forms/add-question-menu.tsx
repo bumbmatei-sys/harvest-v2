@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlignLeft, Calendar, ChevronLeft, ChevronRight, CircleDot, Contact, Hash, Layers, PenLine, Paperclip, Plus, Search, Tag, Type, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -60,8 +61,12 @@ export function AddQuestionMenu({ usedFields, disabled, onAdd, full = false }: {
   </div>;
   const trigger = <Button type="button" variant="secondary" disabled={disabled} className={cn("min-h-12 w-full rounded-xl text-base", !full && "max-w-3xl")} data-add-question onClick={phone ? () => reset(true) : undefined}><Plus aria-hidden="true" />{t("add")}</Button>;
   const body = <div ref={root} className={cn("flex flex-col", !phone && "max-h-[min(70vh,28rem)]")} onKeyDown={phone ? keys : undefined}>
-        <div className="flex items-center gap-2 border-b px-3"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
-          <input autoFocus={!phone} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" /></div>
+        <div className="border-b p-3">
+          <InputGroup className="h-12 w-full rounded-[12px]">
+            <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput autoFocus={!phone} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} className="h-12" />
+          </InputGroup>
+        </div>
         <div className="grid min-h-0 flex-1 overflow-y-auto md:grid-cols-2 md:divide-x">
           {query.trim() ? <div className="space-y-0.5 p-2 md:col-span-2" role="group" aria-label={t("results")}>
             {flat.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">{t("noResults")}</p>}

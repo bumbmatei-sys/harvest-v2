@@ -75,7 +75,7 @@ test("desktop: five destinations, no mode switcher, every destination opens a wo
   // Only the open destination is unfolded; the others unfold with their chevron.
   await expect(menu.getByRole("link", { name: "People", exact: true })).toHaveCount(0);
   for (const name of ["Connect", "Inbox", "Publish", "Manage"]) await menu.getByRole("button", { name: `Show ${name} sections` }).click();
-  for (const name of ["Today", "My tasks", "Calendar", "Activity", "People", "Projects", "Services", "Communities", "Connections", "Content", "Pages", "Analytics", "Finance", "Products", "Files", "Automations", "Reports"]) {
+  for (const name of ["Today", "My tasks", "Calendar", "Activity", "People", "Projects", "Services", "Communities", "Connections", "Content", "Public", "Analytics", "Finance", "Products", "Files", "Automations", "Reports"]) {
     await expect(menu.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
   }
   // Calendar appears under Home and under Publish, so the second one is the Publish section.

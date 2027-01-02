@@ -112,12 +112,14 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await page.goto(`${root}/crm/people`);
   const grid = page.getByRole("grid", { name: "People" });
   await expect(grid).toBeVisible();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: "Columns" }).click();
   // Columns are URL state: the checkbox reflects the new URL once navigation lands.
   await page.getByRole("checkbox", { name: "Volunteer tier" }).click();
   await expect(page.getByRole("checkbox", { name: "Volunteer tier" })).toBeChecked();
   await page.getByRole("checkbox", { name: "Phone" }).click();
   await expect(page.getByRole("checkbox", { name: "Phone" })).not.toBeChecked();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   // People default columns (17 Dec 2026): email, phone, tags, how they found us, last activity; Phone is hidden and the custom column added at the end.
   await expect(page).toHaveURL(/cols=email%2Ctags%2Csource%2Cupdated%2Ccf%3Avolunteer_tier/);

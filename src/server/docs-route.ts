@@ -1,7 +1,7 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedSessionUser, verifyOrigin } from "./http";
 import { docsEnabled } from "./docs";
-import { throttleExport } from "./export-limit";
+import { limitExport } from "./export-limit";
 
 /** Shared wrapper of the Docs routes: 404 while the module is off, a verified session, the same-origin check on writes, no caching. */
 export function docsRoute<P>(run: (args: { db: ReturnType<typeof getDb>; user: string; params: P; body: unknown; request: Request }) => Promise<unknown>, write: boolean) {
@@ -23,10 +23,10 @@ export function docsFileRoute<P>(run: (args: { db: ReturnType<typeof getDb>; use
     if (!docsEnabled()) return new Response(null, { status: 404 });
     try {
       const sessionUser = await verifiedSessionUser(request), params = await context.params;
-      const limited = await throttleExport(sessionUser.id);
-      if (limited) return limited;
-      const file = await run({ db: getDb(), user: sessionUser.id, params, request });
-      return new Response(file.body, { headers: { "Content-Type": file.mime, "Content-Disposition": `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+      return await limitExport(sessionUser.id, async () => {
+        const file = await run({ db: getDb(), user: sessionUser.id, params, request });
+        return new Response(file.body, { headers: { "Content-Type": file.mime, "Content-Disposition": `attachment; filename="${file.filename.replace(/[^A-Za-z0-9._-]/g, "_")}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+      });
     } catch (e) { return errorResponse(e); }
   };
 }

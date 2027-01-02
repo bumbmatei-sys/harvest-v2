@@ -19,7 +19,7 @@ export function EventDay({ event, className }: { event: BioEventCard; className?
 export function useEventLine() {
   const t = useTranslations("LinkInBio.public"), locale = useLocale();
   // A repeating event says how it repeats ("Every Saturday") where a single one says where.
-  return (event: BioEventCard) => [formatTime(event.startsAt, event.timeZone, locale), event.repeats
+  return (event: BioEventCard) => [formatTime(event.startsAt, event.timeZone, locale, true), event.repeats
     ? t("repeats", { frequency: event.repeats, day: new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: event.timeZone }).format(new Date(event.startsAt)) })
     : event.online ? t("online") : event.location].filter(Boolean).join(" · ");
 }
@@ -28,7 +28,7 @@ export function EventRowBody({ event }: { event: BioEventCard }) {
   const line = useEventLine();
   return <><EventDay event={event} />
     <span className="min-w-0 flex-1 text-start"><span className="line-clamp-2 text-[15px] leading-snug font-semibold break-words">{event.title}</span>
-      <span className="block truncate text-[13px] text-muted-foreground" suppressHydrationWarning>{line(event)}</span></span></>;
+      <span className="line-clamp-2 break-words text-[13px] text-muted-foreground" suppressHydrationWarning>{line(event)}</span></span></>;
 }
 
 export function BioEvents({ title, handle, events, seeAll, preview = false, onOpen, headingLevel = 2, beside = false }: {

@@ -73,9 +73,15 @@ test("a manager shows a livestream on the public page and a visitor is sent to t
   const pub = await visitor.newPage(), card = pub.locator("[data-bio-stream]");
   await pub.goto(`/@${handle}`);
   await expect(card).toContainText("Sunday service");
+  // The time says whose clock it is.
+  await expect(card).toContainText(/[AP]M\s+(UTC|GMT|[ECMP][SD]T)/);
   // Before it starts the button says View; while it is on, Watch.
   await expect(card.getByText("View", { exact: true })).toBeVisible();
   await look(pub, "page", [[390, 844], [1440, 900]]);
+  // On the narrowest phone the day, time and zone take a second line instead of being cut.
+  await pub.setViewportSize({ width: 360, height: 780 });
+  expect(await card.getByText(/[AP]M/).evaluate((el) => { const line = el.closest("p") ?? el; return line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight + 1; })).toBe(true);
+  await pub.setViewportSize({ width: 390, height: 844 });
   const read = await (await page.request.get(`/api/communities/${slug}/live/${stream.id}`)).json();
   const current = (read as { version: number }).version;
   await send("put", `/api/communities/${slug}/live/${stream.id}`, { title: "Sunday service", videoUrl: "https://youtu.be/dQw4w9WgXcQ",

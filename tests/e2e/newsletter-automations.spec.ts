@@ -39,7 +39,7 @@ test("automations: create, build steps, activate and pause, see people and their
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.context().setExtraHTTPHeaders({});
-  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church", timeZone: "Asia/Tokyo" } })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}/newsletter`;
   const audience = (await (await page.request.post(`${api}/audiences`, { headers: { origin }, data: { name: "Everyone" } })).json()).id as string;
   const list = (await (await page.request.post(`${api}/lists`, { headers: { origin }, data: { audienceId: audience, name: "Weekly list" } })).json()).id as string;
@@ -127,6 +127,8 @@ test("automations: create, build steps, activate and pause, see people and their
   await expect(grid.getByText("Running")).toBeVisible();
   await grid.getByRole("button", { name: "View activity for Ada Lovelace" }).click();
   await expect(page.locator("[data-run-log]").getByText("Entered")).toBeVisible();
+  // The ministry's zone, not the device's, and named to a reader who is elsewhere.
+  await expect(page.locator("[data-run-log] time").first()).toContainText(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M GMT\+9/);
   await shoot(page, "activity", async () => { await openActivity(page); await expect(page.locator("[data-activity]").getByText("Ada Lovelace")).toBeVisible(); });
 
   // Consent withdrawn: the run stops at once, with the reason in the log.

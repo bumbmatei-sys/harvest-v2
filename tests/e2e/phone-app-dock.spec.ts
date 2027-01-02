@@ -58,10 +58,12 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   // The grid opens inside the dock, lists the tools this person can open, and a tool opens its real screen.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   await expect(page.locator("[data-app-grid]")).toBeVisible();
-  // The names, not the whole cells: the calendar icon writes today's day and date.
+  // The founder's twelve tiles in the founder's order (30 Dec 2026), each a flat square in its own colour with a white glyph.
   const names = await page.locator("[data-app-grid] [data-app-label]").allInnerTexts();
-  expect(names.map((n) => n.trim())).toEqual(expect.arrayContaining(["Tasks", "Calendar", "Docs", "Files", "Communities"]));
-  expect(names.map((n) => n.trim())).not.toContain("People");
+  expect(names.map((n) => n.trim())).toEqual(["Workspace", "Finances", "Social", "Newsletter", "Forms", "Products", "Events", "Docs", "Files", "Public", "Reports", "Browser"]);
+  const colours = await page.locator("[data-app-grid] [data-app-icon]").evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
+  expect(colours).toEqual(["rgb(139, 113, 210)", "rgb(83, 165, 138)", "rgb(226, 117, 140)", "rgb(113, 124, 224)", "rgb(145, 179, 84)", "rgb(217, 155, 77)",
+    "rgb(211, 75, 66)", "rgb(216, 171, 76)", "rgb(101, 133, 223)", "rgb(85, 159, 173)", "rgb(155, 119, 209)", "rgb(87, 153, 212)"]);
   for (const box of await page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   // The open grid is modal: the page behind is inert, focus is inside the dock, Escape closes it and focus returns to the tools button.
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") !== null)).toBe(true);
@@ -91,9 +93,17 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
 
   // Opening a tool remembers it: the fourth button shows its icon, and Escape closes the grid.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
-  await page.locator("[data-app-grid]").getByRole("link", { name: "Tasks" }).click();
-  await expect(page).toHaveURL(/\/crm\/tasks/);
+  await page.locator("[data-app-grid]").getByRole("link", { name: "Workspace" }).click();
+  await expect(page).toHaveURL(/\/campaigns$/);
   await expect(page.locator("[data-app-grid]")).toHaveCount(0);
+  // The tile's other tools are one tap away, under the header's title.
+  await page.locator("button[data-phone-identity]").click();
+  const picker = page.locator("[data-phone-page-sheet]");
+  await expect(picker.getByRole("link")).toHaveText(["Projects", "Tasks", "Calendar"]);
+  await expect(picker.getByRole("heading", { name: "Workspace" })).toBeVisible();
+  await checks(page, "workspace-picker");
+  await picker.getByRole("link", { name: "Tasks" }).click();
+  await expect(page).toHaveURL(/\/crm\/tasks/);
   await expect(dock(page).getByRole("button", { name: "Open applications" })).toBeVisible();
   await page.goto(`${root}/home`);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("hv:tool:")).length)).toBeGreaterThan(0);
@@ -123,7 +133,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(viewer.page.locator("[data-hydrated=true]")).toBeVisible();
   await phoneToolsOpen(viewer.page);
   const viewerApps = (await viewer.page.locator("[data-app-grid] [data-app-label]").allInnerTexts()).map((n) => n.trim());
-  for (const name of ["Finance", "Newsletter", "Forms"]) expect(viewerApps).not.toContain(name);
+  for (const name of ["Finances", "Newsletter", "Forms"]) expect(viewerApps).not.toContain(name);
   for (const href of await viewer.page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("href")))) expect(href).toMatch(new RegExp(`^${root}/`));
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);
   await viewer.context.close();

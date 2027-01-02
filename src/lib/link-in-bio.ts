@@ -184,6 +184,8 @@ export const bioDefinitionSchema = z.object({
   layout: z.enum(bioLayouts).default("tabs"),
   /** Whether the cover band shows at all (an uploaded image, or the brand gradient without one). */
   cover: z.boolean().default(true),
+  /** The Give button under the name. The owner can take it off; it is drawn only while a way to give is switched on. */
+  giveButton: z.boolean().default(true),
   photoAlign: z.enum(bioPhotoAligns).default("center"),
   iconStyle: z.enum(bioIconStyles).default("outline"),
   scheme: z.enum(bioSchemes),
@@ -203,7 +205,7 @@ export const bioDefinitionSchema = z.object({
 export type BioDefinition = z.infer<typeof bioDefinitionSchema>;
 
 export const emptyBioDefinition = (name = ""): BioDefinition => ({ kind: "bio-v1", name: name.slice(0, bioLimits.name), subtitle: "", bio: "", details: [], tabs: bioTabIds.map((id) => ({ id, label: "", hidden: false })),
-  layout: "tabs", cover: true, photoAlign: "center", iconStyle: "color", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
+  layout: "tabs", cover: true, giveButton: true, photoAlign: "center", iconStyle: "color", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
 
 /** Whether a block reaches visitors: not hidden and, with tabs, on a tab that exists and is shown. Mirrors the database function `bio_block_shown`. */
 export function blockShown(definition: Pick<BioDefinition, "tabs" | "layout">, block: { hidden: boolean; tab: string }) {
@@ -401,7 +403,7 @@ export type BioView = {
   /** The stored handle of the page (empty in the editor's preview before the address is saved). */
   handle: string; ministryName: string; name: string; bio: string;
   /** Tabs in order. `label` is empty for an original tab that keeps its default name, and for the single-page layout. */
-  tabs: { id: BioTabId; label: string; blocks: BioViewBlock[] }[]; layout: BioLayout; showCover: boolean; photoAlign: BioPhotoAlign; iconStyle: BioIconStyle; /** Visitors can report this page (the reports switch). */ reports?: boolean;
+  tabs: { id: BioTabId; label: string; blocks: BioViewBlock[] }[]; layout: BioLayout; showCover: boolean; /** Absent on older views: shown. */ giveButton?: boolean; photoAlign: BioPhotoAlign; iconStyle: BioIconStyle; /** Visitors can report this page (the reports switch). */ reports?: boolean;
   hasPhoto: boolean; hasCover: boolean; scheme: typeof bioSchemes[number]; buttons: typeof bioButtonStyles[number];
   brandTheme: string | null; socials: { network: BioNetwork; url: string }[];
 };

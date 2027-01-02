@@ -35,6 +35,7 @@ const open: Record<string, string> = {
   "src/app/api/account/devices/route.ts": "the person's own signed-in devices, and signing them out",
   "src/app/api/account/email/route.ts": "changing the sign-in email",
   "src/app/api/account/home-prefs/route.ts": "which apps the person pinned",
+  "src/app/api/account/export-allowance/route.ts": "whether the person's own downloads are over the hourly limit; a yes or a refusal, no data",
   "src/app/api/account/first-steps/route.ts": "the account's own \"First steps\" card",
   "src/app/api/account/onboarding/resume/route.ts": "the account's unfinished first set-up (own row)",
   "src/app/api/account/onboarding/route.ts": "the account's first set-up",

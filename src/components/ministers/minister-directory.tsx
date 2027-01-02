@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } from "lucide-react";
 
+import { DesktopListHeader } from "@/components/list-header";
 import { EmptyState } from "@/components/empty-state";
 import { InvitePanel } from "@/components/ministers/invitations";
 import type { Serving } from "@/lib/serving-teams";
 import { MinisterCard } from "@/components/ministers/minister-card";
 import { ResponsivePanel } from "@/components/responsive-panel";
+import { DirectoryAdd, type DirectoryAdds } from "@/components/churches/directory-add";
 import { ToolScreen } from "@/components/personal/tool-screen";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -55,8 +57,8 @@ function query(name: string, filters: Filters, next: Page["next"]) {
  * The ministers directory, for a person (public profiles) or a ministry (`canShortlist`; a verified church also sees "churches only" profiles:
  * the server decides). A list beside the profile on a desktop; on a phone the profile opens full screen. No scores and no sort: by name.
  */
-export function MinisterDirectory({ base, serving, canShortlist = false, signInHref, fill, personal }: { base: string; serving?: Serving; canShortlist?: boolean; signInHref: string; fill: string; /** The personal app: the same screen as Churches, search and filters in the phone header. */ personal?: { title: string; switcher: React.ReactNode } }) {
-  const t = useTranslations("Ministers"), shell = useTranslations("ComponentsAppShell"), profile = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
+export function MinisterDirectory({ base, serving, canShortlist = false, signInHref, fill, personal }: { base: string; serving?: Serving; canShortlist?: boolean; signInHref: string; fill: string; /** The personal app: the same screen as Churches, search and filters in the phone header. */ personal?: { title: string; /** The Churches directory is open too: Filters offers it. */ churches: boolean; adds: DirectoryAdds } }) {
+  const directories = useTranslations("Directories"), t = useTranslations("Ministers"), shell = useTranslations("ComponentsAppShell"), profile = useTranslations("MinisterProfile"), locale = useLocale(), router = useRouter(), hydrated = useHydrated();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [name, setName] = useState(""), [filters, setFilters] = useState(none), [filtering, setFiltering] = useState(false);
   const [page, setPage] = useState<Page | "loading" | "failed">("loading"), [selected, setSelected] = useState<MinisterListing | null>(null);
@@ -143,7 +145,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
   const screen = <div {...flat} className={cn("lg:items-start lg:gap-6", !nothing && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]")} data-minister-directory="">
     <section {...flat} aria-label={t("title")} className={cn("space-y-3", !nothing && "lg:border-e lg:pe-4", fill)}>
       {/* A ministry's list: on a phone these two go to the header band. */}
-      <div {...flat} className={cn("flex items-center gap-2", personal && "max-lg:hidden")}>
+      {!personal && <div {...flat} className="flex items-center gap-2">
         <div {...slot("lead")} className="min-w-0 flex-1">
           <InputGroup className="h-11">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -151,7 +153,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
           </InputGroup>
         </div>
         <div {...slot("chips-end")}>{filterButton}</div>
-      </div>
+      </div>}
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
         : page.items.length === 0 ? <EmptyState illustration="emptyMinisters"
@@ -185,6 +187,10 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
       <Button type="button" className="min-h-11" onClick={() => setFiltering(false)}>{t("done")}</Button>
     </div>}>
       <div className="flex flex-col gap-4">
+          {personal?.churches && <Field><FieldLabel htmlFor="ministers-directory">{directories("label")}</FieldLabel>
+            <NativeSelect id="ministers-directory" className="min-h-11" value="ministers" onChange={(event) => router.push(`/account/${event.target.value}`)}>
+              <NativeSelectOption value="churches">{directories("churches")}</NativeSelectOption><NativeSelectOption value="ministers">{directories("ministers")}</NativeSelectOption>
+            </NativeSelect></Field>}
           {canShortlist && <label htmlFor="ministers-shortlisted" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("onlyShortlisted")}
             <Switch id="ministers-shortlisted" checked={filters.shortlisted} onCheckedChange={(on) => setFilters({ ...filters, shortlisted: on })} /></label>}
           {select("role", t("role"), ministerRoles.map((role) => [role, profile(`roles.${role}`)] as const))}
@@ -209,11 +215,10 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
     </PhoneSheet>}
   </div>;
   if (!personal) return screen;
-  return <ToolScreen search={{ value: name, onChange: setName, label: t("search"), placeholder: t("search") }} moreTitle={personal.title} trailing={filterButton}>
-    <div className="flex items-center justify-between gap-3">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personal.title}</h1>
-      {personal.switcher}
-    </div>
+  return <ToolScreen search={{ value: name, onChange: setName, label: t("search"), placeholder: t("search") }} moreTitle={personal.title} trailing={<>{filterButton}<DirectoryAdd {...personal.adds} /></>}>
+    <h1 className="sr-only lg:hidden">{directories("title")}</h1>
+    <DesktopListHeader className="max-lg:hidden" title={directories("title")} search={{ value: name, onChange: setName, name: t("search"), placeholder: t("search") }}
+      onFilters={() => setFiltering(true)} filtersOn={narrowed > 0} add={<DirectoryAdd {...personal.adds} labelled />} />
     {screen}
   </ToolScreen>;
 }

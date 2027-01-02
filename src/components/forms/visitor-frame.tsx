@@ -2,6 +2,7 @@
  * Harvest-owned: the visitor's screen of a form address (docs/design/reference/form-page). A calm landscape, on a phone a round sheet over it and on a
  * computer one white card over its edge. The drawings give the sizes: thank you and "not open" carry a picture half over the edge, the form a logo.
  */
+import { MadeWithHarvest } from "@/components/brand/made-with-harvest";
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
@@ -32,6 +33,6 @@ export function VisitorFrame({ screen, variant = "sea", cover = "none", over, em
       {over && <div className={cn("absolute inset-x-0 flex justify-center", screen === "form" ? "-top-10" : "-top-43 sm:-top-34")}>{over}</div>}
       {children}
     </div>
-    <p className="mt-auto px-4 py-6 text-center text-[13px] text-muted-foreground">{t("madeWith")}</p>
+    <p className="mt-auto px-4 py-6 text-center text-[13px] text-muted-foreground"><MadeWithHarvest>{t("madeWith")}</MadeWithHarvest></p>
   </div>;
 }

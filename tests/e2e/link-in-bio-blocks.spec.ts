@@ -79,7 +79,7 @@ test("owner adds the new blocks and a visitor sees them", async ({ page, browser
   await expect(page.getByRole("menuitem", { name: "Livestream" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Live now" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.getByLabel("Live stream link (https)").fill("https://example.org/live");
+  await page.getByLabel("Live stream link", { exact: true }).fill("https://example.org/live");
   await page.getByRole("switch", { name: /Live now/ }).click();
   await add("Testimonials");
   await page.getByLabel("Quote").fill("This church welcomed our family.");

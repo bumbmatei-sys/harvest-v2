@@ -19,7 +19,7 @@ import { PhoneCreateButton } from "./create-button";
 import { AppTile } from "./app-dock";
 import { createKindApp, phoneAppPresentation, phoneCreateOrder, phoneCreateRows } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetContent } from "./phone-sheet";
-import { QuickCreateHost } from "@/components/quick-create/quick-create-host";
+import { QuickCreateHost } from "@/components/quick-create/quick-create-later";
 import type { QuickCreate } from "@/lib/quick-create";
 
 /** Icon tint per pill: the section accents (5.5:1 on every painted surface in every theme), in the prototype's order: sage, blue, violet, sand. */

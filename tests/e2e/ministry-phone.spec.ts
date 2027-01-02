@@ -205,7 +205,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     const projects = page.locator("[data-campaigns-list]");
     // Projects still in planning are under Drafts now, not behind their own chip.
     await expect(projects.getByRole("navigation", { name: "Show projects" }).getByRole("link", { name: "Planning" })).toHaveCount(0);
-    await page.getByRole("link", { name: "Drafts", exact: true }).click();
+    // On the computer Drafts is in Filters (founder, point 56.2).
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Drafts", exact: true }).click();
     await expect(page.locator('[data-planning-project="Autumn Welcome"]')).toBeVisible();
     await page.goBack();
     await expect(projects.locator('[data-campaign-row="Autumn Welcome"]')).toBeVisible();
@@ -225,7 +227,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(projects.getByText("No completed projects")).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goBack();
-    await expect(page.getByRole("link", { name: "Drafts" })).toBeVisible();
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "Drafts" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("link", { name: /Autumn Welcome/ })).toBeVisible();
     await audit(page, "campaigns-1440", false);
     await page.locator("main").getByRole("link", { name: /Autumn Welcome/ }).first().click();

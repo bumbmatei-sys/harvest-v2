@@ -32,7 +32,7 @@ describe("unified navigation: the five destinations", () => {
     expect(names("home", "desktop")).toEqual(["Today", "My tasks", "Calendar", "Activity"]);
     expect(names("connect", "phone")).toEqual(["People", "Projects", "Services", "Communities", "Connections"]);
     expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
-    expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
+    expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Public", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
     expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Browser", "Automations", "Reports"]);
   });
