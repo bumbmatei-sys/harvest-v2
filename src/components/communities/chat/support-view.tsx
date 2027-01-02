@@ -38,20 +38,32 @@ export function useSupport(slug: string, openId?: string) {
   useEffect(() => { openRef.current = openId; }, [openId]);
   // Changes made from this screen: an answer asked for before one still shows the conversation as it was.
   const changes = useRef(0);
-  const loadInbox = useCallback(async (which: "open" | "closed", after?: SupportThread, signal?: AbortSignal) => {
+  // The tab last pressed: an answer for the other one, asked for again or late, no longer belongs on screen.
+  const wanted = useRef<"open" | "closed">("open");
+  // Rounds in a row in which neither whole list held the open conversation.
+  const absent = useRef(0);
+  const loadInbox = useCallback(async function load(which: "open" | "closed", after?: SupportThread, signal?: AbortSignal): Promise<Response | Awaited<ReturnType<typeof heldPoll>>> {
     const query = new URLSearchParams({ scope: "inbox", status: which, ...(after ? { beforeAt: after.lastMessageAt ?? after.createdAt, beforeId: after.id } : {}) });
     const asked = changes.current;
     const response = await heldPoll(`${base}?${query}`, { cache: "no-store", signal });
     if (!response.ok) return response;
     const result = await response.json() as { threads: SupportThread[]; hasMore: boolean };
-    if (asked !== changes.current) return response;
+    if (which !== wanted.current) return response;
+    // A change was made while this was on its way: the answer is from before it, so ask again.
+    if (asked !== changes.current) return signal?.aborted ? response : load(which, after, signal);
     // The open conversation is not in this list: its current state is in the other one.
     const open = openRef.current;
     if (!after && open && !result.threads.some(row => row.id === open)) {
       const other = await heldPoll(`${base}?${new URLSearchParams({ scope: "inbox", status: which === "open" ? "closed" : "open" })}`, { cache: "no-store", signal });
-      const found = other.ok ? (await other.json() as { threads: SupportThread[] }).threads.find(row => row.id === open) : undefined;
-      if (found && asked === changes.current && !signal?.aborted) setKept(found);
-    }
+      const rest = other.ok ? await other.json() as { threads: SupportThread[]; hasMore: boolean } : undefined;
+      const found = rest?.threads.find(row => row.id === open);
+      if (asked === changes.current && !signal?.aborted) {
+        // Gone from both whole lists, twice running (one change of state can fall between the two reads): it was deleted.
+        absent.current = rest && !found && !rest.hasMore && !result.hasMore ? absent.current + 1 : 0;
+        if (found) setKept(found);
+        else if (absent.current > 1) setKept(current => current?.id === open ? null : current);
+      }
+    } else if (!after) absent.current = 0;
     if (!signal?.aborted) setInbox(current => ({ status: which, hasMore: result.hasMore,
       threads: after && current?.status === which ? [...current.threads, ...result.threads.filter(row => !current.threads.some(known => known.id === row.id))] : result.threads }));
     return response;
@@ -67,7 +79,7 @@ export function useSupport(slug: string, openId?: string) {
   };
   const refresh = usePolling({ resource: base, mode: "rail", poll, onStop: () => setMine(null) });
   useSignedInAgain(refresh);
-  const setStatus = (next: "open" | "closed") => { setStatusState(next); setInbox(null); void loadInbox(next); };
+  const setStatus = (next: "open" | "closed") => { wanted.current = next; setStatusState(next); setInbox(null); void loadInbox(next); };
   async function open() {
     setError(false);
     const response = await chatRequest(base, "POST").catch(() => null);
