@@ -76,9 +76,39 @@ for (const width of [360, 390, 430]) test(`a verse and a reading from the Bible,
   await picture("verse-filled");
   await drawer.getByRole("button", { name: "Back", exact: true }).click();
 
+  // An answer that comes after the writer has gone Back is dropped: what they typed since then stays.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route("**/api/bible/verses?**", async (route) => { await held; await route.continue(); });
+  await edit("verse");
+  await drawer.locator("[data-from-bible]").click();
+  await choose("JHN", "John 3");
+  await picker.getByLabel("From verse").fill("17");
+  const answered = page.waitForResponse("**/api/bible/verses?**");
+  await use.click();
+  await page.goBack();
+  await expect(picker.locator('[data-book="JHN"]')).toBeVisible();
+  await page.goBack();
+  await expect(picker).toHaveCount(0);
+  await drawer.getByLabel("Text", { exact: true }).fill("My own typed words");
+  release();
+  await answered;
+  await page.waitForTimeout(1500);
+  await expect(drawer.getByLabel("Text", { exact: true })).toHaveValue("My own typed words");
+  await expect.poll(async () => (await stored())[0]!.text).toBe("My own typed words");
+  await page.unroute("**/api/bible/verses?**");
+  await drawer.getByRole("button", { name: "Back", exact: true }).click();
+
   await edit("readings");
   await drawer.getByRole("button", { name: "Edit row 1" }).click();
   await drawer.locator("[data-from-bible]").click();
+  // A verse the chapter does not have is refused for a reading too.
+  await choose("PSA", "Psalm 23");
+  await picker.getByLabel("From verse").fill("90");
+  await use.click();
+  await expect(picker.getByRole("alert")).toContainText("no such verse");
+  expect((await stored())[1]!.items![0]!.passage).toBe("Typed by hand");
+  await page.goBack();
   await choose("PSA", "Psalm 23");
   await picture("reading-verses");
   await use.click();
