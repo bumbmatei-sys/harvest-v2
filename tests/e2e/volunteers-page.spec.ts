@@ -79,11 +79,12 @@ test("a week of shifts is a card for each day, on a phone, a tablet and a comput
   expect(Math.abs(box.x + box.width / 2 - 720)).toBeLessThan(2);
   await page.screenshot({ path: `${shots}/shift-1440-light.png` });
   await page.keyboard.press("Escape");
-  // What is typed in the computer's search filters nothing where there is no search field.
+  // The search stays visible and keeps filtering on narrow screens too.
   await page.getByRole("searchbox", { name: "Search shifts" }).fill("Kids");
   await expect(page.locator("[data-shift-row]")).toHaveCount(1);
   await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(page.locator("[data-shift-row]")).toHaveCount(5);
+  await expect(page.getByRole("searchbox", { name: "Search shifts" })).toBeVisible();
+  await expect(page.locator("[data-shift-row]")).toHaveCount(1);
   // Nothing to review and the day to mark, on a phone.
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [tab, name] of [["requests", "requests-empty"], ["availability", "away"]] as const) {

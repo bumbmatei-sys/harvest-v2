@@ -31,7 +31,11 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
 }) {
   const t = useTranslations("FollowUp"), common = useTranslations("ComponentsAppShell");
   const router = useRouter();
-  const [menu, setMenu] = useState(false), [search, setSearch] = useState(query.q ?? "");
+  const [menu, setMenu] = useState(false);
+  const urlQuery = query.q ?? "";
+  const [search, setSearch] = useState(urlQuery), [seen, setSeen] = useState(urlQuery), [sent, setSent] = useState(urlQuery);
+  // Keep the field in sync with URL changes (chips clearing q, browser Back) without overwriting newer typing.
+  if (urlQuery !== seen) { setSeen(urlQuery); if (urlQuery !== sent) { setSearch(urlQuery); setSent(urlQuery); } }
   const base = `/workspaces/${tenantId}/connect/follow-up`, campaign = query.campaign;
   const to = (next: Partial<QueueQuery>) => queueHref(base, { state: "all", campaign, ...next });
   // Chips narrow by what is to be done; a campaign's list is narrowed by state only, from the menu.
@@ -41,10 +45,10 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
   // The same shortening the page does, or a longer text would never match it and the page would read itself again and again.
   const wanted = search.trim().slice(0, 100).trim();
   useEffect(() => {
-    if (campaign || wanted === (query.q ?? "")) return;
-    const timer = setTimeout(() => router.replace(queueHref(base, { ...query, q: wanted || undefined, cursor: undefined }), { scroll: false }), 300);
+    if (campaign || wanted === sent) return;
+    const timer = setTimeout(() => { setSent(wanted); router.replace(queueHref(base, { ...query, q: wanted || undefined, cursor: undefined }), { scroll: false }); }, 300);
     return () => clearTimeout(timer);
-  }, [wanted, query, base, campaign, router]);
+  }, [wanted, sent, query, base, campaign, router]);
   const shown = rows;
   const filtered = query.state !== "all" || query.view !== undefined || campaign !== undefined;
   const badge = (state: FollowUpCaseState) => { const look = stateBadge(state); return <Badge className={cn("shrink-0", look.className)}>{t(`badges.${look.label}`)}</Badge>; };
@@ -57,8 +61,8 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
         <PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-follow-up-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      {!campaign && <div className={cn("relative w-64 max-lg:hidden", builderFields)}><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input maxLength={100} aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-10! ps-9!" /></div>}
+      {!campaign && <div className={cn("relative w-full lg:w-64", builderFields)}><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input maxLength={100} aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-11! ps-9! max-lg:rounded-[13px]! max-lg:bg-card! max-lg:shadow-search lg:h-10!" /></div>}
       <div className="min-w-0 flex-1"><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
     </div>
     {campaign && <p className="text-sm text-muted-foreground">{t("campaignFilter")}</p>}
