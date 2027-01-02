@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
-import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
+import { DiscardGuard, keepForOpeningPress, OpenedAt, useDiscardGuard, useOpenedAt } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
@@ -20,7 +20,8 @@ function Sheet({
 }: React.ComponentProps<typeof SheetPrimitive.Root> & { backCloses?: boolean }) {
   const guard = React.useRef<(() => boolean) | null>(null)
   const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
-  return <DiscardGuard.Provider value={guard}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></DiscardGuard.Provider>
+  const openedAt = useOpenedAt(layer.open)
+  return <DiscardGuard.Provider value={guard}><OpenedAt.Provider value={openedAt}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></OpenedAt.Provider></DiscardGuard.Provider>
 }
 
 function SheetTrigger({
@@ -106,6 +107,7 @@ function SheetContent({
   const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => awayRef.current())
   // The left sheet is the menu and the top one a notice: neither holds a form.
   const { mayLeave, escape, click, question, closerRef, keepNode } = useDiscardGuard({ on: bottom || side === "right", busy, dirty, changed })
+  const openedAt = React.useContext(OpenedAt)
   React.useEffect(() => {
     awayRef.current = () => {
       if (mayLeave()) swipe.current?.slideOut(() => closerRef.current?.click())
@@ -155,7 +157,7 @@ function SheetContent({
         {...props}
         ref={content}
         onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
-        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); keepForOpeningPress(event, openedAt); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >
         {side === "bottom" && showHandle && (

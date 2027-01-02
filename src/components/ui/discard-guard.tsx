@@ -6,6 +6,22 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 /** What a window's content tells its root: whether it may be left without asking about unsaved work (read by the Back button). */
 export const DiscardGuard = React.createContext<React.RefObject<(() => boolean) | null> | null>(null);
 
+/** When the window last opened, on the clock of `event.timeStamp`. */
+export const OpenedAt = React.createContext<React.RefObject<number> | null>(null);
+export function useOpenedAt(open: boolean) {
+  const at = React.useRef(0);
+  React.useLayoutEffect(() => { if (open) at.current = performance.now(); }, [open]);
+  return at;
+}
+/**
+ * A window sliding away still listens, and hears a press outside only after the press is over. When that same press opened it again (the + of the phone's
+ * bar, pressed twice in a row), it is not a press outside the window it opened: without this the window closes as it appears.
+ */
+export function keepForOpeningPress(event: { preventDefault: () => void; detail?: { originalEvent?: Event } }, openedAt: React.RefObject<number> | null) {
+  const press = event.detail?.originalEvent;
+  if (openedAt && press?.type === "pointerdown" && press.timeStamp < openedAt.current) event.preventDefault();
+}
+
 /**
  * The one question before typed words are thrown away, for sheets, side panels and dialogs. Every way of dismissing asks `mayLeave` first; "Discard"
  * then closes through the hidden close button the window renders.
