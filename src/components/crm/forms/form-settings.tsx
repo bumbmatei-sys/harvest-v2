@@ -120,7 +120,7 @@ function FormMediaFields({ tenantId, mediaUrl, onRemember, form, onChange }: {
 export function FormSettingsPanel({ form, destinations, members, invite, onSettings, onDestination, newsletter, endPage, media }: {
   form: FormDefinition; destinations: Destination[]; members: Member[];
   /** Set for someone who may invite staff. */ invite?: { tenantId: string; owner: boolean } | null; onSettings: Update; onDestination: (value: string) => void;
-  /** Phones: the end screen is edited here; desktop keeps it on Build. */
+  /** The end screen is edited here on both phone and computer. */
   endPage?: { title: string; fields: React.ReactNode };
   /** Cover and logo picture controls (private ministry files until published). */
   media?: {

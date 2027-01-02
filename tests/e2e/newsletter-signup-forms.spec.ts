@@ -90,7 +90,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
 
   // Builder: the shared builder, fixed questions, locked consent with its wording version, no add-question menu.
   await expect(page.locator("[data-crm-form-editor]")).toBeVisible();
-  await expect(page.locator("[data-publication-state]")).toHaveText("Draft");
+  await expect(page.locator("[data-publication-state]")).toBeHidden();
   await expect(page.locator("[data-question-list] [data-block]")).toHaveCount(3);
   await expect(page.getByRole("button", { name: /Add question/ })).toHaveCount(0);
   await expect(page.locator("[data-signup-consent]")).toContainText("I agree to receive the Grace Community Church newsletter by email");
@@ -101,6 +101,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
 
   // Settings: lists, name questions, the wording, no CRM destination or owner.
   await page.getByRole("tab", { name: "Settings", exact: true }).click();
+  await expect(page.locator("[data-publication-state]")).toHaveText("Draft");
   const settings = page.locator("[data-form-settings]");
   await expect(settings.getByLabel("Weekly")).toBeChecked(); await expect(settings.getByLabel("Events")).toBeChecked();
   await expect(settings.getByLabel("Save to")).toHaveCount(0);
@@ -120,9 +121,7 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await settings.getByLabel("Events").check();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
-  // End page is the confirmation page message.
-  await page.getByRole("tab", { name: "Build", exact: true }).click();
-  await page.getByRole("button", { name: "End page" }).click();
+  // End page is the confirmation page message, edited inside Settings on both phone and computer.
   await expect(page.locator("[data-end-page]").getByLabel("Thank-you title")).toHaveValue("Check your email");
 
   // Preview, share before publishing, then publish.
@@ -229,6 +228,8 @@ test("sign-up forms: preset builder, publish, share, public page, double opt-in,
   await page.getByRole("button", { name: "Actions for Join our newsletter", exact: true }).first().click();
   await page.getByRole("menuitem", { name: "Duplicate" }).click();
   await expect(page).toHaveURL(/\/newsletter\/forms\/[0-9a-f-]{36}$/);
+  await expect(page.locator("[data-publication-state]")).toBeHidden();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(page.locator("[data-publication-state]")).toHaveText("Draft");
   await page.locator("[data-crm-form-editor]").getByRole("link", { name: "Sign-up forms", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: "Draft" })).toHaveCount(1);
