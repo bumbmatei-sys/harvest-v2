@@ -9,10 +9,12 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Spinner } from "@/components/ui/spinner";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 import { sharedMessage } from "@/i18n/errors";
+import { withWords } from "@/i18n/with-words";
 import { notify } from "@/lib/toast";
 import type { QuickCreateHost as Forms } from "./quick-create-host";
 
-const load = () => import("./quick-create-host").then((module) => module.QuickCreateHost);
+const load = () => Promise.all([import("./quick-create-host"), import("@/i18n/words/quick-create.generated.json")])
+  .then(([module, words]) => withWords(module.QuickCreateHost, words.default));
 const ahead = () => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? Promise.resolve() : load();
 /** Kept once it has arrived, so the next press opens the form at once. */
 let arrived: typeof Forms | undefined;

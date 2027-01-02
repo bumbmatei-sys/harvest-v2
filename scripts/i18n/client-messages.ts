@@ -35,6 +35,15 @@ export const VARIABLE_NAMESPACE_FILES = new Set(["src/components/events/event-co
 export const BROWSER_CATALOGUE_FILES = new Set(["src/i18n/errors.ts"]);
 /** The provider that adds a scope's messages to the root layout's: it reads the parent's messages to merge them. */
 const PROVIDER_FILES = new Set(["src/i18n/messages-scope.tsx"]);
+/**
+ * Parts that load only when opened (Settings, the + menu's forms): their words are not in any page. Each part's words are written to
+ * src/i18n/words/<name>.generated.json by scripts/generate-offline.ts and load with its code (src/i18n/with-words.tsx).
+ */
+export const DEFERRED: Record<string, string> = {
+  settings: "src/components/settings/settings-dialog.tsx",
+  "quick-create": "src/components/quick-create/quick-create-host.tsx",
+};
+const deferredFiles = new Set(Object.values(DEFERRED).map((file) => join(root, file)));
 /** Folders that are not part of any scope (API handlers render no React). */
 const SKIP_TOP = new Set(["api"]);
 
@@ -112,10 +121,10 @@ function load(path: string): Source {
 }
 
 /** The browser modules reachable from these route files: client components and everything they import (server actions excluded). */
-export function clientModules(entries: string[]): Set<string> {
+export function clientModules(entries: string[], skip: ReadonlySet<string> = deferredFiles): Set<string> {
   const client = new Set<string>(), serverSeen = new Set<string>();
   const visitClient = (path: string) => {
-    if (client.has(path)) return;
+    if (client.has(path) || skip.has(path)) return;
     const source = load(path);
     if (source.server) return; // a "use server" module is only a reference in the browser
     client.add(path);
@@ -218,12 +227,15 @@ export function rootRouteFiles(): string[] {
   return [...routeFiles(app, false), ...routeFiles(join(app, "workspaces"), false), ...routeFiles(join(app, "workspaces", "[tenantId]"), false)];
 }
 
-export type ClientMessageMap = { root: string[]; scopes: Record<string, string[]>; problems: UsageProblem[] };
+export type ClientMessageMap = { root: string[]; scopes: Record<string, string[]>; deferred: Record<string, string[]>; problems: UsageProblem[] };
 export function computeClientMessages(): ClientMessageMap {
   const messages = catalogue();
   const problems = new Map<string, UsageProblem>();
   const check = (modules: Set<string>) => {
     for (const path of modules) for (const problem of inspectClientUsage(rel(path), load(path).text)) problems.set(`${problem.file}:${problem.rule}`, problem);
+    // A part whose words load with it must be loaded with import(): a plain import would draw it without them.
+    for (const path of modules) for (const [name, file] of Object.entries(DEFERRED)) if (new RegExp(`^import (?!type )[^;]*/${file.split("/").pop()!.replace(".tsx", "")}["']`, "m").test(load(path).text))
+      problems.set(`${rel(path)}:${name}`, { file: rel(path), rule: `plain import of ${file}: load it with import() and its words (src/i18n/with-words.tsx)` });
   };
   const rootModules = clientModules(rootRouteFiles());
   check(rootModules);
@@ -235,7 +247,13 @@ export function computeClientMessages(): ClientMessageMap {
   }
   const rootPaths = messagePathsOf(rootModules, messages);
   for (const name of Object.keys(scopes)) scopes[name] = minimalPaths(scopes[name], rootPaths);
-  return { root: rootPaths, scopes, problems: [...problems.values()] };
+  const deferred: Record<string, string[]> = {};
+  for (const [name, file] of Object.entries(DEFERRED)) {
+    const entry = join(root, file), modules = clientModules([entry], new Set([...deferredFiles].filter((other) => other !== entry)));
+    check(modules);
+    deferred[name] = minimalPaths(messagePathsOf(modules, messages), rootPaths);
+  }
+  return { root: rootPaths, scopes, deferred, problems: [...problems.values()] };
 }
 
 /** The layout every scope folder needs: it hands the scope's namespaces to the browser. */
@@ -280,6 +298,11 @@ export function render(map: ClientMessageMap): string {
     "} as const satisfies Record<string, readonly string[]>;",
     "",
     "export type MessageScope = keyof typeof scopeNamespaces;",
+    "",
+    "/** What loads together with a part that is opened later (see DEFERRED in the script). */",
+    "export const deferredNamespaces = {",
+    ...Object.entries(map.deferred).map(([name, list]) => `  ${JSON.stringify(name)}: ${JSON.stringify(list)},`),
+    "} as const satisfies Record<string, readonly string[]>;",
     "",
   ];
   return lines.join("\n");
