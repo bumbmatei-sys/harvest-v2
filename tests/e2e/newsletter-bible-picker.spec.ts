@@ -44,6 +44,8 @@ for (const width of [360, 390, 430]) test(`a verse and a reading from the Bible,
   await choose("JHN", "John 3");
   const use = picker.getByRole("button", { name: "Use this passage" });
   await expect(use).toBeDisabled();
+  // One button on this step: "Done" would close over the verses and lose them.
+  await expect(drawer.locator("[data-part-done]")).toBeHidden();
   // The phone's Back takes one step at a time: verses, books, block. The drawer stays open.
   await page.goBack();
   await expect(picker.locator('[data-book="JHN"]')).toBeVisible();
@@ -74,6 +76,7 @@ for (const width of [360, 390, 430]) test(`a verse and a reading from the Bible,
   await expect.poll(async () => (await stored())[0]!.reference).toBe("John 3:16 (KJV)");
   expect((await stored())[0]!.text).toMatch(/^For God so loved the world.*everlasting life\.$/);
   await picture("verse-filled");
+  await expect(drawer.locator("[data-part-done]")).toBeVisible();
   await drawer.getByRole("button", { name: "Back", exact: true }).click();
 
   // An answer that comes after the writer has gone Back is dropped: what they typed since then stays.

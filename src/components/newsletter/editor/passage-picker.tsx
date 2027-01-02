@@ -86,7 +86,8 @@ function Passage({ text, referenceMax, onUse, onBack }: Props) {
         </NativeSelect></div>}
       <div className="grid grid-cols-2 gap-3">{number("passage-from", t("fromVerse"), from, setFrom)}{number("passage-to", t("toVerse"), to, setTo)}</div>
       {problem && <p className="text-sm text-destructive" role="alert">{problem}</p>}
-      <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy || wrong || (Boolean(text) && !first)} onClick={() => void use()}>{t("usePassage")}</Button>
+      {/* The drawer's own main button, as "Done" is drawn: one step, one blue button. */}
+      <button type="button" className="min-h-12 w-full rounded-full bg-[var(--hv-blue)] text-[15px] font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" data-passage-use="" disabled={busy || wrong || (Boolean(text) && !first)} onClick={() => void use()}>{t("usePassage")}</button>
     </>}
   </div>;
 }
