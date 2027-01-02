@@ -145,6 +145,8 @@ export type BuilderPhoneProps = {
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
   /** Someone who only reads: no rows of their own to show, nothing to add and nothing to publish. */ readOnly?: boolean;
+  /** A section's drawer that is open from the start (an address that names it). */ openSection?: string;
+  /** Inside an editor's computer layout, which has its own header and Publish button: the rows, sections and drawers only. */ panel?: boolean;
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 };
 
@@ -157,10 +159,10 @@ function Overlay({ open, close }: { open: boolean; close: () => void }) {
   return null;
 }
 
-function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, drawerNotice, rows, add, sections, publish, readOnly = false }: BuilderPhoneProps) {
+function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, drawerNotice, rows, add, sections, publish, readOnly = false, panel: inPanel = false, openSection }: BuilderPhoneProps) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false), [into, setInto] = useState<string | undefined>(undefined);
-  const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
+  const [section, setSection] = useState<string | null>(() => openSection ?? null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set()), [groupMenu, setGroupMenu] = useState<string | null>(null);
   // The row in hand and what it is over, while one is dragged between groups.
   const [held, setHeld] = useState<{ id: string; over: string | null } | null>(null);
@@ -262,8 +264,8 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   }
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
-  return <div className={cn("flex min-w-0 flex-col gap-4", !readOnly && "pb-28")} data-builder-screen="" data-tablet-screen="editor">
-    <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
+  return <div className={cn("flex min-w-0 flex-col gap-4", !readOnly && !inPanel && "pb-28")} {...(inPanel ? { "data-builder-panel-screen": "" } : { "data-builder-screen": "", "data-tablet-screen": "editor" })}>
+    {!inPanel && <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />}
     <SignInAgainArea>{alerts}</SignInAgainArea>
     <div className="contents" onClickCapture={remember}>{header(setSection)}</div>
 
@@ -312,7 +314,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     </li>)}</ul>
 
     {/* No bar behind it: the page fades out under the button. */}
-    {!readOnly && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+    {!readOnly && !inPanel && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
       <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => { remember(); publish.onOpenChange(true); }} data-builder-publish="" data-round="">{publish.label}</Button>
     </div>}
 

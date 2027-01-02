@@ -109,18 +109,17 @@ test("with events on, Events is the one block for events: no separate Featured e
   await expect(page.locator('[data-builder-tile="event"]')).toHaveCount(0);
 });
 
-test("on a computer a grey line in Add block says why", async ({ page }) => {
+test("on a computer a grey tile in Add block says why", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Menu Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.getByRole("button", { name: /Links and blocks/ }).or(page.getByRole("link", { name: /Links and blocks/ })).first().click();
-  const more = page.getByRole("button", { name: "Add block" }).first();
-  await more.click();
-  await page.getByRole("menuitem", { name: /^About/ }).click();
-  await more.click();
-  const about = page.getByRole("menuitem", { name: /^About/ });
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="about"]').click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-add]").click();
+  const about = page.locator('[data-builder-tile="about"]');
   await expect(about).toBeDisabled();
   await expect(about.getByText("Added", { exact: true }).first()).toBeVisible();
 });

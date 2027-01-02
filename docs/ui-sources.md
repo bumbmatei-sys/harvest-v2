@@ -572,8 +572,8 @@ Founder decision 25 Nov 2026 (header, tabs and blocks); the founder approved all
 | --- | --- | --- | --- | --- | --- |
 | `profile-block2` | free | Public page header | 1 | `src/components/link-in-bio/bio-header.tsx` | 3 of 48 (6%) |
 | `form-layout14` | premium | Editor: Profile step | 1 | `src/components/link-in-bio/bio-profile-step.tsx` | 5 of 84 (5%) |
-| `dashboard-dropdown10` | premium | Editor: Tabs | 1 | `src/components/link-in-bio/bio-tabs-editor.tsx` | 11 of 76 (14%) |
-| `list-block26` | premium | Editor: Blocks list | 2 | `src/components/link-in-bio/blocks/bio-block-row.tsx` | 5 of 44 (11%) |
+| `dashboard-dropdown10` | premium | Editor: Tabs (retired: tabs are edited among the blocks) | 1 | none | not measured |
+| `list-block26` | premium | Editor: Blocks list (retired) | 2 | `src/components/crm/deals/phone-stage-list.tsx` | 5 of 44 (11%) |
 | `blog-card3` | premium | Blog and latest newsletter blocks | later | not built: no native blog on main yet and no public newsletter archive | |
 | `list-block13` | premium | PDFs and ebooks | 2 | `src/components/link-in-bio/blocks/bio-file-list.tsx` | 2 of 26 (7%) |
 | `contact9` | premium | Contact | 2 | `src/components/link-in-bio/blocks/bio-contact.tsx` | 2 of 20 (10%) |
@@ -2314,3 +2314,7 @@ No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shar
 The founder approved the twelve-tile ministry drawer on PR #1165 (30 December 2026; "Public" replaced "Website" in the latest amendment there). Each tile is a flat coloured rounded square (`--hv-drawer-*` theme tokens) with a white line glyph from the shell's own set (`src/lib/phone-icons.tsx`, Hugeicons free, MIT), and no card behind it. The size is the one the drawer had. `ministryDrawerTiles` (`src/lib/phone-apps.ts`) says which tools stand behind each tile.
 
 This replaces the drawn app icons of 27 December 2026 (#1166); their drawing stays under `docs/design/reference/app-icons`.
+
+## Link in bio: one builder on every screen (founder amendment, 31 December)
+
+No new kit item. The computer editor is the shared phone builder (rows, sheets, drag) beside the live preview. `bio-block-row.tsx` (from `list-block26`) is deleted and `bio-tabs-editor.tsx` keeps only the layout choice (the shadcn radio group), so neither is kit-derived any more.

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { expect as baseExpect, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { bioPublishDrawer, bioSaved, closeBioDrawer, openBioSection } from "./helpers/bio";
 
 // Typed words never get lost (docs/plans/lost-words.md). One test per line of part A, named by its number.
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
@@ -252,29 +253,24 @@ test("A4: the page builder keeps a colleague's saved text", async ({ page }) => 
   const { tenant } = await ministry(page);
   const api = `/api/workspaces/${tenant}/link-in-bio`;
   await page.goto(`/workspaces/${tenant}/link-in-bio`, { timeout: 180_000 });
-  await step(page, "Publish").click();
-  const visibility = page.locator("[data-bio-visibility]");
-  await expect(visibility).toBeVisible({ timeout: 180_000 });
+  const rename = async (name: string) => { const profile = await openBioSection(page, "profile"); await profile.getByLabel("Name", { exact: true }).fill(name); await closeBioDrawer(page); };
   // The page exists once something of it is saved.
-  await step(page, "Profile").click();
-  const saveDraft = page.getByRole("button", { name: "Save draft" });
-  await page.getByLabel("Name", { exact: true }).fill("Hill Church page");
-  await saveDraft.click();
+  await rename("Hill Church page");
   type View = { version: number; draft: { blocks: unknown[] } & Record<string, unknown> };
   const view = async () => await (await page.request.get(api)).json() as View;
   // Wait for this save itself: the page already has a version before it, so a version alone can be read too early and be stale a moment later.
-  await expect.poll(async () => JSON.stringify((await view()).draft)).toContain("Hill Church page");
+  await expect.poll(async () => JSON.stringify((await view()).draft), { timeout: 60_000 }).toContain("Hill Church page");
+  await bioSaved(page);
   const before = await view();
   const colleague = { type: "text", id: "colleag1", hidden: false, tab: (before.draft.tabs as { id: string }[])[0].id, title: "From a colleague", body: "Words saved elsewhere" };
   const other = await page.request.put(api, { headers, data: { version: before.version, definition: { ...before.draft, blocks: [...before.draft.blocks, colleague] } } });
   expect(other.ok(), await other.text()).toBe(true);
-  await step(page, "Publish").click();
-  await visibility.getByLabel("Unlisted").click();
-  await expect(visibility.getByLabel("Unlisted")).toBeChecked();
-  await step(page, "Profile").click();
-  await page.getByLabel("Name", { exact: true }).fill("Hill Church, renamed");
-  await saveDraft.click();
-  await expect.poll(async () => JSON.stringify((await view()).draft)).toContain("Hill Church, renamed");
+  await page.getByRole("button", { name: /^Publish( changes)?$/ }).first().click();
+  await bioPublishDrawer(page).getByText("Unlisted: only people with the link").click();
+  await expect(bioPublishDrawer(page).getByRole("radio", { name: "Unlisted: only people with the link" })).toBeChecked();
+  await closeBioDrawer(page);
+  await rename("Hill Church, renamed");
+  await expect.poll(async () => JSON.stringify((await view()).draft), { timeout: 60_000 }).toContain("Hill Church, renamed");
   expect(JSON.stringify((await view()).draft)).toContain("Words saved elsewhere");
 });
 

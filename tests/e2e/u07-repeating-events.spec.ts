@@ -5,6 +5,7 @@ import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { addBioBlock, closeBioDrawer, publishBioPage, setBioPicture, setShortBio } from "./helpers/bio";
 
 // U07 repeating events: make an event repeat in the editor, change and cancel "which dates", phone and desktop, dark and light.
 // Synthetic events only. Screenshots go to U07_SHOTS (default audit-shots/), never committed.
@@ -121,22 +122,14 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   const handle = `weekly-${Date.now().toString(36)}`;
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.getByLabel("Short bio (one line)").fill("Gathering every week.");
+  await setShortBio(page, "Gathering every week.");
   const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 600, height: 600 } });
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
-  const step = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`) }).first();
-  await step("Links and blocks").click();
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
-  await step("Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved.").first()).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "circle", picture);
+  const link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Watch services");
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/watch");
+  await closeBioDrawer(page);
+  await publishBioPage(page, handle);
 
   const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = sunday();
   const send = async (method: "put" | "patch" | "post", path: string, data: object) => expect((await page.request[method](path, { headers: { origin }, data })).status(), path).toBe(200);

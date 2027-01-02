@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { addBioBlock, closeBioDrawer, publishBioPage, setBioPicture, setShortBio } from "./helpers/bio";
 
 // Money is shown as it is: the public Give follows the ways that are switched on, and a project's money stands in its own currencies, never added together.
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -27,7 +28,7 @@ async function ministry(page: Page) {
 async function publishBio(page: Page, tenant: string, handle: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.getByLabel("Short bio (one line)").fill("Gathering every week.");
+  await setShortBio(page, "Gathering every week.");
   // A plain synthetic mark as the ministry's picture.
   const picture = Buffer.from((await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = canvas.height = 600;
@@ -35,20 +36,12 @@ async function publishBio(page: Page, tenant: string, handle: string) {
     paint.fillStyle = "#2f6f4f"; paint.fillRect(0, 0, 600, 600); paint.fillStyle = "#ffffff"; paint.font = "600 240px sans-serif"; paint.textAlign = "center"; paint.textBaseline = "middle"; paint.fillText("GC", 300, 310);
     return canvas.toDataURL("image/png");
   })).split(",")[1], "base64");
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
-  const step = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`) }).first();
-  await step("Links and blocks").click();
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
-  await step("Publish").click();
-  await page.getByLabel("Address name").fill(handle);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved.").first()).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "circle", picture);
+  const link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Watch services");
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/watch");
+  await closeBioDrawer(page);
+  await publishBioPage(page, handle);
 }
 
 test("the public page offers Give only while a way is switched on, with no Give block on it", async ({ page, browser }) => {

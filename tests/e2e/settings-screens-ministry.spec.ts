@@ -563,17 +563,11 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await expect(logo.locator("img")).toBeVisible();
   await expect.poll(async () => (await profile(page, tenant)).settings?.logo?.visibility).toBe("public");
 
-  // On a desktop each followed picture keeps its 64px and "Use another" stays inside its row.
+  // On a computer the followed pictures stand on the page itself, as on a phone.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  const pictures = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
   for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
-    await expect(pictures).toHaveCount(2);
-    for (const row of await pictures.all()) {
-      await expect.poll(async () => Math.round((await row.locator("img").boundingBox())!.width)).toBe(64);
-      const outer = (await row.boundingBox())!, button = (await row.getByRole("button", { name: "Use another" }).boundingBox())!;
-      expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
-    }
+    for (const slot of ["cover", "circle"]) await expect(page.locator(`[data-builder-panel-screen] [data-image-slot="${slot}"] img`)).toBeVisible();
   }
   await page.setViewportSize({ width: 390, height: 844 });
 
@@ -601,7 +595,7 @@ test("Your page: the followed name and short bio keep a readable width on a desk
   await open(page, tenant, "ministry/public");
   await content(page).getByRole("switch", { name: "Show ministry description" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
-  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio?step=profile`);
   const followed = page.locator("[data-bio-followed-bio]");
   for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });

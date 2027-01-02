@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { addBioBlock, bioPublishDrawer, bioSaved, closeBioDrawer, openBioBlock, openBioSection, publishBioPage, setBioPicture } from "./helpers/bio";
 
 const expect = baseExpect.configure({ timeout: 20000 });
 // Link in bio: the editor (profile with cover, photo and icons; tabs; links and blocks; design; publish; live preview; messages) and the public page, with axe at
@@ -47,11 +48,6 @@ const smallTargets = (page: Page) => page.evaluate(() => {
   return [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest("[inert]") && el.getClientRects().length > 0)
     .filter((el) => { const r = el.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 30)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`);
 });
-/** A step of the editor: a sidebar step button with shell modes on, a stepper entry with them off. */
-const step = (page: Page, name: string) => { const label = new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`);
-  return page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).or(page.getByRole("tab", { name: label })).first(); };
-const saved = (page: Page) => expect(page.locator('[data-save-state="saved"]:visible, [role="status"]:has-text("Draft saved.")').first()).toBeVisible();
-
 test("editor, public page, click counts, Message me and messages", async ({ page, browser }) => {
   test.setTimeout(900000);
   // A unique address per attempt: a retry must not collide with the first attempt's published page.
@@ -69,108 +65,121 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   // Navigation: the entry sits in Public > Website for owners (shell modes on) and the editor opens with a draft.
   await page.goto(editor);
   await expect(page.getByRole("heading", { name: "Your page", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace Community Church");
   await expect(page.locator("[data-bio-preview]")).toBeVisible();
 
   // Profile: name and bio feed the live preview.
   await expect(page.locator("[data-bio-preview] [data-bio-initials]")).toHaveText("GC");
-  await page.getByLabel("Name", { exact: true }).fill("Grace Church");
+  let profile = await openBioSection(page, "profile");
+  await expect(profile.getByLabel("Name", { exact: true })).toHaveValue("Grace Community Church");
+  await profile.getByLabel("Name", { exact: true }).fill("Grace Church");
   // Header (founder decision 27 Nov): name, photo, one line of short bio and the icons; no subtitle, details list or main button.
-  await expect(page.getByLabel("One-line subtitle")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add detail" })).toHaveCount(0);
-  await page.getByLabel("Short bio (one line)").fill("Sundays at 10:00. Everyone is welcome.");
+  await expect(profile.getByLabel("One-line subtitle")).toHaveCount(0);
+  await expect(profile.getByRole("button", { name: "Add detail" })).toHaveCount(0);
+  await profile.getByLabel("Short bio (one line)").fill("Sundays at 10:00. Everyone is welcome.");
   await expect(page.locator("[data-bio-preview] [data-bio-line]")).toHaveText("Sundays at 10:00. Everyone is welcome.");
-  // Cover image through the scanned picker; the brand gradient shows until then.
+  await closeBioDrawer(page);
+  // Cover image through the shared upload area; the brand gradient shows until then.
   await expect(page.locator("[data-bio-preview] [data-bio-cover]")).toHaveAttribute("data-bio-cover", "gradient");
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByText("Cover updated.").first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "cover", png);
   await expect(page.locator("[data-bio-preview] [data-bio-cover]")).toHaveAttribute("data-bio-cover", "image");
   // The cover can be switched off and on again; the uploaded image stays.
-  await page.getByRole("switch", { name: "Show a cover" }).click();
+  let design = await openBioSection(page, "design");
+  await design.getByRole("switch", { name: "Show a cover" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-cover]")).toHaveCount(0);
-  await page.getByRole("switch", { name: "Show a cover" }).click();
+  await design.getByRole("switch", { name: "Show a cover" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-cover]")).toHaveAttribute("data-bio-cover", "image");
+  await closeBioDrawer(page);
   // The profile photo (required to publish), placed left or centre.
-  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: png });
-  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
+  await setBioPicture(page, "circle", png);
   await expect(page.locator("[data-bio-preview] [data-bio-photo]")).toBeVisible();
-  await page.getByRole("radio", { name: "Left" }).click();
+  design = await openBioSection(page, "design");
+  await design.getByText("Left", { exact: true }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "left");
-  await page.getByRole("radio", { name: "Center" }).click();
+  await design.getByText("Center", { exact: true }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "center");
+  await closeBioDrawer(page);
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
+  profile = await openBioSection(page, "profile");
   // Social and website icons: one style for the page.
-  await page.getByRole("button", { name: "Add social icon" }).click();
-  await page.getByLabel("Profile link", { exact: true }).fill("https://example.org/grace");
-  await page.getByRole("radio", { name: "Color" }).click();
+  await profile.getByRole("button", { name: "Add social icon" }).click();
+  await profile.getByLabel("Profile link", { exact: true }).fill("https://example.org/grace");
+  await profile.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
+  await closeBioDrawer(page);
 
-  // Tabs: the two first tabs, plus one the owner adds, names and moves by button.
-  await step(page, "Links and blocks").click();
+  // Tabs: the two first tabs, plus one the owner adds, names and moves from its menu.
+  const groups = page.locator("[data-builder-group]"), rows = page.locator("[data-builder-block]");
+  await expect(rows).toHaveCount(0);
   await page.getByRole("button", { name: "Add tab" }).click();
-  const tabRows = page.locator("[data-bio-tab-row]");
-  await expect(tabRows).toHaveCount(3);
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Add a name.")).toBeVisible();
+  await expect(groups).toHaveCount(3);
+  // A tab without a name stops publishing.
+  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await expect(bioPublishDrawer(page).locator("[data-builder-problems]")).toContainText("Tabs");
+  await expect(bioPublishDrawer(page).locator("[data-builder-confirm]")).toBeDisabled();
+  await closeBioDrawer(page);
+  await page.getByRole("button", { name: "Rename Tab 3" }).click();
   await page.getByLabel("Name of tab 3").fill("Watch");
-  // Each tab has its drag handle; the move buttons reorder (moveItem, which both use, is covered by tests/unit/link-in-bio.test.ts).
-  await expect(page.getByRole("button", { name: "Drag Watch to reorder" })).toHaveAttribute("aria-roledescription", "sortable");
-  await page.getByRole("button", { name: "Move Watch up" }).click();
-  await expect(tabRows.nth(1).getByRole("textbox")).toHaveValue("Watch");
-  await page.getByRole("button", { name: "Move Watch down" }).click();
-  await expect(tabRows.nth(2).getByRole("textbox")).toHaveValue("Watch");
-  await page.getByRole("button", { name: "Move Watch up" }).click();
-  await expect(tabRows.nth(1).getByRole("textbox")).toHaveValue("Watch");
-  // Links: add, validate, reorder with the buttons, hide.
-  await expect(page.locator("[data-bio-empty]")).toBeVisible();
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").first().fill("Give online");
-  await page.getByLabel("Link", { exact: true }).first().fill("http://insecure.example");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Use a full https address.").first()).toBeVisible();
-  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/give");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const act = async (on: string, action: string) => { await page.getByRole("button", { name: `Actions for ${on}` }).click(); await page.getByRole("button", { name: action, exact: true }).click(); };
+  const order = () => groups.evaluateAll((all) => all.map((group) => group.getAttribute("aria-label")));
+  await act("Watch", "Move Watch up");
+  await expect.poll(order).toEqual(["Home", "Watch", "Partnership"]);
+  await act("Watch", "Move Watch down");
+  await expect.poll(order).toEqual(["Home", "Partnership", "Watch"]);
+  await act("Watch", "Move Watch up");
+  await expect.poll(order).toEqual(["Home", "Watch", "Partnership"]);
+  // Links: add, validate, reorder from the row menu, hide.
+  let link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Give online");
+  await link.getByRole("textbox", { name: "Link" }).fill("http://insecure.example");
+  await closeBioDrawer(page);
+  await expect(rows.first()).toContainText("Needs attention");
+  link = await openBioBlock(page, "Give online");
+  await expect(link.getByText("Use a full https address.").first()).toBeVisible();
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/give");
   // The https:// is fixed before the field and a pasted one is not doubled.
-  await expect(page.getByLabel("Link", { exact: true }).first()).toHaveValue("example.org/give");
-  await page.getByRole("button", { name: "Add link", exact: true }).click();
-  await page.getByLabel("Label").nth(1).fill("Watch services");
-  await page.getByLabel("Link", { exact: true }).nth(1).fill("https://example.org/watch");
-  await page.getByRole("button", { name: "Move Watch services up" }).click();
-  await expect(page.locator("[data-bio-row]").first().getByLabel("Label")).toHaveValue("Watch services");
-  await page.getByRole("button", { name: "Hide Watch services" }).click();
+  await expect(link.getByRole("textbox", { name: "Link" })).toHaveValue("example.org/give");
+  await closeBioDrawer(page);
+  link = await addBioBlock(page, "link");
+  await link.getByLabel("Label", { exact: true }).fill("Watch services");
+  await link.getByRole("textbox", { name: "Link" }).fill("https://example.org/watch");
+  await closeBioDrawer(page);
+  await act("Watch services", "Move up");
+  await expect(rows.first()).toContainText("Watch services");
+  await act("Watch services", "Hide");
   await expect(page.locator("[data-bio-preview]")).not.toContainText("Watch services");
-  await page.getByRole("button", { name: "Show Watch services" }).click();
+  await act("Watch services", "Show");
   await expect(page.locator("[data-bio-preview]")).toContainText("Watch services");
   // The Watch services link goes on the Watch tab.
-  await page.locator('[data-bio-row]').first().getByLabel("Tab", { exact: true }).selectOption({ label: "Watch" });
+  await act("Watch services", "Move to Watch");
   await expect(page.locator("[data-bio-preview]").getByRole("tab", { name: "Watch" })).toBeVisible();
 
-  // Message me block and a social icon.
-  await page.getByRole("button", { name: "Add block" }).click();
-  await page.getByRole("menuitem", { name: /Message me/ }).click();
-  await expect(page.getByText("No email is sent to the visitor or to you.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await saved(page);
-  await expect(page.getByText("Draft saved.")).toBeVisible();
+  // Message me block.
+  const message = await addBioBlock(page, "message");
+  await expect(message.getByText("No email is sent to the visitor or to you.")).toBeVisible();
+  await closeBioDrawer(page);
+  await bioSaved(page);
 
   // Publish: the address checks, then the page is public.
-  await step(page, "Publish").click();
-  await page.getByLabel("Address name").fill("admin");
-  await expect(page.getByText("That address is reserved.")).toBeVisible();
-  await page.getByLabel("Address name").fill(`${handle}`);
-  await expect(page.getByText("Available.")).toBeVisible();
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await saved(page);
+  const publishing = async () => { await page.getByRole("button", { name: /^Publish( changes)?$/ }).first().click(); return bioPublishDrawer(page); };
+  let sheet = await publishing();
+  await sheet.getByLabel("Address name").fill("admin");
+  await expect(sheet.getByText("That address is reserved.")).toBeVisible();
+  await sheet.getByLabel("Address name").fill(`${handle}`);
+  await expect(sheet.getByText("Available.")).toBeVisible();
+  await closeBioDrawer(page);
   await audit(page, "editor", "[data-bio-preview]");
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await publishBioPage(page, handle);
   // The address is shown as /@handle (the address copy-link produces), and it is locked once published.
-  await expect(page.getByTestId("bio-prefix")).toHaveText(/\/@$/);
-  await expect(page.getByLabel("Address name")).toBeDisabled();
-  await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
-  // Beside the link: the share sheet, with a QR code to download.
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  sheet = await publishing();
+  await expect(sheet.getByTestId("bio-prefix")).toHaveText(/\/@$/);
+  await expect(sheet.getByLabel("Address name")).toBeDisabled();
+  await expect(sheet.getByText("Your address is permanent once published.")).toBeVisible();
+  await closeBioDrawer(page);
+  // In the header: the share sheet, with a QR code to download.
+  await page.getByRole("button", { name: "Share", exact: true }).first().click();
   await expect(page.locator("[data-bio-share-dialog] img, [data-bio-share-dialog] a[download]").first()).toBeVisible();
   await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   await mkdir("audit-shots", { recursive: true });
@@ -257,12 +266,12 @@ test("editor, public page, click counts, Message me and messages", async ({ page
 
   // Single page: no tab bar, every visible block on one page.
   await page.goto(editor);
-  await step(page, "Links and blocks").click();
-  await page.getByRole("radio", { name: "Single page" }).click();
-  await expect(page.locator("[data-bio-tab-row]")).toHaveCount(0);
+  const single_ = await openBioSection(page, "design");
+  await single_.getByText("Single page", { exact: true }).click();
+  await closeBioDrawer(page);
+  await expect(page.locator("[data-builder-group]")).toHaveCount(0);
   await expect(page.locator("[data-bio-preview] [role=tablist]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Publish changes", exact: true }).first().click();
-  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  await publishBioPage(page);
   const single = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const flat = await single.newPage();
   await expect(async () => { expect((await flat.goto(`/l/${handle}`))?.status()).toBe(200); }).toPass({ timeout: 90_000 });
@@ -309,11 +318,12 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   // Unpublished is not unlocked: the first publication locks the address for good (migration 0256), also after a reload.
   for (const reload of [false, true]) {
     if (reload) { await page.reload(); await expect(page.locator("[data-hydrated=true]")).toBeVisible(); }
-    await step(page, "Publish").click();
+    await page.getByRole("button", { name: /^Publish( changes)?$/ }).first().click();
     await expect(page.getByLabel("Address name")).toBeDisabled();
     await expect(page.getByLabel("Address name")).toHaveValue(handle);
     await expect(page.getByText("Your address is permanent once published.")).toBeVisible();
     await expect(page.getByText("Unpublish to change the address.")).toHaveCount(0);
+    await closeBioDrawer(page);
   }
   expect((await page.request.get("/l/no-such-page")).status()).toBe(404);
   expect(errors).toEqual([]);
