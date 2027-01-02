@@ -123,6 +123,8 @@ export function useSheetSwipe(enabled: boolean, onSwipeAway: () => void) {
     };
     /** Slides the sheet out, then asks to close it; if it stays open (refused, or a question first), it comes back. */
     const slideOut = (close: () => void) => settle(node.offsetHeight, () => {
+      // A tap can close it while it slides: its own closing animation is then running, and taking that away would leave it mounted for good.
+      if (node.dataset.state !== "open") return;
       node.style.animation = "none";
       close();
       requestAnimationFrame(() => requestAnimationFrame(() => { if (node.isConnected && node.dataset.state === "open") { node.style.animation = ""; settle(0); } }));

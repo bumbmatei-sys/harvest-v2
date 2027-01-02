@@ -65,9 +65,9 @@ import UserMultiple02Icon from "@hugeicons/core-free-icons/UserMultiple02Icon";
 export type AppIcon = ForwardRefExoticComponent<Omit<SVGProps<SVGSVGElement>, "ref" | "strokeWidth"> & { strokeWidth?: number } & RefAttributes<SVGSVGElement>>;
 
 /** The one adapter: a Hugeicons drawing as a component that takes the same props as the icons it replaces, at the shell's 1.75 line. */
-function icon(svg: IconSvgElement): AppIcon {
-  return forwardRef<SVGSVGElement, Omit<SVGProps<SVGSVGElement>, "ref" | "strokeWidth"> & { strokeWidth?: number }>(function ShellIcon({ strokeWidth = 1.75, ...props }, ref) {
-    return <HugeiconsIcon ref={ref} icon={svg} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+function icon(svg: IconSvgElement, shapes?: string): AppIcon {
+  return forwardRef<SVGSVGElement, Omit<SVGProps<SVGSVGElement>, "ref" | "strokeWidth"> & { strokeWidth?: number }>(function ShellIcon({ strokeWidth = 1.75, className, ...props }, ref) {
+    return <HugeiconsIcon ref={ref} icon={svg} strokeWidth={strokeWidth} aria-hidden="true" {...props} className={shapes ? `${shapes} ${className ?? ""}` : className} />;
   });
 }
 
@@ -75,7 +75,8 @@ function icon(svg: IconSvgElement): AppIcon {
 export const WorkspaceTileIcon = icon(Briefcase01Icon);
 export const FinancesTileIcon = icon(Wallet01Icon);
 export const SocialTileIcon = icon(Megaphone01Icon);
-export const FormsTileIcon = icon(ClipboardListIcon);
+// Its outline is a filled shape already 1.5 wide, so the line the adapter adds is cut to the 0.25 that brings it to the shell's 1.75.
+export const FormsTileIcon = icon(ClipboardListIcon, "[&_[fill=currentColor]]:[stroke-width:0.25]");
 export const ProductsTileIcon = icon(ShoppingBag01Icon);
 export const InboxMark = icon(InboxIcon);
 export const PeopleIcon = icon(UserMultiple02Icon);

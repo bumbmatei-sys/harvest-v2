@@ -55,7 +55,7 @@ const keyboardHeight = () => {
   const view = window.visualViewport
   return view && isKeyboardOpen(window.innerHeight, view.height) ? Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)) : 0
 }
-const openPanels = ':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]'
+const openPanels = ':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-drawer][data-expanded]'
 const scrolls = (element: Element, style: CSSStyleDeclaration) => /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 1
 /**
  * What a control holds of the bottom of the screen: the pinned bar it stands in, or itself when it is in the footer of a screen or sheet. Nothing
@@ -88,7 +88,7 @@ const bottomTaken = () => {
   const screen = window.innerHeight - keyboardHeight()
   const panel = [...document.querySelectorAll(openPanels)].at(-1)
   // The dock's open app grid is one block: a message goes above all of it.
-  if (panel?.matches("[data-app-dock-panel]")) return Math.max(0, Math.ceil(screen - panel.getBoundingClientRect().top))
+  if (panel?.matches("[data-app-drawer]")) return Math.max(0, Math.ceil(screen - panel.getBoundingClientRect().top))
   const bars: { top: number; bottom: number }[] = []
   for (const control of (panel ?? document.body).querySelectorAll("a[href], button, input, textarea, select")) {
     if (control.closest("[data-sonner-toaster]")) continue
