@@ -402,6 +402,8 @@
   "ministry_follower_total": "follow-saved-feed.test.ts via ministryFollowerTotal",
   "ministry_intake_closed": "intake-grace.test.ts",
   "ministry_intake_tick": "intake-grace-community.test.ts",
+  "ministry_directory_get": "ministry-listing.test.ts via directoryMinistry",
+  "ministry_directory_search": "ministry-listing.test.ts via searchMinistryDirectory",
   "ministry_payment_account_change": "ministry-payments.test.ts",
   "ministry_plan_count": "bio-first-get.test.ts via exists",
   "ministry_plan_exempt": "owner-plan-exempt.test.ts",

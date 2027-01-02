@@ -117,6 +117,16 @@ export async function listEvents(db: Database, user: string, tenantId: string, r
   const first = resultData(await operate<EventRecord[]>(db, user, tenantId, null, "list", range));
   return first.length < listPage ? first : withEventActor(db, user, uuid.parse(tenantId), (tx) => restOfWindow(tx, uuid.parse(tenantId), range, first));
 }
+/** The first published event still to end within 99 days, or none. Reads a few days first and further only while nothing is there, so that a full calendar is not read to show one. */
+export async function nextPublishedEvent(db: Database, user: string, tenantId: string, now: number) {
+  for (const days of [3, 21, 99]) {
+    // A window holds every event that starts before its end, so its first published one is the first of all 99 days.
+    const list = await listEvents(db, user, tenantId, { from: new Date(now).toISOString(), to: new Date(now + days * 86_400_000).toISOString() });
+    const found = list.find((event) => event.status === "published");
+    if (found) return found;
+  }
+  return null;
+}
 /** Events of any date whose title matches, for the global search: only those this person may open, `community` saying where (`events_search`). */
 export async function searchEvents(db: Database, user: string, tenantId: string, q: string) {
   if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));

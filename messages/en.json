@@ -20428,6 +20428,7 @@
       "moved": "Moved",
       "duplicate": "Listed twice",
       "not_a_church": "Not a church",
+      "not_a_ministry": "Not a ministry",
       "private_place": "A private home or private meeting"
     },
     "verify": "Verify",
