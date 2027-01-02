@@ -9,7 +9,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 import { passSecondCheck } from "../staff-check";
 
-// Migration 0444: listings for ministries that are not churches, in the church directory's table and staff review.
+// Migration 0445: listings for ministries that are not churches, in the church directory's table and staff review.
 const missionary = "ml-missionary", charity = "ml-charity", maker = "ml-maker", pastor = "ml-pastor", ann = "ml-ann", staff = "ml-staff";
 let f: Awaited<ReturnType<typeof testDatabase>>, quiet: string, open: string, church: string, creator: string;
 const claim = { method: "website", evidence: "example.org", publicVenues: false };
@@ -131,8 +131,8 @@ it("takes a report, and disappears at once when suspended or withdrawn, keeping 
   await setChurchDirectoryOptIn(f.db, missionary, quiet, { optedIn: false });
   expect(await found({})).toEqual([]);
   await expect(directoryMinistry(f.db, quiet)).rejects.toMatchObject({ status: 404 });
-  expect((await f.admin.query("select area_city, area_region, area_country, venue_marks, verified_facts, verified_at from church_directory_entries where tenant_id = $1", [quiet])).rows[0])
-    .toEqual({ area_city: null, area_region: null, area_country: null, venue_marks: null, verified_facts: null, verified_at: null });
+  expect((await f.admin.query("select area_city, area_region, area_country, venue_marks, verified_facts, verified_at, claim_method, claim_evidence from church_directory_entries where tenant_id = $1", [quiet])).rows[0])
+    .toEqual({ area_city: null, area_region: null, area_country: null, venue_marks: null, verified_facts: null, verified_at: null, claim_method: null, claim_evidence: null });
   // Coming back is checked again.
   expect(await claimChurchListing(f.db, missionary, quiet, claim)).toMatchObject({ state: "pending" });
 });
@@ -142,8 +142,8 @@ it("keeps nothing when the page is made unlisted (unlisted_leaves_directory)", a
   await staffVerifyChurch(f.db, staff, quiet, { verified: true });
   await f.admin.query("insert into bio_pages (tenant_id, handle, visibility, draft, created_by) values ($1, 'quiet-mission', 'public', '{}', 'ml-missionary') on conflict (tenant_id) do nothing", [quiet]);
   await f.admin.query("update bio_pages set visibility = 'unlisted' where tenant_id = $1", [quiet]);
-  expect((await f.admin.query("select opted_in, area_city, verified_facts, verified_at from church_directory_entries where tenant_id = $1", [quiet])).rows[0])
-    .toEqual({ opted_in: false, area_city: null, verified_facts: null, verified_at: null });
+  expect((await f.admin.query("select opted_in, area_city, verified_facts, verified_at, claim_method, claim_evidence from church_directory_entries where tenant_id = $1", [quiet])).rows[0])
+    .toEqual({ opted_in: false, area_city: null, verified_facts: null, verified_at: null, claim_method: null, claim_evidence: null });
 });
 
 it("keeps a church a church, and gives a creator no listing", async () => {
@@ -160,7 +160,7 @@ it("leaves the directory when the ministry changes what kind it is (ministry_kin
   await f.admin.query("update workspaces set audience = 'ministry_nonprofit' where tenant_id = $1", [church]);
   expect((await searchChurchDirectory(f.db, { name: "Harbour", cityRegion: null, after: null })).items).toEqual([]);
   expect(await found({})).toEqual([]);
-  expect(await readChurchListing(f.db, pastor, church)).toMatchObject({ state: "off", kind: "ministry_nonprofit", publicVenues: false });
+  expect(await readChurchListing(f.db, pastor, church)).toMatchObject({ state: "off", kind: "ministry_nonprofit", publicVenues: false, method: null, evidence: null });
 });
 
 it("gives the application role no way to the helpers", async () => {
@@ -173,12 +173,12 @@ it("takes listings made before it out of the church list when they are not a chu
     for (const [id, audience] of [["00000000-0000-4000-8000-0000000000a1", "church"], ["00000000-0000-4000-8000-0000000000a2", "evangelist_missionary"], ["00000000-0000-4000-8000-0000000000a3", "creator"]]) {
       await admin.query("insert into users (id, name, email) values ($1, 'Old', 'ml-old@example.invalid') on conflict do nothing", ["ml-old"]);
       await admin.query("insert into workspaces (tenant_id, name, audience, created_by) values ($1, 'Old', $2, 'ml-old')", [id, audience]);
-      await admin.query("insert into church_directory_entries (tenant_id, opted_in, verified_at, verified_facts, public_venues_confirmed_at) values ($1, true, now(), '{\"name\":\"Old\",\"addresses\":[\"1 Old Road\"]}', now())", [id]);
+      await admin.query("insert into church_directory_entries (tenant_id, opted_in, verified_at, verified_facts, public_venues_confirmed_at, claim_method, claim_evidence) values ($1, true, now(), '{\"name\":\"Old\",\"addresses\":[\"1 Old Road\"]}', now(), 'manual', 'Old words')", [id]);
     }
   } });
   try {
-    const { rows } = await old.admin.query("select kind, opted_in, verified_at is null as emptied, verified_facts is null as facts_gone from church_directory_entries order by tenant_id");
-    expect(rows).toEqual([{ kind: "church", opted_in: true, emptied: false, facts_gone: false },
-      { kind: "evangelist_missionary", opted_in: false, emptied: true, facts_gone: true }, { kind: "church", opted_in: false, emptied: true, facts_gone: true }]);
+    const { rows } = await old.admin.query("select kind, opted_in, verified_at is null as emptied, verified_facts is null as facts_gone, claim_evidence is null as words_gone from church_directory_entries order by tenant_id");
+    expect(rows).toEqual([{ kind: "church", opted_in: true, emptied: false, facts_gone: false, words_gone: false },
+      { kind: "evangelist_missionary", opted_in: false, emptied: true, facts_gone: true, words_gone: true }, { kind: "church", opted_in: false, emptied: true, facts_gone: true, words_gone: true }]);
   } finally { await old.close(); }
 }, 120_000);

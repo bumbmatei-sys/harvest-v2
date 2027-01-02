@@ -263,7 +263,8 @@ BEGIN
       venue_marks = CASE WHEN excluded.opted_in THEN e.venue_marks END,
       verified_facts = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.verified_facts END,
       verified_at = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.verified_at END,
-      public_venues_confirmed_at = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.public_venues_confirmed_at END;$r$),
+      public_venues_confirmed_at = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.public_venues_confirmed_at END,
+      claim_method = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.claim_method END, claim_evidence = CASE WHEN excluded.opted_in OR e.kind = 'church' THEN e.claim_evidence END;$r$),
     ('public.church_listing_report(uuid,text,text)',
       $a$listed := public.church_directory_card(p_tenant) IS NOT NULL;$a$,
       $r$PERFORM set_config('app.ministry_directory_read', 'on', true);
@@ -293,7 +294,7 @@ BEGIN
   IF next IS DISTINCT FROM (CASE WHEN OLD.audience IN ('ministry_nonprofit', 'evangelist_missionary') THEN OLD.audience WHEN OLD.audience = 'creator' THEN NULL ELSE 'church' END) THEN
     PERFORM set_config('app.access_tenant', NEW.tenant_id::text, true);
     UPDATE public.church_directory_entries SET opted_in = false, verified_at = NULL, verified_facts = NULL, area_city = NULL, area_region = NULL, area_country = NULL,
-      venue_marks = NULL, public_venues_confirmed_at = NULL, kind = coalesce(next, 'church') WHERE tenant_id = NEW.tenant_id;
+      venue_marks = NULL, public_venues_confirmed_at = NULL, claim_method = NULL, claim_evidence = NULL, kind = coalesce(next, 'church') WHERE tenant_id = NEW.tenant_id;
     PERFORM set_config('app.access_tenant', coalesce(prior, ''), true);
   END IF;
   RETURN NULL;
@@ -309,7 +310,7 @@ BEGIN
   PERFORM set_config('app.access_tenant', NEW.tenant_id::text, true);
   UPDATE public.church_directory_entries SET opted_in = false WHERE tenant_id = NEW.tenant_id AND opted_in;
   UPDATE public.church_directory_entries SET verified_at = NULL, verified_facts = NULL, area_city = NULL, area_region = NULL, area_country = NULL,
-    venue_marks = NULL, public_venues_confirmed_at = NULL WHERE tenant_id = NEW.tenant_id AND kind <> 'church';
+    venue_marks = NULL, public_venues_confirmed_at = NULL, claim_method = NULL, claim_evidence = NULL WHERE tenant_id = NEW.tenant_id AND kind <> 'church';
   PERFORM set_config('app.access_tenant', coalesce(prior, ''), true);
   RETURN NULL;
 END $$;
@@ -350,8 +351,8 @@ BEGIN
     found := public.ministry_listing_kind(item.tenant_id);
     UPDATE public.church_directory_entries SET kind = coalesce(found, 'church') WHERE tenant_id = item.tenant_id;
     IF found IS DISTINCT FROM 'church' THEN
-      UPDATE public.church_directory_entries SET opted_in = false, verified_at = NULL, verified_facts = NULL, public_venues_confirmed_at = NULL
-        WHERE tenant_id = item.tenant_id;
+      UPDATE public.church_directory_entries SET opted_in = false, verified_at = NULL, verified_facts = NULL, public_venues_confirmed_at = NULL,
+        claim_method = NULL, claim_evidence = NULL WHERE tenant_id = item.tenant_id;
     END IF;
   END LOOP;
   PERFORM set_config('app.closing_exempt', '', true);
