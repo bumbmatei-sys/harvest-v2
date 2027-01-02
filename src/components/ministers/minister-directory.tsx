@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bookmark, ChevronRight, Flag, Search, SlidersHorizontal, UserRound } from "lucide-react";
 
+import { DesktopListHeader } from "@/components/list-header";
 import { EmptyState } from "@/components/empty-state";
 import { InvitePanel } from "@/components/ministers/invitations";
 import type { Serving } from "@/lib/serving-teams";
@@ -144,7 +145,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
   const screen = <div {...flat} className={cn("lg:items-start lg:gap-6", !nothing && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]")} data-minister-directory="">
     <section {...flat} aria-label={t("title")} className={cn("space-y-3", !nothing && "lg:border-e lg:pe-4", fill)}>
       {/* A ministry's list: on a phone these two go to the header band. */}
-      <div {...flat} className={cn("flex items-center gap-2", personal && "max-lg:hidden")}>
+      {!personal && <div {...flat} className="flex items-center gap-2">
         <div {...slot("lead")} className="min-w-0 flex-1">
           <InputGroup className="h-11">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -152,7 +153,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
           </InputGroup>
         </div>
         <div {...slot("chips-end")}>{filterButton}</div>
-      </div>
+      </div>}
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
         : page.items.length === 0 ? <EmptyState illustration="emptyMinisters"
@@ -215,10 +216,9 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
   </div>;
   if (!personal) return screen;
   return <ToolScreen search={{ value: name, onChange: setName, label: t("search"), placeholder: t("search") }} moreTitle={personal.title} trailing={<>{filterButton}<DirectoryAdd {...personal.adds} /></>}>
-    <div className="flex items-center justify-between gap-3">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personal.title}</h1>
-      <div className="max-lg:hidden"><DirectoryAdd {...personal.adds} /></div>
-    </div>
+    <h1 className="sr-only lg:hidden">{directories("title")}</h1>
+    <DesktopListHeader className="max-lg:hidden" title={directories("title")} search={{ value: name, onChange: setName, name: t("search"), placeholder: t("search") }}
+      onFilters={() => setFiltering(true)} filtersOn={narrowed > 0} add={<DirectoryAdd {...personal.adds} labelled />} />
     {screen}
   </ToolScreen>;
 }

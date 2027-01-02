@@ -78,7 +78,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.89951234, longitude: 14.51248765 } } as GeolocationPosition); };
     });
     await page.goto("/account/churches");
-    await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Directory", level: 1 })).toBeVisible();
     // The map first, with a pin for each church; the list is the drawer.
     const map = page.locator("[data-church-map-all]");
     await expect(map.locator("[data-map-loaded]")).toBeVisible();
@@ -330,16 +330,15 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(listed.filter({ hasText: names.far })).toHaveCount(1);
     // A typed search brings what it found into view: the chapel 15 km away gets its pin, though the map was on the streets round the person.
     await expect(map.getByRole("button", { name: `Open ${names.far}` })).toHaveCount(0);
-    const typed = page.locator("[data-church-list]").getByRole("searchbox");
+    const typed = page.locator("[data-list-head]").getByRole("searchbox");
     await typed.fill(names.far);
     await expect(map.getByRole("button", { name: `Open ${names.far}` })).toBeVisible();
     await typed.fill("");
-    const list1440 = page.locator("[data-church-list]");
-    await list1440.getByRole("button", { name: /^Filters/ }).click();
+    await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
     const panelDistance = page.locator("[data-church-filters]").getByLabel("Distance");
     await panelDistance.selectOption((await panelDistance.locator("option").nth(2).getAttribute("value"))!);
     await page.locator("[data-church-filters]").getByRole("button", { name: "Show results" }).click();
-    await page.locator("[data-church-list]").getByRole("button", { name: /^Filters/ }).click();
+    await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
     for (const mode of ["light", "dark"] as const) {
       await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
       await settleForAxe(page);
@@ -353,7 +352,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await page.screenshot({ path: `${dir}/churches-distance-1440-${mode}.png` });
     }
     // Narrowed to this run's church: another church can stand on the very same spot.
-    await page.locator("[data-church-list]").getByRole("searchbox").fill(names.grace);
+    await page.locator("[data-list-head]").getByRole("searchbox").fill(names.grace);
     await expect(map.locator("[data-church-pin]")).toHaveCount(1);
     await map.getByRole("button", { name: `Open ${names.grace}` }).click();
     await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));

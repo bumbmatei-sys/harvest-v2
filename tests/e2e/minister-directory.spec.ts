@@ -102,7 +102,7 @@ for (const scheme of ["light", "dark"] as const) {
     const phoneTitle = page.locator("[data-phone-header-row] button[data-phone-identity]").filter({ visible: true });
     if (await phoneTitle.count()) { await phoneTitle.first().click(); await page.getByRole("dialog").getByRole("link", { name: "Ministers" }).click(); }
     else {
-      await page.locator("[data-church-list]").getByRole("button", { name: /^Filters/ }).click();
+      await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
       await page.locator("[data-church-filters]").getByLabel("Directory", { exact: true }).selectOption("ministers");
     }
     await expect(page).toHaveURL(/\/account\/ministers/);

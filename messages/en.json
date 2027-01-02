@@ -16115,6 +16115,8 @@
     "add": "Add to the directory",
     "addChurch": "Add my church",
     "addMinister": "List myself as a minister",
+    "addTitle": "Add",
+    "title": "Directory",
     "findChurch": "Find a church",
     "findMinisters": "Find ministers"
   },

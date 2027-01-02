@@ -11,6 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DesktopListHeader } from "@/components/list-header";
 import { DirectoryAdd, type DirectoryAdds } from "./directory-add";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -310,21 +311,20 @@ export function ChurchesScreen({ initial, others = [], ministers = false, adds =
 
   return <div>
     <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} trailing={<>{filterButton}<DirectoryAdd {...adds} /></>}>
-      <div className="flex items-center justify-between gap-3 max-lg:sr-only">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        <div className="max-lg:hidden"><DirectoryAdd {...adds} /></div>
-      </div>
+      <h1 className="sr-only lg:hidden">{directories("title")}</h1>
+      {/* The computer list header: title, then Search, Filters and Add in one row; the list and the map stand under it. */}
+      <DesktopListHeader className="max-lg:hidden" title={directories("title")} search={{ value: text, onChange: setText, name: t("search"), placeholder: t("searchPlaceholder") }}
+        onFilters={() => filtersOpen(true)} filtersOn={chosenCount > 0} add={<DirectoryAdd {...adds} labelled />} />
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
-        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
-          <div className="flex items-center gap-1 max-lg:hidden">{search("min-w-0 flex-1")}{filterButton}</div>
+        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-8.125rem)] lg:overflow-y-auto")} data-church-list="">
           {view === "all" && !position && locateButton}
           {choices}
           {problemNote}
           {rows}
           {further}
         </div>
-        {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]"} data-church-map-all="">
+        {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-8.125rem)]"} data-church-map-all="">
           {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} failed={failed} onRetry={() => { setFailed(false); setChurchesMap(() => loadMap()); }}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
