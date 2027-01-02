@@ -133,13 +133,14 @@ export const ministryDrawerTiles = [
 ] as const;
 export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
 export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
-/** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. */
+/** The drawer for the tools this person can open: a tile with none of them is left out; a tile opens the tool on screen, else its first. "Your access"
+ * is every member's own page, not something a tool gave them: a tile opens it only when there is nothing else behind it. */
 export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "active" | "pinnable">[]): DrawerTile[] {
   return ministryDrawerTiles.flatMap((tile) => {
     const own = tile.tools.flatMap((id) => apps.filter((app) => app.id === id && app.href !== null));
     if (!own.length) return [];
     const pin = (tile.pin as readonly string[]).find((id) => own.some((app) => app.id === id && app.pinnable)) ?? null;
-    return [{ id: tile.id, icon: tile.icon, href: (own.find((app) => app.active) ?? own[0]).href!, active: own.some((app) => app.active), pin, tools: own.map((app) => app.id) }];
+    return [{ id: tile.id, icon: tile.icon, href: (own.find((app) => app.active) ?? own.find((app) => !app.href!.endsWith("/store/access")) ?? own[0]).href!, active: own.some((app) => app.active), pin, tools: own.map((app) => app.id) }];
   });
 }
 /** The tools listed beside the open one in the header's picker: its whole tile (Workspace: Projects, Tasks, Calendar). */

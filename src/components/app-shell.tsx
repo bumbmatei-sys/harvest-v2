@@ -60,7 +60,7 @@ import { IntentLink } from "@/components/intent-link";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { upPath } from "@/lib/go-up";
 
-type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number; logoUrl?: string | null };
+type Workspace = { tenantId: string; name: string; role: string; /** The role with a collaborator's areas, for the menus. */ access?: string; audience?: Audience | null; timeZone?: string; memberCount?: number; logoUrl?: string | null };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
@@ -396,6 +396,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
+  // The menus are drawn from the role with a collaborator's areas; everything that shows or compares a role keeps the plain one.
+  const menuRole = workspace?.access ?? workspace?.role;
   // "Requests" appears only for an owner or admin of a ministry that receives them; the number is the list's own open ones.
   const openRequests = useRequestCount(selected, serverFeatures.includes("churchRequests") && (workspace?.role === "owner" || workspace?.role === "admin"));
   const features = useMemo(() => openRequests === null ? serverFeatures.filter((feature) => feature !== "churchRequests") : serverFeatures, [serverFeatures, openRequests]);
@@ -403,14 +405,14 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   useEffect(() => { if (selected) void clearCheckInsForOtherMinistry(selected); }, [selected]);
   // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
   const displayName = name?.trim() || email.split("@")[0];
-  const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: workspace?.role, features });
+  const sectionKey = sectionLabel(pathname, workspace?.audience, undefined, { role: menuRole, features });
   // The ministry crumb opens the first page this viewer may use (a collaborator may hold no CRM area).
-  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/";
+  const homeHref = selected ? resolveNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features })[0]?.items[0]?.href ?? `/workspaces/${selected}` : "/";
   // Unified menu: the last section opened in each destination is remembered per ministry (storage is a convenience; the server snapshot is empty so the first render matches).
   const memoryKey = `${selected ?? ""}.${memoryUser ?? ""}`;
   const lastRaw = useSyncExternalStore(subscribeLastSections, () => readLastSections(memoryKey), () => "");
   const last = useMemo(() => parseLastSections(lastRaw), [lastRaw]);
-  const unified = unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null;
+  const unified = unifiedNav && selected ? resolveUnifiedNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features, screen: "desktop", last }) : null;
   useEffect(() => {
     if (!unified || !selected) return;
     const next = withVisited(last, unified);
@@ -421,10 +423,10 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const takesSidebar = /\/(social\/inbox|mail|crm\/forms)(\/|$)/.test(pathname), pageName = unified?.section ? t(unified.section.label) : section;
   useEffect(() => { if (selected && !takesSidebar && pathname.startsWith(`/workspaces/${selected}/`)) rememberPlainPage({ tenant: selected, href: pathname, label: pageName }); }, [selected, takesSidebar, pathname, pageName]);
   // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the screen title's dropdown.
-  const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last })
-    : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
-  const unifiedPhone = useMemo(() => unifiedNav && phone && selected ? resolveUnifiedNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features, screen: "phone", last }) : null,
-    [unifiedNav, phone, selected, workspace?.role, workspace?.audience, pathname, features, last]);
+  const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname: navPath, features, last })
+    : resolvePhoneNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features })) : null;
+  const unifiedPhone = useMemo(() => unifiedNav && phone && selected ? resolveUnifiedNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features, screen: "phone", last }) : null,
+    [unifiedNav, phone, selected, menuRole, workspace?.audience, pathname, features, last]);
   const dock = phone?.dock ? phone : null;
   // The account's own language page belongs to no ministry, so it has no tabs: on phones it still gets the back button, its title and the curve.
   const plainPhone = phoneMenu && unifiedNav && !selected && pathname === "/profile";
@@ -441,8 +443,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // These pages name themselves in the phone header, not their app (UI walk, 23 Dec 2026): "Gifts", not "Giving". The page picker keeps the app's name.
   const namedPage = compactPages.find((page) => page.active && namedPhonePages.has(page.id));
   // The desktop sidebar's Create button offers the phone's create menu, with the same role filtering.
-  const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })).create : []),
-    [phone, selected, unifiedNav, workspace?.role, workspace?.audience, pathname, navPath, features, last]);
+  const createGroups = useMemo(() => phone?.create ?? (selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname: navPath, features, last }) : resolvePhoneNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features })).create : []),
+    [phone, selected, unifiedNav, menuRole, workspace?.audience, pathname, navPath, features, last]);
   // Every row the phone's Create offers, desktop included (founder, 22 Dec 2026: the same things everywhere).
   const allCreate = dock && selected ? mergeCreateGroups([...createGroups, ...(dock.createExtra ?? []), ...withMessageCreate([], selected, messageCommunities)]) : createGroups;
   // Every screen's content is a compact density region (globals.css). The social inbox keeps its own sizes while it is rebuilt separately.
@@ -481,12 +483,12 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {unified && selected ? <UnifiedNavigationView openRequests={openRequests ?? 0} nav={unified} create={allCreate} ministryName={workspace?.name}
           header={<MinistryHeader ministries={workspaces} selected={selected} name={workspace?.name ?? ""} logoUrl={workspace?.logoUrl} />}
           search={phone ? <DesktopSearch tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null} />
-        : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
+        : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace && { ...workspace, role: menuRole ?? workspace.role }} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
           <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0">
             <SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5"><NavigationLink href="/" active={!selected} label={t("workspaces")} icon={<OrganizationIcon aria-hidden="true" />} /></SidebarMenu>
           </SidebarGroup>
-          {selected && resolveNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
+          {selected && resolveNavigation({ tenantId: selected, role: menuRole, audience: workspace?.audience, pathname, features }).map((group) => <NavigationGroup key={group.id} label={t(group.label)} icon={group.icon ? <group.icon aria-hidden="true" className="size-3.5" /> : undefined}>
             {group.items.map(({ id, href, active, label, icon: Icon }) => <NavigationLink key={id} href={href} active={active} label={t(label)} icon={<Icon aria-hidden="true" />} />)}
           </NavigationGroup>)}
         </nav></SidebarContent>}

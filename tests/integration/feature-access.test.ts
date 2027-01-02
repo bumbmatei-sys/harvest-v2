@@ -3,10 +3,11 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { auditLogs, users, workspaceMembers } from "../../src/db/schema";
 import { and, eq } from "drizzle-orm";
-import { createWorkspace, getWorkspace, putMember } from "../../src/server/workspaces";
+import { createWorkspace, getWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
 import { directAddAllowed, acceptInvitation, changeMemberAccess, inviteMember, listInvitations, listMemberAccess, revokeInvitation } from "../../src/server/access";
 import { withTenant } from "../../src/server/tenancy";
 import { AccessError } from "../../src/server/permissions";
+import { accessAreas } from "../../src/lib/access-areas";
 
 // Per-feature access (founder decision, 25 Nov). Runs under a restricted (non-superuser) migration owner, so the definer policies are exercised for real.
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
@@ -42,6 +43,15 @@ it("a collaborator holds exactly the areas granted; the database agrees with the
   await rejects(withTenant(f.db, "fa-collab", tenant, "members:write", async () => 1), 403);
   const rows = await probe("fa-collab", sql`select public.ads_can(${tenant}::uuid) as ads, public.office_can(${tenant}::uuid, 'fa-collab', 'office:mail') as office, public.catalog_staff(${tenant}::uuid) as catalog, public.community_stats_can(${tenant}::uuid) as stats`);
   expect(rows[0]).toEqual({ ads: true, office: false, catalog: false, stats: false });
+});
+it("the ministry list the app shell draws its menus from carries a collaborator's areas, for every area", async () => {
+  for (const area of accessAreas) {
+    await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-collab", role: "collaborator", grants: { [area]: "view" } });
+    const [listed] = (await listWorkspaces(f.db, "fa-collab")).filter((ministry) => ministry.tenantId === tenant);
+    expect(listed, area).toMatchObject({ role: "collaborator", access: `collaborator;${area}=view` });
+  }
+  expect((await listWorkspaces(f.db, "fa-member"))[0]).toMatchObject({ role: "member", access: "member" });
+  await changeMemberAccess(f.db, "fa-owner", tenant, { userId: "fa-collab", role: "collaborator", grants: { social: "manage", crm: "view" } });
 });
 it("legacy roles are unchanged in the database helpers", async () => {
   for (const [user, expected] of [["fa-owner", true], ["fa-admin", true], ["fa-member", false], ["fa-viewer", false], ["fa-guest", false]] as const) {

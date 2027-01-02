@@ -57,6 +57,8 @@ export type NavEntry = {
   permission?: Permission;
   /** Hidden from every menu while the viewer's features carry this flag (the ministry's People features); direct links still work. */
   offWhen?: NavFeature;
+  /** A rule of the page itself that no single capability or area says (the Files list's right, which a collaborator holds only with Office manage). */
+  allows?: (role: string) => boolean;
   /** Per-feature access: a plain link with no capability still hides from a collaborator without this area and from a guest. */
   area?: AccessArea;
   /** Never shown to a guest or a campaign guest, whose server side refuses the page. */
@@ -177,7 +179,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "bookings", group: "workspace", mode: "operations", label: "bookings", icon: CalendarHeart, path: "/bookings", match: under("/bookings"), feature: "bookings", noGuests: true, phoneRank: 1999 },
   // C14: owners and admins; hidden unless the server reports Events enabled (never in production).
   { id: "events", group: "workspace", mode: "operations", label: "events", icon: CalendarCheck, path: "/events", match: under("/events"), permission: "communities:manage", feature: "events" },
-  { id: "files", area: "office", group: "office", legacyGroup: "workspace", mode: "operations", label: "files", icon: Cloud, path: "/files", match: has("/files") },
+  { id: "files", area: "office", group: "office", legacyGroup: "workspace", mode: "operations", label: "files", icon: Cloud, path: "/files", match: has("/files"), allows: (role) => parseRoleToken(role).role !== "collaborator" || can(role, "office:files") },
   // Operations > Giving (its own group; all planned until the giving screens exist).
   { id: "givingOverview", group: "giving", mode: "operations", status: "planned", label: "overview", icon: LayoutDashboard, path: "/giving", match: under("/giving") },
   { id: "donations", group: "giving", mode: "operations", status: "planned", label: "donations", icon: Gift, path: "/giving/donations", match: under("/giving/donations") },
@@ -221,7 +223,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterDashboard", group: "newsletter", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/newsletter/dashboard", match: under("/newsletter/dashboard"), permission: "newsletter:analytics", feature: "newsletter", phoneOnly: true },
   { id: "newsletterCampaigns", group: "newsletter", mode: "public", label: "newsletterCampaigns", icon: MailPlus, path: "/newsletter/campaigns", match: under("/newsletter/campaigns"), permission: "newsletter:campaigns", feature: "newsletter" },
   { id: "newsletterAutomations", group: "newsletter", mode: "public", label: "newsletterAutomations", icon: Zap, path: "/newsletter/automations", match: under("/newsletter/automations"), permission: "newsletter:campaigns", feature: "newsletterAutomations" },
-  { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
+  { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), area: "crm", permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
   // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
@@ -264,12 +266,12 @@ export const navEntries: readonly NavEntry[] = [
   // Store > Selling > Dashboard (Harvest Mobile M22, founder approval of 11 Dec 2026; Eden 27 and 33): the seller's start steps and Tools grid, read from the
   // ministry page and the published products. Phone only; first in Selling like every section Dashboard. Owners and admins (catalog:manage).
   { id: "storeDashboard", group: "commerce", mode: "public", label: "phoneDashboard", icon: LayoutDashboard, path: "/store", match: (p) => /^\/workspaces\/[^/]+\/store\/?$/.test(p), permission: "catalog:manage", feature: "catalog", phoneOnly: true },
-  { id: "storeAnalytics", group: "storeAnalytics", mode: "public", label: "phoneAnalytics", icon: ChartNoAxesColumn, path: "/store/analytics", match: under("/store/analytics"), permission: "catalog:manage", feature: "catalog", phoneOnly: true },
+  { id: "storeAnalytics", group: "storeAnalytics", mode: "public", label: "phoneAnalytics", icon: ChartNoAxesColumn, path: "/store/analytics", match: under("/store/analytics"), permission: "members:write", feature: "catalog", phoneOnly: true },
 ];
 
 /** Whether a registry entry shows for this viewer (live, feature on, permitted, area and audience match): the menus' own rule, for pages that link to other entries. */
 export const visibleTo = (entry: NavEntry, role: string | undefined, audience: Audience | null | undefined, features: readonly NavFeature[]) =>
-  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.noGuests || role === undefined || !["guest", "campaign_guest"].includes(parseRoleToken(role).role)) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
+  entry.status !== "planned" && (!entry.feature || features.includes(entry.feature)) && (!entry.offWhen || !features.includes(entry.offWhen)) && (!entry.permission || (role !== undefined && can(role, entry.permission))) && (!entry.allows || role === undefined || entry.allows(role)) && (!entry.area || role === undefined || hasFeatureGrant(role, entry.area, "view")) && (!entry.noGuests || role === undefined || !["guest", "campaign_guest"].includes(parseRoleToken(role).role)) && (!entry.audiences || (audience != null && entry.audiences.includes(audience)));
 const labelFor = (entry: NavEntry, audience: Audience | null | undefined) => (audience && entry.audienceLabels?.[audience]) || entry.label;
 /** `screen` (NavEntry): `phone` is the phone menu and the phone drawer (the sidebars' `keepTop` form); otherwise the desktop sidebar. */
 const onScreen = (entry: NavEntry, phone: boolean) => entry.screen === undefined || entry.screen === (phone ? "phone" : "desktop");
