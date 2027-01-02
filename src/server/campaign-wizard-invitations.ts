@@ -87,12 +87,18 @@ export async function revokeOutside(tx: Transaction, tenantId: string, draftId: 
 
 export type CampaignInvitationPreview =
   | { state: "ready"; ministry: string; inviter: string; project: string; department: string; role: "leader" | "member"; member: boolean; email: string; expiresAt: string }
-  | { state: "other"; email: string } | { state: "closed" };
+  | { state: "other"; email: string } | { state: "closed" }
+  /** Accepted by this very account, which is still on the project. */ | { state: "joined"; tenantId: string; draftId: string; department: string; role: "leader" | "member"; member: boolean; open: boolean };
+
+/** Whether the project's page would open for them. Someone who joined by a project invitation only cannot read it, and is not sent there. */
+const mayOpen = (db: Database, userId: string, tenantId: string) => withTenant(db, userId, tenantId, "campaigns:read", async () => true)
+  .catch((error: unknown) => { if (error instanceof AccessError) return false; throw error; });
 
 /** What the invitation page may say before anything is answered. Only the invited account is told the project and who invites. */
 export async function previewCampaignInvitation(db: Database, userId: string, token: string): Promise<CampaignInvitationPreview> {
   const out = await withUser(db, userId, async (tx) => (await tx.execute<{ r: CampaignInvitationPreview }>(sql`select public.campaign_invitation_preview(${hash(token)}) as r`)).rows[0].r);
-  return out.state === "closed" ? out : { ...out, email: maskEmail(out.email) };
+  if (out.state === "joined") return { ...out, open: await mayOpen(db, userId, out.tenantId) };
+  return out.state === "ready" || out.state === "other" ? { ...out, email: maskEmail(out.email) } : out;
 }
 
 /** The signed-in person accepts with the link's token. The database function checks it is their invitation, not expired and not closed. */
@@ -100,7 +106,7 @@ export async function acceptInvitation(db: Database, userId: string, raw: unknow
   const { token } = invitationTokenInput.parse(raw);
   const { outcome, data } = await withUser(db, userId, async (tx) => (await tx.execute<{ result: { outcome: string; data?: { tenantId: string; draftId: string; department: string; role: string; joined: boolean } } }>(
     sql`select public.campaign_invitation_accept(${hash(token)}) as result`)).rows[0].result);
-  if (outcome === "ok" && data) return data;
+  if (outcome === "ok" && data) return { ...data, open: await mayOpen(db, userId, data.tenantId) };
   if (outcome === "expired") throw new AccessError(409, message("Campaigns.invitationExpired"), { reason: "expired" });
   if (outcome === "closed") throw new AccessError(409, message("Campaigns.invitationClosed"));
   throw new AccessError(404, message("Campaigns.invitationNotFound"));

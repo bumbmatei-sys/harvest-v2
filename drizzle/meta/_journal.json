@@ -2857,6 +2857,48 @@
       "when": 1798769510733,
       "tag": "0439_stale_event_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1798843564175,
+      "tag": "0440_social_upload_retire_stale",
+      "breakpoints": true
+    },
+    {
+      "idx": 441,
+      "version": "7",
+      "when": 1798848484461,
+      "tag": "0441_giving_tables_access_once",
+      "breakpoints": true
+    },
+    {
+      "idx": 442,
+      "version": "7",
+      "when": 1798853156322,
+      "tag": "0442_paused_community_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1798857464522,
+      "tag": "0443_campaign_invitation_joined",
+      "breakpoints": true
+    },
+    {
+      "idx": 444,
+      "version": "7",
+      "when": 1798860250459,
+      "tag": "0444_crm_import_add_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 445,
+      "version": "7",
+      "when": 1798865275696,
+      "tag": "0445_ministry_listing",
+      "breakpoints": true
     }
   ]
 }

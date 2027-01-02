@@ -10,7 +10,8 @@ import { connectStorage, type storageConfig } from "./s3-connection";
 
 export class S3Storage implements StorageAdapter, MultipartStorage {
   private client: ReturnType<typeof connectStorage>;
-  constructor(private config: ReturnType<typeof storageConfig>) {
+  /** `waits`: for the store to answer, and then for a whole object read through `open` (a large one takes longer than an answer may). */
+  constructor(private config: ReturnType<typeof storageConfig>, private waits = { answer: 15_000, whole: 300_000 }) {
     this.client = connectStorage(config);
   }
   async presignUpload(key: string, input: UploadObject) {
@@ -57,14 +58,17 @@ export class S3Storage implements StorageAdapter, MultipartStorage {
       () => (object.Body as { destroy?: () => void }).destroy?.());
   }
   async open(key: string) {
+    // The request's signal also cuts off its body, so the short wait is lifted once the store has answered and the long one starts.
+    const stop = new AbortController(), wait = (ms: number) => setTimeout(() => stop.abort(), ms).unref();
+    const answer = wait(this.waits.answer);
     try {
-      const object = await this.client.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
-        { abortSignal: AbortSignal.timeout(15_000) });
+      const object = await this.client.send(new GetObjectCommand({ Bucket: this.config.bucket, Key: key }), { abortSignal: stop.signal });
+      wait(this.waits.whole);
       return object.Body?.transformToWebStream() ?? null;
     } catch (error) {
       if (error instanceof Error && error.name === "NoSuchKey") return null;
       throw error;
-    }
+    } finally { clearTimeout(answer); }
   }
   presignDownload(key: string, name: string, options?: { inlineImage?: ImageMime; expiresIn?: number }) {
     return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.config.bucket, Key: key,

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
+import { directoryAdds } from "@/server/directory-adds";
 import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import { pageSession } from "@/server/page-session";
 import { followedMinistries } from "@/server/follows";
@@ -14,7 +15,6 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
 import { cn } from "@/lib/utils";
-import { DirectorySwitch } from "@/components/directory-switch";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
 
@@ -34,7 +34,7 @@ export default async function Churches() {
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ChurchesScreen others={others} switcher={both ? <DirectorySwitch current="churches" /> : null} initial={list.items.map((church) => ({
+    <ChurchesScreen others={others} ministers={both} adds={await directoryAdds(getDb(), session.user.id)} initial={list.items.map((church) => ({
       ministryId: church.ministryId, name: church.name, following: church.following,
       denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
       places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),

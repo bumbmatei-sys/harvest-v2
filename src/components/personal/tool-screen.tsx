@@ -28,13 +28,13 @@ export function ToolScreen({ search, more, moreTitle, add, trailing, children, .
   return <div data-phone-shell="list" data-unified-phone="" {...props}>
     <PhoneListHead className="flex min-w-0 flex-col gap-4">
       {/* With nothing beside it the search takes the whole row. */}
-      {search && <div role="search" className={cn("min-w-0 lg:hidden", actions.length === 0 && !add && "col-span-full!")} {...phoneListSlot("lead")}>
+      {search && <div role="search" className={cn("min-w-0 lg:hidden", actions.length === 0 && !add && !trailing && "col-span-full!")} {...phoneListSlot("lead")}>
         <InputGroup className="h-11 w-full">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="h-11" aria-label={search.label} placeholder={search.placeholder} value={search.value} maxLength={120} onChange={(event) => search.onChange(event.target.value)} />
         </InputGroup>
       </div>}
-      {trailing && <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}>{trailing}</div>}
+      {trailing && <div className="flex justify-end gap-1 lg:hidden" {...phoneListSlot("actions")}>{trailing}</div>}
       {(actions.length > 0 || add) && <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}>
         {add && <Button type="button" data-list-add="" aria-label={add.label} onClick={add.onClick} className="hidden"><Plus aria-hidden="true" /></Button>}
         <PhoneMoreSheet title={moreTitle} actions={actions} />

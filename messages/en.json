@@ -389,6 +389,7 @@
     "navTeam": "Team",
     "navContent": "Content",
     "navPages": "Pages",
+    "navPublic": "Public",
     "navFinance": "Finance",
     "navFiles": "Files",
     "navAutomations": "Automations",
@@ -1174,7 +1175,7 @@
     "expiredCode": "Your code has expired. Request a new code.",
     "codeNoLongerWorks": "This code no longer works. Ask for a new one.",
     "tooManyReadsTryAgain": "Too many requests from this connection. Try again in {seconds} seconds.",
-    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes} minutes.",
+    "tooManyExportsTryAgain": "That is a lot of downloads for one hour. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "tooManyNewItemsToday": "That is a lot of new items for one day. Please try again tomorrow. What you typed is still here.",
     "noRoomForNewItems": "There is no room for more. Delete some older ones, then try again. What you typed is still here.",
     "tooManyUnfinishedUploads": "Too many uploads were started and not finished. Please try again later.",
@@ -2190,6 +2191,7 @@
     "deletedToast": "Task deleted",
     "completedToast": "Task completed",
     "completedNoNext": "Task completed. The project is full, so no next one was made.",
+    "completedNoNextColumn": "Task completed. The To do column is full, so no next one was made.",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
     "phoneCount": "{count, plural, one {# task} other {# tasks}}",
@@ -2595,6 +2597,9 @@
       "alreadyOrganizations": "Already in Organizations",
       "fill": "Fill in what is missing",
       "skipThem": "Skip them",
+      "addedBefore": "{count, plural, one {# row added before} other {# rows added before}}",
+      "addedBeforeChoice": "Rows an earlier import already added",
+      "addAgain": "Add them again",
       "done": "Done",
       "new": "New",
       "changed": "Changed",
@@ -2660,6 +2665,7 @@
     },
     "rowWarnings": {
       "possible_duplicate_name": "A record with the same name exists. A new one will be created; merge them later if they are the same.",
+      "imported_before": "Imported earlier.",
       "company_not_found": "No organization matches this name or domain, so no link will be made.",
       "company_ambiguous": "Several organizations have this name, so no link will be made. Use the organization's domain."
     },
@@ -8201,6 +8207,7 @@
       "choose": "Choose a ministry",
       "wrong": "What is wrong",
       "shouldBe": "What it should be",
+      "shared": "Your name and email go to the ministry with the request.",
       "send": "Send",
       "sending": "Sending…",
       "sent": "Sent",
@@ -8851,6 +8858,10 @@
     "followUp": "Follow up",
     "followUpHint": "Give it to someone",
     "keptUntil": "Kept until {date}"
+  },
+  "ListHeader": {
+    "search": "Search",
+    "filters": "Filters"
   },
   "CrmForms": {
     "phone": {
@@ -9579,7 +9590,9 @@
       "unavailable": "Drafts are not available for this mailbox.",
       "discardTitle": "Discard this message?",
       "discardBody": "Unsaved changes are lost.",
-      "discard": "Discard"
+      "discard": "Discard",
+      "maybeSent": "This mail may already be sent. Send again?",
+      "sendAgain": "Send again"
     },
     "folderPicker": "Folders: {name}"
   },
@@ -10476,7 +10489,8 @@
     "sharedDone": "Done",
     "sharedNotDone": "Not done",
     "coverNotUsed": "{name} could not be used as the cover. Ask someone who can open it to choose it again.",
-    "chosenFile": "That file"
+    "chosenFile": "That file",
+    "renamedMeanwhile": "Somebody else renamed this to “{name}”. Save again to use yours."
   },
   "NewsletterCampaigns": {
     "pageTitle": "Newsletter",
@@ -10611,7 +10625,7 @@
       "saving": "Saving",
       "saved": "Saved",
       "saveFailed": "Not saved",
-      "conflict": "Changed elsewhere. Reload to continue.",
+      "conflict": "Changed elsewhere.",
       "fixFields": "Fix the highlighted fields to save.",
       "notSavedPart": "Not saved: check {part}",
       "notSavedPicture": "Not saved: describe the picture in {part}",
@@ -12471,7 +12485,8 @@
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colors."
+      "brandNote": "Uses your ministry's brand colors.",
+      "giveButton": "Give button"
     },
     "cover": {
       "label": "Photo",
@@ -12611,7 +12626,6 @@
       "share": "Share",
       "give": "Give",
       "madeWith": "Made with Harvest",
-      "follow": "Follow",
       "getDirections": "Get directions",
       "articlesLabel": "Articles",
       "eventsLabel": "Events",
@@ -12950,10 +12964,15 @@
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",
-    "title": "Website",
+    "title": "Public",
     "search": "Search website…",
     "publicPage": "Public ministry page",
-    "journal": "Journal",
+    "journal": "Articles",
+    "publicProfile": "Public profile",
+    "linkInBio": "Link in bio",
+    "directory": "Directory listing",
+    "domains": "Domains",
+    "domainsDetail": "For newsletter senders",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
     "views": "Website views",
@@ -14878,8 +14897,9 @@
     "otherTitle": "This invitation is for another account",
     "otherBody": "It was sent to {email}.",
     "acceptedTitle": "You joined",
-    "placed": "You are the {role, select, leader {leader} other {team member}} of {department}.",
-    "joined": "You now have access to this project only.",
+    "alreadyTitle": "You already joined",
+    "placed": "{role, select, leader {You are the leader of {department}.} other {You are on the {department} team.}}",
+    "joined": "{ministry} will contact you.",
     "closedTitle": "This invitation can't be used",
     "closedBody": "Ask the person who invited you for a new one.",
     "signOutFailed": "Could not sign out. Try again."
@@ -15023,7 +15043,9 @@
     "listTab": "List",
     "boardTab": "Board",
     "reload": "Reload",
-    "reloadedKept": "Reloaded. What you changed is still here. Check it and save."
+    "reloadedKept": "Reloaded. What you changed is still here. Check it and save.",
+    "noNextProject": "Task completed. The project is full, so no next one was made.",
+    "noNextColumn": "Task completed. The To do column is full, so no next one was made."
   },
   "CampaignBudget": {
     "raisedIn": "Raised ({currency})",
@@ -16096,6 +16118,11 @@
     "label": "Directory",
     "churches": "Churches",
     "ministers": "Ministers",
+    "add": "Add to the directory",
+    "addChurch": "Add my church",
+    "addMinister": "List myself as a minister",
+    "addTitle": "Add",
+    "title": "Directory",
     "findChurch": "Find a church",
     "findMinisters": "Find ministers"
   },
@@ -16519,7 +16546,8 @@
       "amount": "Amount raised",
       "cover": "Cover",
       "unsaved": "You have unsaved changes.",
-      "allSaved": "Everything is saved."
+      "allSaved": "Everything is saved.",
+      "changedElsewhere": "Someone else changed this page."
     },
     "public": {
       "by": "By {ministry}",
@@ -20154,7 +20182,7 @@
     "search": "Search churches",
     "searchPlaceholder": "Search churches…",
     "clearSearch": "Clear search",
-    "chipsLabel": "Church filters",
+    "show": "Show",
     "chips": {
       "all": "All",
       "following": "Following"
@@ -20168,6 +20196,8 @@
     "emptyFiltered": "No churches found",
     "ministryTitle": "Ministry",
     "noLongerPublic": "No longer available",
+    "noDetails": "No public details",
+    "searchShort": "Search",
     "handle": "@{handle}",
     "viewPage": "View page",
     "searchArea": "Search this area",
@@ -20175,8 +20205,7 @@
     "areaFailed": "Could not search here",
     "radiusLabel": "Distance",
     "anyDistance": "Any distance",
-    "distanceChosen": "Distance: {distance}",
-    "filters": "Filters",
+        "filters": "Filters",
     "filtersActive": "Filters {count}",
     "denomination": "Denomination",
     "serviceDay": "Service day",
@@ -20398,6 +20427,7 @@
       "moved": "Moved",
       "duplicate": "Listed twice",
       "not_a_church": "Not a church",
+      "not_a_ministry": "Not a ministry",
       "private_place": "A private home or private meeting"
     },
     "verify": "Verify",
@@ -20414,7 +20444,7 @@
     "suspendTitle": "Suspend {name}"
   },
   "PublishPages": {
-    "title": "Pages",
+    "title": "Public",
     "yourPage": "Your page",
     "churchProfile": "Church profile",
     "ministryProfile": "Ministry profile",
@@ -22452,5 +22482,11 @@
       },
       "someone": "someone"
     }
+  },
+  "TheirVersion": {
+    "load": "Load their version",
+    "title": "Load their version?",
+    "body": "What you changed here will be lost.",
+    "keep": "Keep mine"
   }
 }

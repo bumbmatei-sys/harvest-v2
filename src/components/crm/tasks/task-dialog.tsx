@@ -110,7 +110,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
     const result = await crmRequest(`/api/workspaces/${tenantId}/crm/tasks/${task.id}`, { method: "PATCH", body: { ...body, version: (picked || edited) && detail ? Math.min(task.version, detail.version) : task.version } });
     setBusy(false);
     if (!result.ok) { setError(result.error); setStale(result.details?.reason === "stale"); return; }
-    if ((result.data as { noNext?: boolean }).noNext) notify.info(t("completedNoNext"));
+    const { noNext } = result.data as { noNext?: "project" | "column" };
+    if (noNext) notify.info(t(noNext === "column" ? "completedNoNextColumn" : "completedNoNext"));
     setSaved({ id: task.id, version: (result.data as { version: number }).version, title: body.title, body: body.body, priority: body.priority as TaskPriority,
       dueAt: body.dueAt ? zonedToInstant(body.dueAt, timeZone) : null, assigneeUserId: body.assigneeUserId || null, projectId: list ?? task.projectId, contact: links.contact, company: links.company, deal: links.deal });
     setOpen(false); router.refresh();

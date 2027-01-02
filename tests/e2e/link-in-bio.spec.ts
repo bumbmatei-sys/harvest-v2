@@ -131,6 +131,8 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Use a full https address.").first()).toBeVisible();
   await page.getByLabel("Link (https)").first().fill("https://example.org/give");
+  // The https:// is fixed before the field and a pasted one is not doubled.
+  await expect(page.getByLabel("Link (https)").first()).toHaveValue("example.org/give");
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").nth(1).fill("Watch services");
   await page.getByLabel("Link (https)").nth(1).fill("https://example.org/watch");

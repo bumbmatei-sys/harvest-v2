@@ -65,9 +65,9 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const nameButton = useRef<HTMLButtonElement>(null);
   const desktop = useMediaQuery("(min-width: 1024px)");
   // M20 (Eden 23/42): Chats and Support. Members have one support conversation with the hosts; hosts have the support inbox.
-  const support = useSupport(slug), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages"), tPhoneRoot = useTranslations("CommunityPhone");
   const [view, setView] = useState<"chats" | "support">("chats"), [supportId, setSupportId] = useState<string>();
-  const supportThread: SupportThread | undefined = support.threads.find(row => row.id === supportId) ?? (support.mine?.id === supportId ? support.mine ?? undefined : undefined);
+  const support = useSupport(slug, supportId), tSupport = useTranslations("CommunitySupport"), tPhone = useTranslations("CommunityPhone.messages"), tPhoneRoot = useTranslations("CommunityPhone");
+  const supportThread: SupportThread | undefined = support.opened;
   const directory = members;
   const hosts = members.filter(member => member.role === "owner" || member.role === "admin").map(member => ({ userId: member.userId, name: member.name }));
   const supportTitle = supportThread ? support.host ? directory.find(entry => entry.userId === supportThread.memberId)?.name || t("formerMember") : tSupport("title") : "";

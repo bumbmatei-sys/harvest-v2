@@ -945,7 +945,7 @@ export const crmImportEntities = ["person", "company"] as const;
 export const crmImportStatuses = ["draft", "preview", "running", "completed", "failed", "rolled_back"] as const;
 export const crmImportRowStatuses = ["pending", "ready", "done", "error", "skipped", "rolled_back"] as const;
 export const crmImportActions = ["create", "update", "skip", "error", "conflict"] as const;
-export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept", number>>;
+export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept" | "importedBefore", number>>;
 /** What "Fill empty fields" changed on a matched record, so a rollback can revert exactly that. */
 export type CrmImportApplied = { notes?: boolean; kinds?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
 export const crmImports = pgTable("crm_imports", {
@@ -959,6 +959,10 @@ export const crmImports = pgTable("crm_imports", {
   // One target per header, aligned by position; null means "Don't import".
   mapping: jsonb("mapping").$type<(string | null)[]>().notNull(),
   onMatch: text("on_match").$type<"skip" | "fill">().notNull().default("skip"),
+  // A fingerprint of the uploaded file, so the same file again is known also after a merge has emptied its rows.
+  fileHash: text("file_hash"),
+  // Rows an earlier import already added are left out, unless the person asks to add them again.
+  addAgain: boolean("add_again").notNull().default(false),
   rowCount: integer("row_count").notNull(),
   stats: jsonb("stats").$type<CrmImportStats>().notNull().default({}),
   createdBy: text("created_by").notNull().references(() => users.id),
@@ -6003,7 +6007,16 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   // The public name and addresses as staff last approved them: a later change queues the listing again, shown to staff old against new.
   verifiedFacts: jsonb("verified_facts"),
-}, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
+  // Migration 0445: 'church', or the kind of another ministry. Church features read church entries only.
+  kind: text("kind").notNull().default("church"),
+  // Another ministry's own choice of what to say about where it is. Never filled in for it, and may all stay empty.
+  areaCity: text("area_city"),
+  areaRegion: text("area_region"),
+  areaCountry: text("area_country"),
+  // The places the owner confirmed one by one, as marks of each place as it then was (no address kept here). Ministry listings only.
+  venueMarks: text("venue_marks").array(),
+}, t => [check("church_listing_area", sql`${t.kind} in ('church','ministry_nonprofit','evangelist_missionary') and char_length(${t.areaCity}) <= 80 and char_length(${t.areaRegion}) <= 80 and ${t.areaCountry} ~ '^[A-Z]{2}$' and (${t.kind} <> 'church' or num_nonnulls(${t.areaCity}, ${t.areaRegion}, ${t.areaCountry}) = 0)`),
+  check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 
 // A signed-in person's report about one listing (migration 0288): private to them and Harvest staff.
 export const churchListingReports = pgTable("church_listing_reports", {
@@ -6015,7 +6028,7 @@ export const churchListingReports = pgTable("church_listing_reports", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, t => [
-  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','private_place') and char_length(${t.detail}) <= 500`),
+  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','not_a_ministry','private_place') and char_length(${t.detail}) <= 500`),
   uniqueIndex("church_listing_report_open").on(t.tenantId, t.reporterId).where(sql`${t.resolvedAt} is null`),
   index("church_listing_report_reporter").on(t.reporterId, t.createdAt),
 ]);

@@ -61,12 +61,19 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   const section = page.locator("[data-give-section]");
   await expect(section.getByRole("heading", { name: "Public page" })).toBeVisible();
   await expect(section.getByLabel("Address")).toHaveValue("christmas-outreach");
+  // Nobody has touched it: no word of unsaved changes, and the first save is still offered, on the same filled pill as the other main buttons.
+  const save = section.getByRole("button", { name: "Save page" });
+  await expect(save).toBeEnabled();
+  await expect(section).not.toContainText("You have unsaved changes.");
+  expect(await save.evaluate((el) => ({ height: el.getBoundingClientRect().height, painted: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" }))).toEqual({ height: 44, painted: true });
   await section.getByLabel("Address").fill(slug);
+  await expect(section).toContainText("You have unsaved changes.");
   await section.getByRole("textbox", { name: "Description" }).fill("Hot meals and gifts for 200 families this Christmas.\nEvery gift helps.");
   await section.getByRole("button", { name: "Save page" }).click();
   await expect(page.getByText("Public page saved.").first()).toBeVisible();
   await expect(section.locator("[data-give-link]")).toHaveText(`${origin}/give/${slug}`);
   await expect(section.getByText("Not public yet")).toBeVisible();
+  await expect(section).toContainText("Everything is saved.");
   // Not public while the fundraiser is a draft.
   // A forwarded address per visitor, as the deployment's proxy would add (the report limits key on its hash).
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": `10.77.${Math.floor(Math.random() * 254) + 1}.${Math.floor(Math.random() * 254) + 1}` } });

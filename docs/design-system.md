@@ -482,7 +482,13 @@ On phones the whole app uses the system font stack (`-apple-system, BlinkMacSyst
 
 ## Phone header actions (founder decision, 22 Dec 2026)
 
+**Top row (founder decision, 31 December 2026).** On the main phone screens of the ministry and the personal app: the profile picture on the left, the title in the middle of the screen, the bell on the right, with no pill, circle, border or shadow around the picture or the bell; 44px tap areas; the keyboard focus ring stays. Home shows the ministry's name without its square. A community keeps its own header. This replaces the joined group below for that row; `[data-top-row]` in `globals.css`.
+
 Two or more action buttons standing together in a phone header are one joined group (`PhoneHeaderActions`, on shadcn `ButtonGroup`): filled segments 2px apart, fully round outer ends, 8px inner corners, no border, one shade off the header. A single button, the back arrow included, is a circle in the same fill. Each segment is at least 44px. A search field with its ••• is a field, not a group. Desktop is unchanged.
+
+## Phone messages (founder decision, 30 December 2026)
+
+One compact message at the bottom center, above the keyboard, the dock, any pinned save or action bar and the buttons at the foot of a screen or sheet, so it never covers the header. Only pinned bars and a footer lift it, never controls that scroll with their page, so it stays still under the finger; it keeps clear of the field being typed in; on a tablet it clears the keyboard too. Deviation from the bottom-center rule, proposed and not yet approved by the founder: while a dialog, drawer, menu or list is open it goes to the top, above the sheet or in the first place in a tall panel that lies over none of its controls (also when nothing is left at the bottom), so that a message does not cover a button that can be pressed, whichever came first. A failure that offers an action stays until it is used or closed, or until the same thing works later (`worked` in `src/hooks/use-failure.ts`). While a phone failure stands, what comes after waits; a waiting Undo is never dropped for a newer "Saved". The one global toaster does this; a screen never positions its own message.
 
 ## Phone list header order (founder decision, 30 December 2026)
 

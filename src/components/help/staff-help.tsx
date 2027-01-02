@@ -37,11 +37,15 @@ function More({ label, onRemove, className }: { label: string; onRemove: () => v
 export function StaffHelp({ publish }: { publish: boolean }) {
   const t = useTranslations("StaffHelp"), h = useTranslations("Help"), leave = useTranslations("ComponentsStickySaveBar"), when = useWhen(), request = useRequest();
   const [rows, setRows] = useState<Row[] | null>(null), [filter, setFilter] = useState<"open" | "fixed" | "all">("open"), [report, setReport] = useState<Report | null>(null);
-  const [answer, setAnswer] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
+  // Words belong to the report they were typed in, and only that report's field shows them.
+  const [words, setWords] = useState({ of: "", text: "" }), answer = report && words.of === report.id ? words.text : "";
+  /** The report chosen last, set the moment it is chosen: an answer of the server about another one changes nothing on the screen. */
+  const current = useRef<string | null>(null), [opening, setOpening] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   // An answer with words is not thrown away without asking: leaving the page, or closing the report it belongs to.
-  const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false);
-  const closeReport = useCallback(() => { setClosing(false); setAnswer(""); setReport(null); }, []);
+  const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false), [next, setNext] = useState<string | null>(null);
+  const closeReport = useCallback(() => { current.current = null; setOpening(false); setClosing(false); setWords({ of: "", text: "" }); setReport(null); }, []);
   const askToClose = useCallback(() => { if (answer.trim()) setClosing(true); else closeReport(); }, [answer, closeReport]);
   useEffect(() => {
     if (!report) return;
@@ -61,13 +65,34 @@ export function StaffHelp({ publish }: { publish: boolean }) {
     if (!result.ok) setError(result.status === 401 ? t("signInAgain") : result.error);
     return result;
   }
-  async function open(id: string) { setAnswer(""); const r = await act(`/reports/${id}`, "GET"); if (r.ok) { setReport(r.data as Report); if (window.matchMedia("(max-width: 1023.98px)").matches) window.scrollTo({ top: 0 }); } }
+  async function open(id: string) {
+    current.current = id; setOpening(true); setWords({ of: "", text: "" });
+    const r = await act(`/reports/${id}`, "GET");
+    if (current.current !== id) return;
+    setOpening(false);
+    if (r.ok) { setReport(r.data as Report); if (window.matchMedia("(max-width: 1023.98px)").matches) window.scrollTo({ top: 0 }); }
+    else current.current = report?.id ?? null;
+  }
+  /** Another report would take the place of the half-written answer: asked first. The one already open stays as it is. */
+  function choose(id: string) { if (!report || !answer.trim()) void open(id); else if (id !== report.id) setNext(id); }
   async function reply(body: { text?: string; state?: HelpState }) {
     if (!report) return;
-    const r = await act(`/reports/${report.id}`, "POST", body);
-    if (r.ok) { setReport(r.data as Report); if (body.text) setAnswer(""); await load(); }
+    const of = report.id, r = await act(`/reports/${of}`, "POST", body);
+    if (!r.ok) return;
+    if (current.current === of) {
+      setReport(r.data as Report);
+      // Only what was sent leaves the field: words written while it was on its way stay.
+      if (body.text) setWords((now) => now.of === of && now.text.trim() === body.text ? { of: "", text: "" } : now);
+    }
+    await load();
   }
-  async function remove(path: string) { if (!report) return; const r = await act(path, "DELETE"); if (r.ok) { const again = await act(`/reports/${report.id}`, "GET"); if (again.ok) setReport(again.data as Report); } }
+  async function remove(path: string) {
+    if (!report) return;
+    const of = report.id, r = await act(path, "DELETE");
+    if (!r.ok) return;
+    const again = await act(`/reports/${of}`, "GET");
+    if (again.ok && current.current === of) setReport(again.data as Report);
+  }
   const openCount = rows?.filter((row) => row.state !== "fixed").length ?? 0;
   const shown = rows?.filter((row) => filter === "all" || (filter === "fixed") === (row.state === "fixed")) ?? [];
   const state = (kind: HelpKind, value: HelpState) => h(kind === "idea" && value === "fixed" ? "states.added" : `states.${value}`);
@@ -87,7 +112,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
         {!rows ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
           : !shown.length ? <EmptyState illustration="helpAllWell" title={t("none")} headingLevel={2} />
           : <ul className={`m-0 list-none overflow-hidden p-0 ${helpCard}`}>{shown.map((row) => <li key={row.id} className="relative not-first:before:absolute not-first:before:inset-x-3.5 not-first:before:top-0 not-first:before:border-t not-first:before:border-border">
-            <button type="button" data-staff-report="" aria-current={report?.id === row.id ? "true" : undefined} onClick={() => void open(row.id)}
+            <button type="button" data-staff-report="" aria-current={report?.id === row.id ? "true" : undefined} onClick={() => choose(row.id)}
               className="flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-[var(--hv-label-rest)]">
               <Tile icon={row.kind === "idea" ? Lightbulb : Flag} tone={row.kind === "idea" ? "gold" : "red"} className="size-[42px]" />
               <span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold sm:line-clamp-1">{title(row.start)}</span><span className="block truncate text-[13.5px] text-muted-foreground">{row.screen ? t("ministriesScreen", { count: row.ministries, screen: row.screen }) : t("ministries", { count: row.ministries })}</span></span>
@@ -115,18 +140,18 @@ export function StaffHelp({ publish }: { publish: boolean }) {
             </div>)}</div>}
           </div>
           <div className="shrink-0 space-y-3.5 px-[18px] pt-1 pb-[18px]">
-            <Textarea ref={field} rows={1} value={answer} maxLength={helpLimits.text} onChange={(event) => setAnswer(event.target.value)} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
+            <Textarea ref={field} rows={1} value={answer} readOnly={opening} maxLength={helpLimits.text} onChange={(event) => setWords({ of: report.id, text: event.target.value })} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
             <div className="flex flex-wrap gap-2.5">
               {publish && <Button type="button" variant="secondary" className="h-13 flex-1 rounded-full bg-[var(--hv-label-rest)] text-[15px] font-semibold" onClick={() => setDraft(newDraft("issue", true))}>{t("showKnown")}</Button>}
-              <Button type="button" className="h-13 flex-1 rounded-full text-[15px] font-semibold" disabled={busy}
+              <Button type="button" className="h-13 flex-1 rounded-full text-[15px] font-semibold" disabled={busy || opening}
                 onClick={() => { if (answer.trim()) void reply({ text: answer.trim() }); else field.current?.focus(); }}>{t("send")}</Button>
             </div>
           </div>
         </section>
       </div>}
     </div>
-    <ConfirmDialog tone="neutral" open={closing || guard.destination !== null} onOpenChange={(next) => { if (!next) { setClosing(false); guard.setDestination(null); } }}
-      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (closing) closeReport(); else guard.leave(); }} />
+    <ConfirmDialog tone="neutral" open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
+      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (next) { setNext(null); void open(next); } else if (closing) closeReport(); else guard.leave(); }} />
     <PublishedEditor draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
     <p className="sr-only" role="status">{busy ? t("saving") : ""}</p>
   </div>;

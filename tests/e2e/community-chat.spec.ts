@@ -334,6 +334,11 @@ test("a member sees no channel administration controls", async ({ page: owner, b
     await member.keyboard.press("Escape");
     // Mention picker: choosing a member inserts @name; the stored token never renders literally.
     await member.getByRole("button", { name: "Mention a member" }).click();
+    // Only names are searched: a person is not found by the hidden id their row carries.
+    const carried = (await member.getByRole("option").first().getAttribute("data-value"))!.split(" ").pop()!;
+    await member.getByRole("combobox", { name: "Find a member" }).fill(carried);
+    await expect(member.getByRole("option")).toHaveCount(0);
+    await member.getByRole("combobox", { name: "Find a member" }).fill("");
     await member.getByRole("option").first().click();
     // Choosing a member hands focus back to the message field once the picker has closed; type only after that, so no key reaches the @ button.
     const field = member.getByRole("textbox", { name: "Write a message" });

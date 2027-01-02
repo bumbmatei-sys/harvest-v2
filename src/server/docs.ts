@@ -233,11 +233,13 @@ export async function getDoc(db: Database, user: string, workspace: string, docI
 
 export async function updateDoc(db: Database, user: string, workspace: string, docId: string, raw: unknown) {
   requireDocsEnabled();
-  const input = z.object({ title: docTitleSchema.optional(), folderId: z.uuid().nullable().optional(), archived: z.boolean().optional(), trashed: z.boolean().optional(), wiki: z.boolean().optional() }).strict().parse(raw);
+  const input = z.object({ title: docTitleSchema.optional(), folderId: z.uuid().nullable().optional(), archived: z.boolean().optional(), trashed: z.boolean().optional(), wiki: z.boolean().optional(), /** The name the rename started from, so a newer one by somebody else is not written over. */ was: z.string().optional() }).strict().parse(raw);
   return withTenant(db, user, id(workspace), "docs:read", async (tx, tenantId, role) => {
     // Restoring from Trash addresses a trashed doc; every other change addresses a live one.
     const { row, rights } = await loadDoc(tx, tenantId, id(docId), user, role, true, input.trashed === false);
     needWrite(rights);
+    // A retry of one's own rename finds the new name there already, and is answered.
+    if (input.was !== undefined && input.title !== undefined && row.title !== input.was && row.title !== input.title) throw stale();
     // Renaming is for editors; moving, archiving and trashing belong to the doc's owner and to owners and admins.
     if (input.trashed !== undefined || input.archived !== undefined || input.folderId !== undefined || input.wiki !== undefined) needManage(rights);
     if (input.folderId !== undefined && input.folderId !== row.folderId) await ensureFolder(tx, tenantId, input.folderId);

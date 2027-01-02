@@ -1,4 +1,5 @@
 "use client";
+import { DesktopListHeader } from "@/components/list-header";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -93,7 +94,9 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
         <PhoneRoundButton label={t("list.new")} data-list-add="" onClick={open}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("list.count", { count: rows.length })}</p>
     </div>
-    <header className="flex flex-wrap items-center justify-between gap-3 phone-list:hidden">
+    <DesktopListHeader className="max-lg:hidden phone-list:hidden" title={t("heading")} count={forms.length} search={forms.length > 0 ? { value: query, onChange: setQuery, name: t("list.search") } : undefined}
+      add={<Button type="button" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
+    <header className="flex flex-wrap items-center justify-between gap-3 phone-list:hidden lg:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>
     </header>
@@ -102,7 +105,7 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
     {forms.length === 0
       ? <EmptyState className="lg:border-0" illustration="emptyList" title={t("list.emptyTitle")} description={t("list.emptyBody")} action={<Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
       : <section className="space-y-3">
-        <div className="relative min-w-52 max-w-sm phone-list:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="relative min-w-52 max-w-sm phone-list:hidden lg:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 ps-9" type="search" aria-label={t("list.search")} placeholder={t("list.search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
         {rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("list.noMatch")} /> : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
       </section>}

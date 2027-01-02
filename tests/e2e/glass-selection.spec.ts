@@ -150,7 +150,7 @@ test.describe("a tap back on the page on screen", () => {
 });
 
 // The light glass must not take the keyboard focus ring (a box-shadow) from any button.
-test("buttons keep their focus ring with motion on: dialog buttons and both halves of the header", async ({ page }) => {
+test("buttons keep their focus ring with motion on: dialog buttons and the header's picture and bell", async ({ page }) => {
   test.setTimeout(300_000);
   const tenant = await workspace(page);
   const ring = () => page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
@@ -171,8 +171,9 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
   if (!unifiedNavOn) return;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${tenant}/home`);
-  const halves = page.locator(".phone-actions > *");
-  await expect(halves).toHaveCount(2);
+  // The top row's two controls, with nothing drawn around them (founder, 31 Dec 2026): each still shows its ring to the keyboard.
+  const ends = page.locator("[data-top-row] :is(button[data-phone-account], [data-phone-notifications])");
+  await expect(ends).toHaveCount(2);
   // The chosen item of the bottom bar, under the glass, keeps its ring too.
   const chosen = page.locator("[data-phone-tabs] > [data-dock-chosen]");
   await expect(page.locator("[data-phone-tabs][data-glass-on]")).toBeAttached({ timeout: 60_000 });
@@ -201,7 +202,7 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
     expect(worst, `${theme} ${mode}`).toBeGreaterThanOrEqual(3);
   }
   // The bell is a button of its own; the avatar half is the button.
-  for (const half of [halves.nth(0), halves.nth(1)]) {
+  for (const half of [ends.nth(0), ends.nth(1)]) {
     await tabTo(half);
     await expect.poll(ring).toMatch(/0px 0px 0px 3px/);
   }

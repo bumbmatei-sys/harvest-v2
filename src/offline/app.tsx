@@ -21,17 +21,28 @@ setPdfWorker(() => new Worker("/offline/pdf.worker.min.mjs", { type: "module" })
 
 const t = messages.Pwa;
 const owner = () => { try { return window.localStorage.getItem(offlineOwnerKey); } catch { return null; } };
-const again = () => window.location.reload();
+// The worker is told first, so that it waits for this try however long it takes (public/sw.js), and the page is loaded once it has said so,
+// or after a second without an answer.
+const again = () => {
+  const worker = navigator.serviceWorker?.controller;
+  if (!worker) { window.location.reload(); return; }
+  let loading = false;
+  const load = () => { if (loading) return; loading = true; window.location.reload(); };
+  const channel = new MessageChannel();
+  channel.port1.onmessage = load;
+  worker.postMessage({ type: "try-again", url: window.location.href }, [channel.port2]);
+  window.setTimeout(load, 1_000);
+};
 const titleOf = (file: OfflineFile) => file.title ?? plainName(file.name);
 const lineOf = (file: OfflineFile) => file.source === "lesson" ? messages.Library.courseLine.replace("{title}", file.itemTitle) : file.ministry ?? file.itemTitle;
 
 function Offline() {
   const user = owner();
-  const [files, setFiles] = useState<OfflineFile[] | null>(null), [open, setOpen] = useState<OfflineFile | null>(null);
+  // Until the device has answered, and if it never does, the screen is the offline one with nothing saved: never a blank page.
+  const [files, setFiles] = useState<OfflineFile[]>([]), [open, setOpen] = useState<OfflineFile | null>(null);
   useEffect(() => { void (user ? listOfflineFiles(user) : Promise.resolve([])).then(setFiles, () => setFiles([])); }, [user]);
   // The phone's own Back closes the reader, as it does elsewhere in Harvest.
   useEffect(() => { const back = () => setOpen(null); window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
-  if (!files) return null;
   if (open && user) return <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col" data-offline-reader="">
     <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => { if ((window.history.state as { reading?: boolean } | null)?.reading) window.history.go(-1); else setOpen(null); }} testId="file-viewer-header" /></div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView key={open.key} file={open} load={() => readOfflineFile(user, open.key)} /></div>

@@ -2,6 +2,7 @@
 import { useTranslations } from "next-intl";
 import { CalendarClock, FileCode2, FileDown, FileText, FileType2, Globe, Printer, Users } from "lucide-react";
 import { exportHref, printHref, type ExportScope } from "@/components/docs/panels/export-panel";
+import { downloadOnClick } from "@/lib/download";
 
 export type ShareExportAction = "shareAdmins" | "shareWeb" | "scheduleBlog";
 
@@ -16,7 +17,7 @@ export function ShareExportOptions({ tenantId, docId, pageId, scope, blogOffered
   const t = useTranslations("Docs");
   const icon = "size-4 text-muted-foreground";
   const action = (a: ShareExportAction, Icon: typeof Globe, label: string) => <button type="button" className={itemClass} onClick={() => { onDone(); onAction(a, scope); }}><Icon className={icon} aria-hidden="true" />{label}</button>;
-  const file = (href: string, Icon: typeof Globe, label: string, download: boolean) => <a className={itemClass} href={href} {...(download ? { download: true } : { target: "_blank", rel: "noopener" })} onClick={onDone}><Icon className={icon} aria-hidden="true" />{label}</a>;
+  const file = (href: string, Icon: typeof Globe, label: string, download: boolean) => <a className={itemClass} href={href} {...(download ? { download: true, onClickCapture: downloadOnClick } : { target: "_blank", rel: "noopener" })} onClick={onDone}><Icon className={icon} aria-hidden="true" />{label}</a>;
   return <div className="flex flex-col" data-share-export={scope}>
     {action("shareAdmins", Users, t("shareWithAdmins"))}
     {action("shareWeb", Globe, t("shareOnWeb"))}

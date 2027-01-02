@@ -112,7 +112,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     : t("when.draft", { date: format.dateTime(new Date(row.updatedAt), { dateStyle: "medium" }) });
 
   const columns: DataTableColumn[] = [
-    { id: "title", header: t("columns.title"), card: "title" },
+    { id: "title", header: t("columns.title"), card: "title", className: "w-full max-w-0" },
     { id: "status", header: t("columns.status") },
     { id: "date", header: t("columns.date"), showFrom: "@md" },
     { id: "author", header: t("columns.author"), showFrom: "@lg" },
