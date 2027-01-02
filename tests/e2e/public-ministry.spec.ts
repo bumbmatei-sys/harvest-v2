@@ -87,7 +87,7 @@ test("public ministry page", async ({ page, browser }) => {
   await step(page, "Links and blocks").click();
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
+  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
   await page.getByRole("button", { name: "Add block" }).click();
   await page.getByRole("menuitem", { name: /^Give/ }).click();
   await step(page, "Publish").click();
