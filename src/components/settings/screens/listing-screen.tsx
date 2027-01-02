@@ -2,6 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ const choiceOf = (listing: Listing): Choice => ({ city: listing.area?.city ?? ""
 export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenantId: string; name: string; role: string }; onOpen: (key: string) => void }) {
   const t = useTranslations("MinistryListing"), words = useTranslations("ChurchListing"), format = useFormatter(), locale = useLocale(), hydrated = useHydrated(), request = useRequest();
   const endpoint = `/api/workspaces/${ministry.tenantId}/church-directory`, owner = ministry.role === "owner";
-  const [listing, setListing] = useState<Listing | null>(null), [failed, setFailed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [listing, setListing] = useState<Listing | null>(null), [failed, setFailed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false);
   const [method, setMethod] = useState<(typeof methods)[number]>("website"), [evidence, setEvidence] = useState("");
   const [choice, setChoice] = useState<Choice>({ city: "", region: "", country: "", places: [] });
 
@@ -71,6 +72,9 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
     if (field === "socialLinks") return (value as { url: string }[]).map((link) => link.url).join(", ");
     return String(value);
   };
+  // Saving is offered only when something differs from what is kept.
+  const kept = choiceOf(listing), changed = choice.city.trim() !== kept.city || choice.region.trim() !== kept.region || choice.country !== kept.country
+    || [...choice.places].sort().join() !== [...kept.places].sort().join() || method !== (listing.method ?? "website") || (method !== "manual" && evidence.trim() !== (listing.evidence ?? ""));
   const claim = () => ({ optedIn: true, method, evidence: method === "manual" ? "" : evidence.trim(), publicVenues: false, places: chosen.map((place) => place.id),
     area: { city: choice.city.trim(), region: choice.region.trim(), country: choice.country } });
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
@@ -111,19 +115,20 @@ export function MinistryListingScreen({ ministry, onOpen }: { ministry: { tenant
       </FieldCard>
     </>}
     {listing.public && <FieldCard title={t("becomesPublic")}>
-      <ul className={`${line} space-y-1 break-words`} data-listing-preview="">
-        <li>{listing.public.name}</li>
-        {parts.map((field) => <li key={field}><span className="block text-xs text-muted-foreground">{t(`fields.${field}`)}</span>{said(field)}</li>)}
-        <li>{area || t("noArea")}</li>
-        {chosen.length ? chosen.map((place) => <li key={place.id}>{[place.name, place.city].filter(Boolean).join(", ")}</li>) : <li>{t("noPlace")}</li>}
+      <ul className={`${line} space-y-2 break-words`} data-listing-preview="">
+        {[[t("name"), listing.public.name], ...parts.map((field) => [t(`fields.${field}`), said(field)]), [t("area"), area || t("noArea")],
+          ...(chosen.length ? chosen.map((place) => [t("place"), [place.name, place.city].filter(Boolean).join(", ")]) : [[t("place"), t("noPlace")]])]
+          .map(([label, value], index) => <li key={index}><span className="block text-xs text-muted-foreground">{label}</span>{value}</li>)}
       </ul>
     </FieldCard>}
-    {editable && <div className="st-stack">
-      <button type="button" className="st-button" disabled={busy || !listing.published || (method !== "manual" && !evidence.trim())} onClick={() => void send("PUT", claim())}>{fresh ? words("send") : t("save")}</button>
+    {editable && (fresh || changed) && <div className="st-stack">
+      <Button type="button" className="min-h-12 w-full rounded-xl text-sm font-semibold" disabled={busy || !listing.published || (method !== "manual" && !evidence.trim())} onClick={() => void send("PUT", claim())}>{fresh ? words("send") : t("save")}</Button>
     </div>}
     {owner && (current || state === "expired" || state === "pending") && <div className="st-stack">
-      {state !== "pending" && <button type="button" className="st-button" disabled={busy} onClick={() => void send("POST")}>{words("confirm")}</button>}
-      <button type="button" className="st-button" disabled={busy} onClick={() => void send("PUT", { optedIn: false })}>{words(state === "pending" ? "withdraw" : "remove")}</button>
+      {(state === "due" || state === "expired") && <button type="button" className="st-button" disabled={busy} onClick={() => void send("POST")}>{words("confirm")}</button>}
+      <button type="button" className="st-textbtn st-danger" disabled={busy} onClick={() => setRemoving(true)}>{words(state === "pending" ? "withdraw" : "remove")}</button>
     </div>}
+    <ConfirmDialog tone="destructive" open={removing} onOpenChange={setRemoving} title={t(state === "pending" ? "withdrawTitle" : "removeTitle")} description={t("removeBody")} cancelLabel={t("cancel")}
+      confirmLabel={words(state === "pending" ? "withdraw" : "remove")} onConfirm={() => { setRemoving(false); void send("PUT", { optedIn: false }); }} />
   </div>;
 }

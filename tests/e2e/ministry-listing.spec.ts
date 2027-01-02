@@ -35,10 +35,15 @@ test("a missionary lists with no place, then confirms one place, and sees what b
   await expect(preview).toContainText("No city, region or country");
   await expect(preview).toContainText("Synthetic work among sailors.");
   await expect(preview).not.toContainText("Hidden Lane");
+  await page.screenshot({ path: `${shots}/first-390.png` });
   await screen.getByLabel("How can we check it is your ministry?").selectOption("manual");
   await screen.getByRole("button", { name: "Send for review" }).click();
   await expect(screen.getByText("Waiting for review")).toBeVisible({ timeout: 30_000 });
   expect((await (await page.request.get(`/api/workspaces/${tenant}/church-directory`)).json()).public.locations).toEqual([]);
+  // Nothing changed: no main button and no yearly question.
+  await expect(screen.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(screen.getByRole("button", { name: "Details are still correct" })).toHaveCount(0);
+  await page.screenshot({ path: `${shots}/waiting-390.png` });
 
   await place.click();
   await screen.getByLabel("City").fill("Valletta");
@@ -68,7 +73,10 @@ test("a missionary lists with no place, then confirms one place, and sees what b
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(screen.getByRole("button", { name: "Details are still correct" })).toHaveCount(0);
   await screen.getByRole("button", { name: "Remove listing" }).click();
+  await page.screenshot({ path: `${shots}/remove-390.png` });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove listing" }).click();
   await expect(screen.getByText("Not listed")).toBeVisible({ timeout: 30_000 });
   await expect(screen.getByLabel("City")).toHaveValue("");
 });
