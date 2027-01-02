@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { testDatabase } from "../database";
+import { delayedDatabase } from "./db-delay";
 import { storageMock } from "../storage-mock";
 import { betaCounts, bigCounts, seedBigMinistry } from "./big-ministry";
 import { seedDemoMinistry } from "../../scripts/demo-ministry-data";
@@ -12,6 +13,9 @@ export async function startLocalApp(port: number, extraEnv: Record<string, strin
   // Without TEST_DATABASE_URL this starts the browser tests' embedded Postgres; with it (a local harvest_test* admin URL), that server is used.
   const database = await testDatabase();
   const storage = await storageMock();
+  // HARVEST_PERF_DB_MS adds a round-trip delay between the server and the database; the seed below talks to it directly.
+  const delayMs = Number(process.env.HARVEST_PERF_DB_MS ?? 0);
+  const relay = delayMs > 0 ? await delayedDatabase(database.appURL, delayMs) : null;
   const authSecret = randomBytes(48).toString("base64url"), qaToken = randomBytes(32).toString("hex");
   // The same module switches the browser tests turn on, so every section the registry offers is reachable.
   const flags = {
@@ -28,7 +32,7 @@ export async function startLocalApp(port: number, extraEnv: Record<string, strin
   // NODE_ENV=test is what the local test sign-in shortcut requires; it serves the same optimized build (as the browser tests' production mode does).
   const env: NodeJS.ProcessEnv = {
     ...passThrough, ...flags, NODE_ENV: "test", HARVEST_ENV: "test", NEXT_TELEMETRY_DISABLED: "1",
-    DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret, BETTER_AUTH_URL: base, QA_PREVIEW_TOKEN: qaToken,
+    DATABASE_URL: relay?.url ?? database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret, BETTER_AUTH_URL: base, QA_PREVIEW_TOKEN: qaToken,
     RESEND_API_KEY: "re_perf_mock_only", EMAIL_FROM: "Harvest <test@example.invalid>",
     LIVE_PRAYER_KEK_V1: randomBytes(32).toString("hex"),
     FILE_GRANT_SECRET: randomBytes(32).toString("hex"), FILES_REQUIRE_SCAN_PRIVATE: "false",
@@ -52,7 +56,7 @@ export async function startLocalApp(port: number, extraEnv: Record<string, strin
   server.stderr?.on("data", (chunk: Buffer) => { serverLog += chunk; });
   async function close() {
     server.kill("SIGTERM");
-    await storage.close(); await database.close();
+    relay?.close(); await storage.close(); await database.close();
   }
   try {
     for (let i = 0; ; i++) {
