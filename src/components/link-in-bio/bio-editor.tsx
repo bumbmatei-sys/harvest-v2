@@ -700,7 +700,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         </div>
       </PhoneDrawer>
       <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
-      <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+      <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     </>;
   }
 
@@ -755,6 +755,6 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     </WizardLayout>
     <StickySaveBar guard={false} dirty={dirty} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />
     <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }

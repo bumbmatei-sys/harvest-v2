@@ -393,7 +393,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       destructive={ask === "cancel" || ask === "end"} one={ask === "cancel" || (ask !== "end" && (!series || !seriesEnd))} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}
       onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel" || action === "end") void cancel(scope); else if (action) void run(action, scope); }} />
-    <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={events("leaveTitle")} description={events("leaveBody")} cancelLabel={events("stay")} confirmLabel={events("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={events("leaveTitle")} description={events("leaveBody")} cancelLabel={events("stay")} confirmLabel={events("leave")} onConfirm={leave} />
   </div>;
 }
 

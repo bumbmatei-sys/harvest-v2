@@ -393,7 +393,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     <PublishDrawer photos={photoCount} open={publishing} onOpenChange={setPublishing} tenantId={tenantId} post={post} timeZone={settings.timeZone} handle={settings.handle} dirty={dirty}
       missing={[...missing.map((m) => t(`missing.${m}`)), ...(slugProblem ? [t(`slugProblems.${slugProblem}`)] : [])]} blocked={missing.length > 0 || Boolean(slugProblem)}
       save={save} onPost={(next) => { const nextFields = fieldsOf(next); postRef.current = next; savedRef.current = nextFields; fieldsRef.current = nextFields; bodyRef.current = next.body; bodyDirtyRef.current = false; setPost(next); setSaved(nextFields); setFields(nextFields); setBody(next.body); setBodyDirty(false); setWords(countBodyWords(next.body)); }} error={error} onFail={fail} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
       title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={stickyText("stay")} confirmLabel={stickyText("leave")} onConfirm={leave} />
   </EditorShell>;
 }

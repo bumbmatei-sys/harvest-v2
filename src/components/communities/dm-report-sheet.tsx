@@ -83,7 +83,7 @@ function Content({ slug, report, onDone }: { slug: string; report: DmReport; onD
         <AlertDialogHeader><AlertDialogTitle>{t("banTitle", { name: subject })}</AlertDialogTitle></AlertDialogHeader>
         <p className="text-sm text-muted-foreground">{t("banConsequence")}</p>
         <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction className="min-h-11" onClick={() => void decide({ decision: "action", moderation: { action: "ban" } })}>{t("ban")}</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogAction variant="destructive" className="min-h-11" onClick={() => void decide({ decision: "action", moderation: { action: "ban" } })}>{t("ban")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </PhoneSheetContent>;

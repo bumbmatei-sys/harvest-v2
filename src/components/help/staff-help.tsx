@@ -150,7 +150,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
         </section>
       </div>}
     </div>
-    <ConfirmDialog tone="neutral" open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
+    <ConfirmDialog open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
       title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (next) { setNext(null); void open(next); } else if (closing) closeReport(); else guard.leave(); }} />
     <PublishedEditor draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
     <p className="sr-only" role="status">{busy ? t("saving") : ""}</p>

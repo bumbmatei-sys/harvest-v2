@@ -238,7 +238,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
     <AlertDialog open={discarding} onOpenChange={setDiscarding}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{s("discardTitle", { count: page.rows.length })}</AlertDialogTitle><AlertDialogDescription>{s("discardDescription")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{s("keep")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={() => void review(page.rows, "reject")}>{s("discardAll")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{s("keep")}</AlertDialogCancel><AlertDialogAction variant="destructive" className="min-h-11" onClick={() => void review(page.rows, "reject")}>{s("discardAll")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     {changing && <StatementMatchDialog key={changing.id} tenantId={tenantId} open onOpenChange={(value) => { if (!value) setChanging(null); }}

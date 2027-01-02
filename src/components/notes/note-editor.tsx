@@ -255,6 +255,6 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>
-    <ConfirmDialog tone="neutral" open={destination !== null && status !== "saving"} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null && status !== "saving"} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;
 }

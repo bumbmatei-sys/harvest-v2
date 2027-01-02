@@ -21,3 +21,19 @@ describe("main buttons are the brand colour", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("a choice that loses something is red", () => {
+  it("asks no leave or discard question with a blue answer", () => {
+    // The shared dialog is red unless a screen calls it harmless: leaving and discarding throw words away.
+    // One dialog's own words and props: from its opening tag to what it does when confirmed.
+    const found = sources.flatMap(([path, text]) => (text.match(/<ConfirmDialog\b[\s\S]*?onConfirm=/g) ?? [])
+      .filter((dialog) => dialog.includes('tone="neutral"') && /leaveTitle|discardTitle/.test(dialog)).map(() => path));
+    expect(found).toEqual([]);
+  });
+
+  it("gives the Leave button of a hand-built question the red variant", () => {
+    const found = sources.flatMap(([path, text]) => text.split("\n").flatMap((line, index) =>
+      /<AlertDialogAction(?![^>]*variant="destructive")[^>]*onClick=\{leave\}/.test(line) ? [`${path}:${index + 1}`] : []));
+    expect(found).toEqual([]);
+  });
+});

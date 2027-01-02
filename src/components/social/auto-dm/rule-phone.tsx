@@ -91,6 +91,6 @@ export function RulePhone({ title, state, menu, notice, activity, rule, issues, 
           {main.busy && <Spinner />}{main.label}</Button>
       </div>}
     </div>
-    <ConfirmDialog tone="neutral" open={leave.open} onOpenChange={leave.setOpen} title={bar("leaveTitle")} description={bar("leaveBody")} cancelLabel={bar("stay")} confirmLabel={bar("leave")} onConfirm={leave.confirm} />
+    <ConfirmDialog open={leave.open} onOpenChange={leave.setOpen} title={bar("leaveTitle")} description={bar("leaveBody")} cancelLabel={bar("stay")} confirmLabel={bar("leave")} onConfirm={leave.confirm} />
   </div>;
 }

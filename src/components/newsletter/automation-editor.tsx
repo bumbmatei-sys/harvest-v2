@@ -175,7 +175,7 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
     <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
     <AlertDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{e("leave.title")}</AlertDialogTitle><AlertDialogDescription>{e("leave.body")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{e("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{e("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{e("leave.stay")}</AlertDialogCancel><AlertDialogAction variant="destructive" className="min-h-11" onClick={leave}>{e("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 
