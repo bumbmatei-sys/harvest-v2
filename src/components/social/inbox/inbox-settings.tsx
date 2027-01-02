@@ -32,8 +32,7 @@ export function InboxSettings({ tenantId, api, accounts, loading, failed, onRetr
   const read = useCallback(async (id: string) => {
     try {
       const { settings } = await api.hours(id);
-      const fresh = settings.version === 0 ? { ...settings, timezone: browserTimeZone() } : settings;
-      setLoad({ status: "ready", settings: fresh }); setZone(fresh.timezone); setSlots(sortSlots(fresh.hours)); setAway(fresh.awayTemplate ?? "");
+      setLoad({ status: "ready", settings }); setZone(settings.timezone); setSlots(sortSlots(settings.hours)); setAway(settings.awayTemplate ?? "");
     } catch { setLoad({ status: "error" }); }
   }, [api]);
   const currentId = current?.id;

@@ -58,3 +58,9 @@ export function timeZoneChoices(current?: string): string[] {
   try { list = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? []; } catch { /* older runtime */ }
   return [...new Set([DEFAULT_TIME_ZONE, ...(current ? [current] : []), ...list])];
 }
+
+/** A stored moment for a screen: on the ministry's clock, with the zone named to a reader whose device is in another one. */
+export function ministryMoment(iso: string, timeZone: string, locale: string, deviceZone: string | undefined = browserTimeZone() ?? undefined) {
+  return new Intl.DateTimeFormat(locale, { timeZone, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    ...(deviceZone === timeZone ? {} : { timeZoneName: "short" }) }).format(new Date(iso));
+}

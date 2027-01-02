@@ -69,6 +69,8 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   const email = await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
+  // A ministry away from the test device's clock, so a time on the wrong clock shows.
+  expect((await page.request.patch(`/api/workspaces/${tenant}/time-zone`, { headers: { origin }, data: { timeZone: "Europe/Bucharest" } })).ok()).toBe(true);
   const api = `/api/workspaces/${tenant}/social`, base = `/workspaces/${tenant}/social/auto-dm`;
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
@@ -268,6 +270,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await expect(page.getByTestId("count-triggered")).toContainText("9");
   await expect(page.getByTestId("skipped-reasons")).toContainText("Cooldown");
   await expect(page.getByTestId("activity-log").locator("tbody tr")).toHaveCount(10);
+  await expect(page.getByTestId("activity-log").locator("tbody tr td:first-child").first()).toHaveText(/ GMT\+[23]$/);
   await audit(page, "activity-log", { ready: async () => { await expect(page.getByTestId("rule-activity")).toBeVisible(); await expect(page.getByTestId("activity-log")).toBeVisible(); } });
   await page.goto(`${base}/${menuRule}?tab=activity`);
   await expect(page.getByText("No activity yet")).toBeVisible();

@@ -7,16 +7,22 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Activity } from "lucide-react";
+import { useClockLocale, useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
+import { ministryMoment } from "@/lib/time-zone";
 import { autoDmApi, type ActivityRow, type JobCount, type JobState } from "@/lib/social/auto-dm-api";
 import { summarize, sym } from "@/lib/social/auto-dm-ui";
 import type { StatusTone } from "@/lib/status-tone";
 
 const tone: Record<JobState, StatusTone> = { queued: "pending", leased: "pending", dispatching: "pending", unknown: "warning", sent: "success", skipped: "neutral", handed_off: "info", cancelled: "neutral" };
-export const formatWhen = (iso: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+/** Auto-DM times are read on the ministry's clock, as automation activity is. */
+export function useRuleWhen() {
+  const zone = useMinistryTimeZone(), locale = useClockLocale();
+  return (iso: string) => ministryMoment(iso, zone, locale);
+}
 
 /** Counts and the activity log of one rule: fixed outcome codes, versions and times only. Message text and names are never stored, so none is shown. */
 export function RuleActivity({ tenantId, ruleId, stamp }: { tenantId: string; ruleId: string; stamp: number }) {
-  const t = useTranslations("SocialAutoDm.activity"), api = useMemo(() => autoDmApi(tenantId), [tenantId]);
+  const t = useTranslations("SocialAutoDm.activity"), api = useMemo(() => autoDmApi(tenantId), [tenantId]), formatWhen = useRuleWhen();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading"), [counts, setCounts] = useState<JobCount[]>([]), [rows, setRows] = useState<ActivityRow[]>([]);
   const [more, setMore] = useState(false), [older, setOlder] = useState(false);
   useEffect(() => {
@@ -42,7 +48,7 @@ export function RuleActivity({ tenantId, ruleId, stamp }: { tenantId: string; ru
       <table className="w-full min-w-[34rem] text-sm" data-testid="activity-log"><caption className="sr-only">{t("log")}</caption>
         <thead><tr className="border-b text-left text-xs text-muted-foreground"><th scope="col" className="px-3 py-2 font-medium">{t("when")}</th><th scope="col" className="px-3 py-2 font-medium">{t("step")}</th><th scope="col" className="px-3 py-2 font-medium">{t("result")}</th><th scope="col" className="px-3 py-2 font-medium">{t("reason")}</th><th scope="col" className="px-3 py-2 font-medium">{t("version")}</th><th scope="col" className="px-3 py-2 font-medium">{t("event")}</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className="border-b last:border-0" data-state={row.state}>
-          <td className="px-3 py-2 whitespace-nowrap">{formatWhen(row.createdAt)}</td><td className="px-3 py-2">{t(`steps.${row.step}`)}</td>
+          <td className="px-3 py-2 max-lg:min-w-28 lg:whitespace-nowrap">{formatWhen(row.createdAt)}</td><td className="px-3 py-2">{t(`steps.${row.step}`)}</td>
           <td className="px-3 py-2"><StatusBadge tone={tone[row.state]} label={t(`states.${row.state}`)} /></td>
           <td className="px-3 py-2">{row.reason ? t(`reasons.${row.reason}`) : sym.dash}</td><td className="px-3 py-2 tabular-nums">{row.version}</td><td className="px-3 py-2 font-mono text-xs">{row.eventId.slice(0, 8)}</td></tr>)}</tbody></table></div>}
     {more && <Button type="button" variant="outline" size="responsive" aria-disabled={older || undefined} onClick={() => { if (!older) void loadOlder(); }}>{t("older")}</Button>}

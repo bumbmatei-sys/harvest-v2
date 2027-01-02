@@ -18,7 +18,7 @@ import type { AutoDmRule, AutoDmTrigger } from "@/lib/social/auto-dm";
 import type { AutoDmAccountView } from "@/lib/social/auto-dm-api";
 import { cooldownChoices, promotionalFlags, takesEntry, takesKeywords, triggerOptions, withTrigger, type TriggerReason, sym } from "@/lib/social/auto-dm-ui";
 import { platformLabels } from "@/lib/social/labels";
-import { formatWhen } from "@/components/social/auto-dm/rule-activity";
+import { useRuleWhen } from "@/components/social/auto-dm/rule-activity";
 
 type Update = (change: (rule: AutoDmRule) => AutoDmRule) => void;
 const field = "min-h-11 lg:min-h-9";
@@ -29,7 +29,7 @@ export function TriggerStep({ rule, update, accounts, connectionId, onConnection
   rule: AutoDmRule; update: Update; accounts: readonly AutoDmAccountView[]; connectionId: string; onConnection: (id: string) => void; locked: boolean;
   posts: { items: PlannerItem[]; loading: boolean; failed: boolean; retry: () => void }; issues: readonly string[]; onNewPost: () => void; /** The phone screen calls it a message, not a rule. */ nameLabel?: string;
 }) {
-  const t = useTranslations("SocialAutoDm"), id = useId(), account = accounts.find((item) => item.id === connectionId) ?? null;
+  const t = useTranslations("SocialAutoDm"), id = useId(), account = accounts.find((item) => item.id === connectionId) ?? null, formatWhen = useRuleWhen();
   const scope = rule.postId !== null ? "harvest" : rule.postRef !== null ? "reference" : "any";
   return <>
     <label className="block space-y-1 text-sm font-medium">{nameLabel ?? t("trigger.name")}

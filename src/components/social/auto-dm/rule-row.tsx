@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { StatusBadge } from "@/components/status-badge";
 import { useRuleLabels } from "@/components/social/auto-dm/rule-labels";
-import { formatWhen } from "@/components/social/auto-dm/rule-activity";
+import { useRuleWhen } from "@/components/social/auto-dm/rule-activity";
 import type { RuleStats } from "@/components/social/auto-dm/use-auto-dm";
 import type { AutoDmAccountView, AutoDmRuleView } from "@/lib/social/auto-dm-api";
 import { platformLabels } from "@/lib/social/labels";
@@ -24,7 +24,7 @@ const accountOk = (account: AutoDmAccountView | undefined) => !!account && accou
 export function RuleRow({ tenantId, rule, account, stats, busy, onSwitch }: {
   tenantId: string; rule: AutoDmRuleView; account: AutoDmAccountView | undefined; stats: RuleStats | undefined; busy: boolean; onSwitch: (rule: AutoDmRuleView, next: boolean) => void;
 }) {
-  const t = useTranslations("SocialAutoDm.list"), labels = useRuleLabels(), base = `/workspaces/${tenantId}/social/auto-dm/${rule.id}`;
+  const formatWhen = useRuleWhen(), t = useTranslations("SocialAutoDm.list"), labels = useRuleLabels(), base = `/workspaces/${tenantId}/social/auto-dm/${rule.id}`;
   const counts: [string, number | null][] = [["triggered", stats?.state === "ready" ? stats.totals.triggered : null], ["sent", stats?.state === "ready" ? stats.totals.sent : null],
     ["skipped", stats?.state === "ready" ? stats.totals.skippedTotal : null], ["handedOff", stats?.state === "ready" ? stats.totals.handedOff : null]];
   const accountName = account ? account.name ?? platformLabels[account.platform] : t("accountMissing");
