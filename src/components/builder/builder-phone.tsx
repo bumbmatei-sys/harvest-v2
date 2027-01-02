@@ -3,7 +3,7 @@
 import { SignInAgainArea } from "@/components/sign-in-again";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, closestCorners, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, closestCorners, DragOverlay, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, Ellipsis, Eye, EyeOff, GripVertical, Pencil, Plus, Search, Trash2, type LucideIcon } from "lucide-react";
@@ -60,7 +60,7 @@ export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onB
 
 export type BuilderRow = { id: string; label: string; summary: string; hidden: boolean; problem: boolean; icon: LucideIcon; tone: PhoneTone; /** The group it stands in, where the rows are grouped. */ within?: string };
 /** One named group of rows (a page's tab). It folds, is renamed in place and takes new rows. */
-export type BuilderRowGroup = { id: string; title: string; hidden?: boolean; problem?: boolean; rename?: { value: string; maxLength: number; placeholder?: string; label: string; apply: (value: string) => void };
+export type BuilderRowGroup = { id: string; title: string; hidden?: boolean; problem?: boolean; rename?: { value: string; maxLength: number; placeholder?: string; label: string; apply: (value: string) => void; /** The name field is open from the start (a group just added). */ start?: boolean };
   actions?: { key: string; label: string; icon: LucideIcon; disabled?: boolean; destructive?: boolean; run: () => void }[];
   /** Rows can be added and moved into it. */ open?: boolean };
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
@@ -71,11 +71,11 @@ export type BuilderSection = { id: string; title: string; meta?: string; icon: L
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
 /** One row: its tile, name, a line of what is inside, a handle to drag and a menu that does the same without dragging. */
-function Row({ row, onOpen, onMenu, selected }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void; /** Its screen is the one open. */ selected?: boolean }) {
+function Row({ row, onOpen, onMenu, selected, landing, carried }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void; /** Its screen is the one open. */ selected?: boolean; /** A row from another group would land before this one. */ landing?: boolean; /** Its copy travels with the finger; this one only keeps the place. */ carried?: boolean }) {
   const t = useTranslations("Builder");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: row.id });
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-builder-block={row.id} data-hidden={row.hidden || undefined} aria-current={selected || undefined}
-    className={cn("flex min-h-14 items-center gap-1 border-b border-[var(--hv-row-line)] bg-card last:border-b-0 motion-safe:transition-colors data-[new]:bg-selected aria-[current]:bg-selected", isDragging && "relative z-10 shadow-lg")}>
+    className={cn("flex min-h-14 items-center gap-1 border-b border-[var(--hv-row-line)] bg-card last:border-b-0 motion-safe:transition-colors data-[new]:bg-selected aria-[current]:bg-selected", isDragging && (carried ? "opacity-40" : "relative z-10 shadow-lg"), landing && "shadow-[inset_0_2px_0_0_var(--ring)]")}>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: row.label })}
       className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
     <button type="button" onClick={onOpen} data-builder-open="" className={cn("flex min-h-14 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", row.hidden && "opacity-55")}>
@@ -92,15 +92,16 @@ function Row({ row, onOpen, onMenu, selected }: { row: BuilderRow; onOpen: () =>
 }
 
 /** A group's heading and its rows; an empty or folded group still takes a dragged row. */
-function Group({ group, items, folded, onFold, onAdd, onMenu, children }: { group: BuilderRowGroup; items: BuilderRow[]; folded: boolean; onFold: () => void; onAdd?: () => void; onMenu?: () => void; children: (items: BuilderRow[]) => ReactNode }) {
+function Group({ group, items, folded, target, onFold, onAdd, onMenu, children }: { group: BuilderRowGroup; items: BuilderRow[]; folded: boolean; /** A row from another group is over it. */ target: boolean; onFold: () => void; onAdd?: () => void; onMenu?: () => void; children: (items: BuilderRow[]) => ReactNode }) {
   const t = useTranslations("Builder");
-  const { setNodeRef, isOver } = useDroppable({ id: `group:${group.id}`, disabled: !group.open });
-  const [naming, setNaming] = useState(false);
+  const { setNodeRef } = useDroppable({ id: `group:${group.id}`, disabled: !group.open });
+  const [naming, setNaming] = useState(() => Boolean(group.rename?.start));
   const button = "flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
-  return <section ref={setNodeRef} aria-label={group.title} data-builder-group={group.id} data-hidden={group.hidden || undefined} className={cn("overflow-hidden rounded-2xl border bg-card shadow-soft", isOver && "ring-2 ring-ring/50")}>
+  return <section ref={setNodeRef} aria-label={group.title} data-builder-group={group.id} data-hidden={group.hidden || undefined} data-drop={target || undefined} className={cn("overflow-hidden rounded-2xl border bg-card shadow-soft", target && "ring-2 ring-ring")}>
     <div className={cn("flex min-h-14 items-center gap-1 pe-1", !folded && "border-b border-[var(--hv-row-line)]")}>
       {naming && group.rename ? <form className="flex min-w-0 flex-1 items-center gap-1 ps-3" onSubmit={(event) => { event.preventDefault(); setNaming(false); }}>
         <Input autoFocus className="min-h-11" aria-label={group.rename.label} maxLength={group.rename.maxLength} placeholder={group.rename.placeholder} value={group.rename.value} onChange={(event) => group.rename!.apply(event.target.value)} />
+        {group.problem && <span className="shrink-0 text-xs text-[color-mix(in_srgb,var(--hv-tile-gold)_55%,var(--foreground))]">{t("needsAttention")}</span>}
         <Button type="submit" variant="ghost" size="icon" className="size-11" aria-label={t("renameDone")}><Check aria-hidden="true" /></Button>
       </form> : <button type="button" aria-expanded={!folded} onClick={onFold} className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground motion-safe:transition-transform", folded && "-rotate-90 rtl:rotate-90")} />
@@ -163,6 +164,8 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false), [into, setInto] = useState<string | undefined>(undefined);
   const [section, setSection] = useState<string | null>(() => openSection ?? null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set()), [groupMenu, setGroupMenu] = useState<string | null>(null);
+  // The row in hand and what it is over, while one is dragged between groups.
+  const [held, setHeld] = useState<{ id: string; over: string | null } | null>(null);
   useEffect(() => {
     if (!rows.reopen) return;
     const wait = setTimeout(() => setEditing(rows.reopen!), 0);
@@ -195,7 +198,21 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     setFolded((set) => new Set([...set].filter((item) => item !== group)));
     undoable(t("movedTo", { name: rows.groups?.find((item) => item.id === group)?.title ?? "" }), () => rows.onPlace!(id, was, next));
   }
+  const carried = held ? items.find((item) => item.id === held.id) : undefined;
+  const overRow = held?.over ? items.find((item) => item.id === held.over) : undefined;
+  const overGroup = held?.over?.startsWith("group:") ? held.over.slice(6) : overRow?.within;
+  // Another group that takes rows: it is marked, and so is the row this one would stand before.
+  const dropGroup = carried && overGroup !== carried.within && rows.groups?.find((group) => group.id === overGroup)?.open ? overGroup : undefined;
+  // What a screen reader hears says names, never the ids behind them.
+  const nameOf = (id: string | number) => String(id).startsWith("group:") ? rows.groups?.find((group) => group.id === String(id).slice(6))?.title ?? "" : items.find((item) => item.id === id)?.label ?? "";
+  const announcements = {
+    onDragStart: ({ active }: { active: { id: string | number } }) => t("picked", { name: nameOf(active.id) }),
+    onDragOver: ({ active, over }: { active: { id: string | number }; over: { id: string | number } | null }) => over ? t("overTarget", { name: nameOf(active.id), target: nameOf(over.id) }) : "",
+    onDragEnd: ({ active }: { active: { id: string | number } }) => t("dropped", { name: nameOf(active.id) }),
+    onDragCancel: ({ active }: { active: { id: string | number } }) => t("dragCancelled", { name: nameOf(active.id) }),
+  };
   function dragEnd({ active, over }: DragEndEvent) {
+    setHeld(null);
     if (!over || active.id === over.id) return;
     const id = String(active.id), row = items.find((item) => item.id === id), target = String(over.id);
     const onGroup = target.startsWith("group:") ? target.slice(6) : null;
@@ -254,14 +271,18 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
 
     {!readOnly && <section aria-labelledby="builder-rows" className="flex flex-col gap-2">
       <h2 id="builder-rows" className="px-1 text-xs font-medium text-muted-foreground">{rows.title}</h2>
-      {rows.groups && <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}>
+      {rows.groups && <DndContext sensors={sensors} collisionDetection={closestCorners} accessibility={{ announcements }} onDragStart={({ active }) => setHeld({ id: String(active.id), over: null })}
+        onDragOver={({ active, over }) => setHeld({ id: String(active.id), over: over ? String(over.id) : null })} onDragCancel={() => setHeld(null)} onDragEnd={dragEnd}>
         {rows.groups.map((group) => { const own = items.filter((row) => row.within === group.id);
-          return <Group key={group.id} group={group} items={own} folded={folded.has(group.id)} onFold={() => setFolded((set) => { const next = new Set(set); if (!next.delete(group.id)) next.add(group.id); return next; })}
+          return <Group key={group.id} group={group} items={own} folded={folded.has(group.id)} target={dropGroup === group.id} onFold={() => setFolded((set) => { const next = new Set(set); if (!next.delete(group.id)) next.add(group.id); return next; })}
             onAdd={group.open && !add.full ? () => { remember(); setInto(group.id); setAdding(true); } : undefined} onMenu={group.actions ? () => { remember(); setGroupMenu(group.id); } : undefined}>
             {(list) => <SortableContext items={list.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-              {list.map((row) => <Row key={row.id} row={row} onOpen={() => setEditing(row.id)} onMenu={() => setMenuFor(row.id)} />)}</SortableContext>}
+              {list.map((row) => <Row key={row.id} row={row} carried landing={dropGroup !== undefined && overRow?.id === row.id} onOpen={() => setEditing(row.id)} onMenu={() => setMenuFor(row.id)} />)}</SortableContext>}
           </Group>; })}
         {rows.addGroup && <Button type="button" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" disabled={rows.addGroup.disabled} onClick={rows.addGroup.run} data-builder-add-group="" data-round=""><Plus aria-hidden="true" />{rows.addGroup.label}</Button>}
+        {/* The row in hand, over everything: no group cuts it off and it never jumps back while held. */}
+        <DragOverlay dropAnimation={null}>{carried && <div className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 shadow-lg" data-builder-carried="">
+          <AppTile app={{ icon: carried.icon, tone: carried.tone }} className="size-8" /><span className="min-w-0 truncate text-sm font-medium">{carried.label}</span></div>}</DragOverlay>
       </DndContext>}
       {!rows.groups && (items.length > 0 || add.inline) && <div className={card}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>

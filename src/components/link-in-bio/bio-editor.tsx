@@ -171,6 +171,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const blockFacts = useMemo(() => facts && { ...facts, socials: settings.socials }, [facts, settings.socials]);
   const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
+  const [newTab, setNewTab] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [addedGiving, setAddedGiving] = useState<GivingPublicMethod[]>([]);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
@@ -525,8 +526,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     const onTab = (block: BioBlock, into?: string): BioBlock => into ? { ...block, tab: into } : block;
     const setTabs = (tabs: BioDefinition["tabs"]) => setDefinition({ tabs });
     const titleOf = (id: string) => tabOptions?.find((tab) => tab.id === id)?.name ?? "";
-    const groups: BuilderRowGroup[] | undefined = grouped ? definition.tabs.map((tab, index) => ({ id: tab.id, title: titleOf(tab.id), open: true, hidden: tab.hidden, problem: touched && Boolean(issues[`tab:${tab.id}`]),
-      rename: { value: tab.label, maxLength: bioLimits.tabLabel, placeholder: isLegacyTabId(tab.id) ? tabName(tab) : undefined, label: t("tabsEditor.name", { position: index + 1 }), apply: (label: string) => setTabs(definition.tabs.map((item) => item.id === tab.id ? { ...item, label } : item)) },
+    const groups: BuilderRowGroup[] | undefined = grouped ? definition.tabs.map((tab, index) => ({ id: tab.id, title: titleOf(tab.id), open: true, hidden: tab.hidden, problem: Boolean(issues[`tab:${tab.id}`]),
+      rename: { start: tab.id === newTab, value: tab.label, maxLength: bioLimits.tabLabel, placeholder: isLegacyTabId(tab.id) ? tabName(tab) : undefined, label: t("tabsEditor.name", { position: index + 1 }), apply: (label: string) => setTabs(definition.tabs.map((item) => item.id === tab.id ? { ...item, label } : item)) },
       actions: [
         { key: "hide", label: t(tab.hidden ? "tabsEditor.show" : "tabsEditor.hide", { tab: titleOf(tab.id) }), icon: tab.hidden ? Eye : EyeOff, run: () => setTabs(definition.tabs.map((item) => item.id === tab.id ? { ...item, hidden: !item.hidden } : item)) },
         { key: "up", label: t("tabsEditor.moveUp", { tab: titleOf(tab.id) }), icon: ArrowUp, disabled: index === 0, run: () => setTabs(moveItem(definition.tabs, index, index - 1)) },
@@ -535,10 +536,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       ] })) : undefined;
     // Removing a tab moves its blocks to the first remaining one, so nothing the owner built disappears.
     function removeTab(id: string) {
-      const before = { tabs: definition.tabs, blocks: definition.blocks }, rest = definition.tabs.filter((tab) => tab.id !== id);
+      const at = definition.tabs.findIndex((tab) => tab.id === id), gone = definition.tabs[at], rest = definition.tabs.filter((tab) => tab.id !== id);
+      const moved = new Set(definition.blocks.filter((block) => block.tab === id).map((block) => block.id));
       if (!rest[0]) return;
       setDefinition({ tabs: rest, blocks: definition.blocks.map((block) => block.tab === id ? { ...block, tab: rest[0].id } : block) });
-      notify.success(t("builder.tabRemoved"), { action: { label: t("builder.undo"), onClick: () => setDefinition(before) } });
+      notify.success(t("builder.tabRemoved"), { action: { label: t("builder.undo"), // Only the tab and its blocks' place come back: what was changed since stays.
+        onClick: () => setFields((previous) => previous.definition.tabs.some((tab) => tab.id === id) ? previous : { ...previous, definition: { ...previous.definition,
+          tabs: [...previous.definition.tabs.slice(0, at), gone, ...previous.definition.tabs.slice(at)], blocks: previous.definition.blocks.map((block) => moved.has(block.id) ? { ...block, tab: id } : block) } }) } });
     }
     if (groups && definition.blocks.some((block) => !homeOf(block))) groups.push({ id: "", title: t("tabsEditor.noTab") });
     const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, short: disabled ? t(disabled === t("blocks.already") ? "blocks.already" : "blocks.noneYet") : undefined, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
@@ -636,7 +640,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           fromProfile={{ cover: settings.cover !== null, photo: settings.logo !== null }} onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
         rows={{ reopen: returnTo,  title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
           groups, onPlace: (id, group, before) => setBlocks((list) => placeInTab(list, id, group, before)),
-          addGroup: grouped ? { label: t("tabsEditor.add"), disabled: definition.tabs.length >= bioLimits.tabs, run: () => setTabs([...definition.tabs, { id: newBlockId(definition.tabs.map((tab) => tab.id)), label: "", hidden: false }]) } : undefined,
+          addGroup: grouped ? { label: t("tabsEditor.add"), disabled: definition.tabs.length >= bioLimits.tabs, run: () => { const id = newBlockId(definition.tabs.map((tab) => tab.id)); setNewTab(id); setTabs([...definition.tabs, { id, label: "", hidden: false }]); } } : undefined,
           // With one page and no tabs the list is one; with tabs a block moves among its own tab's blocks.
           onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: previous.definition.layout === "tabs" ? moveInTab(list, id, by) : moveItem(list, index, index + by) } }; }),
           onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
