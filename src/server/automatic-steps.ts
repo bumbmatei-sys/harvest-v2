@@ -63,6 +63,7 @@ export function getAutomaticSteps(db: Database, user: string, tenant: string): P
       for (const run of thanked) { const name = givers.get(run.sourceId); if (name) about.set(run.recordId!, name); }
     }
     return {
+      timeZone: await ministryTimeZone(tx, tenantId),
       steps: automaticSteps.map((step) => ({ step, enabled: on.some((row) => row.step === step && row.enabled) })),
       runs: runs.map((run) => {
         const step = run.step as AutomaticStep;

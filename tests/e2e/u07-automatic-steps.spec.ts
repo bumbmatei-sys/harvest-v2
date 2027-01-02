@@ -9,8 +9,9 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 
 // U07 automatic steps: off by default, on per step, history, Stop all. Synthetic records; nothing is sent. Pictures go to U07_SHOTS, never committed.
 const expect = base.configure({ timeout: 30_000 });
-// A reader well away from UTC, so a row on the wrong clock shows.
+// A reader well away from the ministry, so a row on the wrong clock shows.
 const zone = "America/Los_Angeles";
+const ministryZone = "Europe/Bucharest";
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", timezoneId: zone });
 const dir = process.env.U07_SHOTS ?? "audit-shots";
 
@@ -33,6 +34,7 @@ for (const width of [390, 1440]) {
     await signIn(page, `steps-${randomUUID()}@example.invalid`);
     const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
     const project = (await (await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "idempotency-key": randomUUID() }, data: { name: "Spring outreach", type: "conference" } })).json()).id as string;
+    expect((await page.request.patch(`/api/workspaces/${tenant}/time-zone`, { headers: { origin }, data: { timeZone: ministryZone } })).ok()).toBe(true);
     await page.goto(`/workspaces/${tenant}/home?settings=ministry/automatic`);
     const screen = page.locator('[data-settings-screen="ministry/automatic"]');
     const report = screen.getByRole("switch", { name: "A finished project gets a report draft" });
@@ -57,7 +59,8 @@ for (const width of [390, 1440]) {
     const made = screen.getByRole("link", { name: /Report draft made.*Spring outreach/s });
     await expect(made).toBeVisible();
     const ranAt = (await (await page.request.get(`/api/workspaces/${tenant}/automatic-steps`)).json()).runs[0].ranAt as string;
-    await expect(made).toContainText(new Date(ranAt).toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }));
+    // On the ministry's clock, and the zone is named to a reader whose device is in another one.
+    await expect(made).toContainText(new Date(ranAt).toLocaleTimeString("en-US", { timeZone: ministryZone, hour: "numeric", minute: "2-digit", timeZoneName: "short" }));
     await shots(page, "u07-steps-history", width);
     // A step that could not make what it owed: the owner finds one notice in the bell, leading back to this screen.
     const failing = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
