@@ -138,8 +138,12 @@ export async function openDockApp(page: Page, name: string) {
   }).toPass({ timeout: 30_000 });
   const grid = page.locator("[data-app-grid]"), own = grid.getByRole("link", { name, exact: true });
   if (await own.count()) return own.click();
-  await grid.getByRole("link", { name: inTile[name]!, exact: true }).click();
+  const tile = inTile[name]!;
+  await grid.getByRole("link", { name: tile, exact: true }).click();
   await expect(grid).toHaveCount(0);
+  // The grid closes before the tile's screen arrives: wait for the header to name one of the tile's tools.
+  const inside = Object.keys(inTile).filter((tool) => inTile[tool] === tile).join("|");
+  await expect(page.locator("[data-phone-destination]")).toHaveText(new RegExp(`^(${inside}|Store)$`), { timeout: 30_000 });
   await page.locator("button[data-phone-identity]").click();
   await page.locator("[data-phone-page-sheet]").getByRole("link", { name, exact: true }).click();
 }
