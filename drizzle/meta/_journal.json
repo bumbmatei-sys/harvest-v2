@@ -2878,6 +2878,13 @@
       "when": 1798853156322,
       "tag": "0442_paused_community_access",
       "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1798855262383,
+      "tag": "0443_campaign_invitation_joined",
+      "breakpoints": true
     }
   ]
 }
