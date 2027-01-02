@@ -2,7 +2,7 @@
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { ExtraMenuRowContext } from "@/components/extra-menu-row";
 import Link from "next/link";
-import { useState, useSyncExternalStore, type ReactNode, useContext } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode, useContext } from "react";
 import { subscribeTitleAction, titleAction } from "./title-action";
 import { useTranslations } from "next-intl";
 import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
@@ -158,6 +158,8 @@ export function AccountSheet({ open, onClose, onSwitch, name, email = "", minist
 }) {
   const t = useTranslations("ComponentsAppShell");
   const settings = useSettings(), openCustomize = useCustomizeHome(), router = useRouter(), extra = useContext(ExtraMenuRowContext);
+  // The sheet has a Settings row: its code is on the way while the person reads the sheet.
+  useEffect(() => { if (open) settings?.warm(); }, [open, settings]);
   const current = ministries.find((item) => item.tenantId === selected);
   const key = current ? switcherRoleKey(current.role) : null;
   const detail = current ? `${current.name} · ${key ? t(`roles.${key}`) : current.role}` : t("phonePersonalAccount");

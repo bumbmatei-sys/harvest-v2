@@ -15,7 +15,6 @@ import type { QuickCreateHost as Forms } from "./quick-create-host";
 
 const load = () => Promise.all([import("./quick-create-host"), import("@/i18n/words/quick-create.generated.json")])
   .then(([module, words]) => withWords(module.QuickCreateHost, words.default));
-const ahead = () => (navigator as { connection?: { saveData?: boolean } }).connection?.saveData ? Promise.resolve() : load();
 /** Kept once it has arrived, so the next press opens the form at once. */
 let arrived: typeof Forms | undefined;
 
@@ -23,7 +22,7 @@ export function QuickCreateHost(props: React.ComponentProps<typeof Forms>) {
   const t = useTranslations("ComponentsAppShell");
   const [, setArrivals] = useState(0), closing = useRef(props.onClose), wanted = Boolean(props.create);
   useEffect(() => { closing.current = props.onClose; });
-  useIdlePreload(ahead);
+  useIdlePreload(load);
   useEffect(() => {
     if (!wanted || arrived) return;
     let live = true;

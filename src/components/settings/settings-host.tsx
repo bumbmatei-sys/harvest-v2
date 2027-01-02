@@ -1,6 +1,5 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
@@ -9,17 +8,22 @@ import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed
 import { settingsStackKey, settingsStep } from "@/lib/settings-history";
 import { backLayers, mergedHistoryState, withoutHarvestMarks, withoutHistoryKey } from "@/lib/back-layers";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
-import { useIdlePreload } from "@/hooks/use-idle-preload";
+import { Spinner } from "@/components/ui/spinner";
+import { sharedMessage } from "@/i18n/errors";
+import { notify } from "@/lib/toast";
 import { withWords } from "@/i18n/with-words";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
 import "@/components/settings/settings.css";
 
-// Phase 8 speed: the pop-up's sections (profile, members, church network, appearance, connections and more) are their own chunk, fetched while
-// the page is idle and drawn from the first time Settings opens, instead of being part of every ministry page's first load.
-const loadDialog = () => Promise.all([import("@/components/settings/settings-dialog"), import("@/i18n/words/settings.generated.json")])
+// The pop-up's sections (profile, members, church network, appearance, connections and more) and their words are their own chunk, fetched when Settings
+// is opened or a finger is on the way to it (founder, 2 Jan 2027: nothing of it while a page loads).
+const load = () => Promise.all([import("@/components/settings/settings-dialog"), import("@/i18n/words/settings.generated.json")])
   .then(([module, words]) => withWords(module.SettingsDialog, words.default));
-const SettingsDialog = dynamic(loadDialog, { loading: () => null });
-
+type Dialog = Awaited<ReturnType<typeof load>>;
+/** Kept once it has arrived, so the next opening is at once. */
+let arrived: Dialog | undefined, coming: Promise<Dialog> | undefined;
+const fetchDialog = () => coming ??= load().then((dialog) => arrived = dialog, (error) => { coming = undefined; throw error; });
+const warm = () => { fetchDialog().catch(() => {}); };
 export type SettingsShell = { email: string; /** The name shown over the phone Settings list. */ name?: string; /** The shell's own sign out (the profile menu's); the phone list offers it. */ onSignOut?: () => void; signingOut?: boolean; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
 
 /** Writes the section into the URL without a server round trip (Next keeps useSearchParams in step with the History API). */
@@ -130,8 +134,21 @@ function Host({ shell, returnRef, alone }: { shell: SettingsShell; returnRef: Re
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);
-  useIdlePreload(loadDialog);
-  if (!opened && section === null) return null;
+  const [, setArrivals] = useState(0), wanted = opened || section !== null;
+  useEffect(() => {
+    if (!wanted || arrived) return;
+    let live = true;
+    fetchDialog().then(() => { if (live) setArrivals((count) => count + 1); }, () => {
+      if (!live) return;
+      // Nothing opened: say why, and let the next press try again.
+      notify.error(sharedMessage("Errors.couldNotConnectPleaseTryAgain"));
+      setShown(null); setOpened(false);
+    });
+    return () => { live = false; };
+  }, [wanted]);
+  if (!wanted) return null;
+  if (!arrived) return <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/60" aria-busy="true" data-settings-loading=""><Spinner className="size-6" /></div>;
+  const SettingsDialog = arrived;
   return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell} alone={alone}
     onSection={setShown} onClose={() => setShown(null)}
     onCloseAutoFocus={(event) => {
@@ -152,7 +169,7 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
     // A phone without a named section opens on the list; a named one has the list under it.
     writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over, byItself);
   }, [first]);
-  const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
+  const value = useMemo<SettingsOpener>(() => ({ open, warm }), [open]);
   return <SettingsContext.Provider value={value}>
     {children}
     <Suspense fallback={null}><Host shell={shell} returnRef={returnRef} alone={alone} /></Suspense>
