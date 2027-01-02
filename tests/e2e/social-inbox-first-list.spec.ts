@@ -20,19 +20,24 @@ test("the first list is in the page, is the person's own, and the live read repl
   releaseAfter(tenant);
   expect((await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-instagram" } })).status()).toBe(201);
 
+  const opened = { "sec-fetch-dest": "document" };
   const listed = page.locator('[data-testid="list"]:visible > li');
   const blocked = (route: import("@playwright/test").Route) => route.request().resourceType() === "script" ? route.abort() : route.fallback();
 
   // ---- A computer is sent no list with the page: nothing there changes ------------------------------------------------------
   await page.goto(base);
   await expect(listed.first()).toBeVisible();
-  expect(await (await page.request.get(base)).text()).not.toContain("Maria Santos");
+  expect(await (await page.request.get(base, { headers: opened })).text()).not.toContain("Maria Santos");
 
   // ---- A returning phone: the app remembers it (written once its scripts have run) -----------------------------------------
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
   await expect(page.locator("[data-phone-rows]:visible")).toHaveCount(1);
   await expect.poll(async () => (await page.context().cookies()).find((cookie) => cookie.name === "harvest-narrow")?.value).toBe("1");
+
+  // ---- A move inside the app waits for no account: the page is sent without the list, as before ------------------------------
+  expect(await (await page.request.get(base, { headers: opened })).text()).toContain("Maria Santos");
+  expect(await (await page.request.get(base, { headers: { rsc: "1", "sec-fetch-dest": "empty" } })).text()).not.toContain("Maria Santos");
 
   // ---- Before any script has run: the rows are there --------------------------------------------------------------------
   await page.route("**/_next/static/**", blocked);
@@ -92,15 +97,15 @@ test("the first list is in the page, is the person's own, and the live read repl
   // ---- Only for those who may see it: someone outside the ministry gets no row in the page --------------------------------------
   const stranger = await browser.newPage({ baseURL: origin });
   await signIn(stranger);
-  const html = await (await stranger.request.get(base)).text();
+  const html = await (await stranger.request.get(base, { headers: opened })).text();
   expect(html).not.toContain("Maria Santos");
   await stranger.close();
-  expect(await (await page.request.get(base)).text()).toContain("Maria Santos");
+  expect(await (await page.request.get(base, { headers: opened })).text()).toContain("Maria Santos");
   // A member whose role has no social inbox: the same.
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   try {
     await admin.query("update workspace_members set role_id='member' where tenant_id=$1", [tenant]);
   } finally { await admin.end(); }
-  expect(await (await page.request.get(base)).text()).not.toContain("Maria Santos");
+  expect(await (await page.request.get(base, { headers: opened })).text()).not.toContain("Maria Santos");
 });
