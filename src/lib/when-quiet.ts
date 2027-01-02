@@ -12,7 +12,7 @@ export function whenQuiet(run: () => void): () => void {
   const stop = () => {
     window.clearTimeout(timer);
     window.removeEventListener("load", start);
-    uses.forEach((name) => window.removeEventListener(name, wait, true));
+    uses.forEach((name) => window.removeEventListener(name, wait, { capture: true }));
   };
   if (document.readyState === "complete") start(); else window.addEventListener("load", start, { once: true });
   return stop;
@@ -25,7 +25,7 @@ export function whenTouchedOrQuiet(run: () => void) {
   const go = () => {
     if (done) return;
     done = true;
-    first.forEach((name) => window.removeEventListener(name, go, true));
+    first.forEach((name) => window.removeEventListener(name, go, { capture: true }));
     cancel();
     run();
   };

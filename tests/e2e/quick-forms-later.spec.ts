@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { QUIET_MS } from "../../src/lib/when-quiet";
 
 // The + menu's forms are fetched when the page is idle or at the press, not with the page.
 const forms = /\/_next\/static\/.*\.js/;
@@ -33,6 +34,8 @@ test("a + form fetched while idle opens without a connection", async ({ page, co
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/home`);
   await page.waitForLoadState("networkidle");
+  // The forms are fetched once the page has been quiet (src/lib/when-quiet.ts), so the connection is lost after that.
+  await page.waitForTimeout(QUIET_MS + 7_000);
   await context.setOffline(true);
   await page.locator("[data-phone-create]").click();
   await page.locator('[data-create-kind="reminder"]').click();
