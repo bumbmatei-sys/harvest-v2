@@ -42,6 +42,73 @@ async function personOn(browser: Browser, name: string, width = 390, height = 84
 const segment = (page: Page, name: "Chats" | "Support") => page.getByRole("navigation", { name: "Messages views" }).getByRole("button", { name: new RegExp(`^${name}`) }).or(page.locator("[data-support-row]")).filter({ visible: true }).first();
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
+/**
+ * Closes the open conversation and presses the "Closed" tab before the change has answered: the tab's list, read before the change, must be
+ * asked for again at once. Leaves the conversation open again, on the "Open" tab.
+ */
+async function tabWhileChanging(page: Page) {
+  const closed = /\/chat\/support\?scope=inbox&status=closed$/, change = /\/chat\/support$/;
+  const gate = () => { let open!: () => void; return { wait: new Promise<void>((resolve) => { open = resolve; }), open }; };
+  const changed = gate(), asked = gate(), listed = gate();
+  let held = false;
+  await page.route(change, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await changed.wait;
+    await route.fallback();
+  });
+  await page.route(closed, async (route) => {
+    if (held) return route.fallback();
+    held = true;
+    const response = await route.fetch();
+    asked.open();
+    await listed.wait;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  // Just after a poll, so the next one is far off and cannot fill the list by itself.
+  await page.waitForResponse((response) => /\/chat\/support$/.test(response.url()) && response.request().method() === "GET", { timeout: 40_000 });
+  await page.getByRole("button", { name: "Conversation actions" }).click();
+  await page.getByRole("menuitem", { name: "Close conversation" }).click();
+  const tabs = page.locator("[data-support-list=host]").getByRole("navigation", { name: "Conversation status" });
+  await tabs.getByRole("button", { name: "Closed", exact: true }).click();
+  await asked.wait;
+  const done = page.waitForResponse((response) => change.test(response.url()) && response.request().method() === "PATCH");
+  changed.open();
+  await done;
+  listed.open();
+  await expect(page.locator("[data-support-thread]")).toHaveCount(1, { timeout: 5_000 });
+  await page.unroute(change);
+  await page.unroute(closed);
+  await page.getByRole("button", { name: "Conversation actions" }).click();
+  await page.getByRole("menuitem", { name: "Reopen" }).click();
+  await tabs.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.locator("[data-support-thread]")).toHaveCount(1);
+}
+
+/**
+ * Does `act` while an answer of the support inbox is on its way (read from the server before it), lets that answer through, and waits for one
+ * more poll of the list, which no longer holds the conversation.
+ */
+async function acrossPolls(page: Page, act: () => Promise<void>) {
+  const list = /\/chat\/support\?scope=inbox/;
+  let release!: () => void, asked!: () => void, held = false;
+  const letGo = new Promise<void>((resolve) => { release = resolve; }), waiting = new Promise<void>((resolve) => { asked = resolve; });
+  await page.route(list, async (route) => {
+    if (held) return route.fallback();
+    held = true;
+    const response = await route.fetch();
+    asked();
+    await letGo;
+    await route.fulfill({ response }).catch(() => undefined);
+  });
+  await waiting;
+  await act();
+  release();
+  await page.waitForResponse((response) => list.test(response.url()), { timeout: 40_000 });
+  await page.waitForResponse((response) => list.test(response.url()), { timeout: 40_000 });
+  await page.waitForTimeout(500);
+  await page.unroute(list);
+}
+
 test("M20 screens: invite links, calendar sync and support for members and hosts", async ({ browser }) => {
   test.setTimeout(1_200_000);
   await mkdir(dir, { recursive: true });
@@ -235,7 +302,9 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await host.getByRole("menuitem", { name: "Assign to me" }).click();
     await expect(host.locator("[data-community-chrome]").getByText("Assigned to you").filter({ visible: true }).first()).toBeVisible();
     await host.getByRole("button", { name: "Conversation actions" }).click();
-    await host.getByRole("menuitem", { name: "Close conversation" }).click();
+    // Closed from the Open list: that list drops it at its next answer, and the conversation stays.
+    await acrossPolls(host, () => host.getByRole("menuitem", { name: "Close conversation" }).click());
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toBeVisible();
     await expect(host.getByRole("status").filter({ hasText: "This conversation is closed." })).toBeVisible();
     await audit(host, "support-host-closed-390", { scope: "body" });
     await host.getByRole("button", { name: "Back to messages" }).click();
@@ -243,8 +312,10 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await expect(host.locator("[data-support-thread]")).toHaveCount(1);
     await host.locator("[data-support-thread]").first().click();
     await host.getByRole("button", { name: "Conversation actions" }).click();
-    await host.getByRole("menuitem", { name: "Reopen" }).click();
+    // The same the other way round, with what the host has typed.
+    await acrossPolls(host, () => host.getByRole("menuitem", { name: "Reopen" }).click());
     await expect(host.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toBeVisible();
     // The member sees the hosts' reply, with the host's name on it.
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/messages`);
@@ -257,6 +328,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await host.locator("[data-support-thread]").first().click();
     await expect(host.locator("article").getByText("Yes, we will pray with you tonight.")).toBeVisible();
     await audit(host, "support-host-desktop-1440", { phone: false });
+    await tabWhileChanging(host);
 
     // A moderator has no inbox until an owner grants support access in the editor's People step; then they do, and revoking takes it away.
     await moderator.page.goto(`${root}/messages`);
@@ -285,6 +357,14 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await access.click();
     await expect.poll(async () => (await admin.query<{ on: boolean }>("select can_manage_support as on from community_memberships where community_id = $1 and user_id = $2", [community.id, moderatorId])).rows[0].on).toBe(false);
     expect(errors).toEqual([]);
+
+    // An open conversation that is deleted goes: neither list answers for it any more.
+    await host.goto(`${root}/messages`);
+    await segment(host, "Support").click();
+    await host.locator("[data-support-thread]").first().click();
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toBeVisible();
+    await admin.query("delete from community_support_threads where community_id = $1", [community.id]);
+    await expect(host.getByRole("heading", { name: "Ruth Member", exact: true })).toHaveCount(0, { timeout: 60_000 });
   } finally {
     await admin.end();
     await Promise.all([owner.context.close(), member.context.close(), moderator.context.close()]);

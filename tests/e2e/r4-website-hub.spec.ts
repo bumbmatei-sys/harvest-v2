@@ -8,7 +8,7 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// The Website tool's first screen on phones: the public ministry page, Link in bio and the Journal. Synthetic data only; screenshots go to
+// The Website tool's first screen on phones, the start of the Public hub: profile, Link in bio, directory listing, articles, domains. Synthetic data only; screenshots go to
 // audit-shots/, never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -39,22 +39,25 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   // One list: the phone's Website address leads to Publish > Pages.
   await page.goto(`${root}/site`);
   await expect(page).toHaveURL(new RegExp(`${root}/pages$`));
-  await expect(rows).toHaveCount(3);
-  // Where "Your page" is on it is the one public page, first; the second row is the profile kept in Settings (as on Publish > Pages).
-  await expect(rows.nth(0)).toContainText("Your pageDraft");
-  await expect(rows.nth(1)).toContainText("Church profileDraft");
-  // No zero: an empty Journal says nothing under its name.
-  await expect(rows.nth(2)).toHaveText("Journal");
+  // The public presence in the founder's order, each part opening a page that exists.
+  await expect(rows).toHaveCount(5);
+  for (const [index, id, text] of [[0, "page", "Public profileDraft"], [1, "bio", "Link in bioDraft"], [2, "directory", "Directory listingNot listed"], [3, "journal", "Articles"], [4, "domains", "DomainsFor newsletter senders"]] as const) {
+    await expect(rows.nth(index)).toHaveAttribute("data-website-row", id);
+    // No zero: with no article yet, Articles says nothing under its name.
+    await expect(rows.nth(index)).toHaveText(text);
+  }
   await audit(page, "website");
   await expectToolScreen(page, "Website");
 
-  await main.getByRole("searchbox", { name: "Search pages…" }).fill("journal");
+  await main.getByRole("searchbox", { name: "Search pages…" }).fill("articles");
   await expect(rows).toHaveCount(1);
   await main.getByRole("searchbox", { name: "Search pages…" }).fill("");
 
-  await page.goto(`${root}/site`);
-  await main.locator('[data-website-row="page"] a').click();
-  await expect(page).toHaveURL(new RegExp(`${root}/pages\\?settings=ministry(%2F|/)church$`));
+  for (const [id, query] of [["page", "ministry(%2F|/)public"], ["directory", "ministry(%2F|/)church"], ["domains", "domains"]] as const) {
+    await page.goto(`${root}/site`);
+    await main.locator(`[data-website-row="${id}"] a`).click();
+    await expect(page).toHaveURL(new RegExp(`${root}/pages\\?settings=${query}$`));
+  }
 
   for (const [id, path] of [["bio", "link-in-bio"], ["journal", "blog"]] as const) {
     await page.goto(`${root}/site`);
@@ -62,20 +65,20 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
     await expect(page).toHaveURL(new RegExp(`${root}/${path}$`));
   }
 
-  // Recent: the newest edit first (opening Your page above made it), the profile, which keeps no edit time, last.
+  // Recent: the newest edit first (opening Link in bio above made it); the parts that keep no edit time last.
   await page.goto(`${root}/site`);
   await main.getByRole("button", { name: "Recent", exact: true }).click();
-  await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Your page");
-  await expect(rows.nth(2)).toContainText("Church profile");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("Link in bio");
+  await expect(rows.nth(1)).toContainText("Articles");
   await main.getByRole("button", { name: "All", exact: true }).click();
-  await expect(rows.nth(0)).toContainText("Your page");
+  await expect(rows.nth(0)).toContainText("Public profile");
 
   // The same list on a desktop, with its title.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/pages`);
   await expect(page.getByRole("heading", { level: 1, name: "Pages" })).toBeVisible();
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-website-hub] [data-phone-more]")).toBeHidden();
   await page.screenshot({ path: `${dir}/website-1440.png` });
 });

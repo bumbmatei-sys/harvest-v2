@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { saysWhichPage } from "./helpers/offline-page";
 
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa"];
 const viewports = [
@@ -253,7 +254,7 @@ test("Wave 4 offline to online reconnection recovery", async ({ page, context })
 
   await context.setOffline(true);
   await page.goto(peopleUrl);
-  await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+  await saysWhichPage(page, () => expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible());
 
   await context.setOffline(false);
   await page.goto(peopleUrl);

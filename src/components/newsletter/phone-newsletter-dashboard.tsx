@@ -1,6 +1,7 @@
 /** Harvest-owned layout from the founder's harvest-mobile prototype (publish.js `dashboard('Newsletter')`). It only places kit-derived parts: PhoneStatPair (stat-card12), PhoneViewsChart (chart69) and PhoneItemList (list-block13). Notes: docs/ui-sources.md. */
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Mail } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 
@@ -50,7 +51,16 @@ export function PhoneNewsletterDashboard({ tenantId, overview, recent }: { tenan
   </div>;
 }
 
-/** The /newsletter/dashboard route: the phone dashboard below 1024px; a desktop visit shows the Analytics screen. */
+const never = () => () => {};
+
+/**
+ * The /newsletter/dashboard route: the phone dashboard below 1024px; a desktop visit shows the Analytics screen. The server does not know the width, so
+ * it sends both and the styles show one: a slow phone has its own screen before the scripts have run. Once the width is known only that one stays.
+ */
 export function NewsletterDashboardScreen({ desktop, ...props }: { tenantId: string; overview: AnalyticsOverview; recent: readonly RecentSend[]; desktop: React.ReactNode }) {
-  return useIsMobile() ? <PhoneNewsletterDashboard {...props} /> : <>{desktop}</>;
+  const mobile = useIsMobile(), known = useSyncExternalStore(never, () => true, () => false);
+  return <>
+    {(!known || mobile) && <div className="contents lg:hidden"><PhoneNewsletterDashboard {...props} /></div>}
+    {(!known || !mobile) && <div className="hidden lg:contents">{desktop}</div>}
+  </>;
 }

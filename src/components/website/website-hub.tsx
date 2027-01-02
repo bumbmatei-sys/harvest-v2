@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 export type WebsiteRow = { id: string; title: string; detail: string; href: string; editedAt?: string | null; state?: { label: string; tone: StatusTone } };
 
 /** Each row's own picture in the tool's colour. */
-const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, journal: Newspaper, givePage: Heart, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
+const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, directory: Search, domains: Globe, journal: Newspaper, givePage: Heart, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
 
 export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: string; searchLabel: string; rows: readonly WebsiteRow[]; publicPage: string | null }) {
   const t = useTranslations("WebsiteHub");
@@ -29,8 +29,8 @@ export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: st
   const tool = useToolChips<never>({ view, onView: setView, filters: [], filter: null, onFilter: () => undefined });
   const needle = query.trim().toLowerCase();
   const found = rows.filter((row) => !needle || row.title.toLowerCase().includes(needle));
-  // The ministry profile keeps no edit time, so Recent puts it last, also behind a part with nothing edited yet.
-  const shown = view === "recent" ? toolView([...found].sort((a, b) => Number(a.id === "page") - Number(b.id === "page")), view, (row) => row.editedAt) : found;
+  // Parts that keep no edit time come last under Recent, also behind a part with nothing edited yet.
+  const shown = view === "recent" ? toolView([...found].sort((a, b) => Number(!("editedAt" in a)) - Number(!("editedAt" in b))), view, (row) => row.editedAt) : found;
   const actions = publicPage ? [{ id: "view", label: t("viewPage"), icon: ExternalLink, href: publicPage, external: true }] : [];
   return <PhoneListHead className="mx-auto w-full min-w-0 space-y-4 lg:max-w-2xl" data-website-hub="">
     <div {...phoneListFlat} className="flex items-center justify-between gap-3">
