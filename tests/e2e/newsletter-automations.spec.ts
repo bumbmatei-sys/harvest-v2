@@ -128,7 +128,7 @@ test("automations: create, build steps, activate and pause, see people and their
   await grid.getByRole("button", { name: "View activity for Ada Lovelace" }).click();
   await expect(page.locator("[data-run-log]").getByText("Entered")).toBeVisible();
   // The ministry's zone, not the device's, and named to a reader who is elsewhere.
-  await expect(page.locator("[data-run-log] time").first()).toContainText(/[A-Z][a-z]{2} \d{1,2}, 2027, \d{1,2}:\d{2} [AP]M GMT\+9/);
+  await expect(page.locator("[data-run-log] time").first()).toContainText(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M GMT\+9/);
   await shoot(page, "activity", async () => { await openActivity(page); await expect(page.locator("[data-activity]").getByText("Ada Lovelace")).toBeVisible(); });
 
   // Consent withdrawn: the run stops at once, with the reason in the log.
