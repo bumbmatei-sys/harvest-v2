@@ -39,6 +39,27 @@ test("a save whose answer is lost is recognized as this editor's own, and what i
   await expect.poll(async () => (await stored()).name).toBe("Welcome series for visitors");
 });
 
+test("when the record cannot be read back, it says the save failed, not that somebody else changed it", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored, name, status } = await automation(page);
+  let lost = false, unreadable = true;
+  await page.route(`**${url}`, async (route) => {
+    if (route.request().method() === "GET" && unreadable) { unreadable = false; return route.abort(); }
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    expect((await route.fetch({ headers: { ...await route.request().allHeaders(), connection: "close" } })).ok()).toBe(true);
+    await route.abort();
+  });
+  await name.fill("Welcome series");
+  await expect(status).toHaveAttribute("data-save-status", "error");
+  await name.fill("Welcome series for visitors");
+  await expect.poll(() => unreadable).toBe(false);
+  await expect(status).toHaveAttribute("data-save-status", "error");
+  await name.fill("Welcome series for new visitors");
+  await expect(status).toHaveAttribute("data-save-status", "saved");
+  await expect.poll(async () => (await stored()).name).toBe("Welcome series for new visitors");
+});
+
 test("a colleague's change is still shown as a clash", async ({ page }) => {
   test.setTimeout(300_000);
   const { url, stored, name, status } = await automation(page);

@@ -24,6 +24,14 @@ describe("a save that may already be stored", () => {
     expect((await sendKeepingOwn(sent, "ab", async () => ({ ok: false as const, status: 409 }), read, same)).own).toBeNull();
     expect(sent).toEqual(["a"]);
   });
+  it("does not call it a clash when the record cannot be read back", async () => {
+    const sent = ["a"];
+    const { answer, own } = await sendKeepingOwn(sent, "ab", async () => ({ ok: false as const, status: 409 }), never, same);
+    // Read as "no answer": the editor says it could not save and tries again, and what it sent is still remembered.
+    expect(answer).toEqual({ ok: false, status: 0 });
+    expect(own).toBeNull();
+    expect(sent).toEqual(["a"]);
+  });
   it("does not read anything when nothing went unanswered", async () => {
     const read = vi.fn(never);
     expect((await sendKeepingOwn([], "a", async () => ({ ok: false as const, status: 409 }), read, same)).own).toBeNull();
