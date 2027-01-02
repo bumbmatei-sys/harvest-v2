@@ -229,8 +229,9 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
     {/* The outer strip is the page's own colour, edge to edge and from under the header, so nothing scrolls past beside the rounded bar (founder, 1 Jan).
         It lies below the header (z-10), which keeps the panel's rounded corners on top. */}
-    <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pt-4 pb-1 lg:hidden" data-form-views-cover="">
-      <div className="rounded-2xl border bg-background px-2 py-1.5 shadow-soft" data-form-views="">
+    <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pt-4 lg:hidden" data-form-views-cover="">
+      {/* The three views stand plainly on the page, with a thin line under them and no card around them (founder, 2 Jan). */}
+      <div className="border-b pb-2" data-form-views="">
         <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
       </div>
     </div>
