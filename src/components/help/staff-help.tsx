@@ -40,7 +40,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
   const [answer, setAnswer] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState(""), [draft, setDraft] = useState<Draft | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   // An answer with words is not thrown away without asking: leaving the page, or closing the report it belongs to.
-  const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false);
+  const guard = useUnsavedChangesGuard(Boolean(report && answer.trim())), [closing, setClosing] = useState(false), [next, setNext] = useState<string | null>(null);
   const closeReport = useCallback(() => { setClosing(false); setAnswer(""); setReport(null); }, []);
   const askToClose = useCallback(() => { if (answer.trim()) setClosing(true); else closeReport(); }, [answer, closeReport]);
   useEffect(() => {
@@ -62,6 +62,8 @@ export function StaffHelp({ publish }: { publish: boolean }) {
     return result;
   }
   async function open(id: string) { setAnswer(""); const r = await act(`/reports/${id}`, "GET"); if (r.ok) { setReport(r.data as Report); if (window.matchMedia("(max-width: 1023.98px)").matches) window.scrollTo({ top: 0 }); } }
+  /** Another report would take the place of the half-written answer: asked first. The one already open stays as it is. */
+  function choose(id: string) { if (!report || !answer.trim()) void open(id); else if (id !== report.id) setNext(id); }
   async function reply(body: { text?: string; state?: HelpState }) {
     if (!report) return;
     const r = await act(`/reports/${report.id}`, "POST", body);
@@ -87,7 +89,7 @@ export function StaffHelp({ publish }: { publish: boolean }) {
         {!rows ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
           : !shown.length ? <EmptyState illustration="helpAllWell" title={t("none")} headingLevel={2} />
           : <ul className={`m-0 list-none overflow-hidden p-0 ${helpCard}`}>{shown.map((row) => <li key={row.id} className="relative not-first:before:absolute not-first:before:inset-x-3.5 not-first:before:top-0 not-first:before:border-t not-first:before:border-border">
-            <button type="button" data-staff-report="" aria-current={report?.id === row.id ? "true" : undefined} onClick={() => void open(row.id)}
+            <button type="button" data-staff-report="" aria-current={report?.id === row.id ? "true" : undefined} onClick={() => choose(row.id)}
               className="flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-[var(--hv-label-rest)]">
               <Tile icon={row.kind === "idea" ? Lightbulb : Flag} tone={row.kind === "idea" ? "gold" : "red"} className="size-[42px]" />
               <span className="min-w-0 flex-1"><span className="line-clamp-2 text-base font-semibold sm:line-clamp-1">{title(row.start)}</span><span className="block truncate text-[13.5px] text-muted-foreground">{row.screen ? t("ministriesScreen", { count: row.ministries, screen: row.screen }) : t("ministries", { count: row.ministries })}</span></span>
@@ -125,8 +127,8 @@ export function StaffHelp({ publish }: { publish: boolean }) {
         </section>
       </div>}
     </div>
-    <ConfirmDialog tone="neutral" open={closing || guard.destination !== null} onOpenChange={(next) => { if (!next) { setClosing(false); guard.setDestination(null); } }}
-      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (closing) closeReport(); else guard.leave(); }} />
+    <ConfirmDialog tone="neutral" open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
+      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (next) { setNext(null); void open(next); } else if (closing) closeReport(); else guard.leave(); }} />
     <PublishedEditor draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
     <p className="sr-only" role="status">{busy ? t("saving") : ""}</p>
   </div>;

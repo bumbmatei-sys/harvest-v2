@@ -156,6 +156,21 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await expect(row).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("heading", { name: "Problems and ideas" })).toBeInViewport({ ratio: 1 });
   await open.locator("[data-staff-scroll]").evaluate((el) => { el.scrollTop = 0; });
+  // Another report while an answer is half written: asked first; the same report again keeps the words.
+  const another = page.locator("[data-staff-report]").filter({ hasText: "Labels are hard to find" }), half = open.getByRole("textbox", { name: "Answer them" }), ask = page.getByRole("alertdialog");
+  await half.fill("Half a desk answer");
+  await row.click();
+  await expect(half).toHaveValue("Half a desk answer");
+  await another.click();
+  await ask.getByRole("button", { name: "Stay" }).click();
+  await expect(half).toHaveValue("Half a desk answer");
+  await expect(open).toContainText("It happens with large pictures.");
+  await another.click();
+  await ask.getByRole("button", { name: "Leave" }).click();
+  await expect(another).toHaveAttribute("aria-current", "true");
+  await expect(open.getByRole("textbox", { name: "Answer them" })).toHaveValue("");
+  await row.click();
+  await expect(open).toContainText("It happens with large pictures.");
   await look(page, "staff-report");
   // Narrower, the report takes the list's place.
   await page.setViewportSize({ width: 1024, height: 768 });
