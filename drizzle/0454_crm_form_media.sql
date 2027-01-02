@@ -26,7 +26,7 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE TRIGGER crm_form_guard_media
-  BEFORE INSERT OR UPDATE OF cover_file_id, logo_file_id ON public.crm_form_publications
+  BEFORE INSERT OR UPDATE OF tenant_id, cover_file_id, logo_file_id ON public.crm_form_publications
   FOR EACH ROW EXECUTE FUNCTION public.crm_form_guard_media();
 --> statement-breakpoint
 DO $$

@@ -26,8 +26,10 @@ import { withTenant } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
+const openPrivateFileMock = vi.fn<() => Promise<ReadableStream<Uint8Array> | null>>(async () => null);
 vi.mock("server-only", () => ({}));
 vi.mock("../../src/db/client", () => ({ getDb: () => fixture.db }));
+vi.mock("../../src/server/storage", () => ({ openPrivateFile: (...args: []) => openPrivateFileMock(...args) }));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let people: Awaited<ReturnType<typeof seedPeople>>;
 let fetchSpy: ReturnType<typeof noNetwork>;
@@ -755,4 +757,51 @@ it("keeps draft form cover and logo pictures private until published and blocks 
   const pubRow = (await fixture.admin.query("select version_id from crm_form_publications where tenant_id=$1 and form_id=$2 limit 1", [people.tenant, form.id])).rows[0];
   await expect(fixture.admin.query("update crm_form_publications set cover_file_id=$1 where tenant_id=$2 and form_id=$3 and version_id=$4", [otherFile.id, people.tenant, form.id, pubRow.version_id])).rejects.toThrow(/form media/);
 });
+
+it("cuts off media for archived forms, denies unreadable files via mayRead, and returns safe media headers (U03-11)", async () => {
+  const { resolveCrmFormMedia } = await import("../../src/server/crm-form-submission");
+  const { GET: GET_MEDIA } = await import("../../src/app/api/f/[slug]/media/[kind]/route");
+  const { changeMemberAccess } = await import("../../src/server/access");
+  const makePng = async (ownerId: string) => {
+    const id = randomUUID(), key = `workspaces/${people.tenant}/files/${id}`;
+    await fixture.admin.query(
+      `insert into files (id, tenant_id, owner_id, key, name, mime, size, checksum, status, visibility)
+       values ($1,$2,$3,$4,'pic.png','image/png',4,$5,'ready','private')`,
+      [id, people.tenant, ownerId, key, "b".repeat(64)],
+    );
+    return { id, key };
+  };
+
+  // 1. Response headers on 200 OK
+  const cover = await makePng(people.admin);
+  const form = await draft(d => { d.coverFileId = cover.id; });
+  await publish(form.id, "media-headers-form", form.revision);
+  openPrivateFileMock.mockImplementationOnce(async () => new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array([137, 80, 78, 71])); controller.close(); },
+  }));
+  const mediaRes = await GET_MEDIA(new Request(`${origin}/api/f/media-headers-form/media/cover`), { params: Promise.resolve({ slug: "media-headers-form", kind: "cover" }) });
+  expect(mediaRes.status).toBe(200);
+  expect(mediaRes.headers.get("content-type")).toBe("image/png");
+  expect(mediaRes.headers.get("cache-control")).toBe("no-store");
+  expect(mediaRes.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(mediaRes.headers.get("referrer-policy")).toBe("no-referrer");
+
+  // 2. Archived form immediately cuts off resolveCrmFormMedia and GET_MEDIA
+  await fixture.admin.query("update forms set archived_at = now() where tenant_id = $1 and id = $2", [people.tenant, form.id]);
+  expect(await resolveCrmFormMedia(fixture.db, "media-headers-form", "cover")).toBeNull();
+  expect((await GET_MEDIA(new Request(`${origin}/api/f/media-headers-form/media/cover`), { params: Promise.resolve({ slug: "media-headers-form", kind: "cover" }) })).status).toBe(404);
+
+  // 3. No permission (mayRead denial): collaborator with crm:manage only cannot attach another user's private file
+  const collab = `media-collab-${randomUUID()}`;
+  await fixture.admin.query("insert into users(id,name,email) values($1,'Forms Collab',$2)", [collab, `${collab}@example.test`]);
+  await fixture.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'member')", [people.tenant, collab]);
+  await changeMemberAccess(fixture.db, people.owner, people.tenant, { userId: collab, role: "collaborator", grants: { crm: "manage" } });
+  const collabForm = await draft(undefined, collab);
+  const adminPrivateFile = await makePng(people.admin);
+  await expect(saveCrmForm(fixture.db, collab, people.tenant, collabForm.id, {
+    definition: { ...collabForm.definition, coverFileId: adminPrivateFile.id },
+    revision: collabForm.revision,
+  })).rejects.toMatchObject({ status: 400 });
+});
+
 
