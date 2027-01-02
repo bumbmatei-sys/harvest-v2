@@ -155,6 +155,6 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       {report.summary && <p className="text-sm whitespace-pre-wrap break-words">{report.summary}</p>}
       <Evidence tenantId={tenantId} files={report.evidence} />
     </CardContent></Card>)}
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;
 }

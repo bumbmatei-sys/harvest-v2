@@ -23,7 +23,7 @@ import { useOrganizationsOn } from "@/components/crm/people-features";
  * generated per chosen file makes a repeated submit return the same import. The file field is the kit drop area (form-layout15) around the same file
  * input; `phoneTrigger` adds the phone list header's round add button. With `open` it has no button of its own (the import screen's file row).
  */
-export function NewImportDialog({ tenantId, entity: initial = "person", defaultOpen = false, phoneTrigger = false, open: controlled, onOpenChange }: { tenantId: string; entity?: "person" | "company"; defaultOpen?: boolean; phoneTrigger?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function NewImportDialog({ tenantId, entity: initial = "person", defaultOpen = false, phoneTrigger = false, plain = false, open: controlled, onOpenChange }: { tenantId: string; entity?: "person" | "company"; defaultOpen?: boolean; phoneTrigger?: boolean; plain?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const t = useTranslations("Imports");
   const router = useRouter();
   const crmRequest = useCrmRequest();
@@ -45,7 +45,7 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
     router.push(`/workspaces/${tenantId}/crm/imports/${result.data.id}`);
   }
   return <>
-    {controlled === undefined && <Button type="button" className={cn("min-h-11", phoneTrigger && "phone-list:hidden")} onClick={() => change(true)}><FileUp aria-hidden="true" />{t("newImport")}</Button>}
+    {controlled === undefined && <Button type="button" variant={plain ? "outline" : "default"} className={cn("min-h-11", phoneTrigger && "phone-list:hidden")} onClick={() => change(true)}><FileUp aria-hidden="true" />{t("newImport")}</Button>}
     {phoneTrigger && <PhoneRoundButton label={t("newImport")} className="hidden phone-list:inline-flex" data-list-add="" onClick={() => change(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     {open && <QuickSheet formId="import" title={t("newImportTitle")} submitLabel={t("next")} focusWindow busyLabel={t("uploading")} busy={busy} submitDisabled={!file} error={error} onClose={() => change(false)} onSubmit={() => void submit()} marker={{ "data-new-import-dialog": "" }}>
       {organizations && <FieldSet><FieldLegend variant="label">{t("importInto")}</FieldLegend>

@@ -437,6 +437,6 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     </PhoneSheet>
     {archive && <ArchiveSheet tenantId={archive.tenantId} community={{ id: data.id, name: data.name }} open={archiving} onOpenChange={setArchiving} />}
     <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={leaveDrawer} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next_) => { if (!next_) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(next_) => { if (!next_) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;
 }

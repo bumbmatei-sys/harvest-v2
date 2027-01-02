@@ -282,7 +282,7 @@ function Body({ photos = 0, tenantId, post, timeZone, handle, dirty, missing, bl
       {published && <Row icon={Undo2} danger title={t("unpublish")} onSelect={() => setUnpublish(true)} />}
     </Rows>}
 
-    <ConfirmDialog open={unpublish} onOpenChange={setUnpublish} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
+    <ConfirmDialog open={unpublish} onOpenChange={setUnpublish} tone="destructive" title={t("unpublishTitle")} description={t("unpublishBody")}
       confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await takeBack("unpublish"); }} />
     {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
     <NamesQuestion description={photos ? album("asks", { count: photos }) : undefined} open={asking} onOpenChange={setAsking} confirm={names(when === "later" ? "schedule" : "publish")} notYet={names("keep")}

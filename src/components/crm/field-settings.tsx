@@ -148,7 +148,7 @@ export function FieldSettings({ tenantId, objectType, fields, writable }: { tena
     </Table></Card> : <Empty className="min-h-[240px] border border-solid bg-card p-7 sm:p-10">
       <EmptyHeader><EmptyMedia variant="icon"><SlidersHorizontal aria-hidden="true" /></EmptyMedia><EmptyTitle><h2>{t("noCustomFieldsTitle", { object: objectLabel })}</h2></EmptyTitle>
         <EmptyDescription>{writable ? t("noCustomFieldsHelp") : t("noCustomFieldsViewer")}</EmptyDescription></EmptyHeader>
-      {writable && <EmptyContent><Button size="responsive" className="lg:h-8 lg:px-3" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button></EmptyContent>}
+      {writable && <EmptyContent><Button variant="outline" size="responsive" className="lg:h-8 lg:px-3" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("newField")}</Button></EmptyContent>}
     </Empty>}
     <p className="text-xs leading-relaxed text-muted-foreground">{t("archiveHelp")}</p>
     {creating && <FieldDialog key="new" tenantId={tenantId} objectType={objectType} field={null} takenKeys={fields.map((item) => item.key)} open onOpenChange={setCreating} />}

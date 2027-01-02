@@ -308,7 +308,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
       </PhoneSheetContent>}
     </PhoneSheet>
     <ConfirmDialog tone="destructive" open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("discardCancel")} confirmLabel={t("discardConfirm")} onConfirm={discard} />
-    <ConfirmDialog tone="neutral" open={confirmLeave && destination !== null} onOpenChange={(value) => { if (!value) { setConfirmLeave(false); setDestination(null); } }}
+    <ConfirmDialog open={confirmLeave && destination !== null} onOpenChange={(value) => { if (!value) { setConfirmLeave(false); setDestination(null); } }}
       title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("leaveStay")} confirmLabel={t("leaveGo")} onConfirm={leave} />
   </div>;
 }

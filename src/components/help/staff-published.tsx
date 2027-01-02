@@ -62,7 +62,7 @@ export function StaffPublished({ kind, publish }: { kind: "issue" | "news"; publ
   const label = h(kind === "issue" ? "knownIssues" : "whatsNew");
 
   return <div className="space-y-4" data-staff-published={kind}>
-    <StaffTitle title={label} action={publish && <Button type="button" className="min-h-11 rounded-full bg-foreground px-5 text-[15px] font-semibold text-background hover:bg-foreground/90" aria-label={t("add", { list: label })} onClick={() => setDraft(newDraft(kind))}>{t("addShort")}</Button>} />
+    <StaffTitle title={label} action={publish && <Button type="button" className="min-h-11 rounded-full px-5 text-[15px] font-semibold" aria-label={t("add", { list: label })} onClick={() => setDraft(newDraft(kind))}>{t("addShort")}</Button>} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!items ? !error && <p className="flex justify-center py-10"><Spinner decorative size="sm" /></p>
       : items.length === 0 ? <EmptyState illustration="helpAllWell" title={t("nothing")} headingLevel={2} />

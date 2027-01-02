@@ -126,7 +126,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       ] };
   });
   const sortMenu = <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>;
-  const noneShown = <EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
+  const noneShown = <EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild variant="outline" className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
 
   const panel = <nav aria-label={t("sidebar.label")} className="space-y-5 px-2 text-sm" data-forms-sidebar>
     <div><Link href={base} aria-current="page" className="flex min-h-11 items-center gap-2 rounded-md bg-accent px-3 font-medium"><ClipboardList className="size-4" aria-hidden="true" />{t("sidebar.all")}</Link></div>
@@ -178,7 +178,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={chips} />
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
-          empty={<EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
+          empty={<EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild variant="outline" className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
       </div>
     </div>
     </div>

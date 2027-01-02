@@ -63,7 +63,7 @@ export function CloseMinistryScreen({ tenantId, name, timeZone, onCancel }: { te
     <p className="px-4 text-center text-xs text-muted-foreground">{t("note")}</p>
     <div className="sticky -bottom-4 z-10 -mb-4 flex justify-end gap-2 bg-[var(--st-bg)] pt-3 pb-4 md:-bottom-6 md:-mb-6 md:pb-6">
       <Button type="button" variant="secondary" className="hidden min-h-11 rounded-full px-5 md:inline-flex" onClick={onCancel}>{t("cancel")}</Button>
-      <Button type="button" className="min-h-[52px] w-full rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90 md:min-h-11 md:w-auto md:px-5" disabled={asking} onClick={() => void next()}>{t("continue")}</Button>
+      <Button type="button" className="min-h-[52px] w-full rounded-full text-[15px] font-semibold md:min-h-11 md:w-auto md:px-5" disabled={asking} onClick={() => void next()}>{t("continue")}</Button>
     </div>
     {sheet && <ClosingSheet mode="close" open onOpenChange={(open) => { if (!open) setSheet(null); }} fresh={sheet.fresh} tenantId={tenantId} name={name} erasedOn={erased}
       returnTo={`/workspaces/${tenantId}/crm/people?settings=data/close`} onDone={() => window.location.replace(`/workspaces/${tenantId}/home`)} />}

@@ -197,7 +197,7 @@ export function ImportScreen({ tenantId, data, rows, outcome, pagination, diagno
     <AlertDialog open={undoOpen} onOpenChange={setUndoOpen}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>{t("rollBackTitle")}</AlertDialogTitle><AlertDialogDescription>{t("rollBackDescription")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={() => void rollback()}>{t("rollBack")}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel><AlertDialogAction variant="destructive" className="min-h-11" onClick={() => void rollback()}>{t("rollBack")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     <NewImportDialog tenantId={tenantId} entity={entity} open={fileOpen} onOpenChange={setFileOpen} />
