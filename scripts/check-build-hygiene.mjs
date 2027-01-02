@@ -19,8 +19,9 @@ export const LIBRARY_DEBUG_CALLS = [
   // maplibre (supercluster and geojson-vt): printed only with their `log`/`debug` options, which Harvest does not set.
   'console.log("z%d: %d clusters', 'console.log("drilling down to z%d', 'console.log("features: %d', 'console.log("found parent tile',
   'console.log("index: maxZoom', 'console.log("invalidate tile', 'console.log("invalidating tiles', 'console.log("tile z%d', 'console.log("tiles generated',
-  // maplibre's own logger, called only by its debugging helpers.
-  "console.log(...d(e))",
+  // lib0's own logger (under Yjs), called only by its debugging helpers. The short names are the minifier's and change from build to build,
+  // so the whole statement is matched: log the arguments, then hand the same arguments to lib0's on-page consoles.
+  /^console\.log\(\.\.\.[\w$]{1,3}\(([\w$]{1,3})\)\),[\w$]{1,3}\.forEach\(([\w$]{1,3})=>\2\.print\(\1\)\)/,
 ];
 /** Source folders whose code only Harvest staff (/platform) or a developer may download. */
 // The staff folder, and the staff screens that live beside their subject as `staff-*.tsx`.
@@ -41,7 +42,7 @@ export function debugProblems(name, text, allowed = LIBRARY_DEBUG_CALLS) {
   const problems = [];
   for (const match of text.matchAll(/\bconsole(?:\.(?:log|debug|info|trace|table|dir)|\[\s*["'`](?:log|debug|info|trace|table|dir)["'`]\s*\])\(/g)) {
     const call = text.slice(match.index, match.index + 80);
-    if (!allowed.some((start) => call.startsWith(start))) problems.push(`${name}: debug output: ${call.slice(0, 60)}`);
+    if (!allowed.some((start) => typeof start === "string" ? call.startsWith(start) : start.test(call))) problems.push(`${name}: debug output: ${call.slice(0, 60)}`);
   }
   if (/(^|[;{}\s])debugger\s*(;|})/.test(text)) problems.push(`${name}: a debugger statement`);
   return problems;

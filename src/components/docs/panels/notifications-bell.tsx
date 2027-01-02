@@ -13,12 +13,20 @@ import type { NotificationRow } from "@/server/docs-notify";
 
 type Data = { items: NotificationRow[]; unread: number };
 
+// The page header and the list each draw a bell; bells that appear together share one read.
+const reading = new Map<string, Promise<unknown>>();
+function together<T>(key: string, read: () => Promise<T>): Promise<T> {
+  let running = reading.get(key) as Promise<T> | undefined;
+  if (!running) { running = read().finally(() => reading.delete(key)); reading.set(key, running); }
+  return running;
+}
+
 /** Mentions, replies, assignments and shares, read once on mount and again when the list opens. */
 export function useDocsNotifications(tenantId: string) {
   const call = useDocsCall(tenantId);
   const [data, setData] = useState<Data | null>(null);
   const load = useCallback(async () => { const r = await call<Data>("GET", "/notifications"); if (r.ok) setData(r.data); }, [call]);
-  useEffect(() => { let live = true; call<Data>("GET", "/notifications").then((r) => { if (live && r.ok) setData(r.data); }); return () => { live = false; }; }, [call]);
+  useEffect(() => { let live = true; together(tenantId, () => call<Data>("GET", "/notifications")).then((r) => { if (live && r.ok) setData(r.data); }); return () => { live = false; }; }, [call, tenantId]);
   const markAll = useCallback(async () => { await call("POST", "/notifications", { ids: "all" }); void load(); }, [call, load]);
   return { data, unread: data?.unread ?? 0, load, markAll };
 }

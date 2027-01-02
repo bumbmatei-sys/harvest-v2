@@ -34,7 +34,9 @@ export function SavedVerses() {
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(async () => {
-      const lists = await Promise.all([client.personal.listSaved({ kinds: filter === "all" ? undefined : [filter], query }), client.personal.listSaved()]).catch(() => null);
+      // With nothing chosen or typed, what is shown is everything: one read serves both.
+      const narrowed = client.personal.listSaved({ kinds: filter === "all" ? undefined : [filter], query });
+      const lists = await Promise.all([narrowed, filter === "all" && !query ? narrowed : client.personal.listSaved()]).catch(() => null);
       if (!lists) { if (live) setFailed(true); return; }
       const [found, all] = lists;
       const withText = await Promise.all(found.map(async (item) => ({ item, text: item.kind === "reflection" ? item.text : textOf(await client.getVerses(item.version, item.range).catch(() => [])) })));

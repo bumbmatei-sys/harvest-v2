@@ -19,18 +19,19 @@ import { PhoneAppDock, dockPlusClass } from "./app-dock";
  * shows only while its gate, read by the page on the server, is open. Pins are kept on the person's own profile (`/api/account/home-prefs`, 0263), so they follow
  * the person across devices; the last tool stays on this device.
  */
-export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[]; gates?: PersonalAppGates }) {
+export function PersonalPhoneDock({ name, signedIn, nav, search, create, gates }: { signedIn: boolean; name?: string; nav: PhoneNavigation; search: readonly PhoneTab[]; create: PhoneCreateGroup[]; gates?: PersonalAppGates }) {
   const t = useTranslations("ComponentsAppShell");
   const pathname = usePathname(), user = userKey(name);
   const [saved, setSaved] = useState<string[] | null>(null);
   // What the server holds: a save that fails puts this order back.
   const stored = useRef<string[] | null>(null), failure = useFailure();
   useEffect(() => {
+    // Signed-out visitors have no profile: nothing is asked and the defaults stay.
+    if (!signedIn) return;
     let live = true;
-    // Signed-out visitors have no profile: the read is refused and the defaults stay.
     void fetch("/api/account/home-prefs", { cache: "no-store" }).then((response) => (response.ok ? response.json() : null)).then((prefs: { favorites: string[] | null } | null) => { if (live && prefs) { stored.current = prefs.favorites; setSaved(prefs.favorites); } }).catch(() => undefined);
     return () => { live = false; };
-  }, []);
+  }, [signedIn]);
   const pinned = saved ?? [...defaultPersonalFavorites];
   const model = useMemo(() => resolveCompactPhone({ mode: "personal", nav, search }), [nav, search]);
   const { fixed, apps } = useMemo(() => personalApps(model, pathname, gates), [model, pathname, gates]);

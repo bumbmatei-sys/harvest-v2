@@ -15,18 +15,17 @@ import { cn } from "@/lib/utils";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, centered = false, otherLabel, onOther , children}: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, centered = false, otherLabel, onOther , children}: {
   /** The words and both buttons sit in the middle on the computer too, and the buttons are round there. */
   centered?: boolean;
   /** One small field the answer goes with (a message to the people affected). */
   children?: React.ReactNode;
   /** A second way out that keeps the work ("Hide it instead"). */
   otherLabel?: string; onOther?: () => void;
-  /** Staying is the expected choice (leaving would lose work): Cancel is the filled button. */
-  keepFirst?: boolean;
   /** Element that opens the dialog (rendered with asChild). Omit when `open` is controlled elsewhere. */
   trigger?: React.ReactNode;
   open?: boolean; onOpenChange?: (open: boolean) => void;
+  /** "destructive" (red) for a choice that loses or deletes something, words not yet saved included; "neutral" for a harmless one. */
   tone?: "destructive" | "neutral";
   title: string; description?: string; confirmLabel: string; cancelLabel: string;
   /** Confirm button text while busy; defaults to `confirmLabel`. */
@@ -65,8 +64,8 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       <AlertDialogFooter className={cn(centered && "sm:justify-center", otherLabel && "flex-col sm:flex-col")}>
         {/* With a second way out: the safe choices first, the destructive one last. */}
         {otherLabel && <Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
-        <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
-        <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : keepFirst ? "outline" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
+        <AlertDialogCancel size="responsive" variant="outline" className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
+        <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

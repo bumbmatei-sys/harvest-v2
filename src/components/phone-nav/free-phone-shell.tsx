@@ -71,5 +71,5 @@ export function FreePhoneDock(props: FreePhoneProps) {
   useEffect(() => { forgetCommunityReturns(); }, []);
   const { nav, search } = useFreeNavigation(props);
   // "System" follows the device while a personal page is open; no theme control is mounted on a phone.
-  return <><FollowSystemTheme /><PersonalPhoneDock name={props.name} nav={nav} search={search} create={nav.create} gates={props.apps} /></>;
+  return <><FollowSystemTheme /><PersonalPhoneDock name={props.name} signedIn={props.signedIn} nav={nav} search={search} create={nav.create} gates={props.apps} /></>;
 }

@@ -318,7 +318,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
         <AlertDialogHeader><AlertDialogTitle>{t("banTitle", { name: banning?.name.trim() || t("unnamed") })}</AlertDialogTitle></AlertDialogHeader>
         <p className="text-sm text-muted-foreground">{t("banConsequence")}</p>
         <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("cancel")}</AlertDialogCancel>
-          <AlertDialogAction className="min-h-11" onClick={() => { const m = banning; setBanning(null); if (m) void act(`${base}/members`, { userId: m.userId, action: "ban" }); }}>{t("ban")}</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogAction variant="destructive" className="min-h-11" onClick={() => { const m = banning; setBanning(null); if (m) void act(`${base}/members`, { userId: m.userId, action: "ban" }); }}>{t("ban")}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </div>;

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
-import { campaignInput } from "@/lib/campaigns";
+import { campaignInput } from "@/lib/campaigns-input";
 import { notify } from "@/lib/toast";
 import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { campaignIdempotencyKey, campaignInput, campaignPage, campaignTypes } from "../../src/lib/campaigns";
+import { campaignTypes } from "../../src/lib/campaigns";
+import { campaignIdempotencyKey, campaignInput, campaignPage } from "../../src/lib/campaigns-input";
 import { can } from "../../src/server/permissions";
 
 describe("campaign draft input", () => {

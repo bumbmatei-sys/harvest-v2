@@ -13,6 +13,6 @@ export function LoadTheirVersion({ beforeLoad }: { beforeLoad?: () => void }) {
   useEffect(() => { if (loading) window.location.reload(); }, [loading]);
   return <>
     <Button type="button" variant="outline" data-round="" className="min-h-11 rounded-full px-5 text-foreground" onClick={() => setAsking(true)}>{t("load")}</Button>
-    <ConfirmDialog tone="neutral" centered open={asking} onOpenChange={setAsking} title={t("title")} description={t("body")} confirmLabel={t("load")} cancelLabel={t("keep")} onConfirm={() => { beforeLoad?.(); setLoading(true); }} />
+    <ConfirmDialog centered open={asking} onOpenChange={setAsking} title={t("title")} description={t("body")} confirmLabel={t("load")} cancelLabel={t("keep")} onConfirm={() => { beforeLoad?.(); setLoading(true); }} />
   </>;
 }

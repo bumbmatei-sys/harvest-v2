@@ -1113,6 +1113,7 @@
     }
   },
   "Errors": {
+    "listingChanged": "This changed. Look again.",
     "thisProjectIsArchived": "This list is archived. Bring it back to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
@@ -10848,7 +10849,16 @@
       "declineLabel": "Words on the second button",
       "declineText": "Words on the second button",
       "aForm": "A form",
-      "value": "Answer"
+      "value": "Answer",
+      "chooseBible": "Choose from the Bible",
+      "passageBack": "Back",
+      "translation": "Translation",
+      "fromVerse": "From verse",
+      "toVerse": "To verse",
+      "usePassage": "Use this passage",
+      "verseNone": "There is no such verse in this chapter.",
+      "verseTooLong": "These verses are longer than {max} characters, the most this block holds. Choose fewer.",
+      "verseFailed": "The passage could not be read. Try again."
     },
     "defaults": {
       "before": "Before",
@@ -12177,6 +12187,17 @@
     "somethingElse": "Something else"
   },
   "Builder": {
+    "picked": "Picked up {name}",
+    "overTarget": "{name} is over {target}",
+    "dropped": "{name} dropped",
+    "dragCancelled": "{name} put back",
+    "addTo": "Add block to {name}",
+    "rename": "Rename {name}",
+    "renameDone": "Done",
+    "moveTo": "Move to {name}",
+    "movedTo": "Moved to {name}",
+    "emptyGroup": "No blocks",
+    "count": "{count, plural, one {# block} other {# blocks}}",
     "back": "Back",
     "moreActions": "More actions",
     "preview": "Preview",
@@ -12778,6 +12799,8 @@
       "gone": "This form was archived and visitors don’t see it. Remove the block or add another."
     },
     "builder": {
+      "tabRemoved": "Tab removed",
+      "undo": "Undo",
       "content": "Content",
       "searchBlocks": "Search blocks",
       "publishTitle": "What visitors will see",
@@ -15070,6 +15093,8 @@
     "recordOnly": "Records only. No money moves through Harvest.",
     "currencyNote": "Amounts in {currency}.",
     "planned": "Planned",
+    "setupEstimate": "Estimate from setup",
+    "setupGoal": "Goal from setup",
     "spent": "Spent",
     "remaining": "Remaining",
     "spentPercent": "{percent}% of plan spent",
@@ -19584,7 +19609,7 @@
     "partner": "Partner with us",
     "partnerBody": "Your gift supports the work of {name}.",
     "exploreGiving": "Explore giving options",
-    "poweredBy": "Powered by Harvest",
+    "madeWith": "Made with <wheat></wheat>Harvest",
     "signInRsvp": "Sign in to RSVP",
     "rsvpMembers": "Only members can RSVP.",
     "coverAlt": "{name} cover",
@@ -19635,6 +19660,8 @@
     "fundsRaised": "Funds raised",
     "expenses": "Expenses",
     "plannedBudget": "Planned budget",
+    "setupEstimate": "Estimate from project setup",
+    "setupGoal": "Fundraising goal from setup: {amount}",
     "budgetRemaining": "Budget remaining",
     "netFunds": "Net funds",
     "percentSpent": "{percent}% of budget spent · All dates",

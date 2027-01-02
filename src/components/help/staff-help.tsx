@@ -143,14 +143,14 @@ export function StaffHelp({ publish }: { publish: boolean }) {
             <Textarea ref={field} rows={1} value={answer} readOnly={opening} maxLength={helpLimits.text} onChange={(event) => setWords({ of: report.id, text: event.target.value })} placeholder={t("answer")} aria-label={t("answer")} className="field-sizing-content max-h-40 min-h-[54px] resize-none rounded-[20px] border-0 bg-[var(--hv-label-rest)] px-[17px] py-[15px] text-base md:text-base" />
             <div className="flex flex-wrap gap-2.5">
               {publish && <Button type="button" variant="secondary" className="h-13 flex-1 rounded-full bg-[var(--hv-label-rest)] text-[15px] font-semibold" onClick={() => setDraft(newDraft("issue", true))}>{t("showKnown")}</Button>}
-              <Button type="button" className="h-13 flex-1 rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90" disabled={busy || opening}
+              <Button type="button" className="h-13 flex-1 rounded-full text-[15px] font-semibold" disabled={busy || opening}
                 onClick={() => { if (answer.trim()) void reply({ text: answer.trim() }); else field.current?.focus(); }}>{t("send")}</Button>
             </div>
           </div>
         </section>
       </div>}
     </div>
-    <ConfirmDialog tone="neutral" open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
+    <ConfirmDialog open={closing || next !== null || guard.destination !== null} onOpenChange={(value) => { if (!value) { setClosing(false); setNext(null); guard.setDestination(null); } }}
       title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={() => { if (next) { setNext(null); void open(next); } else if (closing) closeReport(); else guard.leave(); }} />
     <PublishedEditor draft={draft} onChange={setDraft} onClose={() => setDraft(null)} onSaved={() => setDraft(null)} />
     <p className="sr-only" role="status">{busy ? t("saving") : ""}</p>

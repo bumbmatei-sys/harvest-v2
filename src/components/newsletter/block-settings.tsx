@@ -1,5 +1,6 @@
 "use client";
-import { useId } from "react";
+import { useId, useState } from "react";
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { BookOpen, Calendar, Car, Check, Clock, Heart, Home, MapPin, Package, Plus, Soup, User, Users, X, type LucideIcon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -20,6 +21,8 @@ import { blockPictures, httpsUrl, partOf, pictureNeedsAlt, type ArtId, type Emai
 import type { Field } from "@/lib/email/parts/define";
 import { serveMark } from "@/lib/email/parts/app";
 
+// The Bible's book list is fetched only when someone asks for it.
+const PassagePicker = dynamic(() => import("@/components/newsletter/editor/passage-picker").then((module) => module.PassagePicker), { ssr: false });
 const rowGlyphs: Record<RowIcon, LucideIcon> = { check: Check, pin: MapPin, person: User, people: Users, heart: Heart, book: BookOpen, bowl: Soup, box: Package, home: Home, clock: Clock, car: Car, calendar: Calendar };
 function RowGlyph({ icon }: { icon: RowIcon }) {
   const Glyph = rowGlyphs[icon];
@@ -72,6 +75,9 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
   /** In a drawer or panel that has its own title: no line above the fields. */ bare?: boolean;
   /** A row of a list is open, with the way back to all rows; null when none is. */ onRowOpen?: (back: (() => void) | null) => void }) {
   const t = useTranslations("NewsletterCampaigns.fields"), e = useTranslations("NewsletterCampaigns.editor"), uid = useId();
+  /** Which field the Bible is open for: the verse block's, or a reading row's. */
+  const [passage, setPassage] = useState<"verse" | number | null>(null);
+  const fromBible = (open: "verse" | number) => <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => setPassage(open)} data-from-bible=""><BookOpen aria-hidden="true" />{t("chooseBible")}</Button>;
   const record = block as unknown as Record<string, unknown>;
   // A merge tag reads as its name in a field, and is kept as the tag.
   const tags = ["firstName", "ministryName"] as const;
@@ -160,10 +166,15 @@ export function BlockSettings({ block, onChange, tenantId, suggestions, bare, on
     if (typeof kind === "object") return choice(id, key, kind.select, row[key], (v) => setRow(index, { [key]: v }));
     if (kind === "switch") return null;
     if (kind === "url") return <GoesTo key={key} tenantId={tenantId} origin={origin} id={id} label={t("tapOpens")} place={named(String(row.detail ?? ""))} value={value} onChange={(v) => setRow(index, { [key]: v }, name)} />;
-    return <div key={key} className="space-y-2"><Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
+    return <div key={key} className="space-y-2">{block.type === "readings" && key === "passage" && fromBible(index)}<Label htmlFor={id}>{t(key === "value" ? "text" : block.type === "beforeAfter" && key === "label" ? "pictureLabel" : optionNames[key] ?? key)}</Label>
       <Input id={id} className="min-h-11" maxLength={maxLength(block.type, `items.${index}.${key}`)} value={named(value)} onChange={(ev) => { const next = fit(value, coded(ev.target.value), maxLength(block.type, `items.${index}.${key}`)).value; setRow(index, key === "value" ? next : { [key]: next }, name); }} /></div>;
   };
+  if (passage !== null) return <div className={cn(!bare && "border-t p-4")} data-block-editor>
+    <PassagePicker text={passage === "verse" ? { max: maxLength(block.type, "text")! } : undefined} referenceMax={maxLength(block.type, passage === "verse" ? "reference" : `items.${passage}.passage`)!} onBack={() => setPassage(null)}
+      onUse={(found) => { if (passage === "verse") onChange({ text: found.text, reference: found.reference }); else setRow(passage, { passage: found.reference }); setPassage(null); }} />
+  </div>;
   return <div className={cn("space-y-4", !bare && "border-t p-4")} data-block-editor>
+    {block.type === "verse" && fromBible("verse")}
     {layout}
     {rows && pictureRows && <div className="space-y-3">{items.map((item, index) => <fieldset key={index} className="space-y-3 rounded-xl border p-3" data-part-row="">
       <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{t("row", { number: index + 1 })}</span>

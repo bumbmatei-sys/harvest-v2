@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { phoneCreateKinds } from "@/lib/navigation";
 import { ministryAppIds } from "@/lib/phone-apps";
-import { homeGroupOrder, homeGroupIds, maxFavorites, arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
+import { homeGroupOrder, homeGroupIds, maxFavorites, arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
+import { homeLayoutInput } from "@/lib/home-layout-input";
 
 describe("Edit Home layout (M19)", () => {
   it("lists every + menu create kind as a quick action, in the same order, and the database checks the same lists", () => {

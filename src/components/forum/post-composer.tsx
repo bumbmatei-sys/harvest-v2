@@ -2,7 +2,7 @@
 "use client";
 import { MemberInitials } from "@/components/communities/member-initials";
 import { DockCreate } from "@/components/communities/phone/dock-create";
-import { useOnce } from "@/hooks/use-once";
+import { readAgainIfReachable, useOnce } from "@/hooks/use-once";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
@@ -179,7 +179,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     setBusy(false);
     if (!result.ok) { const lost = !initial && once.answered(result); setError(lost ? errors("maybeSavedSafe") : result.error);
       // Someone else's words are behind this window now; they are there when it is closed and opened again.
-      if (lost || (initial && result.status === 409)) router.refresh(); return; }
+      if (lost || (initial && result.status === 409)) void readAgainIfReachable(() => router.refresh()); return; }
     once.answered(result); close(false); setForm(fresh());
     if (initial) router.refresh(); else router.push(`/communities/${slug}/posts/${result.data.id}`);
   }
@@ -390,7 +390,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         </div>
       </DialogContent>
       {seed && <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names("post")} notYet={names("back")} onConfirm={async () => { await submit(true); setAsking(false); }} />}
-      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
+      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} loses confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
     </Dialog>
   );
 }

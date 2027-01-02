@@ -18,6 +18,19 @@ test("form editor on a phone: nothing shows around the views bar while scrolling
   await expect(bar.getByRole("button", { name: "Settings", exact: true })).toBeVisible({ timeout: 180_000 });
   // No card around the three views (founder, 2 Jan): no box, no shadow, no rounded corners; one thin line under them.
   expect(await bar.evaluate((strip) => { const style = getComputedStyle(strip); return [style.boxShadow, style.borderTopWidth, style.borderLeftWidth, style.borderTopLeftRadius, style.borderBottomWidth]; })).toEqual(["none", "0px", "0px", "0px", "1px"]);
+  // A tap on a view works wherever the form is scrolled to: a block's own invisible edit button passes under the bar.
+  await page.setViewportSize({ width: 390, height: 600 });
+  for (const top of [330, 420, 560]) {
+    await page.locator("main").evaluate((main, value) => { main.scrollTop = value; }, top);
+    await page.waitForTimeout(400);
+    const settings = bar.getByRole("button", { name: "Settings", exact: true });
+    // A tap where the button is, not Playwright's click: that one scrolls the page until nothing is in the way.
+    const box = (await settings.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(settings, `scrolled ${top}: Settings opens`).toHaveAttribute("aria-current", "step");
+    await bar.getByRole("button", { name: "Build", exact: true }).click({ timeout: 5_000 });
+    await expect(bar.getByRole("button", { name: "Build", exact: true })).toHaveAttribute("aria-current", "step");
+  }
   for (const width of [360, 390, 430]) {
     await page.setViewportSize({ width, height: 600 });
     await page.locator("main").evaluate((main) => { main.scrollTop = 0; });

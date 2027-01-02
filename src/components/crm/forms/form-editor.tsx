@@ -228,8 +228,8 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
     {/* The outer strip is the page's own colour, edge to edge and from under the header, so nothing scrolls past beside the rounded bar (founder, 1 Jan).
-        It lies below the header (z-10), which keeps the panel's rounded corners on top. */}
-    <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pt-4 lg:hidden" data-form-views-cover="">
+        It lies below the header (z-20), which keeps the panel's rounded corners on top, and above a block's own edit button (z-10). */}
+    <div className="sticky top-0 z-[15] -mx-4 -mt-4 bg-background px-4 pt-4 lg:hidden" data-form-views-cover="">
       {/* The three views stand plainly on the page, with a thin line under them and no card around them (founder, 2 Jan). */}
       <div className="border-b pb-2" data-form-views="">
         <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
@@ -299,13 +299,13 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
         {actionError && <Alert variant="destructive" role="alert"><AlertDescription>{actionError}</AlertDescription></Alert>}
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11" disabled={acting}>{t("publish.cancel")}</AlertDialogCancel>
-          <AlertDialogAction className="min-h-11" disabled={acting || (dialog === "publish" && !slugPattern.test(slug))} onClick={(event) => { event.preventDefault(); void transition(dialog === "unpublish" ? "retire" : "publish"); }} data-confirm-publication>
+          <AlertDialogAction variant={dialog === "unpublish" ? "destructive" : "default"} className="min-h-11" disabled={acting || (dialog === "publish" && !slugPattern.test(slug))} onClick={(event) => { event.preventDefault(); void transition(dialog === "unpublish" ? "retire" : "publish"); }} data-confirm-publication>
             {acting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{dialog === "unpublish" ? t("publish.unpublishConfirm") : t("publish.confirm")}</AlertDialogAction>
         </AlertDialogFooter></AlertDialogContent></AlertDialog>
 
     <AlertDialog open={askLeave} onOpenChange={(open) => { if (!open) setDestination(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("leave.title")}</AlertDialogTitle><AlertDialogDescription>{t("leave.body")}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("leave.stay")}</AlertDialogCancel><AlertDialogAction className="min-h-11" onClick={leave}>{t("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+        <AlertDialogFooter><AlertDialogCancel className="min-h-11">{t("leave.stay")}</AlertDialogCancel><AlertDialogAction variant="destructive" className="min-h-11" onClick={leave}>{t("leave.leave")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 

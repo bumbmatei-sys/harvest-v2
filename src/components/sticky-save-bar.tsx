@@ -68,7 +68,7 @@ export function StickySaveBar({ dirty, busy = false, onSave, onDiscard, form, sa
           {busy ? <><Spinner decorative size="sm" />{savingLabel ?? t("saving")}</> : (saveLabel ?? t("save"))}</Button>
       </div>
     </div>}
-    {guard && <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
+    {guard && <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
       title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />}
   </>;
 }

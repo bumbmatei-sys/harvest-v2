@@ -200,7 +200,7 @@ export function AdWizard({ tenantId, userId, initialAccount, initialMode, initia
     </WizardLayout>}
     <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="neutral" title={t("confirm.title", { name: draft.name })} description={t(draft.status === "active" ? "confirm.bodyActive" : "confirm.bodyPaused")} confirmLabel={t("confirm.confirm")} cancelLabel={t("confirm.cancel")}
       onConfirm={async () => { setConfirming(false); await launch(); }} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    <ConfirmDialog open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }
 
