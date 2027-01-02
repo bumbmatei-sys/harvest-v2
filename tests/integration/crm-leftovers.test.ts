@@ -5,7 +5,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import * as schema from "../../src/db/schema";
 import { decideToolApproval } from "../../src/server/ai/crm-tools";
 import { getCrmImportDiagnostics } from "../../src/server/crm-diagnostics";
-import { createImport } from "../../src/server/crm-imports";
+import { parseImportCsv } from "../../src/server/crm-imports";
+import { suggestMapping } from "../../src/lib/crm-import";
 import { pgCode } from "../../src/server/contacts";
 import { AccessError } from "../../src/server/permissions";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
@@ -39,9 +40,19 @@ beforeAll(async () => {
     await putMember(db, owner, tenant, `${member}@example.test`, "member");
     await putMember(db, owner, tenant, `${viewer}@example.test`, "viewer");
     await putMember(db, outside, emptyTenant, `${admin}@example.test`, "admin");
-    importId = (await createImport(db, member, tenant, {
-      entity: "person", clientKey: randomUUID(), fileName: "private-name.csv", csv: "Name,Email\nPrivate person,private@example.test",
-    })).id;
+    // The import as it was written then, in plain SQL: today's import code writes columns this database does not have yet.
+    importId = randomUUID();
+    const parsed = parseImportCsv("Name,Email\nPrivate person,private@example.test");
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${member}, true), set_config('app.tenant_id', ${tenant}, true)`);
+      await tx.execute(sql`insert into crm_imports (tenant_id, id, entity, client_key, file_name, headers, mapping, on_match, row_count, created_by)
+        values (${tenant}, ${importId}, 'person', ${randomUUID()}, 'private-name.csv', ${JSON.stringify(parsed.headers)}::jsonb,
+          ${JSON.stringify(suggestMapping("person", parsed.headers))}::jsonb, 'skip', ${parsed.rows.length}, ${member})`);
+      for (const [index, raw] of parsed.rows.entries()) {
+        await tx.execute(sql`insert into crm_import_rows (tenant_id, import_id, row_number, raw) values (${tenant}, ${importId}, ${index + 1}, ${JSON.stringify(raw)}::jsonb)`);
+      }
+      await tx.insert(schema.auditLogs).values({ tenantId: tenant, actorId: member, action: "crm.import.created", targetId: importId, metadata: { entity: "person", rows: String(parsed.rows.length) } });
+    });
 
     await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', ${owner}, true)`);
