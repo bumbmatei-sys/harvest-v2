@@ -53,6 +53,7 @@ import { OlderTextNotice } from "@/components/link-in-bio/builder/older-text-not
 import { useEditorHosted } from "@/components/editor/editor-context";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
+import { Switch } from "@/components/ui/switch";
 import { BioPageView } from "@/components/link-in-bio/bio-view";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
@@ -127,7 +128,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
     }
   };
   const tabs = shownTabs(definition, definition.blocks).map((t) => ({ ...t, blocks: t.blocks.flatMap(project) })).filter((t) => t.blocks.length > 0);
-  return { handle: "", ministryName, name: definition.name || "…", bio: oneLine(definition.bio), tabs, layout: definition.layout, showCover: definition.cover, photoAlign: definition.photoAlign,
+  return { handle: "", ministryName, name: definition.name || "…", bio: oneLine(definition.bio), tabs, layout: definition.layout, showCover: definition.cover, giveButton: definition.giveButton, photoAlign: definition.photoAlign,
     iconStyle: definition.iconStyle, hasPhoto, hasCover: definition.cover && hasCover, scheme: definition.scheme, buttons: definition.buttons,
     reports: choices.reports, brandTheme: brandTheme as BioView["brandTheme"], socials: definition.socials.filter((s) => /^https:\/\//.test(s.url)) };
 }
@@ -448,12 +449,11 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   }, [choices, addedGiving, foundArticles]);
   const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts, data.messagesAvailable), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts, data.messagesAvailable]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
-  const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className={previewFrame} data-preview-card="">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
-          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} follow={previewFollow} />
+          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} />
         </div>
       </div>
     </div>
@@ -523,6 +523,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
+        <label htmlFor="bio-give-button" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("design.giveButton")}
+          <Switch id="bio-give-button" checked={definition.giveButton} onCheckedChange={(on) => setDefinition({ giveButton: on })} /></label>
   </>;
   const handleField = (prefix: string) => <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
@@ -689,7 +691,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
           <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
-            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} follow={previewFollow} />
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} />
           </div>
         </div>
       </PhoneDrawer>

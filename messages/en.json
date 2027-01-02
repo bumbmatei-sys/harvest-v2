@@ -12481,7 +12481,8 @@
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colors."
+      "brandNote": "Uses your ministry's brand colors.",
+      "giveButton": "Give button"
     },
     "cover": {
       "label": "Photo",
@@ -12621,7 +12622,6 @@
       "share": "Share",
       "give": "Give",
       "madeWith": "Made with Harvest",
-      "follow": "Follow",
       "getDirections": "Get directions",
       "articlesLabel": "Articles",
       "eventsLabel": "Events",

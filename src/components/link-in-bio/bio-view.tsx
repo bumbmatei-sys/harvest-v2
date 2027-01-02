@@ -58,7 +58,7 @@ function runs(blocks: BioViewBlock[], feature?: string) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** A way to give is switched on, so the give page has something to show. */ givePage?: boolean;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** A way to give is switched on, so the give page has something to show. */ givePage?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const report = useTranslations("WaysToGive.report");
@@ -154,12 +154,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const beside = wide ? (view.tabs[0]?.blocks ?? []).filter((item) => besideTypes.has(item.type)) : [];
   const moved = new Set(beside.map((item) => item.id));
 
-  // Give leads to the ministry's own giving page, shown only while a way to give is switched on, block or no block. The server adds what needs a visitor (Follow).
-  const gives = givePage;
-  const buttons = (gives || follow) && <>
-    {gives && <Button asChild data-accent-action="" className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}>{t("give")}</a></Button>}
-    {follow}
-  </>;
+  // Give leads to the ministry's own giving page: shown while a way to give is switched on, block or no block, unless the owner took the button off.
+  const buttons = givePage && view.giveButton !== false
+    && <Button asChild data-accent-action="" className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}>{t("give")}</a></Button>;
 
   return <div ref={root} className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout} data-accent-action="">
     {/* The cover runs from edge to edge; what is read stays in a column of its own. */}
