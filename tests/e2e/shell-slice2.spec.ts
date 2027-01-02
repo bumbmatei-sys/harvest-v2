@@ -257,6 +257,20 @@ test("five widths, light and dark: axe, no overflow, 44px targets below 1024px, 
   }
 });
 
+test("with the unified menu off, every tool has its own app in the phone menu", async ({ page }) => {
+  test.skip(unified, "the drawer's tiles list their tools under the header's title; tests/e2e/phone-app-dock.spec.ts");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const id = await createMinistry(page, "Grace Church");
+  await page.goto(`/workspaces/${id}/home`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await page.getByRole("button", { name: "Open applications" }).click();
+  const grid = page.locator("[data-app-grid]");
+  for (const name of ["Projects", "Tasks", "Calendar", "Finance", "Giving", "Social", "Newsletter", "Forms", "Communities", "Courses", "Products", "Events", "Docs", "Files", "Public", "Reports"])
+    await expect(grid.getByRole("link", { name, exact: true }), name).toBeVisible();
+  await expect(grid.getByRole("link", { name: "Workspace", exact: true })).toHaveCount(0);
+});
+
 test("role matrix: every role sees only modes with visible entries and today's items", async ({ page, browser }) => {
   test.skip(off || unified, "flag off, or the unified menu replaced the mode switcher");
   test.setTimeout(240_000);
