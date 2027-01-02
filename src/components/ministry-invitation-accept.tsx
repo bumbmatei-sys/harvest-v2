@@ -97,7 +97,7 @@ export function InvitationAccept({ email }: { email: string | null }) {
   const home = <Button asChild variant="outline" className={`${big} bg-card shadow-soft`}><Link href="/" prefetch={false}>{t("home")}</Link></Button>;
   const open = (tenantId: string) => <Button asChild className={big}><Link href={ministryHomePath(tenantId)}>{t("open")}</Link></Button>;
 
-  return <InvitationScreen state={view.state} words={{ back: t("back"), close: t("closePage"), loading: t("loading") }} loading={view.state === "loading"}
+  return <InvitationScreen state={view.state} words={{ back: t("back"), loading: t("loading") }} loading={view.state === "loading"}
     mark={ready?.ministry} heading={heading} body={body} lines={ready ? lines : undefined} from={ready?.inviter ? t("from", { name: ready.inviter }) : undefined}
     note={ready ? t("forUntil", { email: ready.email, date: format.dateTime(new Date(ready.expiresAt), { day: "numeric", month: "long" }) }) : undefined}
     footnote={email && view.state !== "signedOut" ? t("signedInAs", { email }) : undefined}

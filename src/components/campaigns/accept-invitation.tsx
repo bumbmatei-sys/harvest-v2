@@ -12,7 +12,7 @@ import { signOut } from "@/lib/sign-out";
 import { notify } from "@/lib/toast";
 import type { CampaignInvitationPreview } from "@/server/campaign-wizard-invitations";
 
-type Accepted = { tenantId: string; draftId: string; department: string; role: "leader" | "member"; joined: boolean };
+type Accepted = { tenantId: string; draftId: string; department: string; role: "leader" | "member"; joined: boolean; open: boolean };
 
 /** Accepting an invitation to a project department, on the shared invitation screen. The signed-in account must be the invited one; the server decides. */
 export function AcceptInvitation({ token, email, invitation, signInHref }: { token: string; email: string | null; invitation: CampaignInvitationPreview | null; signInHref: string }) {
@@ -34,7 +34,11 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
     window.location.replace(signInHref);
   }
 
-  const state = done ? "accepted" : invitation?.state ?? "signedOut";
+  const again = !done && invitation?.state === "joined" ? invitation : null;
+  // Joined now or before: the same words, and the same way on.
+  const joined = done ? { tenantId: done.tenantId, draftId: done.draftId, department: done.department, role: done.role, open: done.open, added: done.joined }
+    : again ? { ...again, added: false } : null;
+  const state = joined ? "accepted" : invitation?.state ?? "signedOut";
   const ready = !done && invitation?.state === "ready" ? invitation : null;
   const department = (key: string) => tw(`departments.${key}` as "departments.volunteers");
   const lines = ready ? [
@@ -43,12 +47,12 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
     { Icon: Eye, tone: "bg-[var(--hv-tile-green)]", title: t("seesTitle"), text: t("sees") },
   ] : undefined;
   const heading = ready ? ready.project ? t("titleProject", { ministry: ready.ministry, project: ready.project }) : t("title", { ministry: ready.ministry })
-    : t(`${state as "signedOut" | "other" | "closed" | "accepted"}Title`);
-  const body = ready ? undefined : done ? [t("placed", { role: done.role, department: department(done.department) }), ...(done.joined ? [t("joined")] : [])].join(" ")
+    : again ? t("alreadyTitle") : t(`${state as "signedOut" | "other" | "closed" | "accepted"}Title`);
+  const body = ready ? undefined : joined ? [t("placed", { role: joined.role, department: department(joined.department) }), ...(joined.added && !joined.open && invitation?.state === "ready" ? [t("joined", { ministry: invitation.ministry })] : [])].join(" ")
     : invitation?.state === "other" ? t("otherBody", { email: invitation.email }) : t(`${state as "signedOut" | "closed"}Body`);
   const home = <Button asChild variant="outline" className={`${big} bg-card shadow-soft`}><Link href="/" prefetch={false}>{t("home")}</Link></Button>;
 
-  return <InvitationScreen state={state} words={{ back: t("back"), close: t("closePage"), loading: t("loading") }} mark={ready?.ministry} heading={heading} body={body} lines={lines}
+  return <InvitationScreen state={state} words={{ back: t("back"), loading: t("loading") }} mark={ready?.ministry} heading={heading} body={body} lines={lines}
     from={ready?.inviter ? t("from", { name: ready.inviter }) : undefined}
     note={ready ? t("forUntil", { email: ready.email, date: format.dateTime(new Date(ready.expiresAt), { day: "numeric", month: "long" }) }) : undefined}
     footnote={email ? t("signedInAs", { email }) : undefined}
@@ -60,6 +64,6 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
       {state === "signedOut" && <Button asChild className={big}><a href={signInHref}>{t("signIn")}</a></Button>}
       {state === "other" && <>{home}<Button type="button" className={big} onClick={() => void switchAccount()}>{t("switchAccount")}</Button></>}
       {state === "closed" && home}
-      {done && (done.joined ? home : <Button asChild className={big}><Link href={`/workspaces/${done.tenantId}/campaigns/drafts/${done.draftId}`}>{t("open")}</Link></Button>)}
+      {joined && (joined.open ? <Button asChild className={big}><Link href={`/workspaces/${joined.tenantId}/campaigns/drafts/${joined.draftId}`}>{t("open")}</Link></Button> : home)}
     </>} />;
 }

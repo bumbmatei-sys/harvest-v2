@@ -22,9 +22,9 @@ export type TrendPoint = { day: string; values: Record<string, number | null>; n
  * above the chart already names the series. `period="month"`: each point is a month (`day` is its first day) and reads as one ("Jan", "January
  * 2026") in the axis, tooltip and table.
  */
-export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, legend = true, period = "day", curve = "monotone" }: {
+export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, axisFormat = write, legend = true, period = "day", curve = "monotone" }: {
   id: string; title: string; description?: string; caption: string; dayHeader: string; points: readonly TrendPoint[]; series: readonly TrendSeries[];
-  noDataLabel?: string; children?: ReactNode; variant?: "line" | "area"; action?: ReactNode; format?: (value: number) => string; legend?: boolean; period?: "day" | "month";
+  noDataLabel?: string; children?: ReactNode; variant?: "line" | "area"; action?: ReactNode; format?: (value: number) => string; /** The side numbers, shorter than `format` ("€1M"), so a large amount is not cut. */ axisFormat?: (value: number) => string; legend?: boolean; period?: "day" | "month";
   /** `linear` for counts per day, so the line draws no hills between days. */ curve?: "monotone" | "linear";
 }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
@@ -38,7 +38,7 @@ export function ReportTrendCard({ id, title, description, caption, dayHeader, po
     : point.values[key] === null || point.values[key] === undefined ? t("hidden") : value(point.values[key]!);
   const axis = { dataKey: "day", tickLine: false, axisLine: false, tickMargin: 8, minTickGap: 32, tickFormatter: (tick: string) => day(tick) } as const;
   const yAxis = { tickLine: false, axisLine: false, width: write ? 56 : 40, allowDecimals: false,
-    tickFormatter: (tick: number) => write ? write(tick) : format.number(tick, { notation: "compact" }) } as const;
+    tickFormatter: (tick: number) => axisFormat ? axisFormat(tick) : format.number(tick, { notation: "compact" }) } as const;
   const tooltip = <ChartTooltip cursor={false} content={<ChartTooltipContent indicator={variant === "area" ? "dot" : "line"} labelFormatter={(label) => day(String(label), true)}
     formatter={write ? (raw, name) => <div className="flex w-full items-center justify-between gap-4"><span className="text-muted-foreground">{config[String(name)]?.label ?? name}</span>
       <span className="font-medium tabular-nums text-foreground">{write(Number(raw))}</span></div> : undefined} />} />;

@@ -37,7 +37,7 @@ test("a ministry puts its events on its page and a visitor sees them", async ({ 
   const tenant = (await created.json() as { tenantId: string }).tenantId, api = `/api/workspaces/${tenant}`, handle = `when-${Date.now().toString(36)}`;
   const day = 86_400_000, slugs: string[] = [];
   for (const [index, title] of ["Harvest supper", "New year prayer night", "Open kitchen", "Spring picnic on the hill"].entries()) {
-    slugs.push((await publicEvent(page, tenant, title, new Date(Date.now() + (index + 2) * 6 * day), { location: "12 Garden Street", online: index === 1 })).slug);
+    slugs.push((await publicEvent(page, tenant, title, new Date(Date.now() + (index + 2) * 6 * day), { location: index === 2 ? "Community hall, 12 Garden Street" : "12 Garden Street", online: index === 1, ...(index === 2 ? { timeZone: "Asia/Kolkata" } : {}) })).slug);
   }
   const owned = await (await page.request.get(`${api}/link-in-bio`)).json();
   const saved = await page.request.put(`${api}/link-in-bio`, { headers, data: { version: owned.version, handle, definition: { ...owned.draft, name: "Harbour Light Church", cover: false, blocks: [
@@ -69,8 +69,16 @@ test("a ministry puts its events on its page and a visitor sees them", async ({ 
   const pub = await visitor.newPage(), block = pub.locator("[data-bio-events]");
   await pub.goto(`/@${handle}`);
   await expect(block.locator("[data-bio-event=feature]")).toContainText("Harvest supper");
+  // The time says whose clock it is: a visitor elsewhere would read it as their own.
+  await expect(block.locator("[data-bio-event=feature]")).toContainText(/\d:\d{2}(\s?[AP]M)?\s+(UTC|GMT[+-]?\d*|[A-Z]{3,4})/);
   await expect(block.locator("[data-bio-event=row]")).toHaveCount(2);
   await look(pub, "page", [[390, 844], [1440, 900]]);
+  // A long zone name and place take a second line on the narrowest phone instead of being cut.
+  await pub.setViewportSize({ width: 360, height: 780 });
+  const long = block.locator("[data-bio-event=row]", { hasText: "Open kitchen" }).getByText("Community hall", { exact: false });
+  await expect(long).toContainText("GMT+5:30");
+  expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  await pub.setViewportSize({ width: 390, height: 844 });
   await block.locator("[data-bio-see-all]").click();
   await expect(pub).toHaveURL(new RegExp(`/@${handle}/events$`), { timeout: 120_000 });
   await expect(pub.locator("[data-bio-event]")).toHaveCount(4);

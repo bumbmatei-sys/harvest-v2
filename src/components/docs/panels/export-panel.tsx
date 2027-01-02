@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useDocsCall } from "@/components/docs/docs-api";
 import { PanelShell } from "@/components/docs/panels/panel-shell";
+import { downloadOnClick } from "@/lib/download";
 
 export type ExportScope = "page" | "doc";
 export const exportHref = (tenantId: string, docId: string, scope: ExportScope, pageId: string, format: "markdown" | "html" | "docx") => `/api/workspaces/${tenantId}/docs/${docId}/export?scope=${scope}&format=${format}${scope === "page" ? `&pageId=${pageId}` : ""}`;
@@ -38,8 +39,8 @@ export function ExportPanel({ tenantId, docId, pageId, canEdit, pageVersion, onI
       <fieldset className="space-y-1"><legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("export")}</legend>
         {(["page", "doc"] as const).map((s) => <label key={s} className="flex min-h-11 items-center gap-2"><input type="radio" name="export-scope" className="size-4" checked={scope === s} onChange={() => setScope(s)} />{s === "page" ? t("thisPage") : t("entireDoc")}</label>)}</fieldset>
       <a className={link} href={printHref(tenantId, docId, scope, pageId, true)} target="_blank" rel="noopener"><FileDown className="size-4 text-muted-foreground" aria-hidden="true" />{t("exportPdf")}</a>
-      <a className={link} href={exportHref(tenantId, docId, scope, pageId, "html")} download><FileCode2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("exportHtml")}</a>
-      <a className={link} href={exportHref(tenantId, docId, scope, pageId, "markdown")} download><FileText className="size-4 text-muted-foreground" aria-hidden="true" />{t("exportMarkdown")}</a>
+      <a className={link} href={exportHref(tenantId, docId, scope, pageId, "html")} download onClick={downloadOnClick}><FileCode2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("exportHtml")}</a>
+      <a className={link} href={exportHref(tenantId, docId, scope, pageId, "markdown")} download onClick={downloadOnClick}><FileText className="size-4 text-muted-foreground" aria-hidden="true" />{t("exportMarkdown")}</a>
       <a className={link} href={printHref(tenantId, docId, scope, pageId)} target="_blank" rel="noopener"><Printer className="size-4 text-muted-foreground" aria-hidden="true" />{t("print")}</a>
     </section>
     {canEdit && <section className="space-y-2 border-t p-4" aria-label={t("import")}>

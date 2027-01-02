@@ -34,7 +34,7 @@ import { fileKey } from "../../src/lib/files";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace, listWorkspaces, putMember } from "../../src/server/workspaces";
 import { eventsCancelledByClosing, restoreEventAfterClosing } from "../../src/server/ministry-closing";
-import { testDatabase } from "../database";
+import { testDatabase, bothOwners } from "../database";
 import { passSecondCheck } from "../staff-check";
 
 // U10-10 step 1: from the day a ministry is closing its public pages, join paths and sends stop; what a person already has keeps working; the owner's
@@ -121,6 +121,7 @@ const surfaces: Record<string, (s: Side) => Promise<boolean>> = {
   "public file": async (s) => publicDownload(f.db, storage, s.tenant, s.file).then(() => true, () => false),
 };
 
+describe.each(bothOwners)("with %s", (_owner, ownerBypassesRowRules) => {
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   vi.stubEnv("BETTER_AUTH_SECRET", "t".repeat(40));
@@ -129,7 +130,7 @@ beforeAll(async () => {
   vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic");
   vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "e".repeat(64));
   vi.stubEnv("HARVEST_DOCS_PUBLIC", "synthetic");
-  f = await testDatabase();
+  f = await testDatabase({ ownerBypassesRowRules });
   await passSecondCheck(f.admin);
   vi.stubEnv("DATABASE_URL", f.appURL);
   await f.db.insert(users).values(people.map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
@@ -405,4 +406,5 @@ describe("the other public surfaces", () => {
     await close(shut, false);
     expect(await mine()).toEqual([shut.tenant, kept.tenant].sort());
   });
+});
 });

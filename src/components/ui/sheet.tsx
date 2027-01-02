@@ -41,6 +41,10 @@ function SheetPortal({
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
 
+/**
+ * It leaves exactly as fast as the content (here and in Dialog and AlertDialog). When it was gone first, a press on the button under it reopened a window
+ * still on its way out: the new backdrop then lay over it, or the same press closed it again. A content with its own closing speed passes it here too.
+ */
 function SheetOverlay({
   className,
   ...props
@@ -49,7 +53,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className
       )}
       {...props}

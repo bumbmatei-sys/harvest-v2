@@ -27,6 +27,7 @@ import { EmptyState } from "@/components/empty-state";
 import { DocsEmpty } from "@/components/docs/docs-empty";
 import { DriveImportDialog } from "@/components/docs/drive-import-dialog";
 import { EntryIcon } from "@/components/files/entry-icon";
+import { useRenameDoc } from "@/components/docs/use-rename-doc";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
@@ -43,7 +44,7 @@ import type { DocRow, DocsList, FolderRow } from "@/server/docs";
 
 type Status = "active" | "archived" | "trash";
 type DialogState = { kind: "newFolder" } | { kind: "renameFolder"; folder: FolderRow } | { kind: "moveFolder"; folder: FolderRow } | { kind: "deleteFolder"; folder: FolderRow }
-  | { kind: "renameDoc"; doc: DocRow } | { kind: "moveDoc"; doc: DocRow } | { kind: "trashDoc"; doc: DocRow } | null;
+  | { kind: "moveDoc"; doc: DocRow } | { kind: "trashDoc"; doc: DocRow } | null;
 
 function FolderCard({ folder, subfolders, canChange, onOpen, onAction, href }: { folder: FolderRow; subfolders: number; canChange: boolean; onOpen: () => void; onAction: (kind: "rename" | "move" | "delete") => void; href: string }) {
   const t = useTranslations("Docs");
@@ -124,6 +125,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     if (!result.ok) { setError(result.error); return result; }
     setError(""); router.refresh(); return result;
   }
+  const rename = useRenameDoc(tenantId);
   const fail = (result: { ok: boolean; error?: string }) => (result.ok ? undefined : result.error);
   const picker = useRef<HTMLInputElement>(null);
   async function importFile(file: File) {
@@ -173,7 +175,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           onClick={() => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}><Star className={cn("size-4", doc.favorite && "fill-current text-warning")} aria-hidden="true" /></Button>}
         <DocRowMenu label={t("docMenu", { name })} title={name} actions={[
           ...(!inTrash ? [{ id: "open", icon: FileText, label: t("open"), onSelect: () => router.push(docHref(tenantId, doc.id)) }] : []),
-          ...(mayChange && !inTrash ? [{ id: "rename", icon: Pencil, label: t("rename"), onSelect: () => setDialog({ kind: "renameDoc", doc }) }] : []),
+          ...(mayChange && !inTrash ? [{ id: "rename", icon: Pencil, label: t("rename"), onSelect: () => void rename.open(doc.id, doc.title) }] : []),
           ...(canWrite && !inTrash ? [{ id: "duplicate", icon: Copy, label: t("duplicate"), onSelect: async () => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); } }] : []),
           ...(mayChange && !inTrash ? [{ id: "move", icon: FolderInput, label: t("moveTo"), onSelect: () => setDialog({ kind: "moveDoc", doc }) }] : []),
           ...(mayChange && !inTrash ? [doc.archivedAt ? { id: "unarchive", icon: ArchiveRestore, label: t("unarchive"), onSelect: () => void call("PATCH", `/${doc.id}`, { archived: false }) }
@@ -287,7 +289,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || scope || status !== "active")} folderName={folderName}
               onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
               onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
-              onRename={(doc) => setDialog({ kind: "renameDoc", doc })}
+              onRename={(doc) => void rename.open(doc.id, doc.title)}
               onDuplicate={async (doc) => { const r = await call<{ id: string }>("POST", `/${doc.id}/duplicate`); if (r.ok) notify.success(t("duplicated")); }}
               onMove={(doc) => setDialog({ kind: "moveDoc", doc })}
               onArchive={(doc, archived) => void call("PATCH", `/${doc.id}`, { archived })}
@@ -303,8 +305,8 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       onSubmit={async (name) => fail(await call("POST", "/folders", { name, parentId: folderId }))} />
     <NameDialog open={dialog?.kind === "renameFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameFolder")} label={t("folderName")} submitLabel={t("save")} initial={dialog?.kind === "renameFolder" ? dialog.folder.name : ""}
       onSubmit={async (name) => dialog?.kind === "renameFolder" ? fail(await call("PATCH", `/folders/${dialog.folder.id}`, { name })) : undefined} />
-    <NameDialog open={dialog?.kind === "renameDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={dialog?.kind === "renameDoc" ? dialog.doc.title : ""}
-      onSubmit={async (name) => dialog?.kind === "renameDoc" ? fail(await call("PATCH", `/${dialog.doc.id}`, { title: name })) : undefined} />
+    <NameDialog open={rename.renaming !== null} onOpenChange={(o) => !o && rename.close()} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={rename.renaming?.name ?? ""}
+      onSubmit={rename.submit} />
     <MoveDialog open={dialog?.kind === "moveDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveDocTitle")} folders={list.folders} current={dialog?.kind === "moveDoc" ? dialog.doc.folderId : null}
       onMove={async (to) => dialog?.kind === "moveDoc" ? moveDoc(dialog.doc, to) : undefined} />
     <MoveDialog open={dialog?.kind === "moveFolder"} onOpenChange={(o) => !o && setDialog(null)} title={t("moveFolderTitle")} folders={list.folders} current={dialog?.kind === "moveFolder" ? dialog.folder.parentId : null}

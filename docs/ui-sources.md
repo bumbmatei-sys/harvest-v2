@@ -1798,7 +1798,7 @@ Source: the founder's HTML mockup `docs/design/money/money-reference.html` (foun
 
 ## Community phone screens (founder mockup, December 2026)
 
-`docs/design/communities-phone/community-reference.html` is the founder's exact target for the phone community screens. `src/components/communities/phone/` ports its sizes, radii, weights, shadows and copy as Harvest-owned code (no kit code); its colours are aliases in `src/lib/theme-registry.ts` (`communityPhone`) of the shared theme tokens (text, surface, border, primary, accent, status), shaded with `color-mix`, so the mockup is the look of the Original theme and every other theme recolours these screens (founder decision, 18 Dec 2026). The link blue is mixed slightly toward the text colour for axe contrast. The bottom sheet is the shared dialog primitive. Not applied to these screens: the Phase 0 "no text under 12px" rule (the mockup's own 10 to 11px labels).
+`docs/design/communities-phone/community-reference.html` is the founder's exact target for the phone community screens. `src/components/communities/phone/` ports its sizes, radii, weights, shadows and copy as Harvest-owned code (no kit code); its colours are aliases in `src/lib/theme-registry.ts` (`communityPhone`) of the shared theme tokens (text, surface, border, primary, accent, status), shaded with `color-mix`, so the mockup is the look of the Original theme and every other theme recolours these screens (founder decision, 18 Dec 2026). The link blue is mixed slightly toward the text colour for axe contrast. The bottom sheet is the shared dialog primitive. Not applied to these screens: the Phase 0 "no text under 12px" rule (the mockup's own 10 to 11px labels). Difference from the mockup: a post page has one Back (the community header's, which goes back to the forum, or to the search the post was opened from; a direct link goes to the forum); the mockup draws a second arrow beside "Discussion", left out after review (1 January 2027).
 
 **Founder mockup, approved source, 18 Dec.** The founder's HTML mockups count as approved sources for these screens; no paid kit code is needed or copied, and the kit approval gate is waived for them by the founder's decision of 18 Dec 2026. Later modules not built here: E-book, Coaching, Membership and Workshop products (Products shows Courses and Downloads only).
 
@@ -2309,12 +2309,8 @@ No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shar
 
 **Onboarding picture and swipe (26 Dec 2026).** No new kit code: the name step uses the shared `ImageSlot` (above) over the existing profile-photo route, and the sideways swipe (`src/components/onboarding/use-step-swipe.ts`) takes the touch handling of `ui/sheet-swipe.ts`.
 
-## App icons (27 December 2026, #1166)
+## Ministry drawer tiles (30 December 2026)
 
-The founder approved the app menu drawing on 27 December 2026 (docs/design/reference/app-icons, commit 23cdaafa on the founder feedback branch). `app-icon-art.tsx` and `tile-shape.ts` are that drawing's vectors, one to one; colours are the `--hv-icon-*` theme tokens.
+The founder approved the twelve-tile ministry drawer on PR #1165 (30 December 2026; "Public" replaced "Website" in the latest amendment there). Each tile is a flat coloured rounded square (`--hv-drawer-*` theme tokens) with a white line glyph from the shell's own set (`src/lib/phone-icons.tsx`, Hugeicons free, MIT), and no card behind it. The size is the one the drawer had. `ministryDrawerTiles` (`src/lib/phone-apps.ts`) says which tools stand behind each tile.
 
-- **Ionicons 8.1.1**, MIT, © Ionic (https://github.com/ionic-team/ionicons): the symbols of Projects, Social, Newsletter, Courses, Store, Events, Docs, Reports and Booking.
-- **Phosphor 2.1.1**, MIT, © Phosphor Icons (https://github.com/phosphor-icons/core): Tasks, Finance, Giving, Forms, Communities, Reading plans and Website.
-- Calendar, Files and Browser are Harvest's own.
-
-Symbol paths are copied into the source; no package is installed. These icons are drawn in the ministry app menu only; the + menu, Find, Home favorites, Settings, Saved and the personal app come later.
+This replaces the drawn app icons of 27 December 2026 (#1166); their drawing stays under `docs/design/reference/app-icons`.

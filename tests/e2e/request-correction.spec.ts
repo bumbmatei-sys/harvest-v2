@@ -28,6 +28,8 @@ for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["comput
       await content.getByRole("button", { name: "Request a correction" }).click();
       const sheet = page.getByRole("dialog", { name: "Request a correction" });
       await expect(sheet.getByLabel("Ministry")).toHaveValue(tenant);
+      // The person is told who gets what before they send.
+      await expect(sheet.getByText("Your name and email go to the ministry with the request.")).toBeVisible();
       await sheet.getByLabel("What is wrong").fill("My surname is spelt Coster.");
       await sheet.getByLabel("What it should be").fill("Costa");
       // A save that fails keeps the words.

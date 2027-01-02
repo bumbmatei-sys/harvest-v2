@@ -256,12 +256,16 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await expect(page.getByText("Showing 21–24 of 24")).toBeVisible();
   // Page links are plain anchors: this was a full load, so the Sort menu needs hydration first.
   await hydrated(page);
+  // Sort and Columns are in Filters on the computer (founder, point 56.2).
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: /^Sort/ }).click();
   await page.getByRole("menuitemradio", { name: "Added" }).click();
   await expect(page).toHaveURL(/sort=created/);
+  if (!await page.getByRole("button", { name: /^Sort/ }).isVisible()) await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: /^Sort/ }).click();
   await page.getByRole("menuitemradio", { name: "Descending" }).click();
   await expect(page).toHaveURL(/sort=-created/);
+  await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/page=2/);
   await page.getByRole("button", { name: /^Filter/ }).click();
   await page.getByRole("option", { name: /^Organization$/ }).click();
@@ -279,11 +283,11 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await capture(page, "people-filtered-light");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).toHaveURL(`${root}/crm/people?sort=-created`);
-  await page.getByRole("searchbox", { name: "Search people" }).fill("northgate");
-  await page.getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).fill("northgate");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(page.getByRole("link", { name: /Synthetic Grace Okafor/ })).toHaveCount(1);
-  await page.getByRole("searchbox", { name: "Search people" }).fill("no-such-person");
-  await page.getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).fill("no-such-person");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(page.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await both(page, "people-no-results");
   await page.goto(`${root}/crm/people?sort=sideways`);
@@ -410,7 +414,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
     await page.goto(`${root}/crm/companies`);
     const domainLink = page.getByRole("grid").getByRole("link", { name: "stbartholomewscommunitydevelopmenttrust.org.uk" });
     await expect(domainLink).toBeVisible();
-    await page.locator("main").getByRole("searchbox", { name: "Search organizations" }).focus();
+    await page.locator("main").getByRole("searchbox", { name: "Search by name or domain" }).focus();
     let inGrid = false;
     for (let step = 0; step < 40 && !inGrid; step += 1) {
       await page.keyboard.press("Tab");

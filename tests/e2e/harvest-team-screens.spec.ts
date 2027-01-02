@@ -126,3 +126,65 @@ test("choosing a role only marks it, by tap or arrow key, until the question is 
     await expect(page.getByText(`invited-${stamp}@example.test`)).toHaveCount(0);
   } finally { await admin.end(); }
 });
+
+test("Show more on a search adds the rows and puts the keyboard on the first new one", async ({ page }) => {
+  test.setTimeout(600_000);
+  const stamp = randomUUID().slice(0, 8), owner = `staff-more-${stamp}@example.test`;
+  await signIn(page, owner);
+  const admin = await discoverAdmin();
+  try {
+    await admin.grantStaff(owner, "owner");
+    const [me] = await admin.q<{ id: string }>("select id from users where email = $1", [owner]);
+    await admin.q("select set_config('app.platform_ministries', 'on', false)");
+    for (let n = 0; n < 55; n++) await admin.q("insert into workspaces(tenant_id, name, created_by) values ($1, $2, $3)", [randomUUID(), `Parish ${stamp} ${String(n).padStart(2, "0")}`, me!.id]);
+    await page.goto("/platform/ministries");
+    const search = page.getByRole("searchbox", { name: "Search ministries" });
+    await search.fill(`Parish ${stamp}`);
+    await search.press("Enter");
+    const rows = page.locator("[data-staff-ministries] li"), more = page.getByRole("button", { name: "Show more" });
+    // The full list has 50 rows too: the button (a link there) says the search has answered.
+    await expect(more).toBeVisible({ timeout: 180_000 });
+    await expect(rows).toHaveCount(50);
+    const names = () => rows.getByRole("link").allTextContents(), firstPart = await names();
+    // The next part fails, then is refused: the rows stay, the button stays, and pressing again asks for the same part.
+    const offsets: number[] = [], answers = [500, 429];
+    await page.route("**/api/platform/ministries/search", (route) => {
+      offsets.push((route.request().postDataJSON() as { offset: number }).offset);
+      const status = answers.shift();
+      return status ? route.fulfill({ status, json: {} }) : route.fallback();
+    });
+    for (const text of ["That search did not work", "Too many searches"]) {
+      await more.click();
+      await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+      await expect(rows).toHaveCount(50);
+    }
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(rows).toHaveCount(55);
+    expect(offsets).toEqual([50, 50, 50]);
+    const all = await names();
+    expect(all.slice(0, 50)).toEqual(firstPart);
+    expect(new Set(all.map((text) => /Parish \w+ (\d\d)/.exec(text)![1])).size).toBe(55);
+    await expect(page.getByRole("alert").filter({ hasText: /try again/i })).toHaveCount(0);
+    await expect(rows.nth(50).getByRole("link")).toBeFocused();
+    await expect(more).toHaveCount(0);
+    // A new search starts over.
+    await search.fill(`Parish ${stamp} 0`);
+    await search.press("Enter");
+    await expect(rows).toHaveCount(10);
+  } finally { await admin.end(); }
+});
+
+test("the phone's team page names itself once", async ({ page }) => {
+  test.setTimeout(600_000);
+  const owner = `staff-once-${randomUUID().slice(0, 8)}@example.test`;
+  await signIn(page, owner);
+  const admin = await discoverAdmin();
+  try { await admin.grantStaff(owner, "owner"); } finally { await admin.end(); }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/platform/team");
+  await expect(page.locator("[data-staff-team]")).toBeVisible({ timeout: 180_000 });
+  // The header shows the name; the only heading beside it is the page's own, for screen readers, and no section repeats it.
+  await expect(page.locator("[data-staff-phone-header]").getByText("Team", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Team", exact: true })).toHaveCount(1);
+});

@@ -5,7 +5,8 @@ import { useRemembered } from "@/hooks/use-remembered";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Flag, LayoutGrid, List, Search } from "lucide-react";
+import { ChevronRight, FileText, Flag, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { DesktopListHeader } from "@/components/list-header";
 import { z } from "zod";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,8 @@ const percentOf = (row: CampaignPhoneRow) => row.progress ? taskPercent(row.prog
  * reference; the header places come from PhoneListHead). A wide screen has the same filters, adds Planning as a chip (a phone has it in its ••• sheet) and shows
  * the projects as rows or as the same cards, whichever the person chose last.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, create = null }: { /** Where a new project starts, for people who may start one. */ create?: { href: string; label: string } | null; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; }) {
+export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, create = null, title, draftsLabel }: {
+  /** The computer header's title and the Drafts page, which sits in its Filters. */ title: string; draftsLabel: string; /** Where a new project starts, for people who may start one. */ create?: { href: string; label: string } | null; rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; }) {
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
@@ -53,9 +55,13 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
     { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }];
 
   return <div {...phoneListFlat} className="space-y-3" data-density="compact" data-campaigns-list="">
+    {/* Computer (founder, point 56.2): one row; the project views and the list or card switch take the second, compact row. */}
+    <DesktopListHeader className="max-lg:hidden" title={title} count={total} search={{ value: query, onChange: setQuery, name: t("searchProjects") }}
+      filters={<Button asChild variant="ghost" className="justify-start"><Link href={`${root}/drafts`}><FileText aria-hidden="true" />{draftsLabel}</Link></Button>}
+      add={create ? <Button asChild><Link href={create.href}><Plus aria-hidden="true" />{create.label}</Link></Button> : null} />
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
       <div {...phoneListSlot("chips")} className="min-w-0 lg:flex-1"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0 lg:flex-nowrap" chips={filterItems} /></div>
-      <div {...phoneListSlot("lead")} className="relative lg:w-64 lg:shrink-0"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <div {...phoneListSlot("lead")} className="relative lg:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 lg:h-9 lg:min-h-9 lg:rounded-md dark:bg-card" /></div>
       <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="shrink-0 max-lg:hidden">
         <ToggleGroupItem value="list" aria-label={t("layoutList")}><List aria-hidden="true" /></ToggleGroupItem>

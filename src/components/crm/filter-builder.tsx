@@ -58,6 +58,7 @@ type FilterBuilderProps = {
   phoneMenu?: React.ReactNode;
   onApply: (filters: Filter[], sources: SourceRule[], names: Record<string, string>) => void;
   chipText: (filter: Filter, names?: Record<string, string>) => string;
+  /** Desktop: the list's other controls (sort, columns, import and export), below the filters (founder, point 56.2). */ desktopMenu?: React.ReactNode;
   sourceChipText: (rule: SourceRule, names?: Record<string, string>) => string;
 };
 
@@ -83,10 +84,11 @@ export function FilterBuilder(props: FilterBuilderProps) {
     {phone
       ? <PopoverTrigger asChild><PhoneRoundButton label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></PopoverTrigger>
       : <Tooltip open={!props.open && tooltipOpen} onOpenChange={setTooltipOpen}><TooltipTrigger asChild><PopoverTrigger asChild>
-        <Button variant="outline" size="icon-responsive" aria-label={t("filters")} data-active={active} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><ListFilter aria-hidden="true" /></Button>
+        <Button variant="outline" size="icon-responsive" aria-label={t("filters")} data-active={active} className="data-[active=true]:border-primary data-[active=true]:bg-accent"><SlidersHorizontal aria-hidden="true" /></Button>
       </PopoverTrigger></TooltipTrigger><TooltipContent container={container}>{t("filters")}</TooltipContent></Tooltip>}
     <PopoverContent aria-label={t("filters")} align="end" collisionPadding={16} className="flex max-h-[min(38rem,var(--radix-popover-content-available-height))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden p-0">
       {props.open && <FilterSession {...props} session={session} />}
+      {!phone && props.desktopMenu}
     </PopoverContent>
   </Popover></div>;
 }

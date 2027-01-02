@@ -2892,6 +2892,27 @@
       "when": 1798860250459,
       "tag": "0444_crm_import_add_again",
       "breakpoints": true
+    },
+    {
+      "idx": 445,
+      "version": "7",
+      "when": 1798865275696,
+      "tag": "0445_ministry_listing",
+      "breakpoints": true
+    },
+    {
+      "idx": 446,
+      "version": "7",
+      "when": 1798866275696,
+      "tag": "0446_events_list_speed",
+      "breakpoints": true
+    },
+    {
+      "idx": 447,
+      "version": "7",
+      "when": 1798867275696,
+      "tag": "0447_public_functions_conditions",
+      "breakpoints": true
     }
   ]
 }

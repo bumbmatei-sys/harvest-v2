@@ -1,6 +1,6 @@
 /** Harvest-owned screen composition (free app Bible reader, founder 12 Dec 2026): the text (chapter-text.tsx), the toolbar (button-group15 round buttons), the chapter pill in the shared phone dock, the Fonts and settings sheet (sheet6) and the verse actions (drawer2). Notes: docs/ui-sources.md. */
 "use client";
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -206,7 +206,8 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
 
   const updateSettings = useCallback(async function update(change: Partial<ReadingSettings>) {
     setSettings((value) => value ? { ...value, ...change } : value);
-    try { setSettings(await client.personal.saveSettings(change)); } catch { failure("reading", () => void update(change)); }
+    const of = Object.keys(change).join("-");
+    try { setSettings(await client.personal.saveSettings(change)); worked("reading", of); } catch { failure("reading", () => void update(change), of); }
   }, [client, failure]);
 
   const style = useMemo(() => settings ? { fontFamily: readingFontFamily[settings.font], fontSize: `${settings.fontSize}px`, lineHeight: LINE_HEIGHT[settings.lineSpacing] } : undefined, [settings]);

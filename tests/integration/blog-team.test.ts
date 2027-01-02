@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { describe, afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { testDatabase } from "../database";
+import { testDatabase, bothOwners } from "../database";
 import { changeBlogPostState, createBlogPost, publicBlogImage, saveBlogPost } from "../../src/server/blog";
 import { readAlbum, saveAlbum, type ReadStored } from "../../src/server/blog-album";
 import { addTeamPhoto, chooseTeamPhotos, readTeamPhoto, removeTeamPhoto, removeTeamPhotoAsStaff, teamAlbum, teamChoices, teamPhotoForStaff, teamTrips } from "../../src/server/blog-team";
@@ -30,9 +30,10 @@ const project = async (name: string, type: "mission_trip" | "conference" = "miss
   return made.id;
 };
 
+describe.each(bothOwners)("with %s", (_owner, ownerBypassesRowRules) => {
 beforeAll(async () => {
   spy = noNetwork();
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, ownerBypassesRowRules });
   p = await seedPeople(f, "trp");
   trip = await project("Water wells trip");
   // Someone who serves without being a member of the ministry: on the team by their account.
@@ -179,4 +180,5 @@ it("sends a chosen photo's copy through the virus check, and puts it in the repo
     expect(await applyAnswer(appQuery(f.db), verifiedAnswer(body, signAnswer(body))!)).toBe("clean");
     expect((await choose()).photos).toHaveLength(1);
   } finally { vi.unstubAllEnvs(); }
+});
 });

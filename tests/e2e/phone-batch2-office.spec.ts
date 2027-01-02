@@ -165,10 +165,15 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     const formBar = page.locator("[data-form-phone-bar]");
     await expect(formBar.getByRole("button", { name: "More actions" })).toBeVisible();
     await expect(main.locator("[data-publish]")).toBeHidden();
-    // The founder's 13 Dec decisions: Saved, Undo and Redo in the top bar; the view pills; no response count or Draft label; the end screen in Settings.
+    // The founder's 1 Jan decisions: Saved, Publish/Published, then More on the far right with clear space; Undo and Redo move into More.
     await expect(formBar.locator("[data-phone-save-status]")).toHaveAttribute("data-phone-save-status", "saved");
-    for (const name of ["Undo", "Redo"]) await expect(formBar.getByRole("button", { name, exact: true })).toBeDisabled();
-    await expect(formBar.locator("[data-published-phone]")).toHaveText("Published");
+    await expect(formBar.locator("[data-phone-save-status]")).toContainText("Saved");
+    for (const name of ["Undo", "Redo"]) await expect(formBar.getByRole("button", { name, exact: true })).toHaveCount(0);
+    const publishButton = formBar.locator("[data-published-phone]");
+    const moreButton = formBar.getByRole("button", { name: "More actions" });
+    await expect(publishButton).toHaveText("Published");
+    const [publishBox, moreBox] = [(await publishButton.boundingBox())!, (await moreButton.boundingBox())!];
+    expect(moreBox.x - (publishBox.x + publishBox.width), `clear gap between Publish and More at ${width}`).toBeGreaterThanOrEqual(8);
     const bar = (await formBar.boundingBox())!;
     expect(bar.x, `top bar fits at ${width}`).toBeGreaterThanOrEqual(0);
     expect(bar.x + bar.width, `top bar fits at ${width}`).toBeLessThanOrEqual(width);
@@ -193,6 +198,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
       await page.setViewportSize({ width, height: 844 });
     }
     const views = main.locator("[data-form-views]");
+    const viewsRadius = await views.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
+    expect(viewsRadius, `sticky views bar rounded at ${width}`).toBeGreaterThanOrEqual(12);
     await views.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();
     for (const name of ["Add", "Insert name"]) expect((await main.getByRole("button", { name, exact: true }).boundingBox())!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(44);
@@ -204,18 +211,30 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await card.getByRole("button", { name: /^Actions for/ }).click();
     await expect(page.getByRole("menuitem")).toHaveText(["Move up", "Move down", "Delete"]);
     await page.keyboard.press("Escape");
+    // Check the Add question search icon sits inside its field box at both 390px and 360px.
+    await main.locator("[data-add-question]").click();
+    const drawer = page.getByRole("dialog", { name: "Add question" });
+    await expect(drawer).toBeVisible();
+    const searchGroup = drawer.locator('[data-slot="input-group"]').first();
+    const searchIcon = searchGroup.locator("svg").first();
+    const [groupBox, iconBox] = [(await searchGroup.boundingBox())!, (await searchIcon.boundingBox())!];
+    expect(iconBox.x, `search icon inside field left at ${width}`).toBeGreaterThanOrEqual(groupBox.x);
+    expect(iconBox.x + iconBox.width, `search icon inside field right at ${width}`).toBeLessThanOrEqual(groupBox.x + groupBox.width);
+    expect(iconBox.y, `search icon inside field top at ${width}`).toBeGreaterThanOrEqual(groupBox.y);
+    expect(iconBox.y + iconBox.height, `search icon inside field bottom at ${width}`).toBeLessThanOrEqual(groupBox.y + groupBox.height);
     if (full) {
-      await formBar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["0 responses", "Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
-      await page.keyboard.press("Escape");
-      await main.locator("[data-add-question]").click();
-      const drawer = page.getByRole("dialog", { name: "Add question" });
-      await expect(drawer).toBeVisible();
       await checkScreen(page, "form-add-question", { scope: "[role=dialog]" });
       await drawer.locator("[data-group]").first().click();
       await expect(drawer.locator("[data-submenu]")).toBeVisible();
       await drawer.getByRole("button", { name: "Back" }).first().click();
       await expect(drawer.locator("[data-submenu]")).toHaveCount(0);
+    }
+    await page.keyboard.press("Escape");
+    if (full) {
+      await formBar.getByRole("button", { name: "More actions" }).click();
+      await expect(page.getByRole("menuitem")).toHaveText(["0 responses", "Undo", "Redo", "Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
+      await expect(page.getByRole("menuitem", { name: "Undo", exact: true })).toHaveAttribute("data-disabled", "");
+      await expect(page.getByRole("menuitem", { name: "Redo", exact: true })).toHaveAttribute("data-disabled", "");
       await page.keyboard.press("Escape");
     }
 

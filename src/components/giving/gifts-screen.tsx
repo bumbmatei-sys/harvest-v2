@@ -36,6 +36,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { useOnNewServerData } from "@/hooks/use-server-rows";
+import { downloadOnClick, startDownload } from "@/lib/download";
 
 type State = "recorded" | "reversed";
 type GiftTotals = { thisMonth: { currency: string; cents: string }[]; thisYear: { currency: string; cents: string }[]; everyMonth: { currency: string; cents: string }[]; monthStart: string; monthEnd: string; currency: string };
@@ -176,7 +177,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
   const exportMenu = <DropdownMenu>
     <DropdownMenuTrigger asChild><Button variant="outline" size="icon" data-round="" className="size-11 rounded-full bg-card" aria-label={t("export.action")} data-gifts-export=""><Download aria-hidden="true" /></Button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">
-      {exports.map((item) => <DropdownMenuItem key={item.id} asChild><a href={item.href} download><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
+      {exports.map((item) => <DropdownMenuItem key={item.id} asChild><a href={item.href} download onClick={downloadOnClick}><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
   const addButton = <Button data-round="" className="min-h-11 rounded-full px-5" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
@@ -198,11 +199,11 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising, totals,
         <div className="hidden lg:contents">
           {canSeeGivers && <Button asChild variant="ghost" data-round="" className="min-h-11 rounded-full" data-gifts-givers=""><Link href={`/workspaces/${tenantId}/giving/donors`} prefetch={false}><Users aria-hidden="true" />{t("givers")}</Link></Button>}
           {exportMenu}{addButton}</div>
-        <PhoneMoreSheet title={t("title")} className="[[data-unified-phone]_&]:lg:hidden" actions={exports.map((item) => ({ ...item, icon: Download }))} />
+        <PhoneMoreSheet title={t("title")} className="[[data-unified-phone]_&]:lg:hidden" actions={exports.map((item) => ({ id: item.id, label: item.label, icon: Download, onSelect: () => void startDownload(item.href) }))} />
         {/* With the earlier phone menus there is no ••• sheet: the same files from a round button. */}
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("export.action")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Download aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            {exports.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11"><a href={item.href} download><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
+            {exports.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11"><a href={item.href} download onClick={downloadOnClick}><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
           </DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("recordGift")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
