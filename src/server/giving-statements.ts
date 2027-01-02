@@ -11,6 +11,7 @@ import { giftAttribution, giftContact, requireGivingContactAccess, supporterName
 import { givingSchedule } from "./giving-recurrences";
 import { loadLiveContact } from "./contacts";
 import { mappedPayments, paymentFingerprint, readStatementUpload, statementCandidates, statementLayout, statementMapping, type StatementPayment } from "./giving-statement-csv";
+import { CSV_MAX_ROWS } from "../lib/csv";
 import { AccessError } from "./permissions";
 import { chargeRateLimit, rateLimitResponse } from "./request-rate-limit";
 import { withTenant } from "./tenancy";
@@ -30,8 +31,6 @@ async function lockStatementWrites(tx: Transaction, tenantId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`giving.statement:${tenantId}`}, 0))`);
 }
 
-/** How many identical payments imports are looked for, beyond the gifts entered by hand. */
-const MOST_ALIKE = 100;
 /** A recorded statement identifies the payment even after a reversal. For older manual entries require an exact payment and reference match. */
 async function recordedPayments(tx: Transaction, tenantId: string, payments: Array<StatementPayment & { fingerprint: string }>) {
   const found = new Map<string, string>();
@@ -44,37 +43,49 @@ async function recordedPayments(tx: Transaction, tenantId: string, payments: Arr
   const fingerprints = new Set(referenced.map((row) => row.fingerprint));
   const dates = [...new Set(referenced.map((row) => row.giftDate))];
   const references = [...new Set(referenced.map((row) => row.reference))];
-  const { rows } = await tx.execute<StatementPayment & { id: string; mistaken: boolean }>(sql`
+  const { rows } = await tx.execute<StatementPayment & { id: string }>(sql`
     select g.id, g.gift_date::text as "giftDate", g.amount_cents::text as "amountCents", g.currency, g.reference,
-      coalesce(c.name, ${supporterName}) as "counterpartyName",
-      -- Taken back as a mistake: anything but a refund, where the money did arrive.
-      exists (select 1 from public.giving_ledger_entries r where r.tenant_id = g.tenant_id and r.kind = 'reversal' and r.correction_of = g.id and r.reason <> 'refunded') as mistaken
+      coalesce(c.name, ${supporterName}) as "counterpartyName"
     from public.giving_ledger_entries g
     ${giftAttribution}
     left join public.contacts c on (c.tenant_id, c.id) = (g.tenant_id, ${giftContact}) and c.erased_at is null
     where g.tenant_id = ${tenantId} and g.kind = 'gift' and g.statement_fingerprint is null
       and g.gift_date in (${sql.join(dates.map((date) => sql`${date}::date`), sql`, `)})
       and g.reference in (${sql.join(references.map((reference) => sql`${reference}`), sql`, `)})
-    order by mistaken, g.confirmed_at desc, g.id
+      -- A gift taken back as a mistake is no payment and covers no line. A refunded one did arrive.
+      and not exists (select 1 from public.giving_ledger_entries r where r.tenant_id = g.tenant_id and r.kind = 'reversal' and r.correction_of = g.id and r.reason <> 'refunded')
+    order by g.confirmed_at desc, g.id
   `);
-  // Identical gifts entered by hand cover identical lines one for one, each the first line that no import has covered yet. A gift taken back as a
-  // mistake is no second payment: it never covers a second or later line.
-  const alike = new Map<string, { payment: StatementPayment; gifts: { id: string; mistaken: boolean }[] }>();
-  for (const { id, mistaken, ...payment } of rows) {
-    const base = paymentFingerprint(tenantId, payment);
-    if (!alike.has(base)) alike.set(base, { payment, gifts: [] });
-    alike.get(base)!.gifts.push({ id, mistaken });
+  // Identical gifts entered by hand cover identical lines one for one, each the first line that no import has covered yet.
+  const wanted = new Map<string, Set<string>>();
+  for (const { giftDate, amountCents, currency, reference, counterpartyName, fingerprint } of referenced) {
+    const base = paymentFingerprint(tenantId, { giftDate, amountCents, currency, reference, counterpartyName });
+    wanted.set(base, (wanted.get(base) ?? new Set()).add(fingerprint));
   }
-  for (const { payment, gifts } of alike.values()) {
-    // Asked of the ledger, not of the lines at hand: a confirm brings only some of them.
-    const lines = Array.from({ length: gifts.length + MOST_ALIKE }, (_, occurrence) => paymentFingerprint(tenantId, payment, occurrence));
-    const covered = new Set((await tx.select({ fingerprint: givingLedgerEntries.statementFingerprint }).from(givingLedgerEntries)
-      .where(and(eq(givingLedgerEntries.tenantId, tenantId), inArray(givingLedgerEntries.statementFingerprint, lines)))).map((row) => row.fingerprint));
-    const open = lines.flatMap((fingerprint, occurrence) => covered.has(fingerprint) ? [] : [{ fingerprint, occurrence }]);
-    for (const [at, { id, mistaken }] of gifts.entries()) {
+  const alike = new Map<string, { lines: string[]; ids: string[] }>();
+  for (const { id, ...payment } of rows) {
+    const base = paymentFingerprint(tenantId, payment);
+    let group = alike.get(base);
+    if (!group) {
+      // Only as far down as the file itself goes: up to the last of its lines of this payment.
+      const left = new Set(wanted.get(base)), lines: string[] = [];
+      for (let occurrence = 0; left.size && occurrence < CSV_MAX_ROWS; occurrence++) {
+        const line = occurrence ? paymentFingerprint(tenantId, payment, occurrence) : base;
+        lines.push(line); left.delete(line);
+      }
+      alike.set(base, group = { lines, ids: [] });
+    }
+    group.ids.push(id);
+  }
+  // Asked of the ledger, not of the lines at hand: a confirm brings only some of them.
+  const all = [...alike.values()].flatMap((group) => group.lines);
+  const covered = new Set(all.length ? (await tx.select({ fingerprint: givingLedgerEntries.statementFingerprint }).from(givingLedgerEntries)
+    .where(and(eq(givingLedgerEntries.tenantId, tenantId), inArray(givingLedgerEntries.statementFingerprint, all)))).map((row) => row.fingerprint) : []);
+  for (const { lines, ids } of alike.values()) {
+    const open = lines.filter((line) => !covered.has(line));
+    for (const [at, id] of ids.entries()) {
       const line = open[at];
-      if (!line || (mistaken && line.occurrence > 0)) continue;
-      if (fingerprints.has(line.fingerprint) && !found.has(line.fingerprint)) found.set(line.fingerprint, id);
+      if (line && fingerprints.has(line) && !found.has(line)) found.set(line, id);
     }
   }
   return found;
