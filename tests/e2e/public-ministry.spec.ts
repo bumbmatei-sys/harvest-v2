@@ -205,7 +205,7 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(answering.fresh.getByText("You answered Going.")).toBeVisible();
   await answering.context.close();
   const following = await newcomer(async (fresh) => {
-    await fresh.goto(`/@${handle}`);
+    await fresh.goto(`/@${handle}/ministry`);
     await fresh.getByRole("link", { name: "Follow", exact: true }).click();
   });
   await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname).startsWith(`/@${handle}`));
