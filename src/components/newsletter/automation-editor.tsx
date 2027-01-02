@@ -200,7 +200,7 @@ function Activity({ tenantId, automationId, a }: { tenantId: string; automationI
     return wait ? e("waitSummary", { amount: Number(wait[1]), unit: e(wait[2] as "hours" | "days") }) : a(`reasons.${item.reason}` as "reasons.suppressed");
   };
   /** In the ministry's time zone, which is named to a reader whose device is in another. */
-  const stamp = (at: string) => new Date(at).toLocaleString(clock, { timeZone: zone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
+  const stamp = (at: string) => new Date(at).toLocaleString(clock, { timeZone: zone, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     ...(Intl.DateTimeFormat().resolvedOptions().timeZone === zone ? {} : { timeZoneName: "short" }) });
   const columns: DataTableColumn[] = [{ id: "person", header: a("person"), card: "title" }, { id: "status", header: a("status") }, { id: "step", header: a("step"), showFrom: "@md" }, { id: "started", header: a("started"), showFrom: "@lg" }];
   const tableRows: DataTableRow[] = (rows ?? []).map((row) => ({ id: row.id, label: row.name, cells: {
