@@ -28,7 +28,7 @@ export function PublicFrame({ title, back, share, shareUrl, children, pill, hand
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
   return <div data-public-ministry className="min-h-dvh bg-background text-foreground">
-    <div className="mx-auto max-w-[760px] px-4 pb-32">
+    <div className="mx-auto max-w-[760px] px-4 pb-[calc(128px+env(safe-area-inset-bottom))]">
       <header className="flex h-14 items-center gap-2">
         {back && (typeof back === "string"
           ? <a href={back} aria-label={t("back")} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ChevronRight className="size-5 rotate-180" aria-hidden="true" /></a>

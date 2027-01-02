@@ -127,6 +127,14 @@ test("public ministry page", async ({ page, browser }) => {
   const visitor = await browser.newContext({ baseURL: origin, reducedMotion: "reduce" });
   const pub = await visitor.newPage();
   await expect(async () => { expect((await pub.goto(`/@${handle}/ministry`))?.status()).toBe(200); }).toPass();
+  // At the end of the page the last line stands clear of the floating Give bar (24px at least), on a phone.
+  const before = pub.viewportSize()!;
+  await pub.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => pub.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return document.querySelector("[data-public-ministry] > footer")!.getBoundingClientRect().top - document.querySelector("[data-made-with-harvest]")!.getBoundingClientRect().bottom;
+  })).toBeGreaterThanOrEqual(24);
+  await pub.setViewportSize(before);
   await expect(pub.getByRole("heading", { name: "Open Fields Ministry", level: 1 })).toBeVisible();
   await expect(pub.getByText(`@${handle}`).first()).toBeVisible();
   await expect(pub.getByRole("tab")).toHaveCount(3);
