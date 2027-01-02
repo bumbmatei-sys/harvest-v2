@@ -270,7 +270,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true">{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" />
         : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} coverUrl={form.coverFileId ? `/api/workspaces/${tenantId}/files/${form.coverFileId}/picture` : null} logoUrl={form.logoFileId ? `/api/workspaces/${tenantId}/files/${form.logoFileId}/picture` : form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
       <div className="min-w-0 space-y-3">
-        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} media={{ tenantId, onChange: change }} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} media={newsletter ? undefined : { tenantId, onChange: change }} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>

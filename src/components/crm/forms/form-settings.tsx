@@ -63,6 +63,7 @@ function FormMediaFields({ tenantId, form, onChange }: { tenantId: string; form:
     }
     if (done.again) held.current.set(file, done.again);
     if (done.error) return done.error;
+    if (done.problem === "scanning") return t("scanning");
     if (done.problem in { empty: 1, sourceTooLarge: 1, tooManyPixels: 1, outputTooLarge: 1, type: 1, heic: 1, unreadable: 1, moving: 1 }) {
       return uploads(done.problem as Parameters<typeof uploads>[0], { mb: 5 });
     }

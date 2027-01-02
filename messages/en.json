@@ -4659,9 +4659,9 @@
       "challenges": "Challenges"
     },
     "periods": {
+      "label": "Period",
       "7": "7 days",
       "30": "30 days",
-      "label": "Period",
       "all": "All time",
       "short": {
         "7": "7D",
@@ -9360,7 +9360,8 @@
         "logo": "Logo",
         "presets": "Cover color",
         "removeLogo": "Remove logo picture",
-        "removeCover": "Remove cover picture"
+        "removeCover": "Remove cover picture",
+        "scanning": "Your picture is still being checked. Try again in a moment."
       }
     },
     "newsletter": {
@@ -20216,7 +20217,7 @@
     "areaFailed": "Could not search here",
     "radiusLabel": "Distance",
     "anyDistance": "Any distance",
-    "filters": "Filters",
+        "filters": "Filters",
     "filtersActive": "Filters {count}",
     "denomination": "Denomination",
     "serviceDay": "Service day",
@@ -20939,10 +20940,10 @@
       "off": "Off"
     },
     "reminder": {
+      "off": "Off",
       "15": "15 minutes before",
       "60": "1 hour before",
-      "1440": "1 day before",
-      "off": "Off"
+      "1440": "1 day before"
     },
     "panels": {
       "video": "Video link",
