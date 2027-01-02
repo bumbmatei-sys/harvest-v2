@@ -132,6 +132,31 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(dock(page).getByRole("button", { name: "Open applications" })).toBeFocused();
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") === null)).toBe(true);
 
+  // Every phone, 320 px upwards: the drawer is the screen's width and four tiles wide; with text at twice the size it takes two, its heading is not cut,
+  // and no name is broken inside a word or runs into another.
+  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  const measure = () => page.locator("[data-app-drawer]").evaluate((drawer) => {
+    const box = drawer.getBoundingClientRect(), heading = drawer.querySelector("[data-sheet-grip] span")!.getBoundingClientRect();
+    const labels = [...drawer.querySelectorAll("[data-app-label]")].map((node) => { const range = document.createRange(); range.selectNodeContents(node); const text = range.getBoundingClientRect(); return { lines: range.getClientRects().length, l: text.left, r: text.right, t: text.top, b: text.bottom }; });
+    const tops = [...drawer.querySelectorAll("[data-app-icon]")].map((node) => Math.round(node.getBoundingClientRect().top));
+    return { left: Math.round(box.left), right: Math.round(window.innerWidth - box.right), columns: tops.filter((top) => top === tops[0]).length, headingTop: heading.top,
+      broken: labels.filter((label) => label.lines > 1).length, overlaps: labels.filter((a, i) => labels.slice(i + 1).some((o) => a.l < o.r - 0.5 && o.l < a.r - 0.5 && a.t < o.b - 0.5 && o.t < a.b - 0.5)).length };
+  });
+  for (const width of [320, 360, 390, 430]) for (const size of ["100%", "200%"]) {
+    await page.setViewportSize({ width, height: width === 320 ? 640 : 780 });
+    const style = await page.addStyleTag({ content: `html { font-size: ${size} !important; }` });
+    await expect.poll(async () => (await measure()).columns, { message: `${width} ${size}` }).toBe(size === "100%" ? 4 : 2);
+    const seen = await measure();
+    expect([seen.left, seen.right], `${width} ${size} margins`).toEqual([8, 8]);
+    expect(seen.headingTop, `${width} ${size} heading`).toBeGreaterThanOrEqual(0);
+    expect([seen.broken, seen.overlaps], `${width} ${size} names`).toEqual([0, 0]);
+    await page.screenshot({ path: `${dir}/drawer-${width}-${size.replace("%", "")}.png` });
+    await style.evaluate((node) => (node as HTMLElement).remove());
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-app-grid]")).toHaveCount(0);
+
   // A swipe down closes the drawer; a short one lets it spring back.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
   const cdp = await page.context().newCDPSession(page);
