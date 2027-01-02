@@ -412,3 +412,22 @@ test("a filtered list that does not fit says so: Show more goes on until there a
   await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(5);
   await expect(more).toHaveCount(0);
 });
+
+test("a choice made in the header's Filters is shown on a phone: the list opens, and a refused location says why", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveTiles(page);
+  await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_ok, refused) => refused!({ code: 1 } as GeolocationPositionError); });
+  await page.goto("/account/churches");
+  await expect(page.locator("[data-church-map-all] [data-map-loaded]")).toBeVisible();
+  const header = page.getByRole("button", { name: /^Filters/ }).filter({ visible: true }), filters = page.locator("[data-church-filters]"), drawer = page.locator("[data-church-drawer]");
+  await header.click();
+  const far = filters.getByLabel("Distance");
+  await far.selectOption((await far.locator("option").nth(1).getAttribute("value"))!);
+  await expect(filters.getByRole("alert")).toContainText("Your location is not available");
+  await expect(far).toHaveValue("");
+  await expect(drawer).toHaveCount(0);
+  await filters.getByLabel("Show", { exact: true }).selectOption("following");
+  await filters.getByRole("button", { name: "Show results" }).click();
+  await expect(drawer.getByText("You are not following any church")).toBeVisible();
+});

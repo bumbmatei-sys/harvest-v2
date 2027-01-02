@@ -16,7 +16,7 @@ export function DirectoryAdd({ church, minister, labelled = false }: DirectoryAd
   return <DropdownMenu>
     <DropdownMenuTrigger asChild>{labelled
       ? <Button type="button" data-directory-add=""><Plus aria-hidden="true" />{t("addTitle")}</Button>
-      : <PhoneRoundButton label={t("add")} data-directory-add=""><Plus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}</DropdownMenuTrigger>
+      : /* The lists' own blue Plus (the shared header styles a `data-list-add` button). */ <PhoneRoundButton label={t("add")} data-directory-add="" data-list-add=""><Plus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}</DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-64" sheetTitle={t("addTitle")}>
       {church && <DropdownMenuItem asChild className="min-h-11"><Link href={church} prefetch={false}><Church aria-hidden="true" />{t("addChurch")}</Link></DropdownMenuItem>}
       {minister && <DropdownMenuItem asChild className="min-h-11"><Link href={minister} prefetch={false}><UserRound aria-hidden="true" />{t("addMinister")}</Link></DropdownMenuItem>}

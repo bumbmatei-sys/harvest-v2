@@ -269,6 +269,11 @@ export function ChurchesScreen({ initial, others = [], ministers = false, adds =
     else if (fromList.current) setListOpen(true);
     setFiltering(open);
   }
+  // On a phone "Following" and "Requests" are told by the list, not the map: "Show results" opens it.
+  function showResults() {
+    if (view !== "all" && window.matchMedia("(max-width: 1023.98px)").matches) fromList.current = true;
+    filtersOpen(false);
+  }
   // Everything that narrows or changes the list is in Filters: what is shown, how far, and the facts.
   const chosenCount = onList + (view === "all" ? 0 : 1);
   const filterButton = <EarlyTap><PhoneRoundButton label={chosenCount ? t("filtersActive", { count: chosenCount }) : t("filters")} data-active={chosenCount > 0} data-church-filter-button="" onClick={() => filtersOpen(true)}>
@@ -310,7 +315,7 @@ export function ChurchesScreen({ initial, others = [], ministers = false, adds =
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} trailing={<>{filterButton}<DirectoryAdd {...adds} /></>}>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchShort") }} moreTitle={t("title")} trailing={<>{filterButton}<DirectoryAdd {...adds} /></>}>
       <h1 className="sr-only lg:hidden">{directories("title")}</h1>
       {/* The computer list header: title, then Search, Filters and Add in one row; the list and the map stand under it. */}
       <DesktopListHeader className="max-lg:hidden" title={directories("title")} search={{ value: text, onChange: setText, name: t("search"), placeholder: t("searchPlaceholder") }}
@@ -343,7 +348,7 @@ export function ChurchesScreen({ initial, others = [], ministers = false, adds =
 
     <ResponsivePanel open={filtering} onOpenChange={filtersOpen} title={t("filters")} name="data-church-filters" footer={<div className="grid grid-cols-2 gap-3">
       <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={!chosenCount} onClick={() => everything()}>{t("clear")}</Button>
-      <Button type="button" className="min-h-11 rounded-full" onClick={() => filtersOpen(false)}>{t("showResults")}</Button>
+      <Button type="button" className="min-h-11 rounded-full" onClick={showResults}>{t("showResults")}</Button>
     </div>}>
       <div className="flex flex-col gap-4">
         {ministers && <Field><FieldLabel htmlFor="churches-directory">{directories("label")}</FieldLabel>
@@ -358,6 +363,8 @@ export function ChurchesScreen({ initial, others = [], ministers = false, adds =
           <NativeSelect id="churches-distance" className="min-h-11" value={radius ?? ""} onChange={(event) => void pickDistance(event.target.value === "" ? null : Number(event.target.value))}>
             <NativeSelectOption value="">{t("anyDistance")}</NativeSelectOption>{(filtering ? radii() : []).map((km) => <NativeSelectOption key={km} value={km} suppressHydrationWarning>{distance(km, locale)}</NativeSelectOption>)}
           </NativeSelect></Field>
+        {/* A refused location puts the choice back: say why where it was made. */}
+        {problemNote}
         <Field><FieldLabel htmlFor="churches-denomination">{t("denomination")}</FieldLabel>
           <NativeSelect id="churches-denomination" className="min-h-11" value={narrowed.denomination ?? ""} onChange={(event) => pick({ ...narrowed, denomination: event.target.value || undefined })}>
             <NativeSelectOption value="">{t("any")}</NativeSelectOption>{denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
