@@ -87,13 +87,13 @@ export async function revokeOutside(tx: Transaction, tenantId: string, draftId: 
 
 export type CampaignInvitationPreview =
   | { state: "ready"; ministry: string; inviter: string; project: string; department: string; role: "leader" | "member"; member: boolean; email: string; expiresAt: string }
-  | { state: "other"; email: string } | { state: "closed" };
+  | { state: "other"; email: string } | { state: "closed" }
+  /** Accepted by this very account, which is still on the project. */ | { state: "joined"; tenantId: string; draftId: string; department: string; role: "leader" | "member"; member: boolean };
 
 /** What the invitation page may say before anything is answered. Only the invited account is told the project and who invites. */
 export async function previewCampaignInvitation(db: Database, userId: string, token: string): Promise<CampaignInvitationPreview> {
   const out = await withUser(db, userId, async (tx) => (await tx.execute<{ r: CampaignInvitationPreview }>(sql`select public.campaign_invitation_preview(${hash(token)}) as r`)).rows[0].r);
-  // The database also says "joined" to the person who accepted (0442); the page has no words for it yet, so it reads as closed.
-  return out.state === "ready" || out.state === "other" ? { ...out, email: maskEmail(out.email) } : { state: "closed" };
+  return out.state === "ready" || out.state === "other" ? { ...out, email: maskEmail(out.email) } : out;
 }
 
 /** The signed-in person accepts with the link's token. The database function checks it is their invitation, not expired and not closed. */

@@ -496,9 +496,13 @@ test("teams and tools: invitations by member and by email are pending until acce
     await member.page.getByRole("button", { name: "Accept", exact: true }).click();
     await expect(member.page.getByRole("main")).toContainText("You are the leader of Volunteers.");
     await expect(member.page.getByRole("link", { name: "Open project" })).toBeVisible();
-    // A used link names nothing any more.
+    // Opened again by the person who accepted: they joined, and the way to the project. Anyone else gets the neutral answer.
     await member.page.reload();
-    await expect(member.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(member.page.getByRole("heading", { name: "You already joined" })).toBeVisible();
+    await expect(member.page.getByRole("link", { name: "Open project" })).toBeVisible();
+    await guest.goto(path(memberLink.url));
+    await expect(guest.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(guest.getByRole("main")).not.toContainText("Volunteers");
     await guest.goto(path(guestLink.url));
     await expectAccessible(guest);
     await shoot(guest, "invitation-accept");

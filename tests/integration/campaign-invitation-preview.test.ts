@@ -67,7 +67,7 @@ it("names nothing for a withdrawn, expired or closing ministry's invitation, and
 
 it("tells the person who accepted that they joined, and nobody else, and not once they have left", async () => {
   const closed = { state: "closed" };
-  // What the database says; the server still passes "joined" on as closed until the page has words for it.
+  // What the database says.
   const said = (user: string, token: string) => f.db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.user_id', ${user}, true)`);
     return (await tx.execute<{ r: unknown }>(sql`select public.campaign_invitation_preview(${hashed(token)}) as r`)).rows[0]!.r;
@@ -75,7 +75,7 @@ it("tells the person who accepted that they joined, and nobody else, and not onc
   await acceptInvitation(f.db, "p-invited", { token: first });
   const joined = { state: "joined", tenantId: tenant, draftId: draft, department: "volunteers", role: "leader", member: false };
   expect(await said("p-invited", first)).toEqual(joined);
-  expect(await previewCampaignInvitation(f.db, "p-invited", first)).toEqual(closed);
+  expect(await previewCampaignInvitation(f.db, "p-invited", first)).toEqual(joined);
   // The same link in other hands says nothing: no project, no name, no address.
   for (const user of ["p-other", "p-owner"]) expect(await said(user, first), user).toEqual(closed);
   const close = (on: boolean) => withTenant(f.db, "p-owner", tenant, "workspace:read", async (tx) => (await tx.execute(sql`select public.ministry_set_closing(${tenant}::uuid, 'Grace Hill Church', ${on})`)), { allowClosing: true });
