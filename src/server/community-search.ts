@@ -1,6 +1,9 @@
 import { createHmac } from "node:crypto";
-import { sql } from "drizzle-orm";
-import type { Database } from "../db/client";
+import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database, Transaction } from "../db/client";
+import { communities, communityMemberships } from "../db/schema";
+import { communitiesEnabled } from "./communities-mode";
 import { listPosts, memberDirectory } from "./community-forum";
 import { chatState } from "./community-chat";
 import { communityShelf } from "./community-shelf";
@@ -43,3 +46,68 @@ export async function searchCommunity(db: Database, userId: string, slug: string
     members: directory.members.filter((m) => has(m.name)).slice(0, 8).map((m) => ({ id: m.userId, name: m.name })),
   };
 }
+
+/** Open (published, not closed/archived, not paused by Harvest) communities of one ministry that this person may read today. */
+const readableOpenWhere = (userId: string, tenantId: string) => and(
+  eq(communities.tenantId, tenantId),
+  eq(communityMemberships.userId, userId),
+  eq(communityMemberships.status, "active"),
+  eq(communities.status, "published"),
+  isNull(communities.archivedAt),
+  sql`not public.community_harvest_hidden(${communities.id})`,
+  sql`public.community_can_read(${communities.tenantId}, ${communities.id})`,
+);
+
+function readableOpenCommunities(tx: Transaction, userId: string, tenantId: string) {
+  return tx.select({ id: communities.id, slug: communities.slug, name: communities.name })
+    .from(communities)
+    .innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
+    .where(readableOpenWhere(userId, tenantId))
+    .orderBy(asc(communities.name), asc(communities.id));
+}
+
+/** Global search: open communities in this ministry that this person can open today. Never returns closed, archived, draft, paused, or unreadable communities. */
+export async function searchWorkspaceCommunities(db: Database, userId: string, tenantId: string, raw: string, limit = 5) {
+  if (!communitiesEnabled()) return [];
+  const q = raw.trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const id = z.uuid().parse(tenantId);
+  return withUser(db, userId, (tx) => tx.select({ id: communities.id, slug: communities.slug, name: communities.name })
+    .from(communities)
+    .innerJoin(communityMemberships, and(eq(communityMemberships.tenantId, communities.tenantId), eq(communityMemberships.communityId, communities.id)))
+    .where(and(
+      readableOpenWhere(userId, id),
+      or(
+        sql`position(lower(${q}) in lower(${communities.name})) > 0`,
+        sql`position(lower(${q}) in lower(coalesce(${communities.tagline}, ''))) > 0`,
+      ),
+    ))
+    .orderBy(asc(communities.name), asc(communities.id))
+    .limit(limit));
+}
+
+/** Global search: visible forum posts across open communities of this ministry, reusing `listPosts`. Never returns hidden, deleted, or held-back posts. */
+export async function searchWorkspaceCommunityPosts(db: Database, userId: string, tenantId: string, raw: string, limit = 5) {
+  if (!communitiesEnabled()) return [];
+  const q = raw.trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const id = z.uuid().parse(tenantId);
+  const open = await withUser(db, userId, (tx) => readableOpenCommunities(tx, userId, id));
+  if (!open.length) return [];
+  const found = await Promise.all(open.map(async (community) => {
+    try {
+      const { posts } = await listPosts(db, userId, community.slug, { q });
+      return posts
+        // Global search never reveals held-back or Harvest-hidden posts, not even their titles to their author or staff.
+        .filter((post) => !post.held && !post.harvestHidden)
+        .map((post) => ({ id: post.id, slug: community.slug, title: post.title, createdAt: post.createdAt.getTime() }));
+    } catch {
+      return [];
+    }
+  }));
+  return found.flat()
+    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id))
+    .slice(0, limit)
+    .map(({ id: postId, slug, title }) => ({ id: postId, slug, title }));
+}
+
