@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveUnifiedPhoneNavigation } from "../../src/lib/unified-navigation";
-import { resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
-import { phoneAppPresentation, appsFromGroups, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, personalExtraApps, type PersonalAppGates } from "../../src/lib/phone-apps";
+import { ministryCompactIds, resolveCompactPhone } from "../../src/lib/compact-phone-navigation";
+import { phoneAppPresentation, appsFromGroups, drawerTiles, ministryDrawerTiles, tileTools, closedPersonalApps, defaultFavorites, ministryAppIds, ministryToolIds, personalAppIds, personalApps, personalExtraApps, type PersonalAppGates } from "../../src/lib/phone-apps";
 import { resolveFreePhoneNavigation, type NavFeature } from "../../src/lib/navigation";
 
 const features: NavFeature[] = ["communities", "catalog", "events", "social", "office", "newsletter", "newsletterAutomations", "docs", "linkInBio", "blog", "discover", "giving", "fundraising", "churchReferrals"];
@@ -95,5 +95,39 @@ describe("Serving in the personal dock", () => {
   it("is the open tool while its screen is open, with no tile in the grid, and is absent elsewhere", () => {
     expect(personalExtraApps("/account/serving", gates).find((app) => app.id === "serving")).toMatchObject({ active: true, offGrid: true, pinnable: false, href: "/account/serving" });
     expect(personalExtraApps("/account/prayer", gates).find((app) => app.id === "serving")).toBeUndefined();
+  });
+});
+
+describe("the ministry drawer's twelve tiles", () => {
+  const tools = (role: string, enabled: NavFeature[] = features) => appsFromGroups(ministry(role, enabled).tools, ministryAppIds);
+  it("are the founder's twelve in the founder's order", () => {
+    expect(ministryDrawerTiles.map((tile) => tile.id)).toEqual(["workspace", "finances", "social", "newsletter", "forms", "products", "events", "docs", "files", "public", "reports", "browser"]);
+  });
+  it("leave no tool outside a tile: every group of the model but the dock's three is behind exactly one", () => {
+    const behind = ministryDrawerTiles.flatMap((tile) => [...tile.tools]);
+    expect(new Set(behind).size).toBe(behind.length);
+    for (const id of ministryCompactIds.filter((id) => !["home", "inbox", "people"].includes(id))) expect(behind, id).toContain(id);
+  });
+  it("open the tool on screen, else the first of their tools, and pin a tool the favorites store knows", () => {
+    const own = tools("owner");
+    const workspaceTile = drawerTiles(own).find((tile) => tile.id === "workspace")!;
+    expect(workspaceTile).toMatchObject({ pin: "projects", active: false, tools: ["projects", "tasks", "calendar"] });
+    expect(workspaceTile.href).toBe(own.find((app) => app.id === "projects")!.href);
+    const onTasks = drawerTiles(own.map((app) => ({ ...app, active: app.id === "tasks" }))).find((tile) => tile.id === "workspace")!;
+    expect(onTasks).toMatchObject({ active: true, href: own.find((app) => app.id === "tasks")!.href });
+    for (const tile of drawerTiles(own)) if (tile.pin) expect(ministryAppIds, tile.id).toContain(tile.pin);
+    expect(drawerTiles(own).find((tile) => tile.id === "browser")?.pin ?? null).toBeNull();
+  });
+  it("leave out a tile with nothing this person can open, and a switched-off tool inside a tile", () => {
+    const ids = drawerTiles(tools("viewer")).map((tile) => tile.id);
+    expect(ids).not.toContain("finances");
+    expect(ids).not.toContain("newsletter");
+    const without = drawerTiles(tools("owner", features.filter((feature) => feature !== "communities")));
+    expect(without.find((tile) => tile.id === "products")!.tools).not.toContain("communities");
+  });
+  it("list a tool's whole tile for the header's picker", () => {
+    expect(tileTools("tasks")).toEqual(["projects", "tasks", "calendar"]);
+    expect(tileTools("people")).toEqual(["people"]);
+    expect(tileTools(null)).toEqual([]);
   });
 });

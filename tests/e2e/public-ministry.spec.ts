@@ -1,3 +1,4 @@
+import { showInDirectory } from "./helpers/directory";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
@@ -86,7 +87,7 @@ test("public ministry page", async ({ page, browser }) => {
   await step(page, "Links and blocks").click();
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
+  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
   await page.getByRole("button", { name: "Add block" }).click();
   await page.getByRole("menuitem", { name: /^Give/ }).click();
   await step(page, "Publish").click();
@@ -204,7 +205,7 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(answering.fresh.getByText("You answered Going.")).toBeVisible();
   await answering.context.close();
   const following = await newcomer(async (fresh) => {
-    await fresh.goto(`/@${handle}`);
+    await fresh.goto(`/@${handle}/ministry`);
     await fresh.getByRole("link", { name: "Follow", exact: true }).click();
   });
   await following.fresh.waitForURL((url) => decodeURIComponent(url.pathname).startsWith(`/@${handle}`));
@@ -259,12 +260,13 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await expect(rows.first()).not.toContainText("New");
   await me.goto("/account/churches");
-  // Once the page is ready a chip only changes the address, so it answers at once, also with no connection.
-  await me.waitForFunction(() => [...document.querySelectorAll("a[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
+  // Once the page is ready Filters only changes the address, so it answers at once, also with no connection.
   // The map is still loading at first: the connection goes only once the page is quiet.
   await me.waitForLoadState("networkidle");
+  const listButton = me.getByRole("button", { name: "List", exact: true });
+  if (await listButton.isVisible()) await listButton.click();
   await me.context().setOffline(true);
-  await me.getByRole("link", { name: "Following", exact: true }).click();
+  await showInDirectory(me, me.locator("body"), "following");
   await expect(me).toHaveURL(/show=following/);
   await me.context().setOffline(false);
   const row = me.getByTestId("ministry-row");

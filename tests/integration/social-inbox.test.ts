@@ -89,17 +89,21 @@ afterAll(async () => { network?.mockRestore(); useKeyProvider(null); await f?.cl
 it("a caller that stops waiting ends the provider read, and nothing is written", async () => {
   const rows = async () => Number((await f.db.execute(sql`select count(*) as n from social_inbox_scan_items`)).rows[0].n);
   const before = await rows(), signals: AbortSignal[] = [];
+  const caller = new AbortController();
+  let stopped = 0;
+  // The caller leaves once the provider is being read, however long a busy machine needs to get there.
   const slow = vi.spyOn(provider, "listInbox").mockImplementation((_credential, request: InboxListQuery) => {
     if (request.signal) signals.push(request.signal);
+    if (!stopped) { stopped = Date.now(); setTimeout(() => caller.abort(), 0); }
     return new Promise(() => {});
   });
-  const started = Date.now();
-  await expect(listInbox(f.db, people.owner, people.tenant, {}, deps, AbortSignal.timeout(100))).rejects.toThrow();
-  expect(Date.now() - started).toBeLessThan(2_000);
-  expect(signals.length).toBeGreaterThan(0);
-  expect(signals.every((signal) => signal.aborted)).toBe(true);
-  expect(await rows()).toBe(before);
-  slow.mockRestore();
+  try {
+    await expect(listInbox(f.db, people.owner, people.tenant, {}, deps, caller.signal)).rejects.toThrow();
+    expect(signals.length).toBeGreaterThan(0);
+    expect(Date.now() - stopped).toBeLessThan(2_000);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(await rows()).toBe(before);
+  } finally { slow.mockRestore(); }
 });
 
 it("reports the Publish inventory, isolates account and kind identity, and keeps unverified connections explicit", async () => {

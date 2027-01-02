@@ -129,7 +129,7 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await step("Links and blocks").click();
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").first().fill("Watch services");
-  await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
+  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/watch");
   await step("Publish").click();
   await page.getByLabel("Address name").fill(handle);
   await expect(page.getByText("Available.")).toBeVisible();

@@ -97,14 +97,15 @@ for (const scheme of ["light", "dark"] as const) {
     await audit(page, "home-find-church", scheme);
     await find.click();
     await expect(page).toHaveURL(/\/account\/churches/);
-    const switcher = page.getByRole("navigation", { name: "Directory" });
     await audit(page, "churches-switch", scheme);
-    // On a phone the header title opens the Directory sheet switching between Churches and Ministers; from 1024px the two chips switch.
+    // On a phone the header title opens the Directory sheet switching between Churches and Ministers; from 1024px it is chosen in Filters.
     const phoneTitle = page.locator("[data-phone-header-row] button[data-phone-identity]").filter({ visible: true });
     if (await phoneTitle.count()) { await phoneTitle.first().click(); await page.getByRole("dialog").getByRole("link", { name: "Ministers" }).click(); }
-    else await switcher.getByRole("link", { name: "Ministers" }).click();
+    else {
+      await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
+      await page.locator("[data-church-filters]").getByLabel("Directory", { exact: true }).selectOption("ministers");
+    }
     await expect(page).toHaveURL(/\/account\/ministers/);
-    await expect(switcher.getByRole("link", { name: "Ministers" })).toHaveAttribute("aria-current", "page");
     const directory = page.locator("[data-minister-directory]"), search = page.getByRole("searchbox", { name: /Search/ }).filter({ visible: true });
     await expect(search).toBeVisible();
     await expect(directory.getByRole("button", { name: new RegExp(open) })).toBeVisible();

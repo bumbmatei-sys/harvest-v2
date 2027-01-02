@@ -62,7 +62,7 @@ const webpSize = (bytes: Uint8Array) => {
 /** A WebP that moves (the animation flag of its extended header): re-making it would keep only the first still. */
 const isMovingWebp = (head: Uint8Array) => String.fromCharCode(...head.subarray(12, 16)) === "VP8X" && ((head[20] ?? 0) & 0x02) !== 0;
 /** An iPhone's or Samsung's HEIC/HEIF picture: not a type we can open everywhere, and worth its own sentence. */
-const isHeic = (head: Uint8Array) => { const word = (from: number) => String.fromCharCode(...head.subarray(from, from + 4)); return word(4) === "ftyp" && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(word(8)); };
+export const isHeic = (head: Uint8Array) => { const word = (from: number) => String.fromCharCode(...head.subarray(from, from + 4)); return word(4) === "ftyp" && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(word(8)); };
 
 /** What the bytes say the file is. Text has no mark of its own, so it is taken only where the browser or the name says so, and never by renaming. */
 function typeOf(file: File, head: Uint8Array) {

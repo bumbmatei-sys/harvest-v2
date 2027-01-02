@@ -12,7 +12,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { PersonRow } from "@/components/crm/person-field";
 import type { PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
-import { useOnce } from "@/hooks/use-once";
+import { useEntrySend } from "@/hooks/use-entry-send";
+import { AlreadySavedQuestion } from "@/components/already-saved-question";
 import { centsText, fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
 import { notify } from "@/lib/toast";
 import { DatePicker } from "@/components/date-field";
@@ -45,7 +46,7 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), once = useOnce(), errors = useTranslations("SaveAnswer");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), today = useMinistryToday(), [date] = useState(defaults?.giftDate ?? today), entry = useEntrySend();
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
@@ -67,24 +68,24 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
     if (looksLikeAccountNumber(methodLabel) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
     if (!agreed) return setError(t("giftConfirm"));
     setBusy(true); setError(""); setCheck(false);
-    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": once.key() }, body: {
+    const result = await entry.send(`/api/workspaces/${tenantId}/giving/gifts`, {
       amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
-      methodLabel, reference: value("reference"), confirmed: true } });
+      methodLabel, reference: value("reference"), confirmed: true });
     setBusy(false);
+    if (entry.held()) return;
     if (!result.ok) {
       // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
-      const lost = once.answered(result);
+      const lost = result.status === 0 || result.status >= 500;
       setCheck(lost || result.status === 409);
-      return setError(lost ? t("giftMaybeRecorded") : result.status === 409 && once.unanswered() ? errors("alreadySavedWithOtherDetails") : result.error);
+      return setError(lost ? t("giftMaybeRecorded") : result.error);
     }
-    once.answered(result);
     notify.success(t("giftSaved")); onClose(); onSaved?.(); router.refresh();
   }
   const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
     {!currency && <NativeSelectOption value="" disabled>{t("chooseCurrency")}</NativeSelectOption>}
     {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
   </NativeSelect></QuickField>;
-  return <QuickSheet formId="gift" title={t("giftSheetTitle")} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency || !agreed} error={error} onClose={() => { once.closed(() => { onSaved?.(); router.refresh(); }); onClose(); }} onSubmit={(form) => void submit(form)}>
+  return <QuickSheet formId="gift" title={t("giftSheetTitle")} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency || !agreed} error={error} onClose={() => { entry.closed(() => { onSaved?.(); router.refresh(); }); onClose(); }} onSubmit={(form) => void submit(form)}>
     <QuickField id="qg-amount" label={currency ? t("amountIn", { currency }) : f("fields.amount")}><Input id="qg-amount" name="amount" required defaultValue={defaults?.amountCents ? centsText(defaults.amountCents) : undefined} inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
     {/* Always in the same place, so nothing moves when the ministry's currency arrives. */}
     {currencyField}
@@ -120,5 +121,6 @@ export function QuickGift({ tenantId, person: preset, defaults, onSaved, onClose
       <Checkbox id="qg-confirm" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
       <FieldLabel htmlFor="qg-confirm" className="text-sm font-normal">{f("attest")}</FieldLabel>
     </Field>
+    <AlreadySavedQuestion asking={entry.asking} title={f("already.gift")} confirm={f("recordAnother")} />
   </QuickSheet>;
 }

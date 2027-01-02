@@ -1,5 +1,5 @@
 "use client";
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { PlusIcon } from "@/lib/phone-icons";
@@ -42,7 +42,7 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
     setSaved(ids);
     void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) })
       .then((response) => response.ok, () => false).then((ok) => {
-        if (ok) { stored.current = ids; return; }
+        if (ok) { stored.current = ids; worked("pins"); return; }
         setSaved(stored.current);
         failure("pins", () => change(ids));
       });

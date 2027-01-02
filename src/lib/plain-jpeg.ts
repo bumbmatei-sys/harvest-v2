@@ -7,6 +7,7 @@ export type JpegInfo = { width: number; height: number; bytes: number };
 
 /** Quantisation and Huffman tables, restart interval, line count: what a picture needs to be drawn. */
 const tables = new Set([0xdb, 0xc4, 0xdd]);
+const mostScans = 20;
 /** Baseline, extended and progressive frames: what browsers write. */
 const frames = new Set([0xc0, 0xc1, 0xc2]);
 const isJfif = (data: Uint8Array) => data.length === 14 && String.fromCharCode(...data.subarray(0, 5)) === "JFIF\0" && data[12] === 0 && data[13] === 0;
@@ -44,7 +45,8 @@ export function parsePlainJpeg(input: Uint8Array, limits: { edge: number; bytes:
     else if (frames.has(marker)) {
       if (size || data.length < 6) return null;
       size = { height: (data[1] << 8) | data[2], width: (data[3] << 8) | data[4] };
-    } else if (marker === 0xda) { if (!size) return null; scans += 1; }
+    // A progressive picture has about ten scans; each one costs the viewer a pass over the whole picture.
+    } else if (marker === 0xda) { if (!size || ++scans > mostScans) return null; }
     else if (!tables.has(marker)) return null;
   }
   if (!size || !scans || size.width < 1 || size.height < 1 || size.width > limits.edge || size.height > limits.edge) return null;

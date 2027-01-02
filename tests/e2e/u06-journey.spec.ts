@@ -79,7 +79,7 @@ test("a church is listed, found, written to and answered, and invites a minister
     await map.getByRole("button", { name: "List" }).click();
     await drawer.getByRole("button", { name: "Use my location" }).click();
     await expect(row.locator("[data-church-distance]")).toHaveCount(1);
-    await drawer.getByRole("navigation", { name: "Church filters" }).getByRole("button", { name: "Filters" }).click();
+    await drawer.getByRole("button", { name: /^Filters/ }).click();
     await filters.getByLabel("Denomination").selectOption("Baptist");
     await filters.getByLabel("Service day").selectOption("3");
     await filters.getByLabel("Language").selectOption("ro");

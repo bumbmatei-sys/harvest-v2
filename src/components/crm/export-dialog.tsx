@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useCrmRequest } from "./request";
+import { downloadOnClick } from "@/lib/download";
 
 type Count = { total: number; notes: boolean; sources?: boolean; max: number };
 
@@ -43,7 +44,7 @@ export function ExportDialog({ tenantId, entity, query, listName, disabled = fal
       <DialogFooter>
         <DialogClose asChild><Button className="min-h-11" variant="ghost">{t("close")}</Button></DialogClose>
         {count && !tooMany && count.total > 0
-          ? <Button className="min-h-11" asChild><a href={`/api/workspaces/${tenantId}/crm/export?${params}`} download><Download aria-hidden="true" />{t("download")}</a></Button>
+          ? <Button className="min-h-11" asChild><a href={`/api/workspaces/${tenantId}/crm/export?${params}`} download onClick={downloadOnClick}><Download aria-hidden="true" />{t("download")}</a></Button>
           : <Button className="min-h-11" disabled><Download aria-hidden="true" />{t("download")}</Button>}
       </DialogFooter>
     </DialogContent>

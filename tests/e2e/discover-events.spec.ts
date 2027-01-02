@@ -58,13 +58,17 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     const view = page.locator("[data-discover-phone]"), cards = view.locator('[data-discover-row="events"]');
     await expect(cards).toHaveCount(8);
     await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church");
-    await expect(cards.filter({ hasText: "Church picnic" })).toContainText("· 10:00 AM · Grace Community Church");
+    await expect(cards.filter({ hasText: "Church picnic" })).toContainText(/· 10:00 AM (UTC|GMT[+-]?[\d:]*|[A-Z]{3,5}) · Grace Community Church/);
     // The first row sits 12 to 16px under the date chips.
     const gap = async () => Math.round((await cards.first().boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.height);
     expect(await gap()).toBeGreaterThanOrEqual(12);
     expect(await gap()).toBeLessThanOrEqual(16);
     await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", `/l/${handle}/events/${slugs[0]}`);
     await audit(page, "events");
+    // On the narrowest phone the church's name is whole: the line takes a second one.
+    await page.setViewportSize({ width: 360, height: 844 });
+    expect(await cards.locator('[data-slot="item-description"] span').evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent))).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 844 });
     await view.getByRole("link", { name: "This week" }).click();
     await expect(cards).toHaveCount(6);
     await view.getByRole("link", { name: "Upcoming" }).click();

@@ -163,7 +163,7 @@ test("ministry app grid: no name is cut at the narrowest phones", async ({ page 
     await page.setViewportSize({ width, height: 844 });
     await tools.click();
     const labels = grid.locator("[data-app-label]");
-    await expect(labels.filter({ hasText: "Communities" })).toBeVisible();
+    await expect(labels.filter({ hasText: "Newsletter" })).toBeVisible();
     const cut = await labels.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth + 0.5 || node.scrollHeight > node.clientHeight + 1).map((node) => node.textContent));
     expect(cut, `cut names at ${width}`).toEqual([]);
     expect(await grid.evaluate((el) => el.scrollWidth <= el.clientWidth), `grid scrolls sideways at ${width}`).toBe(true);

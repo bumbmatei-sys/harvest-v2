@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Line, MoneyForm, MoneySheet, PlanForm, TransactionDetail, sheetButton, type FormResult } from "./money-sheets";
 import { useOnNewServerData } from "@/hooks/use-server-rows";
+import { downloadOnClick } from "@/lib/download";
 
 export type MoneyProject = { id: string; name: string };
 export type MoneyData = { view: CampaignBudgetView; transactions: MoneyTransaction[] | null };
@@ -172,7 +173,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           </div>
         </div>
         <Select value={projectId} onValueChange={changeProject}>
-          <SelectTrigger id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
           <SelectContent>{projects.map((entry) => <SelectItem key={entry.id} value={entry.id} className="min-h-11">{entry.name}</SelectItem>)}</SelectContent>
         </Select>
         <div role="status" className="my-1.5 text-[13px] text-[var(--money-green)]">{state === "error" ? <span className="text-[var(--money-red)]">{t("loadFailed")} <button type="button" className="underline" onClick={() => void load(projectId)}>{t("retry")}</button></span> : message}</div>
@@ -262,7 +263,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "expense" })}>{t("recordExpense")}</Button>
         </>}
         <Button type="button" variant="outline" className={sheetButton} onClick={() => setSheet({ kind: "info" })}>{t("howTotalsWork")}</Button>
-        {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
+        {canExport && <Button asChild variant="outline" className={sheetButton}><a href={`/api/workspaces/${tenantId}/giving/ledger/export`} download onClick={downloadOnClick}><Download aria-hidden="true" />{t("menu.export")}</a></Button>}
         {canExport && <Button asChild variant="outline" className={sheetButton}><Link href={`/workspaces/${tenantId}/giving/ledger?view=all`}>{t("menu.ledger")}</Link></Button>}
       </div>}
     </MoneySheet>}

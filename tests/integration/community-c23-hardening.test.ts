@@ -184,7 +184,8 @@ describe("catalog", () => {
     // The founder's rule protects responses, consents and follow-up cases. Excluded exactly: campaign_response_links, which holds the public QR/short code,
     // its status and expiry (C20 resolves the recommended community from it), and C20's published landing definition (connect_landing_states/versions,
     // public guest page content) and its count-only connect_community_join_counts (no person column). app.connect_* flag names are settings, not reads.
-    const allowed = new Set(["campaign_response_links", "connect_landing_states", "connect_landing_versions", "connect_community_join_counts"]);
+    // campaign_response_links_shown is that same table through its view (0447).
+    const allowed = new Set(["campaign_response_links", "campaign_response_links_shown", "connect_landing_states", "connect_landing_versions", "connect_community_join_counts"]);
     const pastoral = /(?<!\bapp\.)\b(campaign_responses|campaign_response_[a-z_]+|connect_[a-z_]+|response_account_claims|followup_cases|campaign_followup_team|crm_form_responses|fundraising_pledges)\b/g;
     const reads = (src: string) => [...src.matchAll(pastoral)].map((m) => m[1]).filter((name) => !allowed.has(name));
     expect(fns.filter((fn) => reads(fn.prosrc).length > 0).map((fn) => `${fn.proname}: ${reads(fn.prosrc)[0]}`)).toEqual([]);

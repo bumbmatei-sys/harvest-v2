@@ -45,6 +45,7 @@ import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
 import { phoneAppPresentation, type PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
 import type { CrmReport } from "@/server/crm-reports";
+import { downloadOnClick } from "@/lib/download";
 
 type StatVisual = { icon: typeof ChartColumn; tone: PhoneTone };
 
@@ -265,7 +266,7 @@ export function ReportsPhoneUnified({
               <DropdownMenuContent align="end" className="w-52">
                 {reportExports.map(({ table, label }) => (
                   <DropdownMenuItem key={table} asChild className="min-h-11">
-                    <a href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`} download data-testid={`phone-report-export-${table}`}>
+                    <a href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`} download onClick={downloadOnClick} data-testid={`phone-report-export-${table}`}>
                       <Download aria-hidden="true" />{label}
                     </a>
                   </DropdownMenuItem>

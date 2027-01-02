@@ -69,7 +69,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const earlierLink = earlier && <Button asChild variant="outline" className="min-h-11 w-full" data-earlier-comments=""><Link href={`/communities/${context.slug}/posts/${post.id}?comments=${shown + 1}`} prefetch={false} scroll={false}>{t("earlierComments")}</Link></Button>;
   // Phones (founder mockup): Discussion header, the post card, "Comments · N", comment cards and the bottom comment bar. Video, photos, location, linked items and edit history stay in the post card.
   const phone = <div className="cp cp-main lg:hidden" data-post-phone="">
-    <div className="cp-roomhead"><Link href={`/communities/${context.slug}/forum`} prefetch={false} className="cp-btn cp-icon" aria-label={t("backToForum")}><Ic name="back" /></Link><h2 className="cp-h2">{tp("discussion")}</h2></div>
+    {/* The community header's Back is the one way up; no second arrow here. */}
+    <div className="cp-roomhead"><h2 className="cp-h2">{tp("discussion")}</h2></div>
     <article aria-label={post.title} className="cp-card cp-post">
       {post.pinned && <div className="cp-pinned"><Ic name="pin" />{tpp("pinned")}</div>}
       <div className="cp-row">

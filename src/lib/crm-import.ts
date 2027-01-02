@@ -61,7 +61,7 @@ export function mappingSchema(entity: ImportEntity, width: number) {
     if (entity === "person" && chosen.includes("title") && !chosen.includes("company")) context.addIssue({ code: "custom", message: "title_needs_company" });
   });
 }
-export const importPatch = z.object({ mapping: z.array(z.string().nullable()).optional(), onMatch: z.enum(["skip", "fill"]).optional(), version: z.number().int().min(1) }).strict();
+export const importPatch = z.object({ mapping: z.array(z.string().nullable()).optional(), onMatch: z.enum(["skip", "fill"]).optional(), addAgain: z.boolean().optional(), version: z.number().int().min(1) }).strict();
 export type ImportPatch = z.input<typeof importPatch>;
 export const importCreate = z.object({
   entity: z.enum(importEntities), clientKey: z.uuid(), fileName: z.string().trim().min(1).max(200), csv: z.string().min(1),
@@ -72,7 +72,7 @@ export type ImportCreate = z.input<typeof importCreate>;
 export const rowErrors = ["missing_name", "name_too_long", "invalid_email", "invalid_phone", "invalid_social", "invalid_domain", "notes_too_long", "description_too_long", "title_too_long", "invalid_kind",
   "duplicate_in_file", "matches_several_records", "identifier_taken", "changed_since_preview"] as const;
 export type RowError = typeof rowErrors[number];
-export const rowWarnings = ["possible_duplicate_name", "company_not_found", "company_ambiguous"] as const;
+export const rowWarnings = ["possible_duplicate_name", "company_not_found", "company_ambiguous", "imported_before"] as const;
 export type RowWarning = typeof rowWarnings[number];
 
 export type PersonRow = { name: string; normalizedName: string; email: string; phone: string; social: string; notes: string; company: string; title: string; kinds: ContactKind[] };

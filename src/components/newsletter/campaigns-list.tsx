@@ -1,4 +1,5 @@
 "use client";
+import { DesktopListHeader, ListChoices } from "@/components/list-header";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,6 @@ import { useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { ArrowUpDown, ChartLine, Copy, Ellipsis, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -131,21 +131,16 @@ export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, bra
     ) : <PhoneItemList label={t("heading")} items={phoneItems} />
       : phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />}</div>}
     <div className="min-w-0 space-y-8 phone-list:hidden">
-    <header className="flex flex-wrap items-center justify-between gap-3">
+    <DesktopListHeader className="max-lg:hidden" title={t("heading")} count={rows.length} search={campaigns.length > 0 ? { value: query, onChange: setQuery, name: t("search") } : undefined} filtersOn={sort !== "name"}
+      filters={<ListChoices label={t("sort")} value={sort} options={[{ id: "name", label: t("sortName") }, { id: "status", label: t("sortStatus") }]} onChange={setSort} />}
+      add={<Button type="button" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>} />
+    <header className="flex flex-wrap items-center justify-between gap-3 lg:hidden">
       <div className="flex min-w-0 items-center gap-2.5">
         <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
-        <Badge variant="secondary" className="rounded-md tabular-nums max-lg:hidden">{rows.length}</Badge>
       </div>
       {/* On a tablet the bar above carries back, the title and this menu; from 1024px the title stands here with the one main button. */}
       {fromTablet && phone && <ShellHeaderPortal><div className="ms-auto flex shrink-0"><DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-sort=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>}
-      <div className="flex items-center gap-2 max-lg:hidden">
-        {campaigns.length > 0 && <div className="relative w-64"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input className="h-9 rounded-md border-border bg-card ps-9 dark:bg-card" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} /></div>}
-        <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" data-campaigns-sort="" className="size-9 shrink-0" aria-label={tp("more")}><Ellipsis aria-hidden="true" className="size-4" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">{sortItems}</DropdownMenuContent></DropdownMenu>
-        <Button type="button" className="min-h-9 px-4" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
-      </div>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {campaigns.length === 0 && templates}

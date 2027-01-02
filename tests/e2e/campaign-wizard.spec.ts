@@ -81,7 +81,11 @@ test("create a draft, fill the parts with autosave, resume it, and activate a ca
 
   // Start: New project on the list; picking a type begins a draft and opens its page.
   await page.goto(root);
-  await expect(page.getByRole("link", { name: "Drafts", exact: true })).toBeVisible();
+  // On the computer Drafts is in Filters (founder, point 56.2), and it leads to the Drafts page.
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Drafts", exact: true }).click();
+  await expect(page).toHaveURL(/\/campaigns\/drafts$/);
+  await page.goBack();
   await page.getByRole("link", { name: "New project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "New project", level: 1 })).toBeVisible();
   await expect(page.getByRole("radio")).toHaveCount(8);
@@ -496,14 +500,18 @@ test("teams and tools: invitations by member and by email are pending until acce
     await member.page.getByRole("button", { name: "Accept", exact: true }).click();
     await expect(member.page.getByRole("main")).toContainText("You are the leader of Volunteers.");
     await expect(member.page.getByRole("link", { name: "Open project" })).toBeVisible();
-    // A used link names nothing any more.
+    // Opened again by the person who accepted: they joined, and the way to the project. Anyone else gets the neutral answer.
     await member.page.reload();
-    await expect(member.page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(member.page.getByRole("heading", { name: "You already joined" })).toBeVisible();
+    await expect(member.page.getByRole("link", { name: "Open project" })).toBeVisible();
+    await guest.goto(path(memberLink.url));
+    await expect(guest.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+    await expect(guest.getByRole("main")).not.toContainText("Volunteers");
     await guest.goto(path(guestLink.url));
     await expectAccessible(guest);
     await shoot(guest, "invitation-accept");
     await guest.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(guest.getByRole("main")).toContainText("You are the team member of Volunteers. You now have access to this project only.");
+    await expect(guest.getByRole("main")).toContainText("You are on the Volunteers team. Teams Church will contact you.");
     await expect(guest.getByRole("link", { name: "Open project" })).toHaveCount(0);
     expect((await guest.request.get(`${api}/${draft.id}`)).status()).toBe(403);
     await shoot(guest, "invitation-accepted");

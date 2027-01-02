@@ -38,12 +38,21 @@ test("a pasted address gets https://, a name and an icon by itself", async ({ pa
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="link"]').click();
-  const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link (https)");
+  const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link", { exact: true });
   await url.fill("instagram.com/openfields");
   await url.blur();
-  await expect(url).toHaveValue("https://instagram.com/openfields");
+  // https:// stands fixed before the field; a pasted one is not doubled.
+  await expect(url).toHaveValue("instagram.com/openfields");
+  await url.fill("https://instagram.com/openfields");
+  await url.blur();
+  await expect(url).toHaveValue("instagram.com/openfields");
   await expect(row.getByLabel("Label", { exact: true })).toHaveValue("");
   await expect(row.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "Instagram");
+  // One over the limit is not cut short: it stays whole and the field says it is wrong.
+  await url.fill(`https://example.org/${"a".repeat(2100)}`);
+  await url.blur();
+  await expect(url).toHaveValue(`example.org/${"a".repeat(2100)}`);
+  await expect(url).toHaveAttribute("aria-invalid", "true", { timeout: 30_000 });
 });
 
 test("a label the person has tapped is never filled, and every link field adds https://", async ({ page }) => {
@@ -57,18 +66,61 @@ test("a label the person has tapped is never filled, and every link field adds h
   expect(photo.y).toBeGreaterThanOrEqual(cover.y + cover.height);
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="link"]').click();
-  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link (https)");
+  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link", { exact: true });
   await url.pressSequentially("example.org");
   await label.click();
   await label.pressSequentially("Watch");
-  await expect(url).toHaveValue("https://example.org/");
+  await expect(url).toHaveValue("example.org/");
   await expect(label).toHaveValue("Watch");
   await page.keyboard.press("Escape");
   await page.locator("[data-builder-add]").click();
-  await page.locator('[data-builder-tile="event"]').click();
-  const address = drawer.locator('input[type="url"]');
-  await address.fill("example.org/supper");
+  await page.locator('[data-builder-tile="countdown"]').click();
+  const address = drawer.locator('input[inputmode="url"]');
+  await address.fill("https://example.org/supper");
   await address.blur();
-  await expect(address).toHaveValue("https://example.org/supper");
+  await expect(address).toHaveValue("example.org/supper");
 });
 
+
+test("a block that shows the page's one thing is offered once", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Once Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  for (const type of ["about", "services", "locations", "contacts", "share"]) {
+    await page.locator("[data-builder-add]").click();
+    const tile = page.locator(`[data-builder-tile="${type}"]`);
+    await expect(tile).toBeEnabled();
+    await tile.click();
+    await page.keyboard.press("Escape");
+    await page.locator("[data-builder-add]").click();
+    await expect(tile).toBeDisabled();
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("with events on, Events is the one block for events: no separate Featured event", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Events Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-builder-add]").click();
+  await expect(page.locator('[data-builder-tile="events"]')).toBeVisible();
+  await expect(page.locator('[data-builder-tile="event"]')).toHaveCount(0);
+});
+
+test("on a computer a grey line in Add block says why", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Menu Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.getByRole("button", { name: /Links and blocks/ }).or(page.getByRole("link", { name: /Links and blocks/ })).first().click();
+  const more = page.getByRole("button", { name: "Add block" }).first();
+  await more.click();
+  await page.getByRole("menuitem", { name: /^About/ }).click();
+  await more.click();
+  const about = page.getByRole("menuitem", { name: /^About/ });
+  await expect(about).toBeDisabled();
+  await expect(about.getByText("Added", { exact: true }).first()).toBeVisible();
+});

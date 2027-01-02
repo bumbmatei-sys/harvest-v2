@@ -17,6 +17,7 @@ import { notify } from "@/lib/toast";
 import { exportHref, printHref } from "@/components/docs/panels/export-panel";
 import type { Sharing } from "@/server/docs-sharing";
 import { searchIncludes } from "@/lib/search-fold";
+import { downloadOnClick } from "@/lib/download";
 
 /** Sharing and permissions: invite members by name at view, comment or edit, share with every member of the ministry, the private link, export, protect, and (only where the deployment allows it, behind an explicit approval) the public link. */
 export function ShareDialog({ origin, open, onOpenChange, tenantId, docId, pageId, docTitle, protectedDoc, onProtect, onChanged }: { origin: string; open: boolean; onOpenChange: (o: boolean) => void; tenantId: string; docId: string; pageId: string; docTitle: string; protectedDoc: boolean; onProtect: (on: boolean) => void; onChanged: () => void }) {
@@ -44,8 +45,8 @@ export function ShareDialog({ origin, open, onOpenChange, tenantId, docId, pageI
       {token && <p className="ms-7 break-all rounded-md bg-muted p-2 text-xs" data-public-url>{`${origin}${publicDocHref(token)}`}</p>}
       {row(Link2, t("privateLink"), <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" onClick={async () => { if (await copyText(`${origin}${docHref(tenantId, docId)}`)) notify.success(t("linkCopied")); }}>{t("copyLink")}</Button>, t("privateLinkHint"))}
       {row(Upload, t("exportDoc"), <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8">{t("export")}</Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuItem asChild className="min-h-11"><a href={printHref(tenantId, docId, "doc", pageId, true)} target="_blank" rel="noopener">{t("exportPdf")}</a></DropdownMenuItem><DropdownMenuItem asChild className="min-h-11"><a href={exportHref(tenantId, docId, "doc", pageId, "html")} download>{t("exportHtml")}</a></DropdownMenuItem>
-          <DropdownMenuItem asChild className="min-h-11"><a href={exportHref(tenantId, docId, "doc", pageId, "markdown")} download>{t("exportMarkdown")}</a></DropdownMenuItem><DropdownMenuItem asChild className="min-h-11"><a href={printHref(tenantId, docId, "doc", pageId)} target="_blank" rel="noopener">{t("print")}</a></DropdownMenuItem></DropdownMenuContent></DropdownMenu>)}
+        <DropdownMenuContent align="end"><DropdownMenuItem asChild className="min-h-11"><a href={printHref(tenantId, docId, "doc", pageId, true)} target="_blank" rel="noopener">{t("exportPdf")}</a></DropdownMenuItem><DropdownMenuItem asChild className="min-h-11"><a href={exportHref(tenantId, docId, "doc", pageId, "html")} download onClick={downloadOnClick}>{t("exportHtml")}</a></DropdownMenuItem>
+          <DropdownMenuItem asChild className="min-h-11"><a href={exportHref(tenantId, docId, "doc", pageId, "markdown")} download onClick={downloadOnClick}>{t("exportMarkdown")}</a></DropdownMenuItem><DropdownMenuItem asChild className="min-h-11"><a href={printHref(tenantId, docId, "doc", pageId)} target="_blank" rel="noopener">{t("print")}</a></DropdownMenuItem></DropdownMenuContent></DropdownMenu>)}
       {row(Lock, t("protectDoc"), <Switch aria-label={t("protectDoc")} checked={protectedDoc} disabled={!manage} onCheckedChange={onProtect} />, t("protectDocHint"))}
     </div>
     {data && <section className="space-y-2" aria-label={t("shareWith")}><h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("shareWith")}</h3>

@@ -198,8 +198,10 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.getByRole("searchbox", { name: "Search newsletters" }).fill("zzz");
   await expect(page.getByText("No newsletters match your search")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search newsletters" }).fill("grace");
-  await page.locator("[data-campaigns-sort]").click();
-  await page.getByRole("menuitemradio", { name: "Status" }).click();
+  // Sorting is in Filters on the computer (founder, point 56.2).
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: "Status", exact: true }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator("[data-newsletter-rows] [data-campaign-row]")).toHaveCount(1);
   await page.goto(editorUrl);
   await expect(row(page, "mail")).toContainText("Grace news this week");

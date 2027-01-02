@@ -20,7 +20,7 @@ export type NavLabelKey = "waiting" | "communities" | "crm" | "workspace" | "set
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
   | "phoneResources" | "phoneDownloads" | "phoneRead" | "phonePlans" | "phoneBookmarks" | "phoneMyLearning" | "phoneUpcoming" | "phoneGoing" | "phonePast" | "createCommunityPost"
   // Unified navigation (founder direction #586/#587, 17 Dec 2026): the Manage destination and the section names the five destinations add.
-  | "navSocialDashboard" | "navSocialAnalytics" | "navNewsletterDashboard" | "navNewsletterAnalytics" | "navManage" | "navToday" | "navMyTasks" | "navProjects" | "navConnections" | "navAll" | "navEmail" | "navTeam" | "navContent" | "navPages" | "navFinance" | "navFiles" | "navAutomations" | "navSections";
+  | "navSocialDashboard" | "navSocialAnalytics" | "navNewsletterDashboard" | "navNewsletterAnalytics" | "navManage" | "navToday" | "navMyTasks" | "navProjects" | "navConnections" | "navAll" | "navEmail" | "navTeam" | "navContent" | "navPublic" | "navFinance" | "navFiles" | "navAutomations" | "navSections";
 /** Shell modes (three-mode shell spec, 16 Nov 2026). The names are final. */
 export type NavMode = "operations" | "public" | "assistant";
 export const navModes: readonly NavMode[] = ["operations", "public", "assistant"];
@@ -225,7 +225,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
   // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
-  { id: "publishPages", group: "website", mode: "public", label: "navPages", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
+  { id: "publishPages", group: "website", mode: "public", label: "navPublic", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
   // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
   { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true,
     // Where "Your page" is on, Publish > Pages is that list, on phones too.
