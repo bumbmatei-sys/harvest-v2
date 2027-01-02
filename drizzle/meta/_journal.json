@@ -2915,9 +2915,16 @@
       "breakpoints": true
     },
     {
+      "idx": 448,
+      "version": "7",
+      "when": 1798881152381,
+      "tag": "0448_owner_row_rules",
+      "breakpoints": true
+    },
+    {
       "idx": 449,
       "version": "7",
-      "when": 1798875110246,
+      "when": 1798881252381,
       "tag": "0449_listing_place_wait",
       "breakpoints": true
     }
