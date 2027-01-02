@@ -48,18 +48,20 @@ export class OfficeApiError extends Error {
 }
 
 export async function call<T>(tenantId: string, init: { method: "GET" | "POST"; body?: unknown; signal?: AbortSignal }): Promise<T> {
-  let response: Response;
-  // A write that brings no signal of its own does not wait for ever.
+  // A write that brings no signal of its own does not wait for ever: not for the answer, and not for the rest of it.
   const limited = init.method === "POST" && !init.signal ? timeLimit(mailTimeLimit) : null;
   try {
-    response = await fetch(`/api/workspaces/${tenantId}/office`, { method: init.method, signal: init.signal ?? limited?.signal, cache: "no-store",
-      headers: init.body === undefined ? undefined : { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-  } catch (error) {
-    if (!limited && error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new OfficeApiError(0);
+    let response: Response;
+    try {
+      response = await fetch(`/api/workspaces/${tenantId}/office`, { method: init.method, signal: init.signal ?? limited?.signal, cache: "no-store",
+        headers: init.body === undefined ? undefined : { "Content-Type": "application/json" }, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
+    } catch (error) {
+      if (!limited && error instanceof DOMException && error.name === "AbortError") throw error;
+      throw new OfficeApiError(0);
+    }
+    if (!response.ok) throw new OfficeApiError(response.status);
+    return await response.json().catch((error: unknown) => { throw limited?.signal.aborted ? new OfficeApiError(0) : error; }) as T;
   } finally { limited?.done(); }
-  if (!response.ok) throw new OfficeApiError(response.status);
-  return await response.json() as T;
 }
 
 /** Every request names the Harvest connection id; the server resolves the mailbox from the signed-in person, never from the browser. */
