@@ -959,6 +959,10 @@ export const crmImports = pgTable("crm_imports", {
   // One target per header, aligned by position; null means "Don't import".
   mapping: jsonb("mapping").$type<(string | null)[]>().notNull(),
   onMatch: text("on_match").$type<"skip" | "fill">().notNull().default("skip"),
+  // A fingerprint of the uploaded file, so the same file again is known also after a merge has emptied its rows.
+  fileHash: text("file_hash"),
+  // Rows an earlier import already added are left out, unless the person asks to add them again.
+  addAgain: boolean("add_again").notNull().default(false),
   rowCount: integer("row_count").notNull(),
   stats: jsonb("stats").$type<CrmImportStats>().notNull().default({}),
   createdBy: text("created_by").notNull().references(() => users.id),
