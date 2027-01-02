@@ -96,6 +96,21 @@ export async function ownSave<S>(sent: readonly string[], read: () => Promise<S 
 }
 
 /**
+ * One save of an editor that may hear no answer. `sent` is the editor's list (a ref): this keeps what went unanswered and empties it once the record is known.
+ * `own` is set when a refusal turned out to be this editor's own stored save: take `own.stored` as acknowledged and send anything newer on top of it.
+ * A refusal with no `own` is a real clash.
+ */
+export async function sendKeepingOwn<A extends { ok: true } | { ok: false; status: number }, S>(sent: string[], body: string, send: () => Promise<A>, read: () => Promise<S | null>,
+  same: (stored: S, body: string) => boolean) {
+  const answer = await send();
+  const status = answer.ok ? null : answer.status;
+  if (status !== null && unanswered(status)) sent.push(body);
+  const own = status === 409 ? await ownSave(sent, read, same) : null;
+  if (answer.ok || own) sent.length = 0;
+  return { answer, own };
+}
+
+/**
  * Leaving an editor that saves by itself: save, then go. What was typed while that save ran is saved too before going, so nothing is left behind. True when
  * it could not all be saved (or takes too long), and the editor should ask before throwing words away. The editor's own guard stays on until it leaves.
  * `unsaved` says, read at the moment it is called, whether anything on screen is not stored yet.

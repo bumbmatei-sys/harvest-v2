@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
+import { sendKeepingOwn, useAutosave, useSaveThenLeave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
 import { useClockLocale, useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
@@ -28,6 +28,7 @@ import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { newId, type BrandKit, type EmailBlock } from "@/lib/email/blocks";
 import { templateDocument } from "@/lib/email/templates";
 import { maxSteps, stepsSchema, type AutomationStep, type AutomationTrigger, type EmailStep } from "@/lib/newsletter-automations";
+import { sameJson } from "@/lib/same-json";
 import type { StatusTone } from "@/lib/status-tone";
 
 export type AutomationData = { id: string; name: string; state: string; version: number; trigger: AutomationTrigger; steps: AutomationStep[] };
@@ -65,13 +66,27 @@ export function AutomationEditor({ tenantId, ministryName, brand, suggestions, t
   const saved = useRef(savedJson);
   const draftRef = useRef(draft);
   useLayoutEffect(() => { draftRef.current = draft; }, [draft]);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  /** The stored automation is what `body` asked for, read the way the server reads it. */
+  function holds(stored: AutomationData, body: string) {
+    const asked = JSON.parse(body) as Draft, steps = stepsSchema.safeParse(asked.steps);
+    return steps.success && sameJson({ name: stored.name, steps: stored.steps }, { name: asked.name.trim(), steps: steps.data });
+  }
   const persist = async (value: Draft): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
-    if (body === saved.current) return true;
+    // With a save unanswered, even words taken back to the last known ones are sent: the server may hold newer ones.
+    if (body === saved.current && !sent.current.length) { setSave((s) => s === "error" ? "saved" : s); return true; }
     if (save === "conflict" || locked || !valid) return false;
     setSave("saving");
-    const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/automations/${automation.id}`, { method: "PATCH", body: { version: version.current, name: value.name.trim(), steps: value.steps } });
-    if (result.ok) { version.current = result.data.version; saved.current = body; setSavedJson(body); setSave("saved"); return true; }
+    const url = `/api/workspaces/${tenantId}/newsletter/automations/${automation.id}`;
+    function acknowledged(stored: number, text: string) { version.current = stored; saved.current = text; setSavedJson(text); setSave("saved"); }
+    const { answer: result, own } = await sendKeepingOwn(sent.current, body,
+      () => request<{ version: number }>(url, { method: "PATCH", body: { version: version.current, name: value.name.trim(), steps: value.steps } }),
+      async () => { const read = await request<AutomationData>(url, { method: "GET" }); return read.ok ? read.data : null; }, holds);
+    if (result.ok) { acknowledged(result.data.version, body); return true; }
+    // Ours after all: then anything newer is sent on top of it.
+    if (own) { acknowledged(own.stored.version, own.body); return body === own.body || persist(value); }
     setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
   };
   // Leaving saves first; only a change that cannot be saved asks, so nothing is thrown away without a question.
