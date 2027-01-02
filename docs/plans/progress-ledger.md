@@ -142,6 +142,8 @@ Test site: "no" = merged or open but not deployed there yet. Device = checked on
 | PB1 | Community follow-up on events (details private), migration `0439` | B5 | – | – | – | R1, R3 when pushed | no | no | build |
 | PB1 | Clean-up of unused community files, migration `0442`, off like the whole schedule | B5 | – | design agreed | – | two reviews and the Neon check | – | – | after `0441` |
 
+| PB2 | **Founder-approved Ministry Home: Minimal metrics** — flat four-count overview, compact rows and soft-tinted favorites; see [handoff](handoff-codex.md#ministry-home-redesign--minimal-metrics-founder-approved). Existing Home/navigation scope, point 56; no duplicate drawer work | O to assign | – | – | – | independent review + founder screenshots | no | no | reconcile #1384/#1375 and current owners before building; Tasks shared component must remain unchanged |
+
 ## Points 48 to 51: what was really walked through (B4, 31 December)
 On a local copy of `main` with synthetic accounts: 29 browser tests and 163 database tests. Not the test site, not a real phone.
 
