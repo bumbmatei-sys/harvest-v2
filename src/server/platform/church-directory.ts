@@ -29,6 +29,8 @@ export type StaffChurchListing = {
   ministryId: string; name: string; verifiedAt: string | null;
   expired: boolean; changed: boolean; suspended: boolean; reason: string | null;
   method: "website" | "contact" | "manual" | null; evidence: string | null; publicVenues: boolean;
+  /** What this row showed, sent back with an approval. */
+  seen: string;
   locations: Array<{ name: string; address1: string | null; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string }>;
   /** For a changed listing: what staff approved last and what the church shows now. Public facts only. */
   approved: ChurchFacts | null; current: ChurchFacts | null;
@@ -47,12 +49,21 @@ export async function staffChurchDirectoryQueue(db: Database, user: string, rawS
   }));
 }
 
-export async function staffVerifyChurch(db: Database, user: string, tenant: string, raw: unknown) {
-  const body = z.object({ verified: z.boolean() }).strict().safeParse(raw), id = z.uuid().safeParse(tenant);
-  if (!body.success || !id.success) throw invalid();
+const changedSince = () => new AccessError(409, message("Errors.listingChanged"));
+function isChanged(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const e = error as { code?: unknown; message?: unknown; cause?: unknown };
+  if (e.code === "P0001" && typeof e.message === "string" && e.message.includes("listing changed")) return true;
+  return isChanged(e.cause);
+}
+
+/** An approval from the screen carries what staff saw (`screen`: the route requires it). */
+export async function staffVerifyChurch(db: Database, user: string, tenant: string, raw: unknown, options: { screen?: boolean } = {}) {
+  const body = z.object({ verified: z.boolean(), seen: z.string().max(64).optional() }).strict().safeParse(raw), id = z.uuid().safeParse(tenant);
+  if (!body.success || !id.success || (options.screen && body.data.verified && !body.data.seen)) throw invalid();
   const done = await staff(db, user, async tx => (await tx.execute<{ r: boolean }>(
-    sql`select public.platform_church_directory_verify(${id.data}::uuid, ${body.data.verified}) as r`,
-  )).rows[0].r);
+    sql`select public.platform_church_directory_verify(${id.data}::uuid, ${body.data.verified}, ${body.data.seen ?? null}) as r`,
+  )).rows[0].r).catch((error: unknown) => { if (isChanged(error)) throw changedSince(); throw error; });
   if (!done) throw notFound();
   return { verified: body.data.verified };
 }

@@ -33,7 +33,8 @@ export function StaffChurchReview() {
     setBusy(true); setError("");
     const result = await request(`/api/platform/churches/${item.ministryId}/${path}`, { method, body });
     setBusy(false);
-    if (!result.ok) { if (result.status === 401) confirmAgain(); setError(result.error); return result.error; }
+    // Changed since it was shown: the list is read again, so the next look is at what is there now.
+    if (!result.ok) { if (result.status === 401) confirmAgain(); setError(result.error); if (result.status === 409) await load(state); return result.error; }
     await load(state);
     return undefined;
   }
@@ -62,7 +63,7 @@ export function StaffChurchReview() {
           {item.reports.length > 0 && <ul className="space-y-1 border-t pt-3 text-sm">{item.reports.map((report, index) => <li key={index} className="break-words">
             <span className="font-medium">{kinds(report.kind as "closed")}</span>{report.detail && <span className="block">{report.detail}</span>}</li>)}</ul>}
           <div className="flex flex-wrap gap-2">
-            {(!item.verifiedAt || item.expired || item.changed) && <Button type="button" size="responsive" className="rounded-full" disabled={busy} onClick={() => void act(item, "verification", "PUT", { verified: true })}>{t(item.changed ? "approve" : "verify")}</Button>}
+            {(!item.verifiedAt || item.expired || item.changed) && <Button type="button" size="responsive" className="rounded-full" disabled={busy} onClick={() => void act(item, "verification", "PUT", { verified: true, seen: item.seen })}>{t(item.changed ? "approve" : "verify")}</Button>}
             {((!item.verifiedAt && !item.suspended && !item.reason) || item.changed) && <Button type="button" size="responsive" className="rounded-full" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "reject" })}>{t("reject")}</Button>}
             {!item.suspended && <Button type="button" size="responsive" className="rounded-full" variant="outline" disabled={busy} onClick={() => setDeciding({ item, action: "suspend" })}>{t("suspend")}</Button>}
             {item.reports.length > 0 && <Button type="button" size="responsive" className="rounded-full" variant="ghost" disabled={busy} onClick={() => void act(item, "decision", "POST", { action: "dismiss" })}>{t("dismiss")}</Button>}
