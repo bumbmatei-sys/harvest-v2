@@ -30,6 +30,7 @@ import { EntryIcon } from "@/components/files/entry-icon";
 import { useRenameDoc } from "@/components/docs/use-rename-doc";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { MoveDialog } from "@/components/docs/move-dialog";
+import { useRowsInView } from "@/components/docs/use-rows-in-view";
 import { DocRowMenu } from "@/components/docs/phone/doc-row-menu";
 import { DocsUnifiedDocList, DocsUnifiedFolderList } from "@/components/docs/phone/docs-unified-list";
 import { NotificationsBell, NotificationsSheet, useDocsNotifications } from "@/components/docs/panels/notifications-bell";
@@ -159,7 +160,8 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
     { id: "name", header: t("columns.name"), card: "title", className: "min-w-0 whitespace-normal break-words" }, { id: "owner", header: t("columns.owner"), showFrom: "@3xl" },
     { id: "updated", header: t("columns.updated"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-32" },
   ];
-  const rows: DataTableRow[] = list.docs.map((doc) => {
+  const { count: drawn, end: moreRows } = useRowsInView(docsHref(tenantId, view), list.docs.length), docs = list.docs.length > drawn ? list.docs.slice(0, drawn) : list.docs;
+  const rows: DataTableRow[] = docs.map((doc) => {
     const name = doc.title || t("untitled"), where = doc.folderId && (q || favorites || status !== "active" || scope) ? folderName(doc.folderId) : null;
     const inTrash = Boolean(doc.deletedAt), mayChange = doc.rights.write;
     return { id: doc.id, label: name, cells: {
@@ -286,7 +288,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
           onImport={() => (driveImport ? setDriveOpen(true) : picker.current?.click())} />
         : <EmptyState icon={searching ? Search : FileText} size={searching ? "compact" : "standard"} title={emptyTitle} />)
         : unifiedPhone
-          ? <DocsUnifiedDocList tenantId={tenantId} docs={list.docs} canWrite={canWrite} showPath={Boolean(q || favorites || scope || status !== "active")} folderName={folderName}
+          ? <DocsUnifiedDocList tenantId={tenantId} docs={docs} canWrite={canWrite} showPath={Boolean(q || favorites || scope || status !== "active")} folderName={folderName}
               onOpen={(doc) => router.push(docHref(tenantId, doc.id))}
               onToggleFavorite={(doc) => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}
               onRename={(doc) => void rename.open(doc.id, doc.title)}
@@ -296,6 +298,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
               onTrash={(doc) => setDialog({ kind: "trashDoc", doc })}
               onRestore={(doc) => void call("PATCH", `/${doc.id}`, { trashed: false })} />
           : <DataTable label={t("title")} columns={columns} rows={rows} />}
+      {moreRows && <div ref={moreRows} aria-hidden="true" className="h-px" data-docs-more-rows="" />}
       </div>
     </PhoneListHead>
     <DragOverlay>{dragging ? <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2 shadow-lg"><FileText className="size-4" aria-hidden="true" />{dragging.title || t("untitled")}</div> : null}</DragOverlay>
