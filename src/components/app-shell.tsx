@@ -64,7 +64,7 @@ type Workspace = { tenantId: string; name: string; role: string; audience?: Audi
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
-  "fundraising", "gifts", "recurringGifts", "pledges", "donors", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics", "bookings"]);
+  "fundraising", "gifts", "recurringGifts", "pledges", "donors", "waysToGive", "receiptSettings", "discover", "ministryPage", "storeAccess", "storeAnalytics", "bookings", "articles"]);
 
 function NavigationLink({ href, label, icon, active }: { href: string; label: string; icon: React.ReactNode; active: boolean }) {
   const { setOpenMobile, isMobile, state } = useSidebar();
@@ -521,8 +521,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             // The one-screen editor names what is being written, with its list behind it.
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <BreadcrumbLink asChild className="text-foreground"><IntentLink href={`/workspaces/${selected}/newsletter/campaigns`}>{t("newsletters")}</IntentLink></BreadcrumbLink></BreadcrumbItem>
             : unified?.section && unified.section.pages.length > 1
-            // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
-            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
+            // The current page is a real control here, so it is not BreadcrumbPage (a disabled link). Public names itself: no "Publish /" before it.
+            ? <BreadcrumbItem className="font-medium text-foreground">{unified.section.id !== "pages" && <>{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> </>}<SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList></Breadcrumb>
         {headerPills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}

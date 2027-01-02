@@ -73,7 +73,7 @@ test("editing sidebar: swap, steps, back link, mode switcher and preview", async
   await expect(side).toHaveAccessibleName("Editing Grace Bible Study");
   await expect(page.getByRole("navigation", { name: /^Ministry navigation/ })).toHaveCount(0);
   await expect(page.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
-  const back = side.getByRole("link", { name: "Back to Blog", exact: true });
+  const back = side.getByRole("link", { name: "Back to Articles", exact: true });
   await expect(back).toHaveAttribute("href", `/workspaces/${tenant}/blog`);
   await expect(side.locator("[data-editor-title]")).toHaveText("Grace Bible Study");
   await expect(side.locator("[data-editor-status]")).toHaveText("Draft");
@@ -127,7 +127,7 @@ test("leave guard: the exit paths ask while dirty; steps never do", async ({ pag
   await expect(dialog).toHaveCount(0);
   await expect(sidebar(page).getByText("Unsaved changes")).toBeVisible();
   // The back arrow asks; Stay keeps the draft.
-  await sidebar(page).getByRole("link", { name: "Back to Blog", exact: true }).click();
+  await sidebar(page).getByRole("link", { name: "Back to Articles", exact: true }).click();
   await expect(dialog).toBeVisible();
   await page.getByRole("button", { name: "Stay", exact: true }).click();
   await expect(dialog).toHaveCount(0);
