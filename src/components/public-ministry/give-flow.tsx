@@ -1,5 +1,5 @@
 "use client";
-import { MadeWithHarvest } from "@/components/brand/made-with-harvest";
+import { MadeWithHarvest, wheat } from "@/components/brand/made-with-harvest";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,7 +33,7 @@ export function GiveFlow({ model, give, reports = false }: { model: PublicMinist
           : <p className="my-2.5 text-muted-foreground">{t("noWays")}</p>}
       </main>
       <footer className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 px-5 pt-4 text-[13px] text-muted-foreground" data-bio-footer="">
-        <MadeWithHarvest>{tp("madeWith")}</MadeWithHarvest><LegalLinks />{reports && <ReportGiving plain url={`${base}/report`} />}
+        <MadeWithHarvest>{tp.rich("madeWith", { wheat })}</MadeWithHarvest><LegalLinks />{reports && <ReportGiving plain url={`${base}/report`} />}
       </footer>
     </div>
     <ShareLinkDialog open={sharing} onOpenChange={setSharing} link={`${model.shareUrl}/give`} title={model.name} />

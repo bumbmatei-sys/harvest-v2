@@ -199,7 +199,8 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     }
     const views = main.locator("[data-form-views]");
     const viewsRadius = await views.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius));
-    expect(viewsRadius, `sticky views bar rounded at ${width}`).toBeGreaterThanOrEqual(12);
+    // No card around the views (founder, 2 Jan, replacing the rounded bar): phone-form-bar.spec.ts checks that nothing shows around the strip.
+    expect(viewsRadius, `sticky views bar without a card at ${width}`).toBe(0);
     await views.getByRole("button", { name: "Settings", exact: true }).click();
     await expect(main.locator('[data-settings-section="end"] input')).toBeVisible();
     for (const name of ["Add", "Insert name"]) expect((await main.getByRole("button", { name, exact: true }).boundingBox())!.height, `${name} at ${width}`).toBeGreaterThanOrEqual(44);
