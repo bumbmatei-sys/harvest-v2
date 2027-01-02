@@ -7,7 +7,8 @@ import { useFormatter, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 import { joinParts } from "@/lib/social/join";
-import { browserTimeZone } from "@/lib/social/time";
+import { useReaderZone } from "@/components/reader-zone";
+import { EarlyTap } from "@/components/early-tap";
 import { inboxStamp } from "@/lib/inbox-time";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ChipRow, type Chip } from "@/components/discover/discover-chips";
@@ -66,13 +67,14 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
   onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void; onMarkAllRead?: () => void; unreadTotal: number;
 }) {
   const t = useTranslations("SocialInbox"), phone = useTranslations("SocialPhone.inbox"), format = useFormatter(), router = useRouter();
+  const zone = useReaderZone();
   const searching = search.trim().length > 0;
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
   const sheetActive = !["all", "unread"].includes(filters.folder) || !!filters.account || !!filters.kind || !!filters.label || searching;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null).length;
   // The time column (navigation reference), read in the viewer's own zone.
   const stamp = (at: string) => {
-    const date = new Date(at), options = inboxStamp(date, new Date(), browserTimeZone());
+    const date = new Date(at), options = inboxStamp(date, new Date(), zone);
     return options === "yesterday" ? phone("yesterday") : format.dateTime(date, options);
   };
   const chips: Chip[] = [
@@ -101,7 +103,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
             const title = item.title ?? (view.local ? kind : t("row.untitled", { kind }));
             const unreadRow = !item.readInHarvest, mine = item.assigneeId === me, time = item.activityAt ? stamp(item.activityAt) : null;
             return (
-              <ChatListRow key={item.id} active={null} onSelect={() => onSelect(item.id)}
+              <ChatListRow key={item.id} earlyTap active={null} onSelect={() => onSelect(item.id)}
                 className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName="text-sm font-medium"
                 buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": item.account.platform, "data-kind": item.kind }}
                 avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(item.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title)}</AvatarFallback></Avatar>}
@@ -121,7 +123,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
   const harvestRow = (row: HarvestRow) => {
     const unreadRow = row.unread > 0, title = row.title || phone("formerMember"), time = row.at ? stamp(row.at) : null;
     return (
-      <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))}
+      <ChatListRow key={row.key} earlyTap active={null} onSelect={() => router.push(harvestHref(row))}
         className="pe-0" buttonClassName="min-h-14 items-start gap-3 px-0 py-2" nameClassName="text-sm font-medium"
         buttonProps={{ "data-testid": "row", "data-unread": unreadRow, "data-platform": "harvest", "data-kind": row.kind }}
         avatar={<Avatar className="mt-0.5 size-8" aria-hidden="true" data-avatar-tone={avatarTone(row.key)}><AvatarFallback className="bg-transparent text-xs text-foreground">{memberInitials(title.replace(/^#/, ""))}</AvatarFallback></Avatar>}
@@ -145,7 +147,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
       </div>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">{heading}</h2>
-        {onMarkAllRead && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -me-3 h-11 px-3 text-[13px] font-normal" disabled={!anyUnread} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>}
+        {onMarkAllRead && <EarlyTap><Button type="button" variant="ghost" size="sm" className="text-muted-foreground -me-3 h-11 px-3 text-[13px] font-normal" disabled={!anyUnread} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button></EarlyTap>}
       </div>
       {searching && <p className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground" data-testid="search-active">
         <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{joinParts([t("search.results"), search], ": ")}</span>
@@ -163,7 +165,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
           {entries.map((entry) => entry.type === "harvest" ? harvestRow(entry.row) : socialRow(entry.item))}
         </ul>
         {!harvestOnly && view.more === "error" && <Alert variant="destructive" role="alert"><AlertDescription>{t("list.moreFailed")}</AlertDescription></Alert>}
-        {!harvestOnly && view.nextCursor && <div className="text-center"><Button type="button" variant="outline" size="responsive" disabled={view.more === "loading"} onClick={onLoadMore} data-testid="load-more">{view.more === "loading" ? t("loadingMore") : t("list.loadMore")}</Button></div>}
+        {!harvestOnly && view.nextCursor && <div className="text-center"><EarlyTap><Button type="button" variant="outline" size="responsive" disabled={view.more === "loading"} onClick={onLoadMore} data-testid="load-more">{view.more === "loading" ? t("loadingMore") : t("list.loadMore")}</Button></EarlyTap></div>}
         {!harvestOnly && view.nextCursor && view.retryAfter !== null && <p className="text-muted-foreground text-center text-xs">{t("list.waiting", { seconds: view.retryAfter })}</p>}
       </>}
     </PhoneListHead></section>
