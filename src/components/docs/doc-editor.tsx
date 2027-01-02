@@ -44,11 +44,12 @@ import { ExportPanel, useImport } from "@/components/docs/panels/export-panel";
 import { HistoryPanel } from "@/components/docs/panels/history-panel";
 import { RelationshipsPanel, linkHref } from "@/components/docs/panels/relationships-panel";
 import { SaveTemplateDialog, TemplatesPanel } from "@/components/docs/panels/templates-panel";
-import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { sendKeepingOwn, useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import { pendingPageFields, resolvePageStyle, subtreeIds, type DocContent, type PageStyle } from "@/lib/docs";
+import { pendingPageFields, resolvePageStyle, sanitizeDocContent, subtreeIds, type DocContent, type PageStyle } from "@/lib/docs";
+import { sameJson } from "@/lib/same-json";
 import { keepaliveFits, reserveKeepalive } from "@/lib/keepalive";
 import { docHref, docsHref, folderPath } from "@/lib/docs-list";
 import { copyText } from "@/lib/copy-text";
@@ -118,13 +119,25 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   // Writes sent and still waiting for their answer (see the page-exit save below). A write asks for keepalive, so leaving the page does not
   // cancel it; request() uses it only while the body fits the page's keepalive budget (lib/keepalive), else it is a normal request.
   const inFlight = useRef(0);
+  /** Saves sent with no answer since the last acknowledged one. */
+  const sent = useRef<string[]>([]);
+  /** The stored page is one write on from what this editor knows, and that write holds what `body` asked for: its own. Anything more is somebody else's. */
+  function holds(stored: PageData, body: string) {
+    const asked = JSON.parse(body) as { title?: string; subtitle?: string; icon?: string | null; style?: PageStyle; content?: unknown };
+    return stored.version === version.current + 1
+      && (asked.title === undefined || stored.title === asked.title.trim())
+      && (asked.subtitle === undefined || stored.subtitle === asked.subtitle.trim())
+      && (asked.icon === undefined || stored.icon === asked.icon)
+      && (asked.style === undefined || sameJson(stored.style, asked.style))
+      && (asked.content === undefined || sameJson(stored.content, sanitizeDocContent(asked.content)));
+  }
   async function patch(fields: Record<string, unknown>) {
     inFlight.current++;
     try {
       const body = { version: version.current, ...fields };
       const result = await request<{ version: number; updatedAt: string; archived?: boolean }>(`${api}/pages/${page.id}`, { method: "PATCH", body, keepalive: true });
       if (result.ok && fields.style) savedCover.current = (fields.style as PageStyle).coverFileId;
-      if (result.ok) { version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
+      if (result.ok) { sent.current.length = 0; version.current = result.data.version; setUpdatedAt(result.data.updatedAt); }
       return result;
     } finally { inFlight.current--; }
   }
@@ -135,13 +148,34 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     getContent: () => surface.current?.getContent() ?? lastRead.current?.() ?? fallbackContent,
   }), []);
 
+  const readPage = async () => { const read = await request<PageData>(`${api}/pages/${page.id}`, { method: "GET" }); return read.ok ? read.data : null; };
+  /** What the server now holds is the base, so words taken back since are sent too; then everything pending goes on top. */
+  function takeOwn(stored: PageData) {
+    sent.current.length = 0; version.current = stored.version; setUpdatedAt(stored.updatedAt); savedCover.current = stored.style.coverFileId;
+    savedSubtitle.current = stored.subtitle;
+    if (savedTitle.current !== stored.title) { savedTitle.current = stored.title; router.refresh(); }
+    return persist();
+  }
+
   async function persist(): Promise<AutosaveResult> {
     if (!rights.write || locked || conflict.current) return !conflict.current;
     const fields = fieldsToSave();
-    if (!fields) { setSave("saved"); setError(""); return true; }
+    if (!fields) {
+      // Nothing differs from the last known page, but a save with no answer may have changed it: read before saying "Saved".
+      if (sent.current.length) {
+        const stored = await readPage();
+        if (!stored) { setSave("error"); return "retry"; }
+        if (sent.current.some((body) => holds(stored, body))) return takeOwn(stored);
+        sent.current.length = 0;
+      }
+      setSave("saved"); setError(""); return true;
+    }
     const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
     setSave("saving");
-    const result = await patch(fields);
+    // Refused, and the page cannot be read back either: the refusal's own words would say somebody changed it, which nobody knows.
+    let unread = false;
+    const { answer: result, own } = await sendKeepingOwn(sent.current, JSON.stringify(fields), () => patch(fields), async () => { const stored = await readPage(); unread = !stored; return stored; }, holds);
+    if (own) return takeOwn(own.stored);
     // A cover this person may not choose must not hold the words back: it is left out and the save made again.
     if (!result.ok && result.details?.reason === "cover" && sentStyle && sentStyle.coverFileId !== savedCover.current) {
       const kept: PageStyle = { ...sentStyle, coverFileId: savedCover.current };
@@ -152,7 +186,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     }
     if (!result.ok) {
       conflict.current = result.status === 409 && result.details?.reason !== "protected";
-      setSave(conflict.current ? "conflict" : "error"); setError(result.error);
+      setSave(conflict.current ? "conflict" : "error"); setError(unread ? t("saveFailed") : result.error);
       if (result.status === 409 && result.details?.reason === "protected") setLocked(true);
       return result.status === 0 ? "retry" : false;
     }
@@ -179,10 +213,13 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
         const fields = fieldsToSave(content);
         if (!fields || conflict.current) return;
         const sentEdits = edits.current, sentTitle = titleRef.current, sentSubtitle = subtitleRef.current, sentStyle = pendingStyle.current, sentIcon = pendingIcon.current;
-        const body = JSON.stringify({ version: version.current, ...(overtakes ? { overtakes } : {}), ...fields }), release = reserveKeepalive(body);
+        // A save with no answer may be stored too: these words hold its own, so they are taken on top of it, as for one still on its way.
+        const over = overtakes || (sent.current.length ? 1 : 0);
+        const body = JSON.stringify({ version: version.current, ...(over ? { overtakes: over } : {}), ...fields }), release = reserveKeepalive(body);
         try {
           const response = await fetch(`${api}/pages/${page.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", ...pageHeaders() }, body, ...(release ? { keepalive: true } : {}) });
           if (response.ok) {
+            sent.current.length = 0;
             version.current = (await response.json()).version;
             savedEdits.current = sentEdits;
             savedTitle.current = sentTitle;
