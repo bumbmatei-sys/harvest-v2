@@ -12631,7 +12631,7 @@
       "shareClose": "Close",
       "share": "Share",
       "give": "Give",
-      "madeWith": "Made with Harvest",
+      "madeWith": "Made with <wheat></wheat>Harvest",
       "getDirections": "Get directions",
       "articlesLabel": "Articles",
       "eventsLabel": "Events",
@@ -21251,7 +21251,7 @@
   "HostedForm": {
     "tabTitle": "{form} · {ministry}",
     "pageTitle": "Form",
-    "madeWith": "Made with Harvest",
+    "madeWith": "Made with <wheat></wheat>Harvest",
     "loading": "Loading the form",
     "thanks": "Thank you",
     "thanksNamed": "Thank you, {name}",
