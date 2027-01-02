@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { testDatabase } from "../database";
+import { testDatabase, bothOwners } from "../database";
 import { users } from "../../src/db/schema";
 import { createBlogPost, publicBlogMinistry, publicBlogMinistryPicture, saveBlogPost, changeBlogPostState, getBlogPost } from "../../src/server/blog";
 import { createWorkspace } from "../../src/server/workspaces";
@@ -11,8 +11,9 @@ vi.mock("server-only", () => ({}));
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string;
 const owner = "bm-owner";
 
+describe.each(bothOwners)("with %s", (_owner, ownerBypassesRowRules) => {
 beforeAll(async () => {
-  f = await testDatabase({ migrationOwner: true });
+  f = await testDatabase({ migrationOwner: true, ownerBypassesRowRules });
   await f.db.insert(users).values([{ id: owner, name: owner, email: `${owner}@example.invalid`, emailVerified: true }]);
   tenant = (await createWorkspace(f.db, owner, "Synthetic ministry", "church")).tenantId;
 }, 120_000);
@@ -40,4 +41,5 @@ describe("the ministry behind a public article", () => {
     expect(await publicBlogMinistryPicture(f.db, settings.handle)).toMatchObject({ mime: "image/png" });
     expect(await publicBlogMinistry(f.db, "no-such-blog")).toBeNull();
   });
+});
 });
