@@ -33,7 +33,9 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const harvest = can(workspace.role, "communities:read") ? await harvestConversations(getDb(), session.user.id, tenantId).catch(() => null) : null;
   const screen = (first: InboxPage | null) => <Inbox first={first} tenantId={tenantId} canLink={can(workspace.role, "contacts:read")} canProject={can(workspace.role, "campaigns:read")} canTask={can(workspace.role, "tasks:write")} canSaved={can(workspace.role, "social:saved_replies")} me={session.user.id} sendEnabled={SOCIAL_HUMAN_REPLY_ENABLED} harvest={harvest} view={view} />;
   // Only for a phone that opens this address: a move inside the app opens at once and reads its list itself, as before.
-  const opened = view === "inbox" && !query.item && (await headers()).get("sec-fetch-dest") === "document" && await narrowScreen();
+  // Through the app's service worker an opened address arrives as "navigate" with no "document"; the app's own moves are neither.
+  const sent = await headers(), byAddress = sent.get("sec-fetch-dest") === "document" || sent.get("sec-fetch-mode") === "navigate";
+  const opened = view === "inbox" && !query.item && byAddress && await narrowScreen();
   if (!opened) return screen(null);
   // The screen goes out at once and the list follows in the same answer, so a slow account holds nothing back.
   return <Suspense fallback={screen(null)}><Listed list={firstList(session.user.id, tenantId)} screen={screen} /></Suspense>;

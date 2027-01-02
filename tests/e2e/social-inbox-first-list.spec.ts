@@ -37,7 +37,9 @@ test("the first list is in the page, is the person's own, and the live read repl
 
   // ---- A move inside the app waits for no account: the page is sent without the list, as before ------------------------------
   expect(await (await page.request.get(base, { headers: opened })).text()).toContain("Maria Santos");
-  expect(await (await page.request.get(base, { headers: { rsc: "1", "sec-fetch-dest": "empty" } })).text()).not.toContain("Maria Santos");
+  // Through the app's service worker the browser calls an opened address "navigate", not "document".
+  expect(await (await page.request.get(base, { headers: { "sec-fetch-dest": "empty", "sec-fetch-mode": "navigate" } })).text()).toContain("Maria Santos");
+  expect(await (await page.request.get(base, { headers: { rsc: "1", "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" } })).text()).not.toContain("Maria Santos");
 
   // ---- Before any script has run: the rows are there --------------------------------------------------------------------
   await page.route("**/_next/static/**", blocked);
@@ -65,22 +67,24 @@ test("the first list is in the page, is the person's own, and the live read repl
   expect(await page.evaluate(() => (window as unknown as { __lost: number }).__lost)).toBe(0);
 
   // ---- The live read wins: what it no longer holds is gone --------------------------------------------------------------
+  // The development server starts the browser's read twice and drops the first, which may be gone by the time it is answered here.
   await page.route(`**${api}/inbox`, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch().catch(() => null);
+    if (!response) return;
     const body = await response.json() as { items: unknown[] };
-    await route.fulfill({ response, json: { ...body, items: [], nextCursor: null } });
+    await route.fulfill({ response, json: { ...body, items: [], nextCursor: null } }).catch(() => undefined);
   });
   await page.goto(base);
   await expect(page.locator('[data-testid="list-empty"]:visible')).toBeVisible();
   await expect(page.locator('[data-testid="list"]:visible')).toHaveCount(0);
-  await page.unroute(`**${api}/inbox`);
+  await page.unrouteAll({ behavior: "wait" });
 
   // ---- An old list never stays: when the live read fails, the list sent with the page is replaced by the error --------------------
-  await page.route(`**${api}/inbox`, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await page.route(`**${api}/inbox`, (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }).catch(() => undefined));
   await page.goto(base);
   await expect(page.locator('[data-testid="list-error"]:visible')).toBeVisible();
   await expect(page.locator('[data-testid="list"]:visible')).toHaveCount(0);
-  await page.unroute(`**${api}/inbox`);
+  await page.unrouteAll({ behavior: "wait" });
 
   // ---- A tap made before the scripts are ready is not lost ------------------------------------------------------------------
   let release!: () => void;
