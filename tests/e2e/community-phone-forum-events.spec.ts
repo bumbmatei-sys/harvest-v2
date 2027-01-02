@@ -94,6 +94,17 @@ test("community phone screens, stage 4: Forum and Events", async ({ page, browse
     await expect(ruth.locator("[data-post-phone]").getByText("Thank you for sharing.")).toBeVisible();
     await expect(ruth.locator("[data-post-phone]").getByRole("button", { name: /1 comment$/ })).toBeVisible();
     await audit(ruth, "post");
+    // One Back on the screen, and it goes up to the forum.
+    const backs = ruth.getByRole("link", { name: /^Back/ }).filter({ visible: true });
+    await expect(backs).toHaveCount(1);
+    await expect(backs).toHaveAttribute("href", `/communities/${slug}/forum`);
+    for (const width of [360, 390, 430]) for (const colorScheme of ["light", "dark"] as const) {
+      await ruth.setViewportSize({ width, height: 844 });
+      await ruth.emulateMedia({ colorScheme });
+      await ruth.screenshot({ path: `${process.env.B5_SHOTS ?? "audit-shots"}/post-one-back-${width}-${colorScheme}.png`, animations: "disabled" });
+    }
+    await ruth.setViewportSize({ width: 390, height: 844 });
+    await ruth.emulateMedia({ colorScheme: "light" });
     // The forum sort and the events views are in the community menu, not on the screens.
     await ruth.goto(`/communities/${slug}/forum`);
     await expect(ruth.locator("[data-forum-phone]").getByRole("button", { name: /^Sort posts/ })).toHaveCount(0);

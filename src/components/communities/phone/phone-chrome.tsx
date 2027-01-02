@@ -60,8 +60,10 @@ export function Logo({ slug, className, hero, picture }: { slug: string; classNa
 }
 
 export function PhoneHeader({ section }: { section: string | null }) {
-  const t = useTranslations("CommunityPhone"), phone = useCommunityPhone();
+  const t = useTranslations("CommunityPhone"), forum = useTranslations("CommunityForum"), phone = useCommunityPhone();
   if (!phone) return null;
+  // On a post the one Back goes up to the forum; elsewhere it leaves the community.
+  const back = section === "posts" ? { href: `${phone.base}/forum`, label: forum("backToForum") } : phone.back;
   const tabs = [["home", t("tabs.overview")], ["products", t("tabs.products")], ["about", t("tabs.about")]] as const;
   const onHome = homePaths.includes(section ?? "");
   // Moderation and Points (drawn): one title beside Back, with search or the bell.
@@ -77,7 +79,7 @@ export function PhoneHeader({ section }: { section: string | null }) {
   </header>;
   return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
     <div className="cp-head">
-      <Link href={phone.back.href} prefetch={false} className="cp-btn cp-icon" aria-label={phone.back.label}><Ic name="back" /></Link>
+      <Link href={back.href} prefetch={false} className="cp-btn cp-icon" aria-label={back.label}><Ic name="back" /></Link>
       <button type="button" className="cp-btn cp-left cp-grow" onClick={() => phone.open("menu")} data-community-menu="" aria-label={t("openMenu", { name: phone.name })}>
         <Logo slug={phone.slug} />
         <span className="cp-grow"><span className="cp-title"><span className="truncate">{phone.name}</span><Ic name="down" /></span><small className="cp-small">{t("members", { count: phone.memberCount })}</small></span>
