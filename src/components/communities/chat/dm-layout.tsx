@@ -71,9 +71,6 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   const directory = members;
   const hosts = members.filter(member => member.role === "owner" || member.role === "admin").map(member => ({ userId: member.userId, name: member.name }));
   const supportTitle = supportThread ? support.host ? directory.find(entry => entry.userId === supportThread.memberId)?.name || t("formerMember") : tSupport("title") : "";
-  // Inside the community shell with the phone dock (PR #535), the list shows under the community header; elsewhere it keeps its own full-screen header.
-  const root = useRef<HTMLDivElement>(null), [dock, setDock] = useState(false);
-  useEffect(() => setDock(!!root.current?.closest("[data-community-dock]")), []);
   const online = useOnline();
   const focused = useWindowFocused();
   const unreadMessages = dmUnreadTotal(data.items);
@@ -157,18 +154,18 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   // Phones (Eden 23): with the community shell's dock (`data-community-dock`, PR #535) the conversation list sits under the community header with the dock
   // (`data-community-chrome`), its own back row and tabs give way to them and the round + button above the dock starts a message; an open conversation is
   // full screen. Without that shell the list keeps its own full-screen header. The list beside the conversation starts at lg, as the channel list's.
-  const chrome = dock;
+  // CSS from the first paint, not state after it: hiding these later moved the whole list up.
   const unsent = Object.values(drafts).some((draft) => draft.text.trim());
-  return <div ref={root} data-community-chrome="" data-density="compact"
+  return <div data-community-chrome="" data-density="compact"
     className="cp flex h-[calc(100dvh-4.125rem-env(safe-area-inset-top))] min-h-64 min-w-0 overflow-hidden bg-background max-lg:bg-[var(--cp-bg)] lg:h-[calc(100dvh-4.5rem-20px-env(safe-area-inset-top))]">
     <LeaveGuard dirty={unsent} />
     <section className={cn("min-h-0 w-full min-w-0 flex-col border-r lg:flex lg:w-96 lg:shrink-0", showMobilePane ? "hidden" : "flex")}>
-      <div className={cn("flex min-h-16 shrink-0 items-center gap-2 px-4", chrome && "max-lg:sr-only")}>
-        <Button asChild variant="ghost" size="icon" className={cn("-ms-2 size-11 lg:hidden", chrome && "hidden")}><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>
+      <div className={cn("flex min-h-16 shrink-0 items-center gap-2 px-4", "max-lg:in-data-community-dock:sr-only")}>
+        <Button asChild variant="ghost" size="icon" className={"-ms-2 size-11 lg:hidden in-data-community-dock:hidden"}><Link href={`/communities/${slug}`} prefetch={false} aria-label={t("backToCommunity")}><ArrowLeft aria-hidden="true" /></Link></Button>
         <h2 ref={listHeading} tabIndex={-1} className="min-w-0 flex-1 truncate text-lg font-semibold outline-none">{t("messages")}</h2>
-        <div className={cn(chrome && "max-lg:hidden")}>{newButton}</div>
+        <div className="max-lg:in-data-community-dock:hidden">{newButton}</div>
       </div>
-      <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
+      <div className="max-lg:in-data-community-dock:hidden"><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
       {archived && <Alert className="mx-4 mt-3 mb-1 w-auto" data-community-archived=""><Archive aria-hidden="true" /><AlertDescription>{tArchive("memberNotice")}</AlertDescription></Alert>}
       {/* Phones: beside the community's dock; not while a conversation fills the screen. */}
