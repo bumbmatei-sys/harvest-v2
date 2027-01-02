@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { saysWhichPage } from "./helpers/offline-page";
 
 // Files inside Harvest, online and offline (drawings offline-reader): a sold and a free PDF open in Harvest's reader, are saved, and are read again
 // with no internet; they go at sign-out and once access has ended; nobody sees another person's copies. Synthetic data only.
@@ -163,8 +164,10 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     // Nothing saved: offline says so.
     await context.setOffline(true);
     await page.goto("/account/resources");
-    await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
-    await expect(page.getByText("Files you save open here.")).toBeVisible();
+    await saysWhichPage(page, async () => {
+      await expect(page.getByRole("heading", { name: "You’re offline" })).toBeVisible();
+      await expect(page.getByText("Files you save open here.")).toBeVisible();
+    });
     await check(page, `none-${width}-${mode}`);
     await context.setOffline(false);
 
@@ -197,8 +200,10 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     // With no internet, reopening Harvest shows what was saved, and each file reads.
     await context.setOffline(true);
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Saved files" })).toBeVisible();
-    await expect(page.locator("[data-offline-file]")).toHaveCount(2);
+    await saysWhichPage(page, async () => {
+      await expect(page.getByRole("heading", { name: "Saved files" })).toBeVisible();
+      await expect(page.locator("[data-offline-file]")).toHaveCount(2);
+    });
     await check(page, `off-${width}-${mode}`);
     await page.locator("[data-offline-file]").filter({ hasText: sold.title }).click();
     await expect(page.locator("[data-offline-reader] canvas[data-pdf-page]")).toHaveCount(24);
@@ -220,7 +225,7 @@ for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"], [14
     await expect.poll(() => savedCount(page)).toBe(0);
     await context.setOffline(true);
     await page.goto("/account/resources");
-    await expect(page.getByText("Files you save open here.")).toBeVisible();
+    await saysWhichPage(page, () => expect(page.getByText("Files you save open here.")).toBeVisible());
     await context.close();
   });
 }
@@ -250,7 +255,7 @@ test("a copy goes once access has ended, and another person never sees it", asyn
   await expect.poll(() => page.evaluate(() => localStorage.getItem("harvest-offline-owner"))).toBeNull();
   await context.setOffline(true);
   await page.goto("/account/resources");
-  await expect(page.getByText("Files you save open here.")).toBeVisible();
+  await saysWhichPage(page, () => expect(page.getByText("Files you save open here.")).toBeVisible());
   await context.setOffline(false);
   // Someone else signs in on the same device: the first person's copy is deleted.
   await signIn(page);
