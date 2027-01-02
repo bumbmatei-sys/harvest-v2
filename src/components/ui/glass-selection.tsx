@@ -228,7 +228,8 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       if (!drag || event.pointerId !== drag.pointerId) return
       const dx = event.clientX - drag.startX, dy = event.clientY - drag.startY
       const rect = row.getBoundingClientRect()
-      if (!drag.following) {
+      const first = !drag.following
+      if (first) {
         if (Math.hypot(dx, dy) < followThresholdPx) return
         if (Math.abs(dy) > Math.abs(dx)) return
         drag.following = dragging.current = true
@@ -242,7 +243,9 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       if (event.clientY < rect.top - scrubCancelMarginPx || event.clientY > rect.bottom + scrubCancelMarginPx) return cancel()
       drag.x = event.clientX
       drag.trail = [...drag.trail.filter((sample) => event.timeStamp - sample.at <= flickWindowMs), { x: event.clientX, at: event.timeStamp }]
-      frame ||= requestAnimationFrame(draw)
+      // The first step is drawn at once; after it, once per frame.
+      if (first) draw()
+      else frame ||= requestAnimationFrame(draw)
     }
     const onUp = (event: PointerEvent) => {
       const current = drag
