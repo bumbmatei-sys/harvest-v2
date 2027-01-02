@@ -41,8 +41,29 @@ test("typed words survive a release: the refresh waits and one message offers th
   await expect(field).toHaveValue("Half a sentence that must not");
   await expect(page.getByText("Harvest was updated.")).toBeVisible();
 
-  // ---- The button is the person's choice to reload -----------------------------------------------------------------------
+  // ---- Reload asks first while the words are there; Cancel keeps them --------------------------------------------------------
   await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveValue("Half a sentence that must not");
+  expect(await marked(page)).toBe(true);
+  // The next refresh says it again, and this time the person reloads.
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByText("Your last change is saved.")).toHaveCount(1);
+  // A drawer or a tab still opens, by code or by link, without the page being asked for again.
+  await page.evaluate(() => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(`${location.pathname}?item=one`));
+  await expect.poll(() => page.url()).toContain("?item=one");
+  await page.evaluate(() => { const link = document.createElement("a"); link.href = `${location.pathname}?item=two`; link.textContent = "Second drawer"; document.querySelector("main")!.prepend(link); });
+  await page.getByRole("link", { name: "Second drawer" }).click();
+  await expect.poll(() => page.url()).toContain("?item=two");
+  expect(await marked(page)).toBe(true);
+  await expect(field).toHaveValue("Half a sentence that must not");
+  // The screen's own leave question must not come on top of this one.
+  page.on("dialog", (dialog) => { throw new Error(`asked twice: ${dialog.type()}`); });
+  await page.evaluate(() => window.addEventListener("beforeunload", (event) => event.preventDefault()));
+  await page.getByRole("button", { name: "Reload" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reload" }).click();
   await expect.poll(() => marked(page).catch(() => true)).toBe(false);
   await expect(page.getByRole("heading", { name: "Christmas meals", level: 1 })).toBeVisible();
 
@@ -52,6 +73,15 @@ test("typed words survive a release: the refresh waits and one message offers th
   await page.getByRole("button", { name: "Close campaign" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
   await expect.poll(() => marked(page).catch(() => true), { timeout: 30_000 }).toBe(false);
+  await expect(page.getByText("Harvest was updated.")).toHaveCount(0);
+
+  // ---- Words that were just saved are not unsaved: the saved thing is shown, by loading the new version ---------------------------
+  await page.waitForLoadState("networkidle");
+  await mark(page);
+  await page.getByRole("textbox", { name: "Description", exact: true }).fill("A whole sentence that is saved.");
+  await page.getByRole("button", { name: "Save page" }).click();
+  await expect.poll(() => marked(page).catch(() => true), { timeout: 30_000 }).toBe(false);
+  await expect(page.getByRole("textbox", { name: "Description", exact: true })).toHaveValue("A whole sentence that is saved.");
   await expect(page.getByText("Harvest was updated.")).toHaveCount(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

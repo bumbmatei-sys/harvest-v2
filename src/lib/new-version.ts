@@ -21,19 +21,43 @@ export const fieldValue = (field: HTMLElement) => field instanceof HTMLInputElem
 export const hasTypedWords = (typed: Map<HTMLElement, string>) =>
   [...typed].some(([field, before]) => field.isConnected && fieldValue(field) !== before && fieldValue(field).trim() !== "");
 
-type Router = { refresh: () => void; push: (href: string, options?: never) => void; replace: (href: string, options?: never) => void };
-/** Says whether a page load must wait; set by components/new-version.tsx while it is on screen. */
-export const release: { held: () => boolean } = { held: () => false };
+/** Every text and number a request carried, however deep. */
+function sent(body: unknown, into = new Set<string>()) {
+  if (typeof body === "string" || typeof body === "number") into.add(String(body).trim());
+  else if (body && typeof body === "object") for (const value of Object.values(body)) sent(value, into);
+  return into;
+}
 
 /**
- * Puts the question in front of the app's one router. It runs before the first draw (instrumentation-client.ts): `useRouter` hands each screen its own
- * copy of these functions, taken when it draws.
+ * Words that were just saved are not unsaved. A field is saved when its words were in what was sent, and so is everything typed in the same form.
+ * `body` is a request that succeeded.
  */
+export function forgetSaved(typed: Map<HTMLElement, string>, body: unknown) {
+  if (typeof body !== "string") return;
+  let values: Set<string>;
+  try { values = sent(JSON.parse(body)); } catch { return; }
+  const saved = [...typed.keys()].filter((field) => fieldValue(field).trim() !== "" && values.has(fieldValue(field).trim()));
+  const forms = new Set(saved.flatMap((field) => field.closest("form") ?? []));
+  for (const field of [...typed.keys()]) if (saved.includes(field) || forms.has(field.closest("form")!)) typed.delete(field);
+}
+
+export type Router = { refresh: () => void; push: (href: string, options?: never) => void; replace: (href: string, options?: never) => void };
+/** Set by components/new-version.tsx while it is on screen: whether a page load might lose words, and the answer that also says so. */
+export const release: { maybe: () => boolean; held: () => boolean } = { maybe: () => false, held: () => false };
+
+/** A drawer or a tab is an address of the same page. */
+export const samePage = (href: string) => { const here = new URL(window.location.href), url = new URL(href, here); return url.origin === here.origin && url.pathname === here.pathname; };
+
+const guarded = new WeakSet<Router>();
+/** Puts the question in front of the app's one router. `useRouter` hands each screen its own copy of these functions, so this runs before they draw. */
 export function guardRouter(router: Router) {
+  if (guarded.has(router)) return;
+  guarded.add(router);
   const { refresh, push, replace } = router;
-  // A drawer or a tab is an address of the same page: going there would load it anew and empty the fields behind it.
-  const samePage = (href: string) => new URL(href, window.location.href).pathname === window.location.pathname;
-  router.refresh = () => { if (!release.held()) refresh(); };
-  router.push = (href, options) => { if (!samePage(href) || !release.held()) push(href, options); };
-  router.replace = (href, options) => { if (!samePage(href) || !release.held()) replace(href, options); };
+  // Only when a load might lose words is the question put one step later: a form that has just saved empties its fields in the same step.
+  const unlessHeld = (go: () => void, instead?: () => void) => { if (!release.maybe()) go(); else window.setTimeout(() => { if (!release.held()) go(); else instead?.(); }); };
+  router.refresh = () => unlessHeld(refresh);
+  // A drawer or a tab always opens: while a load would lose words, only the address changes, which asks the server for nothing.
+  router.push = (href, options) => { if (samePage(href)) unlessHeld(() => push(href, options), () => window.history.pushState(null, "", href)); else push(href, options); };
+  router.replace = (href, options) => { if (samePage(href)) unlessHeld(() => replace(href, options), () => window.history.replaceState(null, "", href)); else replace(href, options); };
 }
