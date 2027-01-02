@@ -8,7 +8,7 @@ import { addMember } from "./helpers/follow-up";
 // The phone dock of the founder's navigation reference (19 Dec 2026): Home, Inbox, People, the last-used tool's button that opens the app grid inside the dock, and a
 // separate round +. Synthetic data only. Screenshots go to UNIFIED_NAV_SHOTS (default test-results/unified-nav), never committed.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", hasTouch: true });
 const dir = `${process.env.UNIFIED_NAV_SHOTS ?? "test-results/unified-nav"}/r1`;
 const headers = { origin };
 async function scheme(page: Page, mode: "light" | "dark") {
@@ -61,9 +61,28 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   // The founder's twelve tiles in the founder's order (30 Dec 2026), each a flat square in its own colour with a white glyph.
   const names = await page.locator("[data-app-grid] [data-app-label]").allInnerTexts();
   expect(names.map((n) => n.trim())).toEqual(["Workspace", "Finances", "Social", "Newsletter", "Forms", "Products", "Events", "Docs", "Files", "Public", "Reports", "Browser"]);
-  const colours = await page.locator("[data-app-grid] [data-app-icon]").evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).backgroundColor));
-  expect(colours).toEqual(["rgb(139, 113, 210)", "rgb(83, 165, 138)", "rgb(226, 117, 140)", "rgb(113, 124, 224)", "rgb(145, 179, 84)", "rgb(217, 155, 77)",
-    "rgb(211, 75, 66)", "rgb(216, 171, 76)", "rgb(101, 133, 223)", "rgb(85, 159, 173)", "rgb(155, 119, 209)", "rgb(87, 153, 212)"]);
+  // "Soft tinted" (31 December 2026): a very light tile of the module's colour behind a deeper glyph, nothing else, in light and dark.
+  for (const mode of ["light", "dark"] as const) {
+    await scheme(page, mode);
+    const tiles = await page.locator("[data-app-grid] [data-app-icon]").evaluateAll((nodes) => nodes.map((node) => {
+      const css = getComputedStyle(node), probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const paint = (value: string) => { probe.fillStyle = value; probe.fillRect(0, 0, 1, 1); const [r, g, b] = probe.getImageData(0, 0, 1, 1).data; const l = [r, g, b].map((c) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * l[0]! + 0.7152 * l[1]! + 0.0722 * l[2]!; };
+      const tile = paint(css.backgroundColor), glyph = paint(css.color);
+      return { id: node.getAttribute("data-app-icon"), tile, contrast: (Math.max(tile, glyph) + 0.05) / (Math.min(tile, glyph) + 0.05), extra: [css.boxShadow, css.backgroundImage, css.borderTopWidth].join(" ") };
+    }));
+    expect(tiles).toHaveLength(12);
+    for (const tile of tiles) {
+      expect(tile.contrast, `${tile.id} ${mode}`).toBeGreaterThanOrEqual(3);
+      expect(tile.extra, `${tile.id} ${mode}`).toBe("none none 0px");
+      if (mode === "light") expect(tile.tile, `${tile.id} is a light tint`).toBeGreaterThan(0.8); else expect(tile.tile, `${tile.id} is a dark tint`).toBeLessThan(0.1);
+    }
+  }
+  await scheme(page, "light");
+  // The drawer is the width of the screen, with the same small margin on both sides, above the bar as it was.
+  const drawer = (await page.locator("[data-app-drawer]").boundingBox())!, bar = (await page.locator("[data-app-dock-panel]").boundingBox())!;
+  expect([Math.round(drawer.x), Math.round(390 - drawer.x - drawer.width)]).toEqual([8, 8]);
+  expect(Math.round(bar.height)).toBeLessThanOrEqual(60);
+  expect(drawer.y + drawer.height).toBeLessThanOrEqual(bar.y + 8);
   for (const box of await page.locator("[data-app-grid] a").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   // The open grid is modal: the page behind is inert, focus is inside the dock, Escape closes it and focus returns to the tools button.
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") !== null)).toBe(true);
@@ -112,6 +131,21 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await expect(page.locator("[data-app-grid]")).toHaveCount(0);
   await expect(dock(page).getByRole("button", { name: "Open applications" })).toBeFocused();
   expect(await page.evaluate(() => document.querySelector("#main-content")?.closest("[inert]") === null)).toBe(true);
+
+  // A swipe down closes the drawer; a short one lets it spring back.
+  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  const cdp = await page.context().newCDPSession(page);
+  const drag = async (distance: number, ms: number) => {
+    await expect.poll(() => page.locator("[data-app-drawer]").evaluate((node) => node.getAnimations().filter((animation) => animation.playState === "running").length)).toBe(0);
+    const box = (await page.locator("[data-app-drawer]").boundingBox())!, x = box.x + box.width / 2, y = box.y + 20;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let step = 1; step <= 10; step++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (distance * step) / 10 }] }); await page.waitForTimeout(ms / 10); }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await drag(30, 600);
+  await expect(page.locator("[data-app-grid]")).toBeVisible();
+  await drag(300, 200);
+  await expect(page.locator("[data-app-grid]")).toHaveCount(0);
 
   // Tapping the shade closes the grid and does not reach the page underneath.
   await dock(page).getByRole("button", { name: "Open applications" }).click();
