@@ -24,7 +24,7 @@ export async function OverviewScreen({ userId, slug }: { userId: string; slug: s
   if (!ctx || !phone) return null;
   const now = serverNow();
   const [posts, event, state] = await Promise.all([
-    listPosts(db, userId, slug, {}).then((result) => result.posts, () => []),
+    listPosts(db, userId, slug, {}, 1).then((result) => result.posts, () => []),
     eventsEnabled() ? nextPublishedEvent(db, userId, ctx.tenantId, now).then((found) => found as EventItem | null, () => null) : Promise.resolve(null),
     communityChatEnabled() && ctx.chatEnabled ? chatState(db, userId, slug).catch(() => null) : Promise.resolve(null),
   ]);
