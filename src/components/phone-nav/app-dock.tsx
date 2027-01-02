@@ -2,7 +2,7 @@
 import { EarlyTap } from "@/components/early-tap";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { ArrowDownIcon, ArrowUpIcon, BibleIcon, GridIcon } from "@/lib/phone-icons";
@@ -12,6 +12,7 @@ import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { dockChosenClass, dockDotClass, dockFadeClass, dockPanelClass, dockRootClass, dockRowClass, dockSelectionClass, dockTabClass } from "./dock-look";
 import { useDockMotion } from "./dock-motion";
+import { useSheetSwipe } from "@/components/ui/sheet-swipe";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import { drawerTiles, type PhoneApp, type PhoneTone } from "@/lib/phone-apps";
 
@@ -23,9 +24,9 @@ const toneBg: Record<PhoneTone, string> = {
   fuchsia: "bg-[var(--hv-tile-fuchsia)]", sky: "bg-[var(--hv-tile-sky)]", lime: "bg-[var(--hv-tile-lime)]", indigo: "bg-[var(--hv-tile-indigo)]",
 };
 /** The coloured app tile (36px in the grid, 32px elsewhere): the same tile everywhere an app is drawn. */
-export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone">; className?: string }) {
+export function AppTile({ app, className }: { app: Pick<DockApp, "icon" | "tone" | "drawer">; className?: string }) {
   const Icon = app.icon;
-  return <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
+  return <span aria-hidden="true" style={app.drawer && { background: `var(--hv-drawer-${app.drawer})` }} className={cn("grid size-8 shrink-0 place-items-center rounded-[9px] text-[var(--hv-tile-fg)] shadow-[inset_0_1px_1px_var(--hv-tile-glint)]", toneBg[app.tone], className)}><Icon className="size-[18px] stroke-[1.75] text-[var(--hv-tile-fg)]" /></span>;
 }
 
 function subscribe(listener: () => void) {
@@ -53,7 +54,22 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const current = apps.find((app) => app.active) ?? apps.find((app) => app.id === lastId) ?? null;
   // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
   const CurrentIcon = current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
-  const toggle = () => setSession(expanded ? null : { path: pathname, edit: false });
+  // The drawer stays drawn while it slides away, and turns back from wherever it is if it is opened again.
+  const [present, setPresent] = useState(false);
+  if (expanded && !present) setPresent(true);
+  useEffect(() => {
+    if (expanded || !present) return;
+    // A transition that never ends (a hidden tab) must not leave the closed drawer behind.
+    const gone = setTimeout(() => setPresent(false), 600);
+    return () => clearTimeout(gone);
+  }, [expanded, present]);
+  const toggle = () => { navigator.vibrate?.(8); setSession(expanded ? null : { path: pathname, edit: false }); };
+  // Swipe down to close, as every sheet does (ui/sheet-swipe.ts): the drawer follows the finger and springs back when let go early.
+  const { ref: swipeRef } = useSheetSwipe(expanded, () => { navigator.vibrate?.(8); setSession(null); });
+  const drawer = useRef<HTMLDivElement | null>(null);
+  const keepDrawer = useCallback((node: HTMLDivElement | null) => { drawer.current = node; swipeRef(node); }, [swipeRef]);
+  // Where a finger left it is where it slides away from.
+  useLayoutEffect(() => { if (!expanded && drawer.current) drawer.current.style.transform = ""; }, [expanded]);
   // Back (browser or Android) closes the grid before it leaves the page.
   useBackLayer({ open: expanded, onOpenChange: (next) => { if (!next) setSession(null); } });
   // The open grid is modal: the page behind it is inert, focus moves into it, Escape closes it from anywhere and focus returns to the tools button.
@@ -74,7 +90,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const name = (app: { label: string }) => t(`phoneApps.${app.label}` as never);
   // The grid: the ministry's twelve tiles over the tools this person can open; the personal app's tools as they are.
   const cells = tiled
-    ? drawerTiles(apps).map((tile) => ({ ...tile, label: tile.id as string, tone: "slate" as PhoneTone }))
+    ? drawerTiles(apps).map((tile) => ({ ...tile, label: tile.id as string, tone: "slate" as PhoneTone, drawer: tile.id }))
     : apps.filter((app) => !app.offGrid).map((app) => ({ ...app, pin: app.pinnable ? app.id : null, tools: [app.id] }));
   const title = mode === "ministry" ? t("phoneAppsMinistry") : t("phoneAppsPersonal");
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
@@ -83,32 +99,30 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     <div aria-hidden="true" data-phone-dock-fade="" className={cn("fixed inset-x-0 bottom-0 z-30 lg:hidden", dockFadeClass)} />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className={dockRootClass}>
-      <div ref={panel} data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn(dockPanelClass,
-        expanded ? "rounded-t-[24px] rounded-b-[31px] bg-[var(--hv-dock-open)]" : "rounded-[31px] bg-[var(--hv-dock)]")}>
+      {present && <div ref={keepDrawer} data-app-drawer="" data-expanded={expanded ? "" : undefined} data-closed={expanded ? undefined : ""} inert={!expanded}
+        onTransitionEnd={(event) => { if (event.target === event.currentTarget && !expanded) setPresent(false); }}
+        className="@container pointer-events-auto absolute inset-x-[calc(8px+env(safe-area-inset-left))] bottom-full mb-[-7px] overflow-hidden rounded-[28px] border border-[var(--hv-dock-line)] bg-[var(--hv-dock-open)] shadow-[var(--hv-dock-shadow)]">
         <GlassRim />
-        {expanded && <>
-          <div className="flex items-center justify-between px-[15px] pt-px text-xs text-[var(--hv-count)]">
+          <div data-sheet-grip="" className="flex items-center justify-between px-[15px] pt-1.5 text-xs text-[var(--hv-count)]">
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
-          <ul data-app-grid="" aria-label={title} className={cn("grid max-h-[66dvh] grid-cols-4 gap-x-0.5 overflow-y-auto pt-1", mode === "ministry" ? "gap-y-1.5 px-[9px] pb-[9px]" : "gap-y-3 px-1 pb-[13px]")}>
+          <ul data-app-grid="" aria-label={title} className="grid max-h-[min(66dvh,calc(100dvh-15rem))] grid-cols-4 gap-x-0.5 gap-y-1.5 overflow-y-auto px-[9px] pt-1 pb-[9px] @max-[13rem]:grid-cols-2">
             {cells.map((cell) => {
               const on = editing && cell.pin !== null && pinned.includes(cell.pin);
               const selected = !editing && current !== null && cell.tools.includes(current.id);
-              // A ministry tile is the founder's flat coloured square with a white line glyph (30 Dec 2026), no card behind it.
-              const flat = tiled;
+              // The founder's "Soft tinted" tile (31 December 2026): the module's colour very lightly behind a deeper glyph of the same colour; no card,
+              // shadow, border or gradient. The personal app's tools are drawn the same way.
               const Icon = cell.icon;
-              const slot = <span className={cn("relative grid place-items-center", flat ? "size-[52px] rounded-[14px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
-                (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", flat && (on || selected) && "outline-[2.5px] outline-offset-2")}>
-                {flat
-                  ? <span aria-hidden="true" data-app-icon={cell.id} style={{ background: `var(--hv-drawer-${cell.id})` }} className="grid size-full place-items-center rounded-[14px] text-[var(--hv-tile-fg)]"><Icon className="size-[26px] stroke-[1.75]" /></span>
-                  : <AppTile app={cell} className="size-9 rounded-[10px] [&_svg]:size-5" />}
+              const colour = cell.drawer ? `var(--hv-drawer-${cell.drawer})` : `var(--hv-tile-${cell.tone})`;
+              const slot = <span className={cn("relative grid size-[52px] place-items-center rounded-[14px]", (on || selected) && "outline-[2.5px] outline-offset-2 outline-[var(--hv-tab-active)]")}>
+                <span aria-hidden="true" data-app-icon={cell.id} style={{ "--tile": colour } as React.CSSProperties} className="hv-soft-tile grid size-full place-items-center rounded-[14px]"><Icon className="size-[26px] stroke-[1.75]" /></span>
                 {on && <span aria-hidden="true" className="absolute -top-[5px] -right-[5px] grid size-[17px] place-items-center rounded-full bg-[var(--hv-blue)] text-primary-foreground"><Check className="size-3 stroke-[3]" /></span>}
               </span>;
-              const cls = cn(flat ? "text-[var(--hv-tab-active)]" : "text-[var(--hv-tab)]", "flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
+              const cls = cn("text-[var(--hv-tab-active)] flex min-h-11 min-w-0 flex-col items-center gap-1.5 rounded-xl text-xs tracking-[-0.45px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45");
               const text = name(cell);
-              // A one-word name may run a little past its cell (never cut); a name with a space takes a second line.
-              const label = <span data-app-label="" className={cn("text-center leading-tight", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;
+              // A name is never broken inside a word: with large text there are two columns, and the size gives way before a word does.
+              const label = <span data-app-label="" className={cn("text-center text-[min(0.75rem,5cqw)] leading-tight @max-[13rem]:text-[min(0.75rem,9cqw)]", text.includes(" ") ? "line-clamp-2 max-w-full" : "whitespace-nowrap")}>{text}</span>;
               return <li key={cell.id} className="flex justify-center">
                 {editing
                   ? <button type="button" disabled={cell.href === null || cell.pin === null} aria-pressed={on} aria-label={t(on ? "phoneAppsPinned" : "phoneAppsNotPinned", { app: text })} onClick={() => pin(cell.pin!)} className={cls}>{slot}{label}</button>
@@ -118,7 +132,9 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               </li>;
             })}
           </ul>
-        </>}
+      </div>}
+      <div ref={panel} data-app-dock-panel="" data-phone-tabs-slot="" className={cn(dockPanelClass, "rounded-[31px]", expanded ? "bg-[var(--hv-dock-open)]" : "bg-[var(--hv-dock)]")}>
+        <GlassRim />
         <nav ref={row} aria-label={t("phoneMenu")} data-phone-tabs="" className={dockRowClass}>
           <GlassSelection scrub items="[data-dock-chosen]" remember="dock" className={dockSelectionClass} />
           {fixed.map((app) => {

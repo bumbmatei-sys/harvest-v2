@@ -212,6 +212,24 @@ test("on a small phone search and filters stay at 80%, and a long short-menu scr
   expect((await still(sheet)).height).toBeLessThanOrEqual(512);
 });
 
+test("a tap while a swiped sheet is still sliding away leaves no closed sheet behind", async ({ page }) => {
+  test.setTimeout(180_000);
+  const cdp = await calendar(page), sheet = page.locator("[data-calendar-form]");
+  const add = page.getByRole("button", { name: addEvent, exact: true }).filter({ visible: true }).first();
+  const where = (await add.boundingBox())!;
+  for (const wait of [40, 100, 160, 220]) {
+    await add.tap();
+    const box = await still(sheet);
+    await swipe(cdp, ...down(box, 420), 160);
+    await page.waitForTimeout(wait);
+    await page.touchscreen.tap(where.x + where.width / 2, where.y + where.height / 2);
+    // Closed means gone: a sheet left mounted would block the button for good.
+    await page.waitForTimeout(1200);
+    if (await sheet.count() && (await sheet.getAttribute("data-state")) === "open") await page.keyboard.press("Escape");
+    await expect(sheet, `tap ${wait} ms after the swipe`).toHaveCount(0);
+  }
+});
+
 test("a desktop bottom sheet keeps its own height", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });

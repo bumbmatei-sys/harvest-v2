@@ -734,3 +734,15 @@ a[aria-busy="true"] { cursor: progress; opacity: 0.5; }
   [data-list-card] [data-head="views"][data-head="views"] { order: 5; flex: 0 0 100%; padding: 0 16px 8px; }
   [data-list-card] [data-head="search"] [data-slot="input-group"], [data-list-card] :is([data-head="filters"], [data-head="add"]) [data-button] { border-radius: 10px; }
 }
+
+/* The phone drawer (founder, 31 December 2026): soft-tinted tiles, the colours from one place (theme-registry.ts, --hv-drawer-* and --hv-soft-*). */
+.hv-soft-tile { background: color-mix(in srgb, var(--tile) var(--hv-soft-tint), var(--hv-soft-base)); color: color-mix(in srgb, var(--tile) var(--hv-soft-glyph), var(--hv-soft-ink)); }
+/* It springs up from the bar and back, and a transition turns round from wherever it is. With reduced motion it only fades. */
+[data-app-drawer] { transform-origin: 50% 100%; transition: transform 420ms linear(0, 0.06, 0.2 7%, 0.55 17%, 0.82 28%, 0.96 39%, 1.015 50%, 1.02 60%, 1.005 75%, 1), opacity 180ms ease-out; }
+[data-app-drawer][data-closed] { opacity: 0; transform: translateY(40px) scale(0.95); pointer-events: none; }
+@starting-style { [data-app-drawer] { opacity: 0; transform: translateY(40px) scale(0.95); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-app-drawer] { transition: opacity 100ms ease-out; }
+  [data-app-drawer][data-closed] { transform: none; }
+  @starting-style { [data-app-drawer] { transform: none; } }
+}

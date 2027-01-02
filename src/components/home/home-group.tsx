@@ -51,6 +51,5 @@ export function HomeLine({ href, title, subtitle, left, end, chevron = true, str
 
 /** The reference's app tile: the shared coloured app tile (`AppTile`, the tone's `--hv-tile-*` colour and a white icon) at the Home's three sizes. */
 export function HomeTile({ app, size = "md" }: { app: string; size?: "sm" | "md" | "lg" }) {
-  const { icon, tone } = phoneAppPresentation(app);
-  return <AppTile app={{ icon, tone }} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
+  return <AppTile app={phoneAppPresentation(app)} className={size === "lg" ? "size-10 rounded-xl [&>svg]:size-5" : size === "sm" ? "size-6 rounded-[7px] [&>svg]:size-3.5" : undefined} />;
 }
