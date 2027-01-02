@@ -4,6 +4,7 @@
 import "@/components/docs/docs-prose.css";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
@@ -20,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { FilePicker } from "@/components/docs/file-picker";
-import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
+import type { InsertMode } from "@/components/docs/insert-dialog";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
@@ -30,9 +31,8 @@ import { StickySaveBar } from "@/components/sticky-save-bar";
 import { useProblemWords } from "@/components/newsletter/use-problem-words";
 import { documentProblem } from "@/lib/email/document-problem";
 import { WizardLayout } from "@/components/wizard-layout";
-import { ArticleBlocksEditor, type ArticleBlocksEditorHandle } from "@/components/blog/article-blocks-editor";
+import type { ArticleBlocksEditorHandle } from "@/components/blog/article-blocks-editor";
 import { BlogArticleCard } from "@/components/blog/blog-card";
-import { PublishDrawer } from "@/components/blog/publish-drawer";
 import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
@@ -64,9 +64,14 @@ const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 const keepTyped = (sent: Fields, now: Fields, saved: Fields): Fields => Object.fromEntries((Object.keys(saved) as (keyof Fields)[]).map((key) => [key, now[key] === sent[key] ? saved[key] : now[key]])) as Fields;
 const tone: Record<BlogStatus, StatusTone> = { draft: "pending", scheduled: "info", published: "success" };
 /** Slash items that make no sense in an article (pages, templates, @mentions, page outlines). */
+// Only an article made of blocks needs the block editor, which brings the whole email renderer with it.
+const ArticleBlocksEditor = dynamic(() => import("@/components/blog/article-blocks-editor").then((module) => module.ArticleBlocksEditor));
+// Fetched when first opened: pasting Markdown brings a parser, publishing its own form.
+const InsertDialog = dynamic(() => import("@/components/docs/insert-dialog").then((module) => module.InsertDialog));
+const PublishDrawer = dynamic(() => import("@/components/blog/publish-drawer").then((module) => module.PublishDrawer));
 const slashExclude = ["suggestSubpage", "suggestPage", "template", "mention", "toc", "stickyToc", "linkRelated"];
 /** One article: Write (title and the Docs editor with pictures) and Settings and SEO (address, excerpt, pictures, search preview); publishing is the drawer. */
-export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
+export function BlogEditor({ tenantId, initial, origin, still }: { /** The opened text as HTML, shown until the editor is ready. */ still?: string; tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
   const again = useTranslations("SignInAgain"), names = useTranslations("NamesQuestion"), stickyText = useTranslations("ComponentsStickySaveBar"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
@@ -79,6 +84,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   const query = useSearchParams();
   const [publishing, setPublishing] = useState(() => query.get("step") === "publish");
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
+  // Once opened they stay, so closing still animates.
+  const [opened, setOpened] = useState({ insert: false, publish: false });
+  if ((insertMode !== null && !opened.insert) || (publishing && !opened.publish)) setOpened({ insert: opened.insert || insertMode !== null, publish: opened.publish || publishing });
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   const articleBlocks = useRef<ArticleBlocksEditorHandle | null>(null);
   // Counts the changes to the text, so a save knows whether more was typed while it ran.
@@ -317,7 +325,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       </div>
       ) : (
       <div className="flex min-w-0 flex-1 h-[calc(100dvh-8rem)] min-h-[30rem] flex-col max-lg:h-[calc(100dvh-13.5rem-env(safe-area-inset-bottom))] max-lg:min-h-[26rem] overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
-      <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
+      <DocEditorSurface key={surfaceKey} still={surfaceKey ? undefined : still} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
         extraExtensions={extensions}
         slashExclude={slashExclude} mentions={false} insertMedia={{ picture: () => setDialog("picture"), album: addAlbum }} toolbarExtras={[{ label: t("addPicture"), icon: ImagePlus, onSelect: () => setDialog("picture") }, { label: albumText("addAlbum"), icon: Images, onSelect: addAlbum }]}
         above={<div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-3 pt-5 sm:px-8" data-blog-composer-head>
@@ -384,15 +392,15 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
       onPick={(file) => { surface.current?.insertContent({ type: "blogImage", attrs: { fileId: file.id, alt: "" } }); }} />
     <FilePicker open={dialog === "cover" || dialog === "share"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} title={t(dialog === "share" ? "sharePicture" : "cover")} imagesOnly
       onPick={(file) => { set(dialog === "share" ? { shareFileId: file.id } : { coverFileId: file.id }); }} />
-    <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
+    {opened.insert && <InsertDialog mode={insertMode} onClose={() => setInsertMode(null)} onInsert={(mode, v) => {
       if (mode === "markdown") surface.current?.insertContent(v.blocks);
       else if (mode === "button") surface.current?.insertContent({ type: "button", attrs: { label: v.label, href: v.href } });
       else surface.current?.insertLink(v.label, v.href);
       setInsertMode(null);
-    }} />
-    <PublishDrawer photos={photoCount} open={publishing} onOpenChange={setPublishing} tenantId={tenantId} post={post} timeZone={settings.timeZone} handle={settings.handle} dirty={dirty}
+    }} />}
+    {opened.publish && <PublishDrawer photos={photoCount} open={publishing} onOpenChange={setPublishing} tenantId={tenantId} post={post} timeZone={settings.timeZone} handle={settings.handle} dirty={dirty}
       missing={[...missing.map((m) => t(`missing.${m}`)), ...(slugProblem ? [t(`slugProblems.${slugProblem}`)] : [])]} blocked={missing.length > 0 || Boolean(slugProblem)}
-      save={save} onPost={(next) => { const nextFields = fieldsOf(next); postRef.current = next; savedRef.current = nextFields; fieldsRef.current = nextFields; bodyRef.current = next.body; bodyDirtyRef.current = false; setPost(next); setSaved(nextFields); setFields(nextFields); setBody(next.body); setBodyDirty(false); setWords(countBodyWords(next.body)); }} error={error} onFail={fail} />
+      save={save} onPost={(next) => { const nextFields = fieldsOf(next); postRef.current = next; savedRef.current = nextFields; fieldsRef.current = nextFields; bodyRef.current = next.body; bodyDirtyRef.current = false; setPost(next); setSaved(nextFields); setFields(nextFields); setBody(next.body); setBodyDirty(false); setWords(countBodyWords(next.body)); }} error={error} onFail={fail} />}
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }}
       title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={stickyText("stay")} confirmLabel={stickyText("leave")} onConfirm={leave} />
   </EditorShell>;

@@ -10,6 +10,8 @@ import { blogEnabled } from "@/server/blog-mode";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
+import { docToHtml } from "@/lib/docs-convert";
+import { isArticleBlocksEnvelope } from "@/lib/article-blocks";
 import { BlogEditor } from "@/components/blog/blog-editor";
 
 export const dynamic = "force-dynamic";
@@ -24,5 +26,6 @@ export default async function BlogPostPage({ params }: { params: Promise<{ tenan
   const data = await getBlogPost(getDb(), session.user.id, tenantId, postId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
   noteRecentOpen(session.user.id, tenantId, "article", postId);
-  return <BlogEditor key={data.post.id} tenantId={tenantId} initial={data} origin={appOriginIfConfigured() ?? ""} />;
+  return <BlogEditor key={data.post.id} tenantId={tenantId} initial={data} origin={appOriginIfConfigured() ?? ""}
+    still={isArticleBlocksEnvelope(data.post.body) ? undefined : docToHtml(data.post.body)} />;
 }
