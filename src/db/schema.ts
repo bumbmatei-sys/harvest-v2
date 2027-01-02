@@ -6226,10 +6226,13 @@ export const homeLayouts = pgTable("home_layouts", {
   // 0318: the Home groups in the person's order (null = default) and the ones they hid.
   groupOrder: text("group_order").array(),
   hiddenGroups: text("hidden_groups").array().notNull().default(sql`'{}'::text[]`),
+  // 0450: the person's order of the phone drawer's tiles (null = the founder's order); the ids are `drawerTileIds` in src/lib/phone-apps.ts.
+  appOrder: text("app_order").array(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_app_order", sql`${t.appOrder} is null or (${t.appOrder} <@ ARRAY['workspace','finances','social','newsletter','forms','products','events','docs','files','public','reports','browser']::text[] and cardinality(${t.appOrder}) <= 12)`),
   check("home_layout_group_order", sql`${t.groupOrder} is null or (${t.groupOrder} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.groupOrder}) <= 5)`),
   check("home_layout_hidden_groups", sql`${t.hiddenGroups} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.hiddenGroups}) <= 5`),
   check("home_layout_favorites", sql`${t.favorites} is null or (${t.favorites} <@ ARRAY['people','projects','tasks','calendar','finance','giving','social','newsletter','forms','communities','courses','store','events','docs','files','website','reports']::text[] and cardinality(${t.favorites}) <= 17)`),

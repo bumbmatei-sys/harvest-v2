@@ -1,6 +1,6 @@
 import { LayoutGrid, ListChecks, MessagesSquare, Bell, ChartNoAxesColumn, History, type LucideIcon } from "lucide-react";
 import { z } from "zod";
-import { ministryAppIds, type MinistryAppId } from "./phone-apps";
+import { drawerTileIds, ministryAppIds, type DrawerTileId, type MinistryAppId } from "./phone-apps";
 
 /**
  * Harvest Mobile M19: the phone Home each person can edit, per ministry. The blocks are the ministry Home's phone sections (prototype order, with
@@ -47,8 +47,9 @@ export function homeGroupOrder(saved: readonly string[] | null): HomeGroupId[] {
 
 /** The saved layout: `null` fields keep the default (prototype order, nothing hidden, the default tiles, the ministry type's favorites, nothing collapsed). */
 export type HomeLayout = { order: HomeBlockId[] | null; hidden: HomeBlockId[]; quick: QuickActionId[] | null; favorites: MinistryAppId[] | null; collapsedGroups: HomeGroupId[];
-  /** The Home groups in the person's order (null = default) and the ones they hid (0318). */ groupOrder: HomeGroupId[] | null; hiddenGroups: HomeGroupId[] };
-export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] };
+  /** The Home groups in the person's order (null = default) and the ones they hid (0318). */ groupOrder: HomeGroupId[] | null; hiddenGroups: HomeGroupId[];
+  /** The phone drawer's tiles in the person's order (0450; null = the founder's). */ appOrder: DrawerTileId[] | null };
+export const defaultHomeLayout: HomeLayout = { order: null, hidden: [], quick: null, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [], appOrder: null };
 
 const unique = <T,>(values: readonly T[]) => new Set(values).size === values.length;
 export const homeLayoutInput = z.object({
@@ -67,6 +68,8 @@ export const favoritesInput = z.object({
   collapsedGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
   groupOrder: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
   hiddenGroups: z.array(z.enum(homeGroupIds)).max(homeGroupIds.length).refine(unique).optional(),
+  // The drawer's Edit saves the tile order the same way.
+  appOrder: z.array(z.enum(drawerTileIds)).max(drawerTileIds.length).refine(unique).optional(),
 }).strict().refine((input) => Object.values(input).some((value) => value !== undefined));
 
 /** Block order for this person: their saved order, with any block missing from it in its default place after the saved ones. */

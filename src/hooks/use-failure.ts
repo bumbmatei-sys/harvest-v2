@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { notify } from "@/lib/toast";
 
-export type Failure = "reply" | "signOut" | "pins" | "reading" | "like" | "allRead";
+export type Failure = "reply" | "signOut" | "pins" | "appOrder" | "reading" | "like" | "allRead";
 
 const failureId = (what: Failure, of?: string) => of ? `failure-${what}-${of}` : `failure-${what}`;
 

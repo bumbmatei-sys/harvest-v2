@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { homeLayouts } from "../db/schema";
 import { defaultBlockOrder, defaultHomeLayout, defaultQuickActions, homeLayoutInput, favoritesInput, type HomeBlockId, type HomeGroupId, type HomeLayout, type QuickActionId } from "../lib/home-layout";
-import type { MinistryAppId } from "../lib/phone-apps";
+import type { DrawerTileId, MinistryAppId } from "../lib/phone-apps";
 import { withTenant } from "./tenancy";
 
 /**
@@ -17,7 +17,7 @@ async function read(tx: Transaction, tenant: string, user: string): Promise<Home
   const [row] = await tx.select().from(homeLayouts).where(own(tenant, user));
   return row ? { order: row.blockOrder as HomeBlockId[], hidden: row.hiddenBlocks as HomeBlockId[], quick: row.quickActions as QuickActionId[],
     favorites: row.favorites as MinistryAppId[] | null, collapsedGroups: row.collapsedGroups as HomeGroupId[],
-    groupOrder: row.groupOrder as HomeGroupId[] | null, hiddenGroups: row.hiddenGroups as HomeGroupId[] } : defaultHomeLayout;
+    groupOrder: row.groupOrder as HomeGroupId[] | null, hiddenGroups: row.hiddenGroups as HomeGroupId[], appOrder: row.appOrder as DrawerTileId[] | null } : defaultHomeLayout;
 }
 
 export async function getHomeLayout(db: Database, user: string, workspace: string): Promise<HomeLayout> {
@@ -49,9 +49,9 @@ export async function resetHomeLayout(db: Database, user: string, workspace: str
  * made with the default layout, so the person's other choices stay "default" (later default changes still reach them).
  */
 export async function saveHomeFavorites(db: Database, user: string, workspace: string, body: unknown): Promise<HomeLayout> {
-  const { favorites, collapsedGroups, groupOrder, hiddenGroups } = favoritesInput.parse(body);
+  const { favorites, collapsedGroups, groupOrder, hiddenGroups, appOrder } = favoritesInput.parse(body);
   const set = { ...(favorites ? { favorites } : {}), ...(collapsedGroups ? { collapsedGroups } : {}), ...(groupOrder ? { groupOrder } : {}),
-    ...(hiddenGroups ? { hiddenGroups } : {}), updatedAt: new Date() };
+    ...(hiddenGroups ? { hiddenGroups } : {}), ...(appOrder ? { appOrder } : {}), updatedAt: new Date() };
   return withTenant(db, user, z.uuid().parse(workspace), "workspace:read", async (tx, tenant) => {
     await tx.insert(homeLayouts).values({ tenantId: tenant, userId: user, blockOrder: [...defaultBlockOrder], hiddenBlocks: [], quickActions: [...defaultQuickActions], ...set })
       .onConflictDoUpdate({ target: [homeLayouts.tenantId, homeLayouts.userId], set });

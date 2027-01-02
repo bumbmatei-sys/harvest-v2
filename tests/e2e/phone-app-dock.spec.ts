@@ -76,20 +76,63 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   expect((await page.locator("[data-app-grid] a > span").first().boundingBox())!.width).toBeGreaterThanOrEqual(52);
   await page.setViewportSize({ width: 390, height: 844 });
 
-  // Edit pins and unpins Home favorites (saved in the person's Home layout), and Done leaves Edit.
+  // Edit: Home favorites are their own list of single tools, saved in the person's Home layout.
   await page.locator("[data-app-edit]").click();
-  await expect(page.locator("[data-app-grid] button[aria-pressed]").first()).toBeVisible();
-  const docs = page.locator("[data-app-grid]").getByRole("button", { name: /^Docs, / });
-  await expect(docs).toHaveAttribute("aria-pressed", "false");
+  await page.locator("[data-app-favorites]").click();
+  const sheet = page.locator("[data-app-favorites-sheet]");
+  const docs = sheet.getByRole("checkbox", { name: "Docs" });
+  await expect(docs).toHaveAttribute("aria-checked", "false");
+  // A pinned tool of a tile shows as pinned under its own name (Calendar is a church's default favorite).
+  await expect(sheet.getByRole("checkbox", { name: "Calendar" })).toHaveAttribute("aria-checked", "true");
   const saved = page.waitForResponse((r) => r.url().includes("/home-layout/favorites") && r.request().method() === "PUT");
   await docs.click();
   expect((await saved).ok()).toBe(true);
-  await expect(docs).toHaveAttribute("aria-pressed", "true");
+  await expect(docs).toHaveAttribute("aria-checked", "true");
+  await checks(page, "favorites");
+  await sheet.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+
+  // The order of the tiles is the person's own: moved with the buttons and with the keyboard, and still there after a reload.
+  const names2 = async () => (await page.locator("[data-app-grid] [data-app-label]").allInnerTexts()).map((n) => n.trim());
+  const put = () => page.waitForResponse((r) => r.url().includes("/home-layout/favorites") && r.request().method() === "PUT");
+  await page.locator('[data-app-arrange="finances"]').click();
+  await expect(page.getByRole("button", { name: "Move Finances earlier" })).toBeEnabled();
+  let write = put();
+  await page.getByRole("button", { name: "Move Finances earlier" }).click();
+  expect((await write).ok()).toBe(true);
+  expect((await names2()).slice(0, 2)).toEqual(["Finances", "Workspace"]);
+  await page.locator('[data-app-arrange="social"]').focus();
+  write = put();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("Space");
+  expect((await write).ok()).toBe(true);
+  expect((await names2()).slice(0, 3)).toEqual(["Finances", "Social", "Workspace"]);
   await checks(page, "grid-edit");
   await page.reload();
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const layout = await (await page.request.get(`/api/workspaces/${tenant}/home-layout`)).json();
   expect(layout.favorites).toContain("docs");
+  expect(layout.appOrder.slice(0, 3)).toEqual(["finances", "social", "workspace"]);
+  await dock(page).getByRole("button", { name: "Open applications" }).click();
+  expect((await names2()).slice(0, 3)).toEqual(["Finances", "Social", "Workspace"]);
+
+  // With text at twice the size, no name runs into another.
+  const large = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 780 });
+    const boxes = await page.locator("[data-app-grid] [data-app-label]").evaluateAll((nodes) => nodes.map((n) => { const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect(); return { name: n.textContent, l: b.left, r: b.right, t: b.top, b: b.bottom }; }));
+    const overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((o) => a.l < o.r - 0.5 && o.l < a.r - 0.5 && a.t < o.b - 0.5 && o.t < a.b - 0.5).map((o) => `${a.name}/${o.name}`));
+    expect(overlaps, `names at ${width}`).toEqual([]);
+    // Never a single column: two tiles at least share a row.
+    expect(new Set(boxes.map((box) => Math.round(box.t))).size, `rows at ${width}`).toBeLessThan(boxes.length / 1.5);
+    await page.screenshot({ path: `${dir}/grid-large-${width}.png` });
+  }
+  await large.evaluate((node) => (node as HTMLElement).remove());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("Escape");
 
   // Opening a tool remembers it: the fourth button shows its icon, and Escape closes the grid.
   await dock(page).getByRole("button", { name: "Open applications" }).click();

@@ -64,14 +64,15 @@ test("the dock: unread asked at opening, after the inbox and on return, not on e
   const heal = await broken(page, "**/home-layout/favorites", "PUT");
   await dock.getByRole("button", { name: "Open applications" }).click();
   await page.locator("[data-app-edit]").click();
-  const docs = page.locator("[data-app-grid]").getByRole("button", { name: /^Docs, / });
-  await expect(docs).toHaveAttribute("aria-pressed", "false");
+  await page.locator("[data-app-favorites]").click();
+  const docs = page.locator("[data-app-favorites-sheet]").getByRole("checkbox", { name: "Docs" });
+  await expect(docs).toHaveAttribute("aria-checked", "false");
   await docs.click();
   await expect(failed(page, "Your pinned apps were not saved.")).toBeVisible();
-  await expect(docs).toHaveAttribute("aria-pressed", "false");
+  await expect(docs).toHaveAttribute("aria-checked", "false");
   heal();
   await failed(page, "Your pinned apps were not saved.").getByRole("button", { name: "Try again" }).click();
-  await expect(docs).toHaveAttribute("aria-pressed", "true");
+  await expect(docs).toHaveAttribute("aria-checked", "true");
 });
 
 test("a community: a like, a reply and mark all read that fail say so", async ({ page, browser }) => {

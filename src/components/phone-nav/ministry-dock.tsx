@@ -23,10 +23,11 @@ const unreadEveryMs = 60_000;
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
  * person's own Home layout; the last tool opened is remembered on this device.
  */
-export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav, pathname, favorites, create }: {
+export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav, pathname, favorites, appOrder = null, create }: {
   ministryName?: string;
   tenantId: string; user: string; audience?: Audience | null; nav: PhoneNavigation; pathname: string;
-  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
+  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null;
+  /** The saved order of the drawer's tiles (null: the founder's). */ appOrder?: readonly string[] | null; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
   // The Inbox dot, asked after hydration so a slow chat read never delays the page; a refused or failed read shows no dot.
@@ -58,6 +59,17 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     document.addEventListener("visibilitychange", back);
     return () => document.removeEventListener("visibilitychange", back);
   }, [askUnread]);
+  const [order, setOrder] = useState<readonly string[] | null>(appOrder);
+  const storedOrder = useRef<readonly string[] | null>(appOrder);
+  const reorder = (ids: readonly string[]) => {
+    setOrder(ids);
+    void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ appOrder: ids }) })
+      .then((response) => response.ok, () => false).then((ok) => {
+        if (ok) { storedOrder.current = ids; worked("appOrder"); return; }
+        setOrder(storedOrder.current);
+        failure("appOrder", () => reorder(ids));
+      });
+  };
   const tool = apps.find((app) => app.active) ?? fixed.find((app) => app.id === "people" && app.active) ?? null;
   useEffect(() => { if (tool) writeLastTool(user, "ministry", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
@@ -76,7 +88,7 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     // `change` is new on every render and only uses the ministry's id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinned, openable, tenantId]);
-  return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
+  return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change} order={order} onOrderChange={reorder}
     create={action ? <button type="button" data-phone-create="" aria-label={action.label} onClick={action.run} className={`${dockPlusClass} !bg-primary !text-primary-foreground`} data-testid="dock-action"><PenLine aria-hidden="true" className="size-6" /><GlassRim /></button>
       : create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
 }

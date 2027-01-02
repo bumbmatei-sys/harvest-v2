@@ -27,13 +27,22 @@ const asApp = <T,>(user: string, tenant: string, run: (tx: Parameters<Parameters
 describe("Edit Home layouts (M19)", () => {
   it("starts at the default, saves, replaces and resets the person's own layout", async () => {
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] });
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [], appOrder: null });
     const next = { ...layout, hidden: [], quick: ["course"] };
-    const saved = { ...next, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] };
+    const saved = { ...next, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [], appOrder: null };
     expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(saved);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(saved);
     expect(await resetHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
+  });
+
+  it("saves the drawer's own order on the person's row, and nobody else's changes", async () => {
+    await saveHomeFavorites(f.db, people.member, people.tenant, { appOrder: ["files", "workspace"] });
+    expect((await getHomeLayout(f.db, people.member, people.tenant)).appOrder).toEqual(["files", "workspace"]);
+    expect((await getHomeLayout(f.db, people.owner, people.tenant)).appOrder).toBeNull();
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, { appOrder: ["website"] })).rejects.toBeInstanceOf(ZodError);
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, { appOrder: ["files", "files"] })).rejects.toBeInstanceOf(ZodError);
+    expect((await resetHomeLayout(f.db, people.member, people.tenant)).appOrder).toBeNull();
   });
 
   it("saves the order and the hidden groups on the person's own row, leaving the rest alone", async () => {
