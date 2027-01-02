@@ -26,6 +26,8 @@ const content = renderToStaticMarkup(h("html", { lang: "en", "data-phone-curve":
       h(CardContent, null, h(Button, { asChild: true }, h("a", { href: "/workspaces" }, t.retry)))))),
     // The saved files and their reader, drawn over the card above once it loads; without it the card stays.
     h("script", { type: "module", src: "/offline/app.js" }))));
+// Every color theme as a style sheet the app imports (src/app/layout.tsx): cached once, instead of sent inside every page, and twice. Built, never committed.
+await writeFile("src/app/theme.generated.css", themeStyles);
 // The offline screen's script and the PDF worker it starts: built here, never committed (public/offline/ is ignored).
 await mkdir("public/offline", { recursive: true });
 const words = { name: "offline-words", setup(bundle: PluginBuild) {
