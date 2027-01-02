@@ -1,7 +1,10 @@
 -- A listed ministry that confirms one more place stays listed with what staff approved; only the new place waits. Every condition a public read needs
 -- (ministry open, listed, approved, place still public) stands in the function itself, so it holds whether or not the database owner obeys row rules.
+-- Two things with it: staff approve only what they saw, and an owner is told which place has to be confirmed again.
 --> statement-breakpoint
 ALTER TABLE "church_directory_entries" ADD COLUMN "approved_marks" text[];
+--> statement-breakpoint
+ALTER TABLE "church_directory_entries" ADD COLUMN "places_to_confirm" uuid[];
 --> statement-breakpoint
 -- Places confirmed on a listing that is current were approved with it.
 DO $$
@@ -22,6 +25,13 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
   SELECT coalesce((SELECT array_agg(x) FROM unnest(p_venue) x WHERE x = ANY (p_approved)), '{}')
 $$;
 REVOKE ALL ON FUNCTION public.ministry_shown_marks(text[],text[]) FROM PUBLIC;
+--> statement-breakpoint
+-- What staff saw of one listing, as one value: its facts and the confirmed places.
+CREATE FUNCTION public.church_listing_seen(p_facts jsonb, p_marks text[]) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT md5(coalesce(p_facts::text, '') || coalesce((SELECT array_agg(x ORDER BY x) FROM unnest(p_marks) x)::text, ''))
+$$;
+REVOKE ALL ON FUNCTION public.church_listing_seen(jsonb,text[]) FROM PUBLIC;
 --> statement-breakpoint
 -- One replacement each, and the step fails if a function is not as expected. Church reads also say "church" themselves, not only through row rules.
 DO $$
@@ -48,15 +58,14 @@ BEGIN
       $a$e.opted_in AND e.verified_at$a$, $r$e.kind = 'church' AND e.opted_in AND e.verified_at$r$),
     ('public.church_referral_destinations(uuid,uuid)', $a$e.opted_in AND e.verified_at$a$, $r$e.kind = 'church' AND e.opted_in AND e.verified_at$r$),
     ('public.church_referral_connection(uuid,uuid,uuid)', $a$AND opted_in AND verified_at$a$, $r$AND kind = 'church' AND opted_in AND verified_at$r$),
-    ('public.platform_church_directory_verify(uuid,boolean)',
-      $a$SET verified_facts = CASE WHEN p_verified THEN public.church_listing_facts(p_tenant) ELSE verified_facts END,$a$,
-      $r$SET verified_facts = CASE WHEN p_verified THEN public.church_listing_facts(p_tenant) ELSE verified_facts END, approved_marks = CASE WHEN p_verified THEN venue_marks ELSE approved_marks END,$r$),
+    ('public.platform_church_directory_queue(text,integer)', $a$'method', q.claim_method,$a$,
+      $r$'seen', public.church_listing_seen(public.church_listing_facts(q.tenant_id), q.venue_marks), 'method', q.claim_method,$r$),
     ('public.church_listing_owner(uuid,text,text,text,jsonb,boolean,uuid[])',
       $a$marks text[]; before public.church_directory_entries;$a$, $r$marks text[]; before public.church_directory_entries; confirmed text[]; approved text[];$r$),
     ('public.church_listing_owner(uuid,text,text,text,jsonb,boolean,uuid[])',
       $a$verified_at = CASE WHEN e.kind = excluded.kind AND (excluded.venue_marks IS NULL OR excluded.venue_marks <@ coalesce(e.venue_marks, '{}'))
         AND$a$,
-      $r$approved_marks = public.ministry_shown_marks(e.approved_marks, excluded.venue_marks),
+      $r$places_to_confirm = NULL, approved_marks = public.ministry_shown_marks(e.approved_marks, excluded.venue_marks),
       verified_at = CASE WHEN e.kind = excluded.kind AND$r$),
     ('public.church_listing_owner(uuid,text,text,text,jsonb,boolean,uuid[])',
       $a$INTO area, marks FROM public.church_directory_entries e WHERE e.tenant_id = p_tenant;$a$,
@@ -69,12 +78,22 @@ BEGIN
     ('public.church_listing_owner(uuid,text,text,text,jsonb,boolean,uuid[])',
       $a$'shown', coalesce(public.ministry_place_mark(l) = ANY (marks), false))$a$,
       $r$'shown', coalesce(public.ministry_place_mark(l) = ANY (coalesce(confirmed, marks)), false),
-          'waiting', coalesce(public.ministry_place_mark(l) = ANY (coalesce(confirmed, marks)) AND NOT public.ministry_place_mark(l) = ANY (approved), false))$r$),
-    ('public.ministry_place_taken_back()', $a$SET venue_marks = kept,$a$, $r$SET venue_marks = kept, approved_marks = public.ministry_shown_marks(approved_marks, kept),$r$),
+          'waiting', coalesce(public.ministry_place_mark(l) = ANY (coalesce(confirmed, marks)) AND NOT public.ministry_place_mark(l) = ANY (approved), false),
+          'again', coalesce(NOT public.ministry_place_mark(l) = ANY (coalesce(confirmed, marks))
+            AND l.id = ANY ((SELECT e.places_to_confirm FROM public.church_directory_entries e WHERE e.tenant_id = p_tenant)::uuid[]), false))$r$),
+    -- A confirmed place that stays public but moved or reads differently is named to the owner.
+    ('public.ministry_place_taken_back()', $a$UPDATE public.church_directory_entries SET venue_marks = kept,$a$,
+      $r$IF TG_OP = 'UPDATE' THEN
+      IF NEW.visibility = 'public' AND public.ministry_place_mark(OLD) = ANY (entry.venue_marks) AND public.ministry_place_mark(NEW) <> public.ministry_place_mark(OLD) THEN
+        UPDATE public.church_directory_entries SET places_to_confirm = array_append(array_remove(coalesce(places_to_confirm, '{}'), NEW.id), NEW.id) WHERE tenant_id = OLD.tenant_id;
+      END IF;
+    END IF;
+    UPDATE public.church_directory_entries SET venue_marks = kept, approved_marks = public.ministry_shown_marks(approved_marks, kept),$r$),
     ('public.church_directory_opt_in(uuid,boolean)', $a$venue_marks = CASE WHEN excluded.opted_in THEN e.venue_marks END,$a$,
-      $r$venue_marks = CASE WHEN excluded.opted_in THEN e.venue_marks END, approved_marks = CASE WHEN excluded.opted_in THEN e.approved_marks END,$r$),
-    ('public.ministry_kind_leaves_directory()', $a$venue_marks = NULL,$a$, $r$venue_marks = NULL, approved_marks = NULL,$r$),
-    ('public.unlisted_leaves_directory()', $a$venue_marks = NULL,$a$, $r$venue_marks = NULL, approved_marks = NULL,$r$)
+      $r$venue_marks = CASE WHEN excluded.opted_in THEN e.venue_marks END, approved_marks = CASE WHEN excluded.opted_in THEN e.approved_marks END,
+      places_to_confirm = CASE WHEN excluded.opted_in THEN e.places_to_confirm END,$r$),
+    ('public.ministry_kind_leaves_directory()', $a$venue_marks = NULL,$a$, $r$venue_marks = NULL, approved_marks = NULL, places_to_confirm = NULL,$r$),
+    ('public.unlisted_leaves_directory()', $a$venue_marks = NULL,$a$, $r$venue_marks = NULL, approved_marks = NULL, places_to_confirm = NULL,$r$)
   ) AS v(signature, anchor, replacement) LOOP
     definition := pg_get_functiondef(pair[1]::regprocedure);
     patched := replace(definition, pair[2], pair[3]);
@@ -106,3 +125,41 @@ BEGIN
     EXECUTE patched;
   END LOOP;
 END $$;
+
+--> statement-breakpoint
+-- Staff approve what they saw. The listing is held while it is compared, and exactly the facts compared are the ones recorded.
+DROP FUNCTION public.platform_church_directory_verify(uuid,boolean);
+CREATE FUNCTION public.platform_church_directory_verify(p_tenant uuid, p_verified boolean, p_seen text DEFAULT NULL) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); marks text[]; facts jsonb;
+BEGIN
+  PERFORM public.platform_staff_require('publish', true);
+  PERFORM public.blog_scope_clear();
+  PERFORM public.account_self_reset();
+  PERFORM public.community_definer_reset();
+  IF p_tenant IS NULL OR p_verified IS NULL THEN RETURN false; END IF;
+  PERFORM set_config('app.church_directory_staff', 'on', true);
+  PERFORM set_config('app.church_directory_read', 'on', true);
+  SELECT e.venue_marks INTO marks FROM public.church_directory_entries e WHERE e.tenant_id = p_tenant FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM set_config('app.church_directory_staff', '', true);
+    PERFORM set_config('app.church_directory_read', '', true);
+    RETURN false;
+  END IF;
+  facts := public.church_listing_facts(p_tenant);
+  IF p_verified AND p_seen IS NOT NULL AND p_seen <> public.church_listing_seen(facts, marks) THEN
+    RAISE EXCEPTION 'listing changed' USING ERRCODE = 'P0001';
+  END IF;
+  UPDATE public.church_directory_entries SET verified_facts = CASE WHEN p_verified THEN facts ELSE verified_facts END,
+      approved_marks = CASE WHEN p_verified THEN venue_marks ELSE approved_marks END,
+      verified_at = CASE WHEN p_verified THEN CASE WHEN verified_at > now() - interval '12 months' THEN verified_at ELSE now() END END,
+      rejected_reason = CASE WHEN p_verified THEN NULL ELSE rejected_reason END, suspended_at = CASE WHEN p_verified THEN NULL ELSE suspended_at END
+    WHERE tenant_id = p_tenant;
+  PERFORM set_config('app.church_directory_staff', '', true);
+  PERFORM set_config('app.church_directory_read', '', true);
+  PERFORM public.platform_staff_log(actor, CASE WHEN p_verified THEN 'church_directory.verify' ELSE 'church_directory.unverify' END,
+    'ministry', p_tenant::text, p_tenant);
+  RETURN true;
+END $$;
+REVOKE ALL ON FUNCTION public.platform_church_directory_verify(uuid,boolean,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.platform_church_directory_verify(uuid,boolean,text) TO harvest_app;

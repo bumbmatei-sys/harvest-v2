@@ -82,7 +82,7 @@ it("lets only Harvest staff admins verify a listing, shows them public data only
   const [{ verified_at: first }] = (await f.admin.query("select verified_at from church_directory_entries where tenant_id = $1", [tenant])).rows;
   expect(first).not.toBeNull();
   expect((await staffChurchDirectoryQueue(f.db, staffAdmin, "verified")).items).toEqual([{
-    ministryId: tenant, name: "Grace Chapel", verifiedAt: expect.any(String),
+    ministryId: tenant, name: "Grace Chapel", seen: expect.any(String), verifiedAt: expect.any(String),
     expired: false, changed: false, suspended: false, reason: null, method: null, evidence: null, publicVenues: false, reports: [], duplicates: [], approved: null, current: null,
     locations: [{ name: "Chapel", address1: expect.any(String), address2: null, city: "Lincoln", region: "Midlands", postalCode: null, country: "GB" }],
   }]);

@@ -1109,6 +1109,7 @@
     }
   },
   "Errors": {
+    "listingChanged": "This changed. Look again.",
     "thisProjectIsArchived": "This list is archived. Bring it back to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",

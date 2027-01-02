@@ -6017,6 +6017,7 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   venueMarks: text("venue_marks").array(),
   // Migration 0449: the places staff approved. The Directory shows a place only while it is in both lists.
   approvedMarks: text("approved_marks").array(),
+  placesToConfirm: uuid("places_to_confirm").array(),
 }, t => [check("church_listing_area", sql`${t.kind} in ('church','ministry_nonprofit','evangelist_missionary') and char_length(${t.areaCity}) <= 80 and char_length(${t.areaRegion}) <= 80 and ${t.areaCountry} ~ '^[A-Z]{2}$' and (${t.kind} <> 'church' or num_nonnulls(${t.areaCity}, ${t.areaRegion}, ${t.areaCountry}) = 0)`),
   check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 

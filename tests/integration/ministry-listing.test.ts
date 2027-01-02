@@ -144,8 +144,12 @@ it("sends a newly confirmed place to staff also when its address line reads like
   await staffVerifyChurch(f.db, staff, open, { verified: true });
   // A pin moves: the place is confirmed anew and waits, and staff see it.
   await f.admin.query("update ministry_locations set latitude = 51.7 where id = $1", [a]);
+  // The owner is told which place to confirm again: the moved one, not the other.
+  const again = async () => (await readChurchListing(f.db, charity, open)).places!.filter(item => item.again).map(item => item.id);
+  expect(await again()).toEqual([a]);
   expect(await claimChurchListing(f.db, charity, open, { ...claim, places: [a, b] })).toMatchObject({ changePending: true });
   expect(await waits()).toContain(open);
+  expect(await again()).toEqual([]);
   await staffVerifyChurch(f.db, staff, open, { verified: true });
   expect(await waits()).not.toContain(open);
   await f.admin.query("delete from ministry_locations where id = any($1::uuid[])", [[a, b]]);
@@ -207,6 +211,31 @@ it("keeps a church a church, and gives a creator no listing", async () => {
   await staffVerifyChurch(f.db, staff, church, { verified: true });
   expect((await searchChurchDirectory(f.db, { name: "Harbour", cityRegion: null, after: null })).items.map(item => item.ministryId)).toEqual([church]);
   expect(await found({})).toEqual([]);
+});
+
+it("approves only what staff saw: a place added or confirmed in between is looked at again", async () => {
+  const seen = async (id: string) => (await staffChurchDirectoryQueue(f.db, staff, "verified")).items.find(item => item.ministryId === id)!.seen;
+  const add = async (id: string, name: string) => (await f.admin.query("insert into ministry_locations (tenant_id, name, address1, city, country, visibility, latitude, longitude) values ($1, $2, '3 New Road', 'York', 'GB', 'public', 53.9, -1.1) returning id", [id, name])).rows[0].id as string;
+  const before = await seen(church), approvedChurch = await facts(church);
+  const annex = await add(church, "Annex");
+  await expect(staffVerifyChurch(f.db, staff, church, { verified: true, seen: before })).rejects.toMatchObject({ status: 409 });
+  expect(await facts(church)).toEqual(approvedChurch);
+  await staffVerifyChurch(f.db, staff, church, { verified: true, seen: await seen(church) });
+  expect((await facts(church))!.addresses).toHaveLength(2);
+  await f.admin.query("delete from ministry_locations where id = $1", [annex]);
+  await staffVerifyChurch(f.db, staff, church, { verified: true });
+
+  // A ministry that is not a church: the owner confirms a place while staff look at the area alone.
+  await f.admin.query("update bio_pages set visibility = 'public' where tenant_id = $1", [quiet]);
+  await claimChurchListing(f.db, missionary, quiet, claim);
+  await staffVerifyChurch(f.db, staff, quiet, { verified: true });
+  const alone = await seen(quiet), hall = await place(quiet);
+  await claimChurchListing(f.db, missionary, quiet, { ...claim, places: [hall] });
+  await expect(staffVerifyChurch(f.db, staff, quiet, { verified: true, seen: alone })).rejects.toMatchObject({ status: 409 });
+  expect((await directoryMinistry(f.db, quiet)).locations).toEqual([]);
+  await staffVerifyChurch(f.db, staff, quiet, { verified: true, seen: await seen(quiet) });
+  expect((await directoryMinistry(f.db, quiet)).locations).toHaveLength(1);
+  await setChurchDirectoryOptIn(f.db, missionary, quiet, { optedIn: false });
 });
 
 it("leaves the directory when the ministry changes what kind it is (ministry_kind_leaves_directory)", async () => {
