@@ -389,6 +389,7 @@
     "navTeam": "Team",
     "navContent": "Content",
     "navPages": "Pages",
+    "navPublic": "Public",
     "navFinance": "Finance",
     "navFiles": "Files",
     "navAutomations": "Automations",
@@ -12959,7 +12960,7 @@
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
     "pageCount": "{count, plural, one {# published page} other {# published pages}}",
-    "title": "Website",
+    "title": "Public",
     "search": "Search website…",
     "publicPage": "Public ministry page",
     "journal": "Articles",
@@ -20431,7 +20432,7 @@
     "suspendTitle": "Suspend {name}"
   },
   "PublishPages": {
-    "title": "Pages",
+    "title": "Public",
     "yourPage": "Your page",
     "churchProfile": "Church profile",
     "ministryProfile": "Ministry profile",

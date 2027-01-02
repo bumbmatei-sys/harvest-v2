@@ -47,7 +47,7 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
     await expect(rows.nth(index)).toHaveText(text);
   }
   await audit(page, "website");
-  await expectToolScreen(page, "Website");
+  await expectToolScreen(page, "Public");
 
   await main.getByRole("searchbox", { name: "Search pages…" }).fill("articles");
   await expect(rows).toHaveCount(1);
@@ -77,7 +77,7 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   // The same list on a desktop, with its title.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/pages`);
-  await expect(page.getByRole("heading", { level: 1, name: "Pages" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Public" })).toBeVisible();
   await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-website-hub] [data-phone-more]")).toBeHidden();
   await page.screenshot({ path: `${dir}/website-1440.png` });
