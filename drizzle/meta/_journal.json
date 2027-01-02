@@ -2857,6 +2857,20 @@
       "when": 1798769510733,
       "tag": "0439_stale_event_covers",
       "breakpoints": true
+    },
+    {
+      "idx": 440,
+      "version": "7",
+      "when": 1798843564175,
+      "tag": "0440_social_upload_retire_stale",
+      "breakpoints": true
+    },
+    {
+      "idx": 441,
+      "version": "7",
+      "when": 1798848484461,
+      "tag": "0441_giving_tables_access_once",
+      "breakpoints": true
     }
   ]
 }
