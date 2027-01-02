@@ -47,6 +47,7 @@ const places: Record<string, Entry> = {
   "components/theme-controls.tsx key": { without: "A device preference." },
   "components/files/files-table.tsx viewKey": { without: "A device preference: list or grid." },
   "components/docs/doc-editor.tsx collapsedKey": { without: "A device preference: the page list open or closed." },
+  "hooks/use-drawn-rows.ts name(key)": { without: "How many rows of a list are drawn, in this tab only: a number, under the list's address and filters." },
   "hooks/use-dictation.ts dictationNoteKey": { without: "That a note about dictation was shown." },
 };
 
