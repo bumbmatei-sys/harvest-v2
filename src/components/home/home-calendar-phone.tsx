@@ -1,4 +1,6 @@
 "use client";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +38,8 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
   const [open, setOpen] = useState(false), panel = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState(""), [view, setView] = useState<Kind | null>(null), [recent, setRecent] = useState(false);
   const needle = query.trim().toLowerCase();
+  // The computer's calendar is not built on a phone: only once it is asked for there. The first page load carries it, as the server draws it.
+  const wide = useMediaQuery("(min-width: 1024px)"), hydrated = useHydrated();
   const visible = useMemo(() => {
     const listed = rows.filter((row) => {
       if (view === "events" && row.kind !== "event") return false;
@@ -111,7 +115,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
       className={cn(open ? "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:h-[94dvh] max-lg:overflow-y-auto max-lg:rounded-t-[23px] max-lg:bg-[var(--hv-menu)] max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(24px+env(safe-area-inset-bottom))] outline-none" : "max-lg:hidden")}>
       {open && <div className="mb-2 flex items-center justify-between lg:hidden"><p className="text-xl font-[650] tracking-[-0.55px]">{t("connect")}</p>
         <button type="button" aria-label={shell("phoneBack")} onClick={() => setOpen(false)} className="relative flex size-11 items-center justify-center rounded-[12px] outline-none hover:bg-[var(--hv-icon-hover)] focus-visible:ring-[3px] focus-visible:ring-ring/50"><X aria-hidden="true" className="size-5" /></button></div>}
-      {calendar}
+      {(!hydrated || wide || open) && calendar}
     </div>
   </>;
 }

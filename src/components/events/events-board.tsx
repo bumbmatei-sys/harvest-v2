@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { format } from "date-fns";
 import { getAllEventsForDay, openingHour } from "@/lib/calendar-days";
 import { useHydrated } from "@/hooks/use-hydrated";
+import { useDrawnRows } from "@/hooks/use-drawn-rows";
 import { EmptyState } from "@/components/empty-state";
 import { ListSearch } from "@/components/list-search";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -29,6 +30,13 @@ import { dateKey, eventsFilters, eventsViews, filterEvents, onePerSeries, type E
 import { cn } from "@/lib/utils";
 
 export type { EventsView } from "@/lib/event-view";
+
+/** The first `limit` events of a list of days, the last day cut where the limit falls. */
+function firstOf<T extends { events: unknown[] }>(days: T[], limit: number): T[] {
+  const out: T[] = [];
+  for (let left = limit, at = 0; at < days.length && left > 0; left -= days[at].events.length, at++) out.push(days[at].events.length > left ? { ...days[at], events: days[at].events.slice(0, left) } : days[at]);
+  return out;
+}
 
 /**
  * The Events tab body: upcoming list, month, week or day over the same events. The view, the month and the day are in the URL, so every view is server
@@ -57,6 +65,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   }, [all, pastEvents, view, filter, now, needle, unified, recent, manage]);
   const href = (next: EventsView, value?: string) => next === "list" ? base : next === "calendar" ? `${base}?view=calendar&month=${value ?? month}` : `${base}?view=${next}&date=${value ?? dateKey(day)}`;
   const calendarEvents = useMemo(() => toCalendarEvents(events, now), [events, now]);
+  // The list draws as far as the person has come; the count above still says how many there are.
+  const { count: drawn, more } = useDrawnRows(events.length, `events:${base}:${filter}:${needle}:${recent}`);
   const [year, monthIndex] = month.split("-").map(Number);
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
@@ -185,8 +195,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
       ? phone ? (phoneList || unified ? <div className="hidden phone-list:block">{phoneEmpty}</div>
         : <div className="phone-list:hidden">{desktopEmpty}</div>)
         : desktopEmpty
-      : useUnifiedRows ? <EventsPhoneRows events={events} detail={detail} now={now} label={t("title")} />
-      : <div className="space-y-6">{days.map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
+      : useUnifiedRows ? <EventsPhoneRows events={events.slice(0, drawn)} detail={detail} now={now} label={t("title")} />
+      : <div className="space-y-6">{firstOf(days, drawn).map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>
           <ul className="space-y-2">{group.events.map(card)}</ul></section>)}</div>)
       : view === "calendar" ? <div className="space-y-4">
@@ -223,6 +233,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
           </section>
         </div>
       </div> : grid()}
+    {view === "list" && drawn < events.length && <div ref={more} aria-hidden="true" data-more-rows="" />}
     {view === "list" && filter === "past" && phone?.olderHref && <Button asChild variant="outline" className="min-h-11 w-full lg:w-auto">
       <Link href={phone.olderHref} scroll={false} data-events-older="">{t("loadOlder")}</Link></Button>}
   </div>;
