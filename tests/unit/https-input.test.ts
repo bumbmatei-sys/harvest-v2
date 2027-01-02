@@ -10,6 +10,13 @@ describe("the link field with its fixed https://", () => {
     expect(httpsAddressOf("")).toBe("");
     expect(httpsAddressOf("https://")).toBe("");
   });
+  it("trims before it looks, takes http:// for https:// only where told, and cuts nothing off", () => {
+    expect(httpsAddressOf(" example.org/b ")).toBe("https://example.org/b");
+    expect(httpsAddressOf("http://youtube.com/watch?v=abc", true)).toBe("https://youtube.com/watch?v=abc");
+    expect(httpsAddressOf("http://example.org")).toBe("https://http://example.org");
+    const long = `https://example.org/${"a".repeat(500 - "https://example.org/".length)}`;
+    expect(httpsAddressOf(long)).toBe(long);
+  });
   it("never turns another scheme into a web address that passes", () => {
     for (const typed of ["http://example.org", "javascript:alert(1)", "mailto:a@example.org"]) expect(safeHttpsUrl(httpsAddressOf(typed))).toBeNull();
   });

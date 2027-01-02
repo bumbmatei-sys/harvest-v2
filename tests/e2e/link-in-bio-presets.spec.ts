@@ -38,7 +38,7 @@ test("a pasted address gets https://, a name and an icon by itself", async ({ pa
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="link"]').click();
-  const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link (https)");
+  const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link", { exact: true });
   await url.fill("instagram.com/openfields");
   await url.blur();
   // https:// stands fixed before the field; a pasted one is not doubled.
@@ -61,7 +61,7 @@ test("a label the person has tapped is never filled, and every link field adds h
   expect(photo.y).toBeGreaterThanOrEqual(cover.y + cover.height);
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="link"]').click();
-  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link (https)");
+  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link", { exact: true });
   await url.pressSequentially("example.org");
   await label.click();
   await label.pressSequentially("Watch");
@@ -69,7 +69,7 @@ test("a label the person has tapped is never filled, and every link field adds h
   await expect(label).toHaveValue("Watch");
   await page.keyboard.press("Escape");
   await page.locator("[data-builder-add]").click();
-  await page.locator('[data-builder-tile="event"]').click();
+  await page.locator('[data-builder-tile="countdown"]').click();
   const address = drawer.locator('input[inputmode="url"]');
   await address.fill("https://example.org/supper");
   await address.blur();
@@ -92,4 +92,14 @@ test("a block that shows the page's one thing is offered once", async ({ page })
     await expect(tile).toBeDisabled();
     await page.keyboard.press("Escape");
   }
+});
+
+test("with events on, Events is the one block for events: no separate Featured event", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Events Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-builder-add]").click();
+  await expect(page.locator('[data-builder-tile="events"]')).toBeVisible();
+  await expect(page.locator('[data-builder-tile="event"]')).toHaveCount(0);
 });
