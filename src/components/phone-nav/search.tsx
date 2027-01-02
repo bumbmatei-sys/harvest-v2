@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Search } from "lucide-react";
-import { OrganizationIcon, PipelineIcon, type AppIcon } from "@/lib/phone-icons";
+import { ForumIcon, OrganizationIcon, PipelineIcon, type AppIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon, project: phoneAppPresentation("projects").icon, event: phoneAppPresentation("events").icon, deal: PipelineIcon, form: phoneAppPresentation("forms").icon };
+const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon, project: phoneAppPresentation("projects").icon, event: phoneAppPresentation("events").icon, deal: PipelineIcon, form: phoneAppPresentation("forms").icon, community: phoneAppPresentation("communities").icon, communityPost: ForumIcon };
 /** Not listed in the personal Search (founder, 22 Dec 2026): churches and serving are reached from Home and the home church; personal prayer left for launch. */
 const notPersonalSearch = new Set(["churches", "serving", "prayer"]);
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
@@ -34,14 +34,15 @@ const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--h
 /** What a search finds, shared by the phone sheet and the desktop palette: the records this person can read, then apps, then pages by name. */
 export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { tabs: PhoneTab[]; tenantId?: string; apps: readonly PhoneApp[]; open: boolean; query: string }) {
   const t = useTranslations("ComponentsAppShell");
-  const [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[]; failed?: boolean } | null>(null), [attempt, setAttempt] = useState(0);
+  const [found, setFound] = useState<{ q: string; hits: PhoneSearchHit[]; failed?: boolean; partial?: boolean } | null>(null), [attempt, setAttempt] = useState(0);
   const wanted = query.trim();
   useEffect(() => {
     if (!tenantId || !open || wanted.length < 2) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetch(`/api/workspaces/${tenantId}/search?q=${encodeURIComponent(wanted)}`, { signal: controller.signal, cache: "no-store" })
-        .then((response) => { if (!response.ok) throw new Error(); return response.json(); }).then((body: { hits: PhoneSearchHit[] }) => setFound({ q: wanted, hits: body.hits }))
+        .then((response) => { if (!response.ok) throw new Error(); return response.json(); })
+        .then((body: { hits: PhoneSearchHit[]; failed?: boolean }) => setFound({ q: wanted, hits: body.hits, failed: body.failed === true, partial: body.failed === true }))
         // A lost connection or a refused request ends the wait too, and is said; a request replaced by newer typing does neither.
         .catch(() => { if (!controller.signal.aborted) setFound({ q: wanted, hits: [], failed: true }); });
     }, 250);
@@ -62,15 +63,16 @@ export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { t
   // Until the answer for this text is in, nothing is "not found" yet.
   const loading = Boolean(tenantId) && wanted.length >= 2 && found?.q !== wanted;
   const failed = !loading && found?.q === wanted && found.failed === true;
+  const partial = failed && found?.partial === true;
   const empty = !loading && !failed && apps.length === 0 && records.length === 0 && pages.length === 0;
-  return { wanted, records, apps, pages, loading, failed, empty, reset: () => setFound(null), retry: () => { setFound(null); setAttempt((n) => n + 1); } };
+  return { wanted, records, apps, pages, loading, failed, partial, empty, reset: () => setFound(null), retry: () => { setFound(null); setAttempt((n) => n + 1); } };
 }
 
-/** Under the results: still looking, the records could not be searched, or nothing found. */
-export function SearchStatus({ results: { loading, failed, empty, retry } }: { results: ReturnType<typeof useAppSearch> }) {
+/** Under the results: still looking, some or all records could not be searched, or nothing found. */
+export function SearchStatus({ results: { loading, failed, partial, empty, retry } }: { results: ReturnType<typeof useAppSearch> }) {
   const t = useTranslations("ComponentsAppShell");
   if (loading) return <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground" data-search-loading=""><Spinner decorative />{t("phoneSearchLoading")}</div>;
-  if (failed) return <div role="alert" className="flex flex-col items-center gap-2 py-4 text-center text-sm text-muted-foreground" data-search-failed="">{t("phoneSearchFailed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={retry}>{t("phoneSearchRetry")}</Button></div>;
+  if (failed) return <div role="alert" className="flex flex-col items-center gap-2 py-4 text-center text-sm text-muted-foreground" data-search-failed={partial ? "partial" : ""}>{t(partial ? "phoneSearchPartialFailed" : "phoneSearchFailed")}<Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={retry}>{t("phoneSearchRetry")}</Button></div>;
   return empty ? <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div> : null;
 }
 
@@ -104,7 +106,7 @@ export function SearchResults({ results: { wanted, records, apps, pages }, done 
 
 /**
  * The phone's global search (navigation reference "Search"): a full-height sheet. Without a query it suggests the open screen's apps first; with one it lists apps whose
- * names match and, for a ministry, the records this person can already read (people, organizations, tasks, projects, events, deals, forms, docs, files; `/api/workspaces/:id/search`, each source with its
+ * names match and, for a ministry, the records this person can already read (people, organizations, tasks, projects, events, deals, forms, docs, files, communities, community posts; `/api/workspaces/:id/search`, each source with its
  * own permission check). Modules without a query are reachable as apps only.
  */
 function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[] }) {

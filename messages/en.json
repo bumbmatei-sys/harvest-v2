@@ -323,7 +323,9 @@
       "project": "Project",
       "event": "Event",
       "deal": "Deal",
-      "form": "Form"
+      "form": "Form",
+      "community": "Community",
+      "communityPost": "Community post"
     },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",
@@ -336,6 +338,7 @@
     "phoneSearchLoading": "Searching…",
     "phoneSearchNoMatch": "No pages match",
     "phoneSearchFailed": "Couldn't search your records.",
+    "phoneSearchPartialFailed": "Couldn't search everything.",
     "phoneSearchRetry": "Try again",
     "phoneNotificationsBack": "Back",
     "notificationSettings": "Notification settings",
