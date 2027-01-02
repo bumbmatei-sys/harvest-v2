@@ -53,6 +53,8 @@ import { OlderTextNotice } from "@/components/link-in-bio/builder/older-text-not
 import { useEditorHosted } from "@/components/editor/editor-context";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
+import { HttpsInput } from "@/components/link-in-bio/https-input";
+import { Switch } from "@/components/ui/switch";
 import { BioPageView } from "@/components/link-in-bio/bio-view";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
@@ -127,7 +129,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
     }
   };
   const tabs = shownTabs(definition, definition.blocks).map((t) => ({ ...t, blocks: t.blocks.flatMap(project) })).filter((t) => t.blocks.length > 0);
-  return { handle: "", ministryName, name: definition.name || "…", bio: oneLine(definition.bio), tabs, layout: definition.layout, showCover: definition.cover, photoAlign: definition.photoAlign,
+  return { handle: "", ministryName, name: definition.name || "…", bio: oneLine(definition.bio), tabs, layout: definition.layout, showCover: definition.cover, giveButton: definition.giveButton, photoAlign: definition.photoAlign,
     iconStyle: definition.iconStyle, hasPhoto, hasCover: definition.cover && hasCover, scheme: definition.scheme, buttons: definition.buttons,
     reports: choices.reports, brandTheme: brandTheme as BioView["brandTheme"], socials: definition.socials.filter((s) => /^https:\/\//.test(s.url)) };
 }
@@ -362,6 +364,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const ids = () => definition.blocks.map((b) => b.id);
   const full = definition.blocks.length >= bioLimits.blocks;
   const hasMessage = definition.blocks.some((b) => b.type === "message"), hasGiving = definition.blocks.some((b) => b.type === "giving");
+  // Blocks that show one thing the page has only once: a second copy would only repeat it.
+  const once = (type: BioBlock["type"]) => definition.blocks.some((b) => b.type === type) ? "already" as const : undefined;
   const label = (b: BioBlock) => b.type === "link" ? (b.label || pastedLink(b.url).name || t("links.untitled")) : b.type === "event" ? (b.title || t("blocks.event"))
     : (b.type === "live" || b.type === "form") && b.title ? b.title : t(`blocks.${b.type}`);
   // Forms made or gone live while the builder is open.
@@ -383,18 +387,18 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     ...(choices.pdfsOn ? [{ type: "pdfs" as const, make: (id: string): BioBlock => ({ type: "pdfs", id, hidden: false, tab: firstTab, title: t("blocks.pdfs"), mode: "latest", added: [], fileIds: [], seeAll: true }) }] : []),
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
-    { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
+    { type: "contacts", disabled: once("contacts"), make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
     { type: "text", make: (id) => ({ type: "text", id, hidden: false, tab: firstTab, title: "", body: "" }) },
-    { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
-    { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
-    { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
+    { type: "about", disabled: once("about"), make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
+    { type: "services", disabled: once("services"), make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
+    { type: "locations", disabled: once("locations"), make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
     // The ministry's own livestream takes the typed Live block's place where livestreams are on; typed blocks already on a page stay.
-    choices.liveOn ? { type: "stream", make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
+    choices.liveOn ? { type: "stream", disabled: once("stream"), make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
       : { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
-    { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
+    { type: "share", disabled: once("share"), make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
     { type: "articles", make: (id) => ({ type: "articles", id, hidden: false, tab: firstTab, title: t("blocks.articles"), mode: "latest", slugs: [], seeAll: true }) },
     { type: "events", make: (id) => ({ type: "events", id, hidden: false, tab: firstTab, title: t("blocks.events"), mode: "latest", slugs: [], seeAll: true }) },
     ...(choices.booking ? [{ type: "booking" as const, disabled: choices.booking.length ? undefined : "bookingNone" as const, make: (id: string): BioBlock => ({ type: "booking", id, hidden: false, tab: firstTab, title: "", kinds: [] }) }] : []),
@@ -448,12 +452,11 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   }, [choices, addedGiving, foundArticles]);
   const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts, data.messagesAvailable), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts, data.messagesAvailable]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
-  const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className={previewFrame} data-preview-card="">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
-          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} follow={previewFollow} />
+          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} />
         </div>
       </div>
     </div>
@@ -469,8 +472,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`l-${block.id}`}>{t("links.label")}</FieldLabel>
           <Input id={`l-${block.id}`} className="min-h-11" maxLength={bioLimits.label} value={block.label} placeholder={pastedLink(block.url).name || undefined} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { label: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Field data-invalid={bad === "url" || undefined}><FieldLabel htmlFor={`u-${block.id}`}>{t("links.url")}</FieldLabel>
-          <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })}
-            onBlur={(e) => { const found = pastedLink(e.target.value); if (!found.url) return;
+          <HttpsInput id={`u-${block.id}`} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(url) => patchBlock(block.id, { url })}
+            onDone={(address) => { const found = pastedLink(address); if (!found.url) return;
             patchBlock(block.id, { url: found.url, icon: block.icon ?? found.icon }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
         <Field><FieldLabel htmlFor={`i-${block.id}`}>{t("links.icon")}</FieldLabel>
           <NativeSelect id={`i-${block.id}`} className="min-h-11 w-full" value={block.icon ?? ""} onChange={(e) => patchBlock(block.id, { icon: e.target.value || null })}>
@@ -496,7 +499,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`ew-${block.id}`}>{t("blocks.eventWhen")}</FieldLabel>
           <Input id={`ew-${block.id}`} className="min-h-11" maxLength={bioLimits.eventWhen} value={block.when} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { when: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Field data-invalid={bad === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={`eu-${block.id}`}>{t("blocks.eventUrl")}</FieldLabel>
-          <Input id={`eu-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })} onBlur={(e) => { if (e.target.value) patchBlock(block.id, { url: withHttps(e.target.value) }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></>);
+          <HttpsInput id={`eu-${block.id}`} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(url) => patchBlock(block.id, { url })} onDone={(url) => patchBlock(block.id, { url: withHttps(url) })} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></>);
       case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return wrap(<>
         <Field><FieldLabel htmlFor={`c-${block.id}`}>{t("blocks.communityPick")}</FieldLabel>
           <NativeSelect id={`c-${block.id}`} className="min-h-11 w-full" value={block.communityId} onChange={(e) => patchBlock(block.id, { communityId: e.target.value })}>
@@ -518,11 +521,17 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   }
 
 
+  /** A grey menu line ends with a word or two; the full reason is read out. */
+  const why = (reason: string) => <><span aria-hidden="true" className="ms-auto ps-4 text-xs text-muted-foreground">{t(reason === "already" ? "blocks.already" : "blocks.noneYet")}</span><span className="sr-only"> {t(`blocks.${reason}`)}</span></>;
+
   const designFields = <>
         <Field><FieldLabel htmlFor="bio-scheme">{t("design.scheme")}</FieldLabel>
           <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
+        {/* With no way to give switched on there is no button to choose about. */}
+        {choices.givePage && <label htmlFor="bio-give-button" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("design.giveButton")}
+          <Switch id="bio-give-button" checked={definition.giveButton} onCheckedChange={(on) => setDefinition({ giveButton: on })} /></label>}
   </>;
   const handleField = (prefix: string) => <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
@@ -560,12 +569,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   if (phone) {
     const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)) || gone(block),
       summary: gone(block) ? "" : older.some((item) => item.id === block.id) ? t("older.title") : waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
-    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
+    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, short: disabled ? t(disabled === t("blocks.already") ? "blocks.already" : "blocks.noneYet") : undefined, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
     const addOptions: BuilderAddOption[] = [
       option("link", t("blocks.link"), (id) => ({ type: "link", id, hidden: false, tab: firstTab, label: "", url: "", icon: null })),
       option("message", t("blocks.message"), (id) => suggestedBlock("message", id), hasMessage ? t("blocks.already") : undefined),
-      option("event", t("blocks.event"), (id) => ({ type: "event", id, hidden: false, tab: firstTab, title: "", when: "", url: "https://" })),
+      // Events shows its first one large, so a second, hand-written featured block is offered only where there are no events.
+      ...(choices.eventsOn ? [] : [option("event", t("blocks.event"), (id) => ({ type: "event", id, hidden: false, tab: firstTab, title: "", when: "", url: "https://" }))]),
       option("community", t("blocks.community"), (id) => suggestedBlock("community", id), choices.communities.length ? undefined : t("blocks.noCommunities")),
       option("giving", t("blocks.giving"), (id) => suggestedBlock("giving", id), hasGiving ? t("blocks.already") : undefined),
       option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
@@ -573,7 +583,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     ].map((entry) => {
       if (entry.key !== "form" && entry.key !== "newsletter") return entry;
       const signup = entry.key === "newsletter";
-      return { ...entry, disabled: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
+      return { ...entry, disabled: undefined, short: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
         canCreate={(signup ? choices.canCreateSignups : choices.canCreateForms) === true} signup={signup ? { lists: choices.lists ?? [], title: t("blocks.newsletter") } : undefined}
         onPick={(picked, created) => {
           const id = newBlockId(ids()), made = picked.formId ? { formId: picked.formId } : {};
@@ -689,7 +699,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
           <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
-            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} follow={previewFollow} />
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} />
           </div>
         </div>
       </PhoneDrawer>
@@ -717,13 +727,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             <Button type="button" className="min-h-11" disabled={full} onClick={() => addBlock({ type: "link", id: newBlockId(ids()), hidden: false, tab: firstTab, label: "", url: "", icon: null })}><Plus aria-hidden="true" />{t("links.add")}</Button>
             <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11" disabled={full}><Plus aria-hidden="true" />{t("blocks.addBlock")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuItem className="min-h-11" disabled={hasMessage} onSelect={() => addBlock({ type: "message", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.message") })}>{t("blocks.message")}{hasMessage && <span className="sr-only"> {t("blocks.already")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" onSelect={() => addBlock({ type: "event", id: newBlockId(ids()), hidden: false, tab: firstTab, title: "", when: "", url: "https://" })}>{t("blocks.event")}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={!choices.communities.length} onSelect={() => addBlock({ type: "community", id: newBlockId(ids()), hidden: false, tab: firstTab, communityId: choices.communities[0].id })}>{t("blocks.community")}{!choices.communities.length && <span className="sr-only"> {t("blocks.noCommunities")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={hasGiving} onSelect={() => addBlock({ type: "giving", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.giving") })}>{t("blocks.giving")}{hasGiving && <span className="sr-only"> {t("blocks.already")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={!choices.signups.length} onSelect={() => addBlock({ type: "newsletter", id: newBlockId(ids()), hidden: false, tab: secondTab, slug: choices.signups[0].slug })}>{t("blocks.newsletter")}{!choices.signups.length && <span className="sr-only"> {t("blocks.noSignups")}</span>}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={hasMessage} onSelect={() => addBlock({ type: "message", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.message") })}>{t("blocks.message")}{hasMessage && why("already")}</DropdownMenuItem>
+                {!choices.eventsOn && <DropdownMenuItem className="min-h-11" onSelect={() => addBlock({ type: "event", id: newBlockId(ids()), hidden: false, tab: firstTab, title: "", when: "", url: "https://" })}>{t("blocks.event")}</DropdownMenuItem>}
+                <DropdownMenuItem className="min-h-11" disabled={!choices.communities.length} onSelect={() => addBlock({ type: "community", id: newBlockId(ids()), hidden: false, tab: firstTab, communityId: choices.communities[0].id })}>{t("blocks.community")}{!choices.communities.length && why("noCommunities")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={hasGiving} onSelect={() => addBlock({ type: "giving", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.giving") })}>{t("blocks.giving")}{hasGiving && why("already")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={!choices.signups.length} onSelect={() => addBlock({ type: "newsletter", id: newBlockId(ids()), hidden: false, tab: secondTab, slug: choices.signups[0].slug })}>{t("blocks.newsletter")}{!choices.signups.length && why("noSignups")}</DropdownMenuItem>
                 {newBlocks.map((item) => <DropdownMenuItem key={item.type} className="min-h-11" disabled={Boolean(item.disabled)} onSelect={() => addBlock(item.make(newBlockId(ids())))}>
-                  {t(`blocks.${item.type}`)}{item.disabled && <span className="sr-only">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
+                  {t(`blocks.${item.type}`)}{item.disabled && why(item.disabled)}</DropdownMenuItem>)}
               </DropdownMenuContent></DropdownMenu>
             {suggested.length > 0 && <Button type="button" variant="outline" className="min-h-11" disabled={definition.blocks.length + suggested.length > bioLimits.blocks} onClick={addSuggested} data-bio-suggested><Sparkles aria-hidden="true" />{t("blocks.suggested")}</Button>}
             {full && <span className="text-sm text-muted-foreground">{t("links.maxBlocks", { max: bioLimits.blocks })}</span>}

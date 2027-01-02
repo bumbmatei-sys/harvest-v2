@@ -41,6 +41,7 @@ import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
 import { LedgerBalancePanel } from "./ledger-balance-panel";
 import { useOnNewServerData } from "@/hooks/use-server-rows";
+import { downloadOnClick, startDownload } from "@/lib/download";
 
 type Tab = "all" | LedgerType;
 const tabs: readonly Tab[] = ["all", "income", "expense"];
@@ -184,19 +185,19 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
             <DropdownMenuContent align="end" className="w-52">
               {offered.length > 0 && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></DropdownMenuItem>}
               {offered.length === 0 && canCreateProject && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></DropdownMenuItem>}
-              <DropdownMenuItem asChild><a href={exportHref} download data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href={exportHref} download onClick={downloadOnClick} data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu></div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
           // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
           { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
-          { id: "export", label: t("export"), icon: Download, href: exportHref },
+          { id: "export", label: t("export"), icon: Download, onSelect: () => void startDownload(exportHref) },
           { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: offered.length === 0 },
           ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
         ]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem asChild className="min-h-11"><a href={exportHref} download><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
+            <DropdownMenuItem asChild className="min-h-11"><a href={exportHref} download onClick={downloadOnClick}><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
             {/* The charts' currency, as a compact menu control on phones (the desktop overview has its own select). */}
             {currencies.length > 1 && chartCurrency && <><DropdownMenuSeparator /><DropdownMenuLabel className="text-xs text-muted-foreground">{t("charts.currency")}</DropdownMenuLabel>
               <DropdownMenuRadioGroup value={chartCurrency} onValueChange={setCurrency}>

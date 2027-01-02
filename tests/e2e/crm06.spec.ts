@@ -74,6 +74,8 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
 
   // From People: Import opens the upload dialog for people.
   await gotoHydrated(page, `${root}/crm/people`);
+  // Import and Export are in Filters on the computer (founder, point 56.2).
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("link", { name: "Import", exact: true }).click();
   await expect(page).toHaveURL(`${root}/crm/imports?entity=person`);
   const upload = page.getByRole("dialog", { name: "Import a CSV file" });
@@ -166,16 +168,20 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   // Export the filtered view: header and row count match the list.
   await gotoHydrated(page, `${root}/crm/people?q=Synthetic`);
   const listTotal = (await api(page, "get", `${apiRoot}/contacts?q=Synthetic`)).body.total as number;
-  await page.getByRole("button", { name: "Export" }).click();
+  const openExport = async () => {
+    await page.getByRole("button", { name: "Filters", exact: true }).click();
+    await page.getByRole("button", { name: "Export" }).click();
+  };
+  await openExport();
   const exportDialog = page.getByRole("dialog", { name: "Export People" });
   await expect(exportDialog.getByText(`${listTotal} records will be exported.`)).toBeVisible();
   await capture(page, "export-dialog-light");
   await setMode(page, "dark");
-  if (!(await exportDialog.isVisible())) await page.getByRole("button", { name: "Export" }).click();
+  if (!(await exportDialog.isVisible())) await openExport();
   await expect(exportDialog.getByText(`${listTotal} records will be exported.`)).toBeVisible();
   await capture(page, "export-dialog-dark");
   await setMode(page, "light");
-  if (!(await exportDialog.isVisible())) await page.getByRole("button", { name: "Export" }).click();
+  if (!(await exportDialog.isVisible())) await openExport();
   await expect(exportDialog.getByText(`${listTotal} records will be exported.`)).toBeVisible();
   const exportDownload = page.waitForEvent("download");
   await exportDialog.getByRole("link", { name: "Download CSV" }).click();

@@ -31,7 +31,7 @@ export async function privateDocRole(tx: Transaction, tenantId: string, user: st
  * so it answers "not available". The row lock is taken only by someone who may change the doc (a row the update policy hides cannot be locked).
  */
 export async function loadDoc(tx: Transaction, tenantId: string, docId: string, user: string, role: string, lock = false, trashed = false, page?: string | "any") {
-  const [row] = await tx.select().from(docs).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId), trashed ? isNotNull(docs.deletedAt) : isNull(docs.deletedAt)));
+  let [row] = await tx.select().from(docs).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId), trashed ? isNotNull(docs.deletedAt) : isNull(docs.deletedAt)));
   if (!row) throw gone();
   const [share] = await tx.select({ role: docShares.role }).from(docShares).where(and(eq(docShares.docId, row.id), eq(docShares.userId, user)));
   let rights: DocRights = docRights(row.visibility === "private" ? await privateDocRole(tx, tenantId, user, role) : role, row.ownerId, user, { visibility: row.visibility, ministryAccess: row.ministryAccess, share: share?.role ?? null });
@@ -45,7 +45,8 @@ export async function loadDoc(tx: Transaction, tenantId: string, docId: string, 
     const best = shares.find((x) => x.role === "edit") ?? shares.find((x) => x.role === "comment") ?? shares[0];
     rights = { manage: false, write: page !== "any" && best.role === "edit", comment: page !== "any" && best.role !== "view", read: true, pageOnly: true };
   }
-  if (lock && rights.write && !rights.pageOnly) await tx.select({ id: docs.id }).from(docs).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId))).for("update");
+  // Read again under the lock: a save that waited here must see what the one before it wrote.
+  if (lock && rights.write && !rights.pageOnly) [row = row] = await tx.select().from(docs).where(and(eq(docs.tenantId, tenantId), eq(docs.id, docId))).for("update");
   return { row, rights, pageRoles };
 }
 export const needWrite = (rights: DocRights) => { if (!rights.write) throw denied(); };

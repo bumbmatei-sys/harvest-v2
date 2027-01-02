@@ -146,7 +146,8 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(beside.locator("[data-bio-photo]")).toBeVisible();
   await expect(beside.getByRole("button", { name: "Give", exact: true })).toBeVisible();
-  await expect(beside.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
+  // No Follow button is put on the page by itself.
+  await expect(beside.getByRole("button", { name: "Follow", exact: true })).toHaveCount(0);
   await page.screenshot({ path: `${shots}/list-published-1440.png` });
   await page.setViewportSize({ width: 390, height: 844 });
   const visitor = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
@@ -187,6 +188,18 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await pub.goto(`/@${handle}/give?amount=40`);
   await expect(pub.locator("[data-giving-method]")).toHaveCount(4);
   await look(pub, "give");
+
+  // The Give button under the name is the owner's choice; the Give block stays either way.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.getByRole("button", { name: "Design" }).click();
+  const giveButton = page.getByRole("switch", { name: "Give button" });
+  await expect(giveButton).toBeChecked();
+  await giveButton.click();
+  await expect.poll(async () => (await (await page.request.get(`${api}/link-in-bio`)).json()).draft.giveButton, { timeout: 60_000 }).toBe(false);
+  await publish();
+  await pub.goto(`/@${handle}`);
+  await expect(pub.locator("[data-ways-to-give]")).toBeVisible();
+  await expect(pub.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
 
   // Tiles, with one way switched off on the page.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);

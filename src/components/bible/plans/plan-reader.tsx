@@ -4,7 +4,7 @@
  * Composed from ChapterText, the reader's settings sheet and themes, the shared round buttons and shadcn Button. Notes: docs/ui-sources.
  */
 "use client";
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   const pages = parts.length + (sample ? 0 : 1);
   const [settings, setSettings] = useState<ReadingSettings | null>(null), [settingsOpen, setSettingsOpen] = useState(false), failure = useFailure();
   // The open screen keeps the choice either way; a save that fails says so and can be sent again.
-  const save = (change: Partial<ReadingSettings>) => { void client.personal.saveSettings(change).catch(() => failure("reading", () => save(change))); };
+  const save = (change: Partial<ReadingSettings>) => { const of = Object.keys(change).join("-"); void client.personal.saveSettings(change).then(() => worked("reading", of), () => failure("reading", () => save(change), of)); };
   const [passages, setPassages] = useState<Record<string, Passage>>({}), [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState(plan.read), [done, setDone] = useState(plan.done), [stars, setStars] = useState(plan.stars);
   const [at, setAt] = useState(() => Math.max(0, parts.indexOf(startPart ?? ""))), [within, setWithin] = useState(0);

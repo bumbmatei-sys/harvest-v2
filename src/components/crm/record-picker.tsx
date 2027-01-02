@@ -69,6 +69,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   // Never before the search has answered: a name that is already there would be made a second time.
   const creating = Boolean(onCreate && createLabel && query.trim() && !exact && !loading && !failed);
   const name = query.trim();
+  // Somebody already chosen who matches what is typed is said above "Create", so part of their name does not make them a second time.
+  const chosen = name && !loading ? items.filter((item) => exclude.includes(item.id) && item.label.toLowerCase().includes(name.toLowerCase())) : [];
   const nothing = !visible.length && !creating;
   const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
   const highlighted = pickerHighlight({ active, moved, ids: visible.map((item) => item.id), creates: creating || Boolean(createNew) });
@@ -83,6 +85,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true);
   }} className={inline ? "h-auto rounded-xl border" : undefined}>
     <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); setActive(""); search(value); }} placeholder={placeholder} disabled={busy} wrapperClassName="shrink-0 max-lg:h-11" className="max-lg:h-11" />
+    {chosen.length > 0 && <div role="status">{chosen.map((item) => <p key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm text-muted-foreground"><span className="min-w-0 truncate">{item.label}</span><span className="shrink-0 text-xs">{t("alreadyChosen")}</span></p>)}</div>}
     <CommandList aria-busy={loading} className={nothing && !createNew ? "hidden" : undefined}>
       {(creating || createNew) && <><CommandGroup>
         {onCreate && createLabel && creating
@@ -91,7 +94,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
             <Plus aria-hidden="true" /><span className="min-w-0 truncate">{name ? t("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>}
       </CommandGroup>{visible.length > 0 && <CommandSeparator />}</>}
       {/* The last search's rows while a new one runs: seen, and no tap takes one for what is about to show. */}
-      {visible.length > 0 && <CommandGroup className={loading ? "pointer-events-none opacity-50" : undefined}>
+      {visible.length > 0 && <CommandGroup className={loading ? "pointer-events-none opacity-65" : undefined}>
         {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : "max-lg:min-h-11"} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
@@ -106,7 +109,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
         onClick={(event) => { event.currentTarget.closest("[cmdk-root]")?.querySelector("input")?.focus(); search(query); }}>{shell("phoneSearchRetry")}</Button>
     </div>}
     {loading && visible.length > 0 && <p role="status" className="px-3 py-2 text-center text-xs text-muted-foreground">{t("searching")}</p>}
-    {nothing && !failed && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : exact && name ? t("alreadyChosen") : (!name && noneLabel) || emptyLabel}</p>}
+    {nothing && !failed && !chosen.length && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : (!name && noneLabel) || emptyLabel}</p>}
   </Command>;
   if (inline) return list;
   return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) { setMoved(false); setActive(""); search(query); } }}>

@@ -102,7 +102,7 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
   // Social and website icons: one style for the page.
   await page.getByRole("button", { name: "Add social icon" }).click();
-  await page.getByLabel("Profile link (https)").fill("https://example.org/grace");
+  await page.getByLabel("Profile link", { exact: true }).fill("https://example.org/grace");
   await page.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
@@ -127,13 +127,15 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-empty]")).toBeVisible();
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").first().fill("Give online");
-  await page.getByLabel("Link (https)").first().fill("http://insecure.example");
+  await page.getByLabel("Link", { exact: true }).first().fill("http://insecure.example");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Use a full https address.").first()).toBeVisible();
-  await page.getByLabel("Link (https)").first().fill("https://example.org/give");
+  await page.getByLabel("Link", { exact: true }).first().fill("https://example.org/give");
+  // The https:// is fixed before the field and a pasted one is not doubled.
+  await expect(page.getByLabel("Link", { exact: true }).first()).toHaveValue("example.org/give");
   await page.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByLabel("Label").nth(1).fill("Watch services");
-  await page.getByLabel("Link (https)").nth(1).fill("https://example.org/watch");
+  await page.getByLabel("Link", { exact: true }).nth(1).fill("https://example.org/watch");
   await page.getByRole("button", { name: "Move Watch services up" }).click();
   await expect(page.locator("[data-bio-row]").first().getByLabel("Label")).toHaveValue("Watch services");
   await page.getByRole("button", { name: "Hide Watch services" }).click();

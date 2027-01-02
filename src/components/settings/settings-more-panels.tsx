@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { connectedAccountsHref, phoneSettingsQuery } from "@/lib/settings-sections";
 import { ArrowLeftRight, Ban, BellRing, Bookmark, CalendarCheck, TextCursorInput, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound, UserRound } from "lucide-react";
+import { exportLimitMessage, startDownload } from "@/lib/download";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -23,12 +24,13 @@ import type { SettingsShell } from "@/components/settings/settings-host";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
 
-/** Saves a file from a same-origin address by clicking a download link. */
-function saveFile(href: string) { const link = document.createElement("a"); link.href = href; link.download = ""; document.body.append(link); link.click(); link.remove(); }
-/** The same, read first, so that a refusal (a file too large to write in one piece) is said instead of saved as a file. */
+/** A file read first, so that a refusal (a file too large to write in one piece) is said instead of saved as a file. */
 async function fetchFile(href: string) {
   const response = await fetch(href).catch(() => null);
-  if (!response?.ok) { const body = await response?.json().catch(() => null) as { error?: string } | null; notify.error(requestError(body?.error, "Errors.somethingWentWrongPleaseTryAgain")); return; }
+  if (!response?.ok) {
+    const body = await response?.json().catch(() => null) as { error?: string } | null;
+    notify.error((response && exportLimitMessage(response)) ?? requestError(body?.error, "Errors.somethingWentWrongPleaseTryAgain")); return;
+  }
   const url = URL.createObjectURL(await response.blob()), link = document.createElement("a");
   link.href = url;
   link.download = /filename="?([^";]+)/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "export.csv";
@@ -182,10 +184,10 @@ export function DataPanel({ shell, screen, onOpen }: { shell: SettingsShell; scr
     rows("danger-zone", [{ id: "close-ministry", kind: "open", icon: Trash2, leading: <AppTile app={{ icon: Trash2, tone: "rose" }} className="bg-danger-fill [&_svg]:text-danger-fill-foreground" />, label: t("closeMinistry"), detail: t("closeMinistryDetail"), destructive: true, chevron: true, onSelect: () => onOpen("data/close") }], t("dangerZone")),
   ]} /></div>;
   return <div className="max-w-xl"><SettingsList groups={[
-    // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is.
+    // The export routes answer with a CSV file (Content-Disposition), so a download link click saves it and leaves this page where it is; the limit is asked first.
     rows("export", [
-      { id: "export-people", kind: "open", icon: User, label: t("exportPeople"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=person`) },
-      { id: "export-organizations", kind: "open", icon: Building2, label: t("exportOrganizations"), value: t("csv"), onSelect: () => saveFile(`/api/workspaces/${tenant}/crm/export?entity=company`) },
+      { id: "export-people", kind: "open", icon: User, label: t("exportPeople"), value: t("csv"), onSelect: () => void startDownload(`/api/workspaces/${tenant}/crm/export?entity=person`) },
+      { id: "export-organizations", kind: "open", icon: Building2, label: t("exportOrganizations"), value: t("csv"), onSelect: () => void startDownload(`/api/workspaces/${tenant}/crm/export?entity=company`) },
       // Each file follows its screen's permission; the server checks it again.
       ...(can(shell.role ?? "", "campaigns:read") && can(shell.role ?? "", "tasks:read") ? [fileRow("projects", Flag, t("exportProjects"))] : []),
       ...(can(shell.role ?? "", "communities:manage") && shell.features.includes("events") ? [fileRow("events", CalendarCheck, t("exportEvents"))] : []),

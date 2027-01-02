@@ -49,5 +49,6 @@ export function CorrectionSheet({ onClose, onSent }: { onClose: () => void; onSe
     </QuickField>
     <QuickField id={`${id}-wrong`} label={t("wrong")}><Textarea id={`${id}-wrong`} required rows={3} maxLength={1000} value={wrong} onChange={(event) => setWrong(event.target.value)} /></QuickField>
     <QuickField id={`${id}-should`} label={t("shouldBe")}><Textarea id={`${id}-should`} required rows={3} maxLength={1000} value={shouldBe} onChange={(event) => setShouldBe(event.target.value)} /></QuickField>
+    <p className="text-sm text-muted-foreground">{t("shared")}</p>
   </QuickSheet>;
 }

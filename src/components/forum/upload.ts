@@ -1,6 +1,6 @@
 "use client";
 import { sniffImageMime } from "@/lib/files";
-import { confirmMedia, publicPicturePolicy, storedFilePolicy, uploadOne, type MediaResult, type MediaSend, type MediaTarget } from "@/lib/media-upload";
+import { confirmMedia, isHeic, publicPicturePolicy, storedFilePolicy, uploadOne, type MediaResult, type MediaSend, type MediaTarget } from "@/lib/media-upload";
 
 /** Sent as it is, so never a picture: one could carry where it was taken. */
 const documentPolicy = { ...storedFilePolicy, kinds: ["pdf", "text"] } as const;
@@ -12,7 +12,9 @@ const documentPolicy = { ...storedFilePolicy, kinds: ["pdf", "text"] } as const;
 const target = (slug: string): MediaTarget => ({ visibility: "private", grantUrl: `/api/communities/${slug}/files`, confirmUrl: (id) => `/api/communities/${slug}/files/${id}/confirm`, fields: { kind: "attachment" } });
 
 export async function uploadCommunityFile(slug: string, chosen: File, kind: "photo" | "attachment", resume?: string): Promise<MediaResult> {
-  const picture = kind === "photo" || sniffImageMime(new Uint8Array(await chosen.slice(0, 12).arrayBuffer().catch(() => new ArrayBuffer(0)))) !== null;
+  const head = new Uint8Array(await chosen.slice(0, 12).arrayBuffer().catch(() => new ArrayBuffer(0)));
+  // A HEIC photo chosen as a file goes the picture way too, so it is told about HEIC and not that the type is wrong.
+  const picture = kind === "photo" || sniffImageMime(head) !== null || isHeic(head);
   // A refusal of the person (no longer a member, not allowed) is said in the server's words.
   let refusal: string | undefined;
   const send: MediaSend = async (url, body) => {

@@ -16,7 +16,7 @@ const status = (promise: Promise<unknown>) => promise.then(() => 200, (e: { stat
 const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
 beforeAll(async () => {
-  fixture = await testDatabase({ migrationOwner: true });
+  fixture = await testDatabase({ migrationOwner: true, connections: 12 });
   await fixture.db.insert(users).values([owner, admin, member, member2, viewer, other].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenant = (await createWorkspace(fixture.db, owner, "Docs ministry", "church")).tenantId;
   elsewhere = (await createWorkspace(fixture.db, other, "Elsewhere", "church")).tenantId;
@@ -461,4 +461,22 @@ describe("pages", () => {
     expect(JSON.stringify(rows)).not.toContain("example.org");
     expect(rows.some((r) => r.action === "docs.page.protect")).toBe(true);
   });
+});
+
+it("does not write a rename over a newer name somebody else gave", async () => {
+  const doc = await createDoc(db(), owner, tenant, { title: "Sunday plan", wiki: true });
+  await updateDoc(db(), admin, tenant, doc.id, { title: "Easter plan", was: "Sunday plan" });
+  expect(await status(updateDoc(db(), owner, tenant, doc.id, { title: "Youth plan", was: "Sunday plan" }))).toBe(409);
+  // A retry of one's own rename is answered, and a rename from the name as it is now goes through.
+  expect(await status(updateDoc(db(), admin, tenant, doc.id, { title: "Easter plan", was: "Sunday plan" }))).toBe(200);
+  expect(await status(updateDoc(db(), owner, tenant, doc.id, { title: "Youth plan", was: "Easter plan" }))).toBe(200);
+});
+
+it("lets one of many renames made at the same moment win, and refuses the others", async () => {
+  const doc = await createDoc(db(), owner, tenant, { title: "Prayer list", wiki: true });
+  for (let round = 0; round < 3; round += 1) {
+    const was = (await getDoc(db(), owner, tenant, doc.id)).doc.title;
+    const answers = await Promise.all(Array.from({ length: 12 }, (_, i) => status(updateDoc(db(), i % 2 ? admin : owner, tenant, doc.id, { title: `Name ${round}-${i}`, was }))));
+    expect([...answers].sort()).toEqual([200, ...Array(11).fill(409)]);
+  }
 });
