@@ -19,35 +19,40 @@ import { InboxSettings } from "@/components/social/inbox/inbox-settings";
 import { InboxThread } from "@/components/social/inbox/inbox-thread";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PhoneInboxList } from "@/components/social/phone/phone-inbox-list";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem } from "@/lib/social/inbox";
+import { useNarrow } from "@/components/phone-nav/narrow";
+import { defaultFilters, fetchSidebar, inboxApi, mergeItems, patchItem, type Filters, type InboxItem, type InboxPage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { notify } from "@/lib/toast";
 import { harvestReadEndpoint, type HarvestRow } from "@/lib/harvest-inbox";
 
 const emptyList: ListView = { status: "loading", items: [], nextCursor: null, more: "idle", partial: [], pending: [], channels: [], retryAfter: null, refreshFailed: false, local: false };
 const pollMs = 30_000;
+/** A first page of conversations as the screen holds it. */
+const listOf = (page: InboxPage): ListView => ({ ...emptyList, status: "ready", items: mergeItems([], page.items), nextCursor: page.nextCursor, partial: page.partial, pending: page.pendingAccountIds, channels: page.channels, retryAfter: page.retryAfter });
 
 /**
  * Public mode, Social media, Inbox. One list of conversations, comments and mentions from every connected account, with the Harvest-only markers (read,
  * assigned, done, starred) and the live conversation beside it. Message text is read live and never stored. Three panes from 1280px, list and thread from
  * 768px, one pane at a time on phones.
  */
-export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** May link a person to a conversation, and make a task from it. */ canLink: boolean; canProject: boolean; canTask: boolean; canSaved?: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
+export function Inbox({ first = null, tenantId, canLink, canProject, canTask, canSaved = false, me, sendEnabled, harvest = null, view }: { /** The list read with the page (all conversations), shown until the live read answers. */ first?: InboxPage | null; tenantId: string; me: string; sendEnabled: boolean; /** May link a person to a conversation, and make a task from it. */ canLink: boolean; canProject: boolean; canTask: boolean; canSaved?: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
   const t = useTranslations("SocialInbox"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "inbox");
   // The folders and accounts panel is the whole sidebar while the Inbox is open (back arrow on top); without the shell-modes flag it stays inline as before.
   const { hosted, slot } = useContextualSidebar(view === "inbox" && exit ? { title: t("title"), back: { href: exit.href, label: nav(exit.label) }, label: t("sidebarLabel") } : null);
   const { listOpen, toggleList, toggleRef } = useCollapsibleList();
-  const mobile = useIsMobile();
+  // What this screen was last time, so that a phone is sent the phone's list, not the computer's, before the scripts have run.
+  const mobile = useNarrow();
   const api = useMemo(() => inboxApi(tenantId), [tenantId]);
   const pathname = usePathname(), params = useSearchParams(), selected = params.get("item");
   const [filters, setFilters] = useState<Filters>(defaultFilters), [search, setSearch] = useState("");
-  const [list, setList] = useState<ListView>(emptyList), [sidebar, setSidebar] = useState<SidebarView>({ status: "loading", data: null });
+  const [list, setList] = useState<ListView>(() => first ? listOf(first) : emptyList), [sidebar, setSidebar] = useState<SidebarView>({ status: "loading", data: null });
   const [harvestRows, setHarvestRows] = useState<HarvestRow[] | null>(harvest), [harvestOnly, setHarvestOnly] = useState(false);
   const [paneOpen, setPaneOpen] = useState(false), [threadRefresh, setThreadRefresh] = useState(0);
   const run = useRef(0), abort = useRef<AbortController | null>(null), etag = useRef<string | null>(null), revision = useRef<string | null>(null);
+  // The list on screen is the one sent with the page until a live read has answered: if that read fails, it does not stay.
+  const unconfirmed = useRef(!!first);
   // List requests still on their way: what they answer may be from before a change made on this screen.
   const listing = useRef(0);
 
@@ -63,12 +68,12 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
         if (mine === run.current) setList({ ...emptyList, status: "ready", items: result.items, nextCursor: result.after, local: true });
       } else {
         const result = await api.list(filters, undefined, controller.signal);
-        if (mine === run.current) setList({ ...emptyList, status: "ready", items: mergeItems([], result.items), nextCursor: result.nextCursor, partial: result.partial, pending: result.pendingAccountIds, channels: result.channels, retryAfter: result.retryAfter });
+        if (mine === run.current) { unconfirmed.current = false; setList(listOf(result)); }
       }
     } catch (error) {
       if (controller.signal.aborted || mine !== run.current) return;
       if (error instanceof SocialApiError && error.unavailable) setList({ ...emptyList, status: "unavailable" });
-      else setList((current) => current.status === "ready" ? { ...current, refreshFailed: true } : { ...emptyList, status: "error" });
+      else setList((current) => current.status === "ready" && !unconfirmed.current ? { ...current, refreshFailed: true } : { ...emptyList, status: "error" });
     } finally { listing.current -= 1; }
   }, [api, filters, search]);
   const loadFirstRef = useRef(loadFirst);

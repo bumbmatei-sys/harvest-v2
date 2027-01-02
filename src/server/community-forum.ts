@@ -111,7 +111,7 @@ const listInput = z.object({ category: z.uuid().optional(), sort: z.enum(forumSo
   /** Phones: the community search matches the title or text of any post (not only the first page). Matched literally, case-insensitively. */ q: z.string().trim().min(2).max(80).optional() }).strict();
 export const forumPageSize = 50;
 
-export async function listPosts(db: Database, userId: string, slug: string, raw: unknown = {}) {
+export async function listPosts(db: Database, userId: string, slug: string, raw: unknown = {}, /** A screen that shows fewer (the Overview: one) asks for fewer, so that no more details are read. */ size = forumPageSize) {
   const input = listInput.parse(raw);
   return withUser(db, userId, async (tx) => {
     const ctx = await context(tx, userId, slug);
@@ -128,9 +128,9 @@ export async function listPosts(db: Database, userId: string, slug: string, raw:
         input.category ? eq(communityPosts.categoryId, input.category) : undefined,
         input.q ? or(sql`position(lower(${input.q}) in lower(${communityPosts.title})) > 0`, sql`position(lower(${input.q}) in lower(${communityPosts.bodyText})) > 0`) : undefined))
       .orderBy(...(input.sort === "best" ? [desc(best), desc(communityPosts.createdAt)] : [desc(communityPosts.pinned), desc(communityPosts.createdAt)]))
-      .limit(forumPageSize + 1).offset((input.page - 1) * forumPageSize);
-    const hasMore = rows.length > forumPageSize;
-    const page = rows.slice(0, forumPageSize);
+      .limit(size + 1).offset((input.page - 1) * size);
+    const hasMore = rows.length > size;
+    const page = rows.slice(0, size);
     const details = await loadPostDetails(tx, ctx.slug, page.map((row) => row.id));
     return { context: ctx, sort: input.sort as ForumSort, page: input.page, hasMore, posts: page.map(({ bodyText, videoUrl, ...row }): PostSummary => {
       const detail = details.get(row.id);
