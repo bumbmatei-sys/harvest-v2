@@ -109,7 +109,7 @@ test("writing editor: article prose persists through save, reload, and public pr
   const listUrl = `/workspaces/${tenant}/blog`;
 
   await page.goto(listUrl);
-  await expect(page.getByRole("heading", { name: "Blog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Articles", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByRole("button", { name: "Write an article" }).click();
   await expect(page).toHaveURL(new RegExp(`${listUrl}/[0-9a-f-]{36}$`), { timeout: 120_000 });

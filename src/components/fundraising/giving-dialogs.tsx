@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item form-layout8 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
@@ -36,9 +36,9 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useRequest, type RequestResult } from "@/hooks/use-request";
-import { readAgainIfReachable } from "@/hooks/use-once";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useRequest } from "@/hooks/use-request";
+import { useEntrySend } from "@/hooks/use-entry-send";
+import { AlreadySavedQuestion } from "@/components/already-saved-question";
 import { PersonField } from "@/components/crm/person-field";
 import { centsText, correctionReasons, fundraisingCurrencies, looksLikeAccountNumber, parseCents, type FundraisingRow, type PledgeRow } from "@/lib/fundraising";
 import { recurrenceActive, recurrenceFrequencies, type RecurrenceList, type RecurrenceSchedule, type StatementChoice } from "@/lib/manual-giving";
@@ -55,7 +55,7 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim
 const NONE = "none";
 
 /** Sends one entry from a sheet, under the sheet's key. */
-type Send = <T>(url: string, body: unknown, method?: "POST" | "PATCH") => Promise<RequestResult<T>>;
+type Send = ReturnType<typeof useEntrySend>["send"];
 
 /**
  * The fundraising forms, laid out as the kit's sectioned order form inside the shared quick sheet: create or edit a fundraising campaign, record a pledge,
@@ -70,51 +70,20 @@ function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, again,
   trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void; title: string; /** A consequence the person has to know before saving. */ description?: string; submitLabel: string; busyLabel: string; attest?: string;
   onSubmit: (form: FormData, send: Send) => Promise<string | null>; children: React.ReactNode;
 }) {
-  const id = useId(), request = useRequest(), errors = useTranslations("SaveAnswer"), t = useTranslations("Fundraising");
-  // One opening of the sheet, one key: a retry is the same record, and other words under it are refused.
-  const opening = useRef({ number: 0, key: crypto.randomUUID(), lost: false, held: false });
-  // What was sent without an answer, and in which opening.
-  const unanswered = useRef(new Map<string, number>());
-  const [asking, setAsking] = useState<((yes: boolean) => void) | null>(null);
+  const id = useId(), entry = useEntrySend();
   const [inner, setInner] = useState(false), [isSubmitting, setSubmitting] = useState(false), [error, setError] = useState(""), [agreed, setAgreed] = useState(false);
   const open = controlled ?? inner;
   const setOpen = (value: boolean) => { setInner(value); onOpenChange?.(value); };
-  const renew = () => { opening.current = { number: opening.current.number + 1, key: crypto.randomUUID(), lost: false, held: false }; };
-  const send: Send = async <T,>(url: string, body: unknown, method: "POST" | "PATCH" = "POST") => {
-    const now = opening.current, content = method === "POST" ? JSON.stringify([url, body]) : "", sent = unanswered.current.get(content);
-    if (again && sent !== undefined && sent !== now.number) {
-      const yes = await new Promise<boolean>((resolve) => setAsking(() => resolve));
-      setAsking(null);
-      if (!yes) { now.held = true; return { ok: false, status: 0, error: "" }; }
-    }
-    const result = await request<T>(url, { method, body, ...(method === "POST" ? { headers: { "Idempotency-Key": now.key } } : {}) });
-    if (!result.ok && (result.status === 0 || result.status >= 500)) {
-      now.lost = true;
-      if (content) unanswered.current.set(content, now.number);
-      return content ? { ...result, error: errors("maybeSavedSafe") } : result;
-    }
-    // A success or a clear refusal: this entry is settled.
-    unanswered.current.delete(content);
-    return result;
-  };
   async function submit(form: FormData) {
     setSubmitting(true); setError("");
-    const now = opening.current;
-    now.held = false;
-    const failed = await onSubmit(form, send);
+    const failed = await onSubmit(form, entry.send);
     setSubmitting(false);
     // Cancelled at the question: the sheet stays as it was.
-    if (now.held) return;
+    if (entry.held()) return;
     if (failed) { setError(failed); return; }
-    renew(); setAgreed(false); setOpen(false);
+    entry.renew(); setAgreed(false); setOpen(false);
   }
-  function close() {
-    setError(""); setOpen(false);
-    const { lost } = opening.current;
-    renew();
-    // Only when the server answers now: a re-read without a connection loads the page and loses it.
-    if (lost && onDropped) void readAgainIfReachable(onDropped);
-  }
+  function close() { setError(""); setOpen(false); entry.closed(onDropped); }
   return <>
     {trigger && <Slot onClick={() => { setError(""); setOpen(true); }}>{trigger}</Slot>}
     {open && <QuickSheet formId="giving" title={title} context={description} submitLabel={submitLabel} busyLabel={busyLabel} busy={isSubmitting} error={error} noValidate
@@ -136,7 +105,7 @@ function FormDialog({ trigger, open: controlled, onOpenChange, onDropped, again,
         )}
       </FieldGroup>
     </QuickSheet>}
-    {again && <ConfirmDialog tone="neutral" centered open={asking !== null} onOpenChange={(next) => { if (!next) asking?.(false); }} title={again.title} confirmLabel={again.confirm} cancelLabel={t("cancel")} onConfirm={() => { asking?.(true); }} />}
+    {again && <AlreadySavedQuestion asking={entry.asking} title={again.title} confirm={again.confirm} />}
   </>;
 }
 

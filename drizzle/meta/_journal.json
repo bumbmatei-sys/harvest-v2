@@ -2910,7 +2910,14 @@
     {
       "idx": 447,
       "version": "7",
-      "when": 1798872688481,
+      "when": 1798867275696,
+      "tag": "0447_public_functions_conditions",
+      "breakpoints": true
+    },
+    {
+      "idx": 448,
+      "version": "7",
+      "when": 1798881152381,
       "tag": "0448_owner_row_rules",
       "breakpoints": true
     }

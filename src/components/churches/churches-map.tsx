@@ -9,6 +9,9 @@ import { Map, MapControls, MapMarker, MarkerContent, useMap } from "@/components
 import type { useMapStyle } from "@/components/map/use-map-style";
 import type { ChurchMarks } from "@/server/church-directory";
 
+/** Room round the fitted pins, more on the right where the zoom buttons lie over the map. */
+const clearOfZoom = { top: 56, bottom: 56, left: 56, right: 80 };
+
 export type Position = { latitude: number; longitude: number };
 export type Narrowed = { denomination?: string; serviceDay?: number; language?: string; accessibility?: string[] };
 export type Box = { west: number; south: number; east: number; north: number };
@@ -61,7 +64,7 @@ function Marks({ only, position, onOpen, onLook, found, narrowed, radiusKm }: { 
       // The person may have asked for their own position while this was being read: the map stays with them.
       if (!spots.length || asked.current) return;
       const longitudes = spots.map((spot) => spot.longitude), latitudes = spots.map((spot) => spot.latitude);
-      map!.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: 56, maxZoom: 13, duration: 0 }, ours);
+      map!.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: clearOfZoom, maxZoom: 13, duration: 0 }, ours);
       inView();
     }
     void start();
@@ -98,7 +101,7 @@ function Marks({ only, position, onOpen, onLook, found, narrowed, radiusKm }: { 
     if (!map || !target) return;
     const points = JSON.parse(target) as [number, number][];
     const longitudes = points.map(([longitude]) => longitude), latitudes = points.map(([, latitude]) => latitude);
-    map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: 56, maxZoom: 14, duration: 300 }, ours);
+    map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: clearOfZoom, maxZoom: 14, duration: 300 }, ours);
   }, [map, target]);
 
   // While a search or a chip narrows the list, only those churches' own pins are drawn.

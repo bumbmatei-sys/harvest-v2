@@ -1,6 +1,6 @@
 "use client";
 /** A forum post card from the founder's mockup (pinned label, author row, title and body, like and comments footer). Used by the Overview and the Forum on phones. */
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -17,8 +17,8 @@ export function PostCard({ slug, post, menu }: { slug: string; post: PhonePost; 
     setBusy(true);
     const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/likes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetType: "post", targetId: post.id }) }).catch(() => null);
     setBusy(false);
-    if (response?.ok) { const result = await response.json() as { liked: boolean }; setState((s) => ({ liked: result.liked, likes: s.likes + (result.liked ? 1 : -1) })); }
-    else failure("like", () => void toggle());
+    if (response?.ok) { worked("like", post.id); const result = await response.json() as { liked: boolean }; setState((s) => ({ liked: result.liked, likes: s.likes + (result.liked ? 1 : -1) })); }
+    else failure("like", () => void toggle(), post.id);
   }
   return <article className="cp-card cp-post" data-phone-post="">
     {post.pinned && <div className="cp-pinned"><Ic name="pin" />{t("pinned")}</div>}

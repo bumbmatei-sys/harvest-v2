@@ -1,4 +1,4 @@
-import { throttleExport } from "@/server/export-limit";
+import { limitExport } from "@/server/export-limit";
 import { getDb } from "@/db/client";
 import { message } from "@/i18n/messages";
 import { csvResponse } from "@/server/csv-response";
@@ -15,9 +15,9 @@ export async function GET(request: Request, context: { params: Promise<{ tenantI
     const user = await verifiedUser(request), { tenantId, kind } = await context.params;
     const make = files.get(kind);
     if (!make) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
-    const limited = await throttleExport(user);
-    if (limited) return limited;
-    const file = await make(getDb(), user, tenantId);
-    return csvResponse(file.fileName, file.body);
+    return await limitExport(user, async () => {
+      const file = await make(getDb(), user, tenantId);
+      return csvResponse(file.fileName, file.body);
+    });
   } catch (error) { return errorResponse(error); }
 }

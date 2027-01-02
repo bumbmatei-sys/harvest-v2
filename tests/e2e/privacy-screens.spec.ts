@@ -152,6 +152,9 @@ test("privacy requests, record permission and do not contact: owners have them, 
   expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email, role: "member" } })).status()).toBe(200);
   await member.goto(`/workspaces/${tenant}/crm/people`);
   await expect(member.getByText("Maria Ochoa").filter({ visible: true }).first()).toBeVisible();
+  // On the computer the way in is inside Filters (founder, point 56.2), so the member's Filters is opened before looking for it.
+  await member.getByRole("button", { name: "Filters", exact: true }).click();
+  await expect(member.getByRole("button", { name: "Columns" })).toBeVisible();
   await expect(member.locator("[data-privacy-requests-link]")).toHaveCount(0);
   await member.goto(`/workspaces/${tenant}/crm/privacy-requests`);
   await expect(member.locator("[data-privacy-requests]")).toHaveCount(0);

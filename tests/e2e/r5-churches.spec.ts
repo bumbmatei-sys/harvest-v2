@@ -1,3 +1,4 @@
+import { showInDirectory } from "./helpers/directory";
 import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -8,7 +9,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// R5-6 and U06 Churches: the street map with every listed church and the list (the drawer on a phone) with All and Following chips and a search; a row opens the
+// R5-6 and U06 Churches: the street map with every listed church and the list (the drawer on a phone) with a search and Filters (what is shown, distance and the rest); a row opens the
 // church's page, which follows, unfollows and plans a visit from its ••• menu.
 // Synthetic data only; staff verification is an ops step done on the privileged connection. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -77,7 +78,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.89951234, longitude: 14.51248765 } } as GeolocationPosition); };
     });
     await page.goto("/account/churches");
-    await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Directory", level: 1 })).toBeVisible();
     // The map first, with a pin for each church; the list is the drawer.
     const map = page.locator("[data-church-map-all]");
     await expect(map.locator("[data-map-loaded]")).toBeVisible();
@@ -109,40 +110,34 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(rows.filter({ hasText: names.hope }).locator("svg").first()).toBeVisible();
     await expect(drawer.locator("[data-church-distance]")).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
-    const chips = drawer.getByRole("navigation", { name: "Church filters" });
-    await chips.getByRole("link", { name: "Following" }).click();
+    // Everything that narrows the list is in Filters: no chips.
+    await expect(drawer.getByRole("navigation")).toHaveCount(0);
+    await showInDirectory(page, drawer, "following");
     await expect(drawer.getByText("You are not following any church")).toBeVisible();
-    await chips.getByRole("link", { name: "All" }).click();
-    // Distance is a chip beside Filters. Choosing one without knowing where the person is asks in the same tap; a refusal leaves the chip as it was.
-    const distanceChip = chips.locator("[data-church-distance-chip]"), menu = page.getByRole("menu");
-    await expect(distanceChip).toHaveText("Distance");
-    await audit(page, "churches-distance-closed", "[data-church-drawer]");
+    await showInDirectory(page, drawer, "all");
+    // Distance needs to know where the person is: choosing one asks in the same tap, and a refusal leaves it as it was.
+    const filterButton = drawer.getByRole("button", { name: /^Filters/ }), filters = page.locator("[data-church-filters]"), far = filters.getByLabel("Distance");
     await page.evaluate(() => {
       const state = window as unknown as { real: Geolocation["getCurrentPosition"] };
       state.real = navigator.geolocation.getCurrentPosition;
       navigator.geolocation.getCurrentPosition = (_ok, refused) => refused!({ code: 1 } as GeolocationPositionError);
     });
-    await distanceChip.click();
-    await expect(menu.getByRole("menuitemcheckbox")).toHaveCount(4);
-    await expect(menu.getByRole("menuitemcheckbox", { name: "Any distance" })).toHaveAttribute("aria-checked", "true");
-    // A small list at the chip, not a second drawer over the list's own.
-    await expect(page.locator("[data-sheet-menu]")).toHaveCount(0);
-    await audit(page, "churches-distance-open", "[role=menu]");
-    const edge = (await menu.boundingBox())!;
-    expect(390 - (edge.x + edge.width), "the list keeps the page's side margin").toBeGreaterThanOrEqual(16);
-    await menu.getByRole("menuitemcheckbox").nth(2).click();
+    await filterButton.click();
+    await expect(far.locator("option")).toHaveCount(4);
+    await expect(far).toHaveValue("");
+    const third = (await far.locator("option").nth(2).getAttribute("value"))!;
+    await far.selectOption(third);
+    await expect(far).toHaveValue("");
+    await filters.getByRole("button", { name: "Show results" }).click();
     await expect(drawer.getByRole("alert")).toBeVisible();
-    await expect(distanceChip).toHaveText("Distance");
     await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (window as unknown as { real: Geolocation["getCurrentPosition"] }).real; });
-    await distanceChip.click();
-    await menu.getByRole("menuitemcheckbox").nth(2).click();
-    await expect(distanceChip).toHaveText(/^15 (km|mi)$/);
+    await filterButton.click();
+    await far.selectOption(third);
+    await expect(far).toHaveValue(third);
+    await audit(page, "churches-distance-chosen", "[data-church-filters]");
+    await filters.getByRole("button", { name: "Show results" }).click();
     expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(1);
-    // It is not one of the Filters, and the row stays on one line.
-    await expect(chips.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
-    const tops = await chips.getByRole("button").evaluateAll((all) => all.map((chip) => Math.round(chip.getBoundingClientRect().top)));
-    expect(new Set(tops).size, "the chips stay on one line").toBe(1);
-    await audit(page, "churches-distance-chosen", "[data-church-drawer]");
+    await expect(drawer.getByRole("button", { name: "Filters 1" })).toBeVisible();
     // This spec's churches and position are its own (other specs list theirs elsewhere in the same database).
     await expect(rows.first()).toContainText(names.grace);
     await expect(rows.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
@@ -153,17 +148,19 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await audit(page, "churches-drawer", "[data-church-drawer]");
     // "Use my location" has done its job and leaves; a distance narrows the list and can be taken off again.
     await expect(drawer.getByRole("button", { name: "Use my location" })).toHaveCount(0);
-    const filters = page.locator("[data-church-filters]"), grace = rows.filter({ hasText: names.grace }), hope = rows.filter({ hasText: names.hope }), farRow = rows.filter({ hasText: names.far });
-    await distanceChip.click();
-    await menu.getByRole("menuitemcheckbox").nth(1).click();
+    const grace = rows.filter({ hasText: names.grace }), hope = rows.filter({ hasText: names.hope }), farRow = rows.filter({ hasText: names.far });
+    const distanceTo = async (index: number) => {
+      await filterButton.click();
+      const select = filters.getByLabel("Distance");
+      await select.selectOption((await select.locator("option").nth(index).getAttribute("value")) ?? "");
+      await filters.getByRole("button", { name: "Show results" }).click();
+    };
+    await distanceTo(1);
     await expect(farRow).toHaveCount(0);
     await expect(grace).toHaveCount(1);
-    await distanceChip.click();
-    await menu.getByRole("menuitemcheckbox", { name: "Any distance" }).click();
-    await expect(distanceChip).toHaveText("Distance");
+    await distanceTo(0);
     await expect(farRow).toHaveCount(1);
-    await chips.getByRole("button", { name: "Filters", exact: true }).click();
-    await expect(filters.getByLabel("Distance")).toHaveCount(0);
+    await filterButton.click();
     // The filters are asked of the database: only one of these three holds a service on Wednesday (other specs list theirs in the same database).
     await filters.getByLabel("Denomination").selectOption("Baptist");
     await filters.getByLabel("Service day").selectOption("3");
@@ -177,7 +174,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.getByRole("button", { name: "List · 2 filters on" })).toContainText("2");
     await audit(page, "churches-map-filtered", "[data-church-map-all]");
     await map.getByRole("button", { name: "List · 2 filters on" }).click();
-    await chips.getByRole("button", { name: "Filters 2" }).click();
+    await drawer.getByRole("button", { name: "Filters 2" }).click();
     await page.route("**/api/public/churches/nearby", (route) => route.fulfill({ status: 500, json: {} }));
     await filters.getByLabel("Service day").selectOption("");
     await expect(page.getByText("Could not filter the churches")).toBeVisible();
@@ -186,7 +183,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(1);
     await expect(hope).toHaveCount(0);
-    await chips.getByRole("button", { name: "Filters 2" }).click();
+    await drawer.getByRole("button", { name: "Filters 2" }).click();
     await filters.getByRole("button", { name: "Clear" }).click();
     // Language and access narrow the same way; every chosen thing must be offered.
     await filters.getByLabel("Language").selectOption("ro");
@@ -194,23 +191,25 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(1);
     await expect(hope).toHaveCount(0);
-        await chips.getByRole("button", { name: "Filters 2" }).click();
+        await drawer.getByRole("button", { name: "Filters 2" }).click();
     await filters.getByRole("checkbox", { name: "Hearing support" }).click();
     await filters.getByRole("button", { name: "Show results" }).click();
     await expect(grace).toHaveCount(0);
     // Every choice counts: a language and two facts are three.
-    await chips.getByRole("button", { name: "Filters 3" }).click();
+    await drawer.getByRole("button", { name: "Filters 3" }).click();
     await filters.getByRole("button", { name: "Clear" }).click();
     await filters.getByRole("button", { name: "Show results" }).click();
     await expect(farRow).toHaveCount(1);
     await page.keyboard.press("Escape");
 
-    // On a short screen the list is longer than the drawer: the chips keep their height and can be tapped at once.
+    // On a short screen the list is longer than the drawer: Filters keeps its size and can be tapped at once.
     await page.setViewportSize({ width: 390, height: 360 });
+    // A message from the steps above would lie over the drawer's top on so short a screen: wait until it is gone.
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 });
     await map.getByRole("button", { name: "List" }).click();
-    for (const name of ["All", "Following"]) expect((await chips.getByRole("link", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
-    await chips.getByRole("link", { name: "Following" }).click({ timeout: 5_000 });
-    await chips.getByRole("link", { name: "All" }).click({ timeout: 5_000 });
+    expect((await filterButton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await showInDirectory(page, drawer, "following");
+    await showInDirectory(page, drawer, "all");
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 390, height: 844 });
     // A search that matches nothing says so on the map, where the list is closed.
@@ -254,12 +253,12 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect.poll(followed).toEqual([ids[names.hope]]);
     await page.goto("/account/churches");
     await map.getByRole("button", { name: "List" }).click();
-    await chips.getByRole("link", { name: "Following" }).click();
+    await showInDirectory(page, drawer, "following");
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText(names.hope);
 
     // Search narrows by name or city, in the list and on the map.
-    await chips.getByRole("link", { name: "All" }).click();
+    await showInDirectory(page, drawer, "all");
     await drawer.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);
@@ -331,22 +330,15 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(listed.filter({ hasText: names.far })).toHaveCount(1);
     // A typed search brings what it found into view: the chapel 15 km away gets its pin, though the map was on the streets round the person.
     await expect(map.getByRole("button", { name: `Open ${names.far}` })).toHaveCount(0);
-    const typed = page.locator("[data-church-list]").getByRole("searchbox");
+    const typed = page.locator("[data-list-head]").getByRole("searchbox");
     await typed.fill(names.far);
     await expect(map.getByRole("button", { name: `Open ${names.far}` })).toBeVisible();
     await typed.fill("");
-    const panelChip = page.locator("[data-church-list] [data-church-distance-chip]");
-    await panelChip.click();
-    for (const mode of ["light", "dark"] as const) {
-      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
-      await settleForAxe(page);
-      await page.screenshot({ path: `${dir}/churches-distance-open-1440-${mode}.png` });
-    }
-    const hanging = (await page.getByRole("menu").boundingBox())!, plate = (await map.boundingBox())!;
-    expect(hanging.x + hanging.width, "the list stays off the map").toBeLessThanOrEqual(plate.x);
-    await page.getByRole("menuitemcheckbox").nth(2).click();
-    await expect(panelChip).toHaveText(/^15 (km|mi)$/);
-    await page.locator("[data-church-list]").getByRole("button", { name: "Filters", exact: true }).click();
+    await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
+    const panelDistance = page.locator("[data-church-filters]").getByLabel("Distance");
+    await panelDistance.selectOption((await panelDistance.locator("option").nth(2).getAttribute("value"))!);
+    await page.locator("[data-church-filters]").getByRole("button", { name: "Show results" }).click();
+    await page.locator("[data-list-head]").getByRole("button", { name: "Filters" }).click();
     for (const mode of ["light", "dark"] as const) {
       await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
       await settleForAxe(page);
@@ -360,7 +352,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await page.screenshot({ path: `${dir}/churches-distance-1440-${mode}.png` });
     }
     // Narrowed to this run's church: another church can stand on the very same spot.
-    await page.locator("[data-church-list]").getByRole("searchbox").fill(names.grace);
+    await page.locator("[data-list-head]").getByRole("searchbox").fill(names.grace);
     await expect(map.locator("[data-church-pin]")).toHaveCount(1);
     await map.getByRole("button", { name: `Open ${names.grace}` }).click();
     await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));
@@ -411,11 +403,31 @@ test("a filtered list that does not fit says so: Show more goes on until there a
   await expect(page.locator("[data-church-map-all]")).toHaveCount(0);
   const list = page.locator("[data-church-list]"), rows = list.getByTestId("church-row"), more = list.getByRole("button", { name: "Show more" });
   await expect(more).toHaveCount(0);
-  await list.getByRole("button", { name: "Filters" }).click();
+  // With no map the phone's list stands alone, and Filters is in the header.
+  await page.getByRole("button", { name: "Filters" }).filter({ visible: true }).click();
   await page.locator("[data-church-filters]").getByLabel("Service day").selectOption("7");
   await page.locator("[data-church-filters]").getByRole("button", { name: "Show results" }).click();
   await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(4);
   await more.click();
   await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(5);
   await expect(more).toHaveCount(0);
+});
+
+test("a choice made in the header's Filters is shown on a phone: the list opens, and a refused location says why", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveTiles(page);
+  await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_ok, refused) => refused!({ code: 1 } as GeolocationPositionError); });
+  await page.goto("/account/churches");
+  await expect(page.locator("[data-church-map-all] [data-map-loaded]")).toBeVisible();
+  const header = page.getByRole("button", { name: /^Filters/ }).filter({ visible: true }), filters = page.locator("[data-church-filters]"), drawer = page.locator("[data-church-drawer]");
+  await header.click();
+  const far = filters.getByLabel("Distance");
+  await far.selectOption((await far.locator("option").nth(1).getAttribute("value"))!);
+  await expect(filters.getByRole("alert")).toContainText("Your location is not available");
+  await expect(far).toHaveValue("");
+  await expect(drawer).toHaveCount(0);
+  await filters.getByLabel("Show", { exact: true }).selectOption("following");
+  await filters.getByRole("button", { name: "Show results" }).click();
+  await expect(drawer.getByText("You are not following any church")).toBeVisible();
 });

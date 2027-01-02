@@ -146,7 +146,7 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
   // A mission report stands in the same block, with the number of its photos on the picture.
   const trip = await (await page.request.post(`${api}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Water wells trip", type: "mission_trip" } })).json() as { id: string };
   await page.goto(`/workspaces/${tenant}/blog`);
-  await expect(page.getByRole("heading", { name: "Blog", exact: true }).or(page.locator("[data-phone-more]")).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Articles", exact: true }).or(page.locator("[data-phone-more]")).first()).toBeVisible();
   await tapAdd(page);
   await look(page, "new-kinds");
   await page.locator("[data-new-report]").click();

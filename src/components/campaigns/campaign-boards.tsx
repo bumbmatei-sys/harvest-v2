@@ -2,6 +2,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { notify } from "@/lib/toast";
 import { ArrowRight, Circle, CircleCheck, Flag, Pencil, Plus, Trash2 } from "lucide-react";
 import { taskStatuses, type BoardKey, type TaskStatus } from "@/lib/campaign-boards";
 import type { BoardMilestone, BoardTask, CampaignBoardsView } from "@/server/campaign-boards";
@@ -43,9 +44,13 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
   const writable = view.writable;
 
   async function send(url: string, method: "POST" | "PATCH" | "DELETE", body: unknown) {
-    const result = await request<CampaignBoardsView>(url, { method, body });
+    const result = await request<CampaignBoardsView & { noNext?: "project" | "column" }>(url, { method, body });
     const adopt = (next: CampaignBoardsView) => { for (const task of next.boards.flatMap((entry) => entry.tasks)) versions.current[task.id] = task.version; setView(next); };
-    if (result.ok) { adopt(result.data); setError(""); return true; }
+    if (result.ok) {
+      adopt(result.data); setError("");
+      if (result.data.noNext) notify.info(t(result.data.noNext === "column" ? "noNextColumn" : "noNextProject"));
+      return true;
+    }
     setError(result.error); setAnnouncement(result.error);
     const fresh = await request<CampaignBoardsView>(api, { method: "GET" });
     if (fresh.ok) adopt(fresh.data);

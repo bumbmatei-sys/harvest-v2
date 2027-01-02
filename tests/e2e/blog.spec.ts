@@ -50,7 +50,7 @@ test("write, schedule, publish and read an article publicly", async ({ page }) =
 
   // The list opens empty with the blog created from the ministry name.
   await page.goto(list);
-  await expect(page.getByRole("heading", { name: "Blog", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Articles", exact: true })).toBeVisible();
   await expect(page.getByText("No articles yet")).toBeVisible();
   await audit(page, "list-empty", "text=No articles yet");
 

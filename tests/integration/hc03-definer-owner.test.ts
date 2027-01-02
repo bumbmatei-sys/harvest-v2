@@ -37,6 +37,9 @@ beforeAll(async () => {
   // The payout-account definer's owner check (0146) reads its transaction grant table in the same way.
   await fixture.admin.query(`grant select on public.ministry_payment_grants to ${role}`);
   await fixture.admin.query(`grant usage on schema public to ${role}`);
+  // 0447: the definers read the tables with a public condition through their views.
+  await fixture.admin.query(`grant usage on schema shown to ${role}`);
+  await fixture.admin.query(`grant select, update on all tables in schema shown to ${role}`);
   await fixture.admin.query(`grant select, insert, update, delete on ${tables.join(", ")} to ${role}`);
   await fixture.admin.query(`grant execute on function public.connect_random_hex(integer), public.connect_short_code() to ${role}`);
   const { rows: [{ owner }] } = await fixture.admin.query("select current_user as owner");
