@@ -18,13 +18,26 @@ const dockClearance = 132
 /** Distance from the screen edge plus the device safe area (notch, home indicator), so a toast never sits under either. */
 const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc(${gap}px + env(safe-area-inset-${side}, 0px))`
 
-/** A tall panel's title and close button, or a screen's top header bar, reach up to where a phone message sits: messages then start under them. */
+/** The open dialog or drawer, if any. While one is open a phone message is drawn from the top, so it does not lie over what can be pressed in it. */
+const openDialog = () => [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')].at(-1)
+const pressable = 'a[href], button, input, textarea, select, label, [role="button"], [role="option"], [role="menuitem"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"]'
+/** Below a tall panel's title, the first place from the top where the message lies over none of the panel's controls. */
+const insidePanel = (panel: Element) => {
+  const height = document.querySelector<HTMLElement>("[data-sonner-toast]")?.offsetHeight || 64
+  // A sheet that leaves the message room above itself: it goes to the top of the screen, over the dimmed page.
+  if (panel.getBoundingClientRect().top >= height + 24) return 0
+  const title = panel.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
+  const start = title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 16
+  let top = start
+  for (const box of [...panel.querySelectorAll(pressable)].map((control) => control.getBoundingClientRect()).filter((box) => box.width && box.height).sort((a, b) => a.top - b.top))
+    if (box.bottom > top - 4 && box.top < top + height + 4) top = Math.ceil(box.bottom) + 8
+  return top + height <= window.innerHeight - 8 ? top : start
+}
+
+/** A screen's top header bar reaches up to where a phone message sits: messages then start under it. */
 const topClearance = () => {
-  const panel = [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')].at(-1)
-  if (panel) {
-    const title = panel.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
-    return title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 0
-  }
+  const panel = openDialog()
+  if (panel) return insidePanel(panel)
   let bottom = 0
   for (const header of document.querySelectorAll('header, .phone-header-curve, [data-testid="phone-detail-header"]')) {
     const rect = header.getBoundingClientRect()
@@ -110,7 +123,8 @@ function watchPage(changed: () => void) {
  * light/dark mode inherits them; text is supplied by callers from the message catalogue (see `src/lib/toast.ts`).
  * Messages are announced politely and are never the only place an error appears next to a form field.
  * On phones (founder, 30 Dec 2026): one compact message at the bottom center, above the keyboard, the dock and whatever else holds the bottom
- * (save and action bars, a sheet's buttons), so it never covers the header. Only a panel with no room left under its title sends it to the top.
+ * (save and action bars), so it never covers the header. While a dialog or drawer is open, or with no room at the bottom, it is drawn from the top, over
+ * none of that panel's controls: a message never lies over a button that can be pressed, whichever came first.
  * From 601px: bottom right, above the dock below lg. Every position keeps the safe-area insets.
  */
 function Toaster({ ...props }: ToasterProps) {
@@ -120,12 +134,13 @@ function Toaster({ ...props }: ToasterProps) {
   const taken = useSyncExternalStore(watchPage, bottomTaken, () => 0)
   const keyboard = useSyncExternalStore(watchPage, keyboardHeight, () => 0)
   const room = useSyncExternalStore(watchPage, () => window.innerHeight - keyboardHeight() - bottomTaken() > 200, () => true)
+  const dialog = useSyncExternalStore(watchPage, () => Boolean(openDialog()), () => false)
   const path = usePathname()
   React.useEffect(() => { if (path) notify.leftPage(path) }, [path])
   const clear = useSyncExternalStore(watchPage, topClearance, () => 0)
   return (
     <Sonner
-      position={phone ? (room ? "bottom-center" : "top-center") : "bottom-right"}
+      position={phone ? (room && !dialog ? "bottom-center" : "top-center") : "bottom-right"}
       offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: dock && keyboard ? `${keyboard + Math.max(taken, 16) + 8}px` : edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
       mobileOffset={{ top: clear ? `${clear}px` : edge(16, "top"), right: edge(16, "right"), bottom: taken ? `${keyboard + taken + 8}px` : `calc(${keyboard + 12}px + env(safe-area-inset-bottom, 0px))`, left: edge(16, "left") }}
       duration={5000}

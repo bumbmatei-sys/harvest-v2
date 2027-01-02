@@ -41,7 +41,7 @@ test("a phone toast is compact, at the bottom center, above the dock, the keyboa
   await bottomOf().toBeGreaterThan(500);
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(main.getByRole("checkbox").first()).not.toBeChecked();
-  // With a sheet open the message stays at the bottom, above the sheet's bottom buttons, clear of its title.
+  // With a sheet open the message goes to the top: it covers none of the sheet's controls (founder, 2 January 2027).
   await page.route("**/undo-completion", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "The next task in this series has changed, so this was not undone." }) }));
   await main.getByRole("checkbox").first().click();
   await expect(toast).toContainText("Task completed");
@@ -55,23 +55,21 @@ test("a phone toast is compact, at the bottom center, above the dock, the keyboa
     const own = element.getBoundingClientRect(), panel = [...document.querySelectorAll('[role="dialog"][data-state="open"]')].at(-1)!;
     const covered = [...panel.querySelectorAll("h1, h2, button, a[href], input, textarea, select")].filter((control) => {
       const box = control.getBoundingClientRect();
-      // Only what stands at the panel's foot or is its title: the message may lie over the middle of a long form for its few seconds.
-      const foot = box.bottom > window.innerHeight - 90, title = /^H[12]$/.test(control.tagName);
-      return box.width > 0 && box.height > 0 && (foot || title) && box.left < own.right && box.right > own.left && box.top < own.bottom && box.bottom > own.top;
+      return box.width > 0 && box.height > 0 && box.top < window.innerHeight && box.left < own.right && box.right > own.left && box.top < own.bottom && box.bottom > own.top;
     });
     return { covered: covered.map((control) => control.textContent?.trim() ?? control.tagName), bottomHalf: own.top > window.innerHeight / 2, inside: own.left >= 0 && own.right <= window.innerWidth && own.bottom <= window.innerHeight };
   });
-  await expect.poll(() => overlaps(refusal)).toEqual({ covered: [], bottomHalf: true, inside: true });
+  await expect.poll(() => overlaps(refusal)).toEqual({ covered: [], bottomHalf: false, inside: true });
   await page.waitForTimeout(600);
   await shot("sheet-open");
-  // A tall panel: the message starts under its title and close button, never over them.
+  // A tall panel: the message lies over none of its title, close button or fields.
   expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title: "Visit the hospital", assigneeUserId: me } })).ok()).toBe(true);
   await page.reload();
   await main.getByRole("checkbox").first().click();
   await expect(toast).toContainText("Task completed");
   await page.locator("main [data-phone-more]").click();
   await page.getByRole("dialog").getByRole("button", { name: /^(New|Add) task$/ }).click();
-  // A short screen, so the form reaches the top as the tall panels do: the message never lies over its title or its bottom buttons.
+  // A short screen, so the form reaches the top as the tall panels do.
   await page.setViewportSize({ width: 390, height: 520 });
   const panel = page.getByRole("dialog").last(), message = page.locator("[data-sonner-toast]").filter({ hasText: "Task completed" }).first();
   const title = panel.getByRole("heading", { name: /^(New|Add) task$/ });
@@ -224,4 +222,53 @@ test("a failure's Try again goes when the same thing works later", async ({ page
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
   await expect(failed).toHaveCount(0);
+});
+
+// A message never lies over a button that can be pressed, whichever came first, the drawer or the message (founder, 2 January 2027).
+test("a phone message covers no button of an open drawer, in both orders", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const me = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  for (const title of ["Call the new family", "Visit the hospital", "Write to Ruth"]) expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title, assigneeUserId: me } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 180_000 });
+  const boxes = page.locator('main [role="checkbox"]'), toast = page.locator('[data-sonner-toast][data-visible="true"]'), drawer = page.getByRole("dialog");
+  await expect(boxes.first()).toBeVisible();
+  /** The names of the drawer's controls that the message lies over. */
+  const covered = () => page.evaluate(() => {
+    const message = document.querySelector('[data-sonner-toast][data-visible="true"]')!.getBoundingClientRect(), panel = [...document.querySelectorAll('[role="dialog"]')].at(-1)!;
+    return [...panel.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select")].filter((control) => {
+      const box = control.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && box.top < innerHeight && box.bottom > 0 && box.left < message.right && box.right > message.left && box.top < message.bottom && box.bottom > message.top;
+    }).map((control) => control.getAttribute("aria-label") || control.textContent?.trim() || control.outerHTML.slice(0, 60));
+  });
+  const openDrawer = async () => { await page.locator("[data-list-add]").first().evaluate((add) => (add as HTMLElement).click()); await expect(drawer.getByLabel("Title", { exact: true })).toBeVisible(); };
+  // The message first, then the drawer.
+  await boxes.first().click();
+  await expect(toast).toContainText("Task completed");
+  await openDrawer();
+  await expect.poll(covered, { message: "message, then drawer" }).toEqual([]);
+  for (const mode of ["light", "dark"] as const) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-message-then-drawer-${mode}.png` });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  // Without a drawer it is back at the bottom center.
+  await expect(page.locator("[data-sonner-toaster]")).toHaveAttribute("data-y-position", "bottom");
+  // The drawer first, then the message (as when something inside it reports).
+  await openDrawer();
+  await boxes.nth(1).evaluate((box) => (box as HTMLElement).click());
+  await expect(toast).toContainText("Task completed");
+  await expect.poll(covered, { message: "drawer, then message" }).toEqual([]);
+  for (const mode of ["light", "dark"] as const) {
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${process.env.R4_SHOTS ?? "audit-shots"}/toast-drawer-then-message-${mode}.png` });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
 });
