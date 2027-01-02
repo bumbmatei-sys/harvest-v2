@@ -15,7 +15,7 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
   const noSideways = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await page.goto(`${root}/store`);
-  await expect(page.getByRole("heading", { level: 1, name: "Store" })).toBeInViewport();
+  await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeInViewport();
   const tools = page.locator("[data-store-tools] ul");
   await expect(page.locator("[data-store-tool]").first()).toBeVisible();
   const gap = await tools.evaluate((list) => list.getBoundingClientRect().right - list.lastElementChild!.getBoundingClientRect().right);
@@ -23,7 +23,7 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
   await noSideways();
 
   // The title stands clear of the card under it.
-  const title = (await page.getByRole("heading", { level: 1, name: "Store" }).boundingBox())!;
+  const title = (await page.getByRole("heading", { level: 1, name: "Products" }).boundingBox())!;
   const under = (await page.locator("[data-store-dashboard] > h1 + *").boundingBox())!;
   expect(under.y - (title.y + title.height)).toBeGreaterThanOrEqual(20);
 

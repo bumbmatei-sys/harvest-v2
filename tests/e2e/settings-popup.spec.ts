@@ -205,7 +205,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(page).toHaveURL(`${base}/pages`);
     await page.locator('[data-website-row="bio"] a').click();
     await expect(page).toHaveURL(`${base}/link-in-bio`);
-    await expect(page.getByRole("group", { name: "Editing Your page" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
     await page.goto(`${base}/social/planner`); await ready(page);
   } else {
     await page.getByRole("tab", { name: "Public", exact: true }).click();
