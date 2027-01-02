@@ -111,10 +111,18 @@ const item = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: str
 });
 
 /**
+ * A tool a ministry switched off still opens by its own address. While a phone is on such a page the tool counts as on, so the page keeps the list
+ * layout and the bottom bar; everywhere else it stays out of the menu.
+ */
+const onItsPage = (features: readonly NavFeature[], pathname: string, entries: readonly NavEntry[]) =>
+  features.filter((feature) => !entries.some((entry) => entry.offWhen === feature && entry.match(pathname)));
+
+/**
  * The menu for one viewer on one screen. A section with no page this viewer may see is left out, and so is a destination with no section: nobody is
  * shown a dead link, and the server still enforces access on every route.
  */
-export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, features = [], screen, last = {} }: UnifiedViewer, entries: readonly NavEntry[] = navEntries): UnifiedNavigation {
+export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, features: given = [], screen, last = {} }: UnifiedViewer, entries: readonly NavEntry[] = navEntries): UnifiedNavigation {
+  const features = screen === "phone" ? onItsPage(given, pathname, entries) : given;
   const visible = new Map(entries.filter((entry) => entryOnScreen(entry, screen) && visibleTo(entry, role, audience, features)).map((entry) => [entry.id, entry]));
   const destinations = destinationDefs.map((def): UnifiedDestination | null => {
     const sections = def.sections.map((sectionDef): UnifiedSection | null => {
@@ -151,7 +159,7 @@ const createTab: Record<DestinationId, PhoneTabId> = { home: "home", connect: "p
  * behaviour. There is no page pill row: `pagePills: false`, and a section's other pages are the page title's dropdown (`resolveUnifiedNavigation().tabs`).
  */
 export function resolveUnifiedPhoneNavigation(viewer: Omit<UnifiedViewer, "screen">, entries: readonly NavEntry[] = navEntries): PhoneNavigation {
-  const { tenantId, role, audience, pathname, features = [] } = viewer;
+  const { tenantId, role, audience, pathname } = viewer, features = onItsPage(viewer.features ?? [], pathname, entries);
   const nav = resolveUnifiedNavigation({ ...viewer, screen: "phone" }, entries);
   const visible = entries.filter((entry) => entryOnScreen(entry, "phone") && visibleTo(entry, role, audience, features));
   const tabs: PhoneTab[] = nav.destinations.map((destination) => ({
