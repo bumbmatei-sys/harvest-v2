@@ -2875,8 +2875,15 @@
     {
       "idx": 442,
       "version": "7",
-      "when": 1798851572744,
-      "tag": "0442_campaign_invitation_joined",
+      "when": 1798850855607,
+      "tag": "0442_paused_community_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 443,
+      "version": "7",
+      "when": 1798852070385,
+      "tag": "0443_campaign_invitation_joined",
       "breakpoints": true
     }
   ]
