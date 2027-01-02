@@ -12,6 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
+import { UpLink } from "@/components/shared/up-link";
 import { Ava, Ic, PhoneSheet, Row, Section, type IconName } from "./ui";
 import { ManageSheet, ProductSheet } from "./products";
 import { EmailFrequencyDialog } from "@/components/communities/email-frequency-dialog";
@@ -30,7 +31,7 @@ export type PhoneConfig = CommunityPhone & {
   slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean; canSetUp: boolean;
   back: { href: string; label: string }; chatBadge: number; messagesBadge: number; /** Hosts: open reports and held items (null for everyone else). */ moderation: number | null; classroom: boolean; live: boolean; points: boolean; notifications?: { unread: number; prefs: NotificationPrefs };
 };
-type Context = PhoneConfig & { open: (sheet: SheetName) => void };
+type Context = PhoneConfig & { open: (sheet: SheetName) => void; trip: SearchTrip | null; openedFromSearch: (post: string, query: string) => void; returnToSearch: () => void };
 const PhoneContext = React.createContext<Context | null>(null);
 export const useCommunityPhone = () => React.useContext(PhoneContext);
 
@@ -40,9 +41,30 @@ export function SheetButton({ sheet, className, children, ...rest }: { sheet: Sh
   return <button type="button" className={className} onClick={() => phone?.open(sheet)} {...rest}>{children}</button>;
 }
 
+/** A post opened from the search: the page the search was on, and the words, so that the post's Back returns to them. */
+type SearchTrip = { post: string; under: string; query: string; at: "going" | "there" | "returning" | "returned" };
+
 export function CommunityPhoneProvider({ config, children }: { config: PhoneConfig | null; children: React.ReactNode }) {
   const [sheet, setSheet] = React.useState<SheetName | null>(null);
-  const value = React.useMemo(() => config ? { ...config, open: setSheet } : null, [config]);
+  const pathname = usePathname(), [seen, setSeen] = React.useState(pathname), [trip, setTrip] = React.useState<SearchTrip | null>(null);
+  if (seen !== pathname) {
+    setSeen(pathname);
+    if (trip?.at === "going") setTrip(pathname === trip.post ? { ...trip, at: "there" } : null);
+    else if (trip?.at === "returning") setTrip({ ...trip, at: "returned" });
+    // Left the post some other way (the dock, the phone's own Back): the search is forgotten.
+    else if (trip) setTrip(null);
+  }
+  // One tick later: opened while the history step is still being handled, the sheet's own Back layer would close it again.
+  React.useEffect(() => {
+    if (trip?.at !== "returned") return;
+    const timer = setTimeout(() => setSheet("search"));
+    return () => clearTimeout(timer);
+  }, [trip]);
+  const value = React.useMemo(() => config ? {
+    ...config, open: setSheet, trip,
+    openedFromSearch: (post: string, query: string) => setTrip(post === window.location.pathname ? null : { post, under: `${window.location.pathname}${window.location.search}`, query, at: "going" }),
+    returnToSearch: () => setTrip((now) => now && { ...now, at: "returning" }),
+  } : null, [config, trip]);
   return <PhoneContext.Provider value={value}>{children}{value && <Sheets phone={value} sheet={sheet} setSheet={setSheet} />}</PhoneContext.Provider>;
 }
 
@@ -60,10 +82,10 @@ export function Logo({ slug, className, hero, picture }: { slug: string; classNa
 }
 
 export function PhoneHeader({ section }: { section: string | null }) {
-  const t = useTranslations("CommunityPhone"), forum = useTranslations("CommunityForum"), phone = useCommunityPhone();
+  const t = useTranslations("CommunityPhone"), forum = useTranslations("CommunityForum"), phone = useCommunityPhone(), pathname = usePathname();
   if (!phone) return null;
-  // On a post the one Back goes up to the forum; elsewhere it leaves the community.
-  const back = section === "posts" ? { href: `${phone.base}/forum`, label: forum("backToForum") } : phone.back;
+  // On a post the one Back goes back to the search it was opened from, else up to the forum; elsewhere it leaves the community.
+  const searched = section === "posts" && phone.trip?.post === pathname ? phone.trip.under : null;
   const tabs = [["home", t("tabs.overview")], ["products", t("tabs.products")], ["about", t("tabs.about")]] as const;
   const onHome = homePaths.includes(section ?? "");
   // Moderation and Points (drawn): one title beside Back, with search or the bell.
@@ -79,7 +101,10 @@ export function PhoneHeader({ section }: { section: string | null }) {
   </header>;
   return <header data-community-phone-header="" className="cp cp-header phone-header-curve lg:hidden">
     <div className="cp-head">
-      <Link href={back.href} prefetch={false} className="cp-btn cp-icon" aria-label={back.label}><Ic name="back" /></Link>
+      {section === "posts"
+        // Up: history goes back where that page is underneath, so the list keeps its place (src/lib/go-up.ts).
+        ? <UpLink href={searched ?? `${phone.base}/forum`} prefetch={false} className="cp-btn cp-icon" aria-label={searched ? forum("pickerBack") : forum("backToForum")} onClick={searched ? () => phone.returnToSearch() : undefined}><Ic name="back" /></UpLink>
+        : <Link href={phone.back.href} prefetch={false} className="cp-btn cp-icon" aria-label={phone.back.label}><Ic name="back" /></Link>}
       <button type="button" className="cp-btn cp-left cp-grow" onClick={() => phone.open("menu")} data-community-menu="" aria-label={t("openMenu", { name: phone.name })}>
         <Logo slug={phone.slug} />
         <span className="cp-grow"><span className="cp-title"><span className="truncate">{phone.name}</span><Ic name="down" /></span><small className="cp-small">{t("members", { count: phone.memberCount })}</small></span>
@@ -118,6 +143,8 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
   // Leaving a sheet clears its filter or search, so the next opening starts empty.
   const setSheet = (next: SheetName | null) => { if (next !== "members") setFilter(""); if (next !== "search") { setQuery(""); setResults(null); } setSheetRaw(next); };
   const close = () => setSheet(null);
+  const [restored, setRestored] = React.useState(phone.trip);
+  if (phone.trip?.at === "returned" && phone.trip !== restored) { setRestored(phone.trip); setQuery(phone.trip.query); }
   const results = sheet === "search" && query.trim().length >= 2 ? found : null;
   const [invites, setInvites] = React.useState<{ on: boolean; count: number | null }>({ on: phone.invite, count: null });
   const [prefs, setPrefs] = React.useState(phone.notifications?.prefs ?? null);
@@ -268,7 +295,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
           const groups = [
             [t("groups.products"), results.products.map((item) => <Row key={item.id} icon={item.icon} title={item.title} onClick={() => setSheet(`product:${item.id}`)} />)],
             [t("groups.channels"), results.channels.map((item) => <Row key={item.id} icon="chat" title={item.name} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/chat?channel=${item.id}`)} />)],
-            [t("groups.forum"), results.posts.map((item) => <Row key={item.id} icon="forum" title={item.title} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/posts/${item.id}`)} />)],
+            [t("groups.forum"), results.posts.map((item) => <Row key={item.id} icon="forum" title={item.title} onClick={() => { const href = `/communities/${encodeURIComponent(phone.slug)}/posts/${item.id}`; phone.openedFromSearch(href, query); go(href); }} />)],
             [t("groups.events"), results.events.map((item) => <Row key={item.id} icon="calendar" title={item.title} onClick={() => go(`${phone.base}/events/${item.id}`)} />)],
             [t("groups.members"), results.members.map((item) => <Row key={item.id} icon="people" title={item.name} onClick={() => setSheet(`profile:${item.id}`)} />)],
           ] as const;

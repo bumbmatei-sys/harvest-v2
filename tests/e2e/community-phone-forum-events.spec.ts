@@ -105,6 +105,39 @@ test("community phone screens, stage 4: Forum and Events", async ({ page, browse
     }
     await ruth.setViewportSize({ width: 390, height: 844 });
     await ruth.emulateMedia({ colorScheme: "light" });
+    // Back goes back in history when the forum is underneath (the list keeps its place); a direct link goes to the forum.
+    const at = () => ruth.evaluate(() => (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation.currentEntry.index);
+    const onPost = await at();
+    await backs.click();
+    await ruth.waitForURL(`**/${slug}/forum`);
+    expect(await at()).toBe(onPost - 1);
+    await ruth.goto(`/communities/${slug}/posts/${first.id}`);
+    await backs.click();
+    await ruth.waitForURL(`**/${slug}/forum`);
+    // From the search: Back returns to the page the search was opened on, with the search and its words open again.
+    await ruth.goto(`/communities/${slug}/home`);
+    const header = ruth.locator("[data-community-phone-header]");
+    await header.getByRole("button", { name: "Search", exact: true }).click();
+    await ruth.getByRole("dialog").getByRole("searchbox").fill("Growing");
+    await ruth.getByRole("dialog").getByRole("button", { name: /Growing together in faith/ }).click();
+    await ruth.waitForURL(`**/posts/${first.id}`);
+    await backs.click();
+    await ruth.waitForURL(`**/${slug}/home`);
+    await expect(ruth.getByRole("dialog").getByRole("searchbox")).toHaveValue("Growing");
+    await expect(ruth.getByRole("dialog").getByRole("button", { name: /Growing together in faith/ })).toBeVisible();
+    await ruth.keyboard.press("Escape");
+    await expect(ruth.getByRole("dialog")).toBeHidden();
+    // Leaving the post another way forgets the search: the same post opened later goes up to the forum.
+    await header.getByRole("button", { name: "Search", exact: true }).click();
+    await ruth.getByRole("dialog").getByRole("searchbox").fill("Growing");
+    await ruth.getByRole("dialog").getByRole("button", { name: /Growing together in faith/ }).click();
+    await ruth.waitForURL(`**/posts/${first.id}`);
+    await ruth.goBack();
+    await ruth.waitForURL(`**/${slug}/home`);
+    await expect(ruth.getByRole("dialog")).toBeHidden();
+    await ruth.goForward();
+    await ruth.waitForURL(`**/posts/${first.id}`);
+    await expect(backs).toHaveAttribute("aria-label", "Back to forum");
     // The forum sort and the events views are in the community menu, not on the screens.
     await ruth.goto(`/communities/${slug}/forum`);
     await expect(ruth.locator("[data-forum-phone]").getByRole("button", { name: /^Sort posts/ })).toHaveCount(0);
