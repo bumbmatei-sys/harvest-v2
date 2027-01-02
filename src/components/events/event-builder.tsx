@@ -275,6 +275,14 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       {series && <DropdownMenuItem className="min-h-11" onSelect={() => setEndHelp(true)}><Repeat aria-hidden="true" />{events("repeat.change")}</DropdownMenuItem>}
       {!cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => { if (series) setAsk("cancel"); else setConfirmCancel(true); }}><Ban aria-hidden="true" />{events("cancelEvent")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
+  const topMark = useRef<HTMLSpanElement>(null), [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!topMark.current) return;
+    const observer = new IntersectionObserver(([entry]) => setScrolled(!entry!.isIntersecting));
+    observer.observe(topMark.current);
+    return () => observer.disconnect();
+  }, []);
+
   const backButton = <PhoneRoundButton className="max-lg:size-[46px] max-lg:before:inset-0" label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
   const visitor = (framed: boolean) => <VisitorEvent framed={framed} cover={<CoverArt seed={eventId} url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
@@ -332,7 +340,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   };
   const open = panel ? panels[panel] : null;
 
-  return <div className="flex min-w-0 flex-col gap-3 pb-32 lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-builder="">
+  return <div className="flex min-w-0 flex-col gap-3 pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-6" data-builder-screen="" data-tablet-screen="editor" data-event-builder="">
     {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     <header className="sticky top-0 z-20 -mx-4 -mt-4 hidden items-center gap-3 border-b border-border bg-background px-6 py-3 lg:flex">
       {backButton}
@@ -340,12 +348,16 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       {data && <NextStep tenantId={tenantId} actions={nextSteps} />}
       {menu}{previewButton}{primary}
     </header>
+    {/* Phones: Back and the menu lie over the cover and stay at the top of the screen; once the page has moved they get a bar of their own. */}
+    <div className="sticky top-4 z-20 -mb-3 h-0 lg:hidden" data-event-top="">
+      <div className={cn("absolute -inset-x-4 -top-4 flex items-center justify-between border-b border-transparent px-3 py-3", scrolled && "border-border bg-background")} data-event-top-bar={scrolled ? "solid" : "clear"}>{backButton}{menu}</div>
+    </div>
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="relative max-lg:-mx-4 max-lg:-mt-4 lg:overflow-hidden lg:rounded-t-[18px]">
+          {/* Leaves the screen with the first bit of scrolling: the sign to give the Back row its bar. */}
+          <span ref={topMark} aria-hidden="true" className="absolute top-2 h-px w-px" />
           <CoverArt seed={eventId} url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" testId="cover-preview" />
-          <div className="absolute inset-x-3 top-3 flex items-center justify-between lg:hidden">{backButton}
-            {menu}</div>
           <Button type="button" variant="secondary" data-round="" onClick={() => setPanel("cover")} disabled={cancelled} data-event-cover="" className="absolute end-3 bottom-8 min-h-11 gap-2 rounded-full border px-4 text-sm font-medium shadow-soft lg:bottom-3"><Camera aria-hidden="true" className="size-5" />{data?.coverFileId ? t("change") : t("addCover")}</Button>
         </div>
         <div className="relative grid gap-1 max-lg:-mx-4 max-lg:-mt-8 max-lg:rounded-t-[25px] max-lg:bg-background max-lg:px-4 max-lg:pt-3 lg:-mt-3 lg:rounded-b-[18px] lg:border lg:border-t-0 lg:border-border lg:bg-card lg:p-3">

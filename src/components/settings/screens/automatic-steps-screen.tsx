@@ -18,8 +18,6 @@ const tile = (app: { icon: LucideIcon; tone: PhoneTone }) => <AppTile app={app} 
 export function AutomaticStepsScreen({ tenantId }: { tenantId: string }) {
   const t = useTranslations("AutomaticSteps"), format = useFormatter(), request = useRequest();
   const [state, setState] = useState<AutomaticState | null>(null), [failed, setFailed] = useState(""), [busy, setBusy] = useState(false), [stopping, setStopping] = useState(false);
-  // The reader's own clock; rows only draw after the fetch, in the browser.
-  const timeZone = browserTimeZone() ?? "UTC";
   const endpoint = `/api/workspaces/${tenantId}/automatic-steps`;
   // Opening the screen also makes what is due.
   const load = useCallback(() => request<AutomaticState>(endpoint, { method: "POST" }).then((result) => { if (result.ok) { setState(result.data); setFailed(""); } else setFailed(result.error); }), [endpoint, request]);
@@ -37,8 +35,10 @@ export function AutomaticStepsScreen({ tenantId }: { tenantId: string }) {
   </div>;
   const steps: SettingsListRow[] = state.steps.map(({ step, enabled }) => ({ id: step, kind: "switch", icon: tiles[step].icon, leading: tile(tiles[step]), label: t(`steps.${step}`), checked: enabled, disabled: busy,
     onCheckedChange: (value) => void send("PUT", { step, enabled: value }) }));
+  // On the ministry's clock; the zone is named to a reader whose device is in another. Rows only draw after the fetch, in the browser.
+  const { timeZone } = state, zoneName = browserTimeZone() === timeZone ? {} : { timeZoneName: "short" as const };
   const history: SettingsListRow[] = state.runs.map((run) => {
-    const when = format.dateTime(new Date(run.ranAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
+    const when = format.dateTime(new Date(run.ranAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, ...zoneName });
     const base = { id: run.id, icon: tiles[run.step].icon, leading: tile(tiles[run.step]), label: t(`ran.${run.step}`), detail: [run.record ? run.about : t("removed"), when].filter(Boolean).join(", ") };
     return run.record ? { ...base, kind: "link", href: run.record.href } : { ...base, kind: "value" };
   });
