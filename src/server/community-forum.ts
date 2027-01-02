@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { commentPage, memberPage } from "../lib/community-lists";
 import { onceAsMember } from "./once";
-import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { communities, communityCategories, communityComments, communityFiles, communityLikes, communityMemberships, communityPosts, users } from "../db/schema";
@@ -57,14 +57,43 @@ async function readContext(tx: Transaction, userId: string, slug: string): Promi
   if (!row || row.status !== "published" || !(await readable(tx, row.tenantId, row.id))) return null;
   const categories = await tx.select({ id: communityCategories.id, name: communityCategories.name, emoji: communityCategories.emoji, hostsOnly: communityCategories.hostsOnly })
     .from(communityCategories).where(eq(communityCategories.communityId, row.id)).orderBy(asc(communityCategories.position), asc(communityCategories.createdAt));
-  const canModerate = communityCan(row.role, "community:moderate");
-  const mutedUntil = row.mutedUntil && row.mutedUntil > new Date() ? row.mutedUntil : null;
+  const { canModerate, mutedUntil, canCreatePost } = posting(row, categories);
   return { id: row.id, tenantId: row.tenantId, slug: row.slug, name: row.name, description: row.description, rulesList: row.rulesList, role: row.role,
-    canModerate, forumPosting: row.forumPosting, canCreatePost: !mutedUntil && !row.archivedAt && (canModerate || (row.forumPosting === "everyone" && categories.some((c) => !c.hostsOnly))),
+    canModerate, forumPosting: row.forumPosting, canCreatePost,
     chatEnabled: row.chatEnabled, memberInvites: row.allowInvite && row.memberInvitesEnabled, mutedUntil, archived: row.archivedAt !== null,
     prefs: { ...defaultPrefs, replies: row.notifyReplies, likes: row.notifyLikes, announcements: row.notifyAnnouncements, muted: row.notificationsMuted, email: row.emailFrequency },
     notificationsSince: row.seenAt ?? row.joinedAt ?? row.rowCreatedAt,
     welcome: { message: row.welcomeMessage, introCategoryId: row.introCategoryId, dismissed: row.welcomeDismissedAt !== null }, categories };
+}
+
+/** May this member start a post: not muted, not archived, and either a host or a community where members may post in at least one category. */
+function posting(row: { role: Parameters<typeof communityCan>[0]; mutedUntil: Date | null; archivedAt: Date | null; forumPosting: string }, categories: readonly { hostsOnly: boolean }[]) {
+  const canModerate = communityCan(row.role, "community:moderate");
+  const mutedUntil = row.mutedUntil && row.mutedUntil > new Date() ? row.mutedUntil : null;
+  return { canModerate, mutedUntil, canCreatePost: !mutedUntil && !row.archivedAt && (canModerate || (row.forumPosting === "everyone" && categories.some((c) => !c.hostsOnly))) };
+}
+
+/**
+ * Where this person may start a post, and in which category, across their first `limit` communities by name: the same rules as one community's view
+ * (active membership, published, community_can_read, `posting`), in two reads however many communities there are.
+ */
+export function postingCommunities(db: Database, userId: string, limit: number) {
+  return withUser(db, userId, async (tx) => {
+    const joined = await tx.select({ id: communities.id, slug: communities.slug, name: communities.name, forumPosting: communities.forumPosting, archivedAt: communities.archivedAt,
+      role: communityMemberships.role, mutedUntil: communityMemberships.mutedUntil, readable: sql<boolean>`public.community_can_read(${communities.tenantId}, ${communities.id})` })
+      .from(communityMemberships).innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
+      .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
+      .orderBy(communities.name).limit(limit);
+    const open = joined.filter((row) => row.readable && communitySlug.safeParse(row.slug).success);
+    if (!open.length) return [];
+    const categories = await tx.select({ communityId: communityCategories.communityId, id: communityCategories.id, hostsOnly: communityCategories.hostsOnly }).from(communityCategories)
+      .where(inArray(communityCategories.communityId, open.map((row) => row.id))).orderBy(asc(communityCategories.position), asc(communityCategories.createdAt));
+    return open.flatMap((row) => {
+      const own = categories.filter((category) => category.communityId === row.id), { canModerate, canCreatePost } = posting(row, own);
+      const category = canCreatePost ? own.find((item) => canModerate || !item.hostsOnly) : undefined;
+      return category ? [{ slug: row.slug, name: row.name, categoryId: category.id }] : [];
+    });
+  });
 }
 
 /** The member's view of a community, or null when they may not read it (all callers answer 404). */
