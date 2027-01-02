@@ -17,6 +17,11 @@ describe("the link field with its fixed https://", () => {
     const long = `https://example.org/${"a".repeat(500 - "https://example.org/".length)}`;
     expect(httpsAddressOf(long)).toBe(long);
   });
+  it("keeps an address over the limit whole, and the check refuses it", () => {
+    const over = `https://example.org/${"a".repeat(2100)}`;
+    expect(httpsAddressOf(over)).toBe(over);
+    expect(safeHttpsUrl(over)).toBeNull();
+  });
   it("never turns another scheme into a web address that passes", () => {
     for (const typed of ["http://example.org", "javascript:alert(1)", "mailto:a@example.org"]) expect(safeHttpsUrl(httpsAddressOf(typed))).toBeNull();
   });
