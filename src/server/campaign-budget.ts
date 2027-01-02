@@ -1,7 +1,7 @@
 import { campaignIncome, campaignOtherMoney } from "./ministry-ledger";
 import { and, asc, count, isNull, desc, eq, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users } from "../db/schema";
+import { auditLogs, campaignBudgetLines, campaignDrafts, ministryExpenses, campaigns, users, fundraisingCampaigns } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
   budgetCategories, budgetCurrencyOf, budgetLineCreateInput, budgetLineUpdateInput, budgetVersionInput, expenseCreateInput, expenseUpdateInput,
@@ -83,9 +83,24 @@ async function totalsViaDefiner(tx: Transaction, tenantId: string, campaignId: s
   return { categories, totals: result.totals };
 }
 
+/** The amounts typed in setup, for those who may read the setup and only in the budget's own currency. */
+async function setupOf(tx: Transaction, tenantId: string, campaignId: string, currency: string | null, planned: boolean, finance: boolean) {
+  const none = { estimateCents: null, goalCents: null };
+  if (!currency) return none;
+  const [draft] = await tx.select({ budget: campaignDrafts.budget }).from(campaignDrafts).where(and(eq(campaignDrafts.tenantId, tenantId), eq(campaignDrafts.campaignId, campaignId)));
+  if (!draft || draft.budget.currency !== currency) return none;
+  const amount = (minor: number | null) => minor ? String(minor) : null;
+  const linked = finance && draft.budget.fundraisingEnabled ? (await tx.select({ id: fundraisingCampaigns.id }).from(fundraisingCampaigns)
+    .where(and(eq(fundraisingCampaigns.tenantId, tenantId), eq(fundraisingCampaigns.campaignId, campaignId), ne(fundraisingCampaigns.status, "archived"))).limit(1)).length > 0 : false;
+  return { estimateCents: planned ? null : amount(draft.budget.estimatedBudgetMinor), goalCents: finance && draft.budget.fundraisingEnabled && !linked ? amount(draft.budget.fundraisingGoalMinor) : null };
+}
+
 async function viewOf(tx: Transaction, tenantId: string, campaignId: string, manage: boolean): Promise<CampaignBudgetView> {
   const currency = await campaignOf(tx, tenantId, campaignId, false);
-  if (!manage) return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], ...(await totalsViaDefiner(tx, tenantId, campaignId)), expenses: null };
+  if (!manage) {
+    const sums = await totalsViaDefiner(tx, tenantId, campaignId);
+    return { currency, raisedCents: null, otherCurrencies: [], manage: false, lines: [], ...sums, expenses: null, setup: await setupOf(tx, tenantId, campaignId, currency, sums.categories.some((entry) => entry.planned), false) };
+  }
   const lines = await tx.select({ id: campaignBudgetLines.id, category: campaignBudgetLines.category, plannedCents: sql<string>`${campaignBudgetLines.plannedCents}::text`, version: campaignBudgetLines.version })
     .from(campaignBudgetLines).where(and(eq(campaignBudgetLines.tenantId, tenantId), eq(campaignBudgetLines.campaignId, campaignId)));
   const raisedCents = currency ? await campaignIncome(tx, tenantId, campaignId, currency) : null;
@@ -100,7 +115,8 @@ async function viewOf(tx: Transaction, tenantId: string, campaignId: string, man
     .orderBy(desc(ministryExpenses.spentOn), desc(ministryExpenses.createdAt), asc(ministryExpenses.id)))
     .map((row) => ({ ...row, description: row.description ?? "", category: budgetCategories.find(key => key === row.category) ?? "other", recordedByName: row.recordedByName?.trim() ?? "", createdAt: row.createdAt.toISOString() })) : null;
   const otherCurrencies = await campaignOtherMoney(tx, tenantId, campaignId, currency);
-  return { currency, raisedCents, otherCurrencies, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses };
+  return { currency, raisedCents, otherCurrencies, manage: currency !== null, lines: categories.filter((entry) => entry.planned).map((entry) => order.get(entry.category)!), categories, totals, expenses,
+    setup: await setupOf(tx, tenantId, campaignId, currency, categories.some((entry) => entry.planned), true) };
 }
 
 /** Totals only, for the campaign dashboard and the setup checklist. Null when the campaign has neither a budget line nor an expense. */
