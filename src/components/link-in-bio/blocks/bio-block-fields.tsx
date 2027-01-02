@@ -1,4 +1,5 @@
 "use client";
+import { HttpsInput } from "@/components/link-in-bio/https-input";
 import { withHttps } from "@/lib/link-paste";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -47,7 +48,7 @@ export function BioBlockFields({ block, patch, onPhotos, choices, issue, endpoin
         <Input id={id("cda")} type="datetime-local" className="min-h-11" value={localValue(block.at)} aria-invalid={issue === "url" || undefined}
           onChange={(e) => { const at = fromLocal(e.target.value); if (at) patch({ at }); }} /></Field>
       <Field className="sm:col-span-2"><FieldLabel htmlFor={id("cdu")}>{t("countdownUrl")}</FieldLabel>
-        <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} />
+        <HttpsInput id={id("cdu")} value={block.url} onChange={(url) => patch({ url })} onDone={(url) => patch({ url: withHttps(url) })} />
         {issue === "url" && <FieldError>{t("countdownProblem")}</FieldError>}</Field>
     </>;
     case "stream": return <Field className="sm:col-span-2"><FieldLabel htmlFor={id("st")}>{t("sectionTitle")}</FieldLabel>
@@ -78,8 +79,8 @@ export function BioBlockFields({ block, patch, onPhotos, choices, issue, endpoin
     </>;
     case "video": return <>
       <Field data-invalid={issue === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={id("vu")}>{t("videoUrl")}</FieldLabel>
-        <Input id={id("vu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={videoText} aria-invalid={issue === "url" || undefined}
-          onChange={(e) => { setVideoText(e.target.value); const parsed = parseVideoLink(e.target.value); patch(parsed ? { provider: parsed.provider, videoId: parsed.id } : { videoId: "" }); }} />
+        <HttpsInput id={id("vu")} value={videoText} aria-invalid={issue === "url" || undefined}
+          onChange={(address) => { setVideoText(address); const parsed = parseVideoLink(address); patch(parsed ? { provider: parsed.provider, videoId: parsed.id } : { videoId: "" }); }} />
         {issue === "url" && <FieldError>{t("videoProblem")}</FieldError>}</Field>
       <Field className="sm:col-span-2"><FieldLabel htmlFor={id("vt")}>{t("videoTitle")}</FieldLabel>
         <Input id={id("vt")} className="min-h-11" maxLength={bioLimits.videoTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
@@ -108,7 +109,7 @@ export function BioBlockFields({ block, patch, onPhotos, choices, issue, endpoin
       <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("lt")}>{t("liveTitle")}</FieldLabel>
         <Input id={id("lt")} className="min-h-11" maxLength={bioLimits.label} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>
       <Field data-invalid={issue === "url" || undefined}><FieldLabel htmlFor={id("lu")}>{t("liveUrl")}</FieldLabel>
-        <Input id={id("lu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} /></Field>
+        <HttpsInput id={id("lu")} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(url) => patch({ url })} onDone={(url) => patch({ url: withHttps(url) })} /></Field>
     </>;
     case "testimonials": {
       const items = block.items, set = (next: typeof items) => patch({ items: next });
