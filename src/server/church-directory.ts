@@ -56,33 +56,74 @@ export async function setChurchDirectoryOptIn(db: Database, user: string, rawTen
 export const listingClaim = z.strictObject({
   method: z.enum(["website", "contact", "manual"]).default("manual"),
   evidence: z.string().trim().max(200).default(""),
-  publicVenues: z.literal(true),
+  // A church confirms that its meeting places are public venues (the database insists). Another ministry may have none, and then gets no location or pin.
+  publicVenues: z.boolean(),
+  // Another ministry's own choice of what to say about where it is; every part may stay empty. Never filled in for it.
+  area: z.strictObject({ city: z.string().trim().max(80).default(""), region: z.string().trim().max(80).default(""),
+    country: z.string().trim().regex(/^([A-Za-z]{2})?$/).default("") }).optional(),
 }).refine(claim => claim.method === "manual" || claim.evidence !== "", { path: ["evidence"] });
 export const listingReportKinds = ["wrong_details", "closed", "moved", "duplicate", "not_a_church", "private_place"] as const;
-const listingReport = z.strictObject({ kind: z.enum(listingReportKinds), detail: z.string().trim().max(500).default("") });
+// What a report may say. "Not a ministry" is for ministry listings, which have no public screen yet.
+const listingReport = z.strictObject({ kind: z.enum([...listingReportKinds, "not_a_ministry"]), detail: z.string().trim().max(500).default("") });
 
 export type ChurchListing = {
   state: "off" | "pending" | "listed" | "due" | "expired" | "rejected" | "suspended";
   optedIn: boolean; publicVenues: boolean; published: boolean; changePending: boolean; method?: "website" | "contact" | "manual" | null; evidence?: string | null;
   verifiedAt?: string | null; expiresAt?: string | null; hiddenAt?: string | null; reason?: string | null;
+  kind?: ListingKind | null;
+  /** Ministry listings only: the chosen area, and exactly what the directory gives out (null until the page is published). */
+  area?: ListingArea; public?: MinistryCard | null;
+};
+export const ministryKinds = ["ministry_nonprofit", "evangelist_missionary"] as const;
+export type ListingKind = "church" | typeof ministryKinds[number];
+export type ListingArea = { city?: string; region?: string; country?: string };
+export type MinistryCard = {
+  ministryId: string; kind: typeof ministryKinds[number]; name: string; fields: Record<string, unknown>; area: ListingArea;
+  locations: Array<{ name: string; city: string; region: string | null; country: string; latitude: number | null; longitude: number | null }>;
 };
 
-async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm", method: string | null = null, evidence: string | null = null) {
+type Claim = z.infer<typeof listingClaim>;
+async function ownerListing(db: Database, user: string, rawTenant: string, action: "read" | "claim" | "confirm" | "preview", claim?: Pick<Claim, "area" | "publicVenues"> & Partial<Claim>) {
   const tenant = z.uuid().safeParse(rawTenant);
   if (tenant.success) {
-    const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ listing: ChurchListing | null }>(
-      sql`select public.church_listing_owner(${tenant.data}::uuid, ${action}, ${method}, ${evidence}) as listing`));
-    if (row.listing) return row.listing;
+    const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ listing: ChurchListing | { refused: "kind" | "venue" } | null }>(
+      sql`select public.church_listing_owner(${tenant.data}::uuid, ${action}, ${claim?.method ?? null}, ${claim?.evidence ?? null},
+        ${claim?.area ? JSON.stringify(claim.area) : null}::jsonb, ${claim?.publicVenues ?? true}) as listing`));
+    if (row.listing && "refused" in row.listing) {
+      if (row.listing.refused === "venue") throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+    } else if (row.listing) return row.listing;
   }
   throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 }
 export const readChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "read");
 export const confirmChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "confirm");
 export async function claimChurchListing(db: Database, user: string, tenant: string, input: unknown) {
-  const { method, evidence } = listingClaim.parse(input);
-  const listing = await ownerListing(db, user, tenant, "claim", method, evidence).catch(refuseUnlisted);
+  const listing = await ownerListing(db, user, tenant, "claim", listingClaim.parse(input)).catch(refuseUnlisted);
   if (!listing.published) throw new AccessError(409, message("ChurchListing.publishFirst"));
   return listing;
+}
+const listingPreview = z.strictObject({ publicVenues: z.boolean(), area: listingClaim.shape.area });
+/** What a ministry listing would make public with this choice, before anything is saved. */
+export async function previewMinistryListing(db: Database, user: string, tenant: string, input: unknown) {
+  return (await ownerListing(db, user, tenant, "preview", listingPreview.parse(input))).public ?? null;
+}
+
+const ministryQuery = z.strictObject({ kind: z.enum(ministryKinds).nullish(), name: searchText.nullish(), place: searchText.nullish(), after: z.uuid().nullish() });
+/** Listed ministries that are not churches, by name and by a place they made public. One that gave no place is found by no place. */
+export async function searchMinistryDirectory(db: Database, input: unknown) {
+  const { kind, name, place, after } = ministryQuery.parse(input);
+  const { rows: [row] } = await db.execute<{ items: MinistryCard[] }>(
+    sql`select public.ministry_directory_search(${kind ?? null}, ${name ?? null}, ${place ?? null}, ${after ?? null}::uuid) as items`);
+  const items = row.items.slice(0, pageSize);
+  return { items, next: row.items.length > pageSize ? items.at(-1)?.ministryId ?? null : null };
+}
+export async function directoryMinistry(db: Database, rawTenant: string) {
+  const id = z.uuid().safeParse(rawTenant);
+  if (id.success) {
+    const { rows: [row] } = await db.execute<{ ministry: MinistryCard | null }>(sql`select public.ministry_directory_get(${id.data}::uuid) as ministry`);
+    if (row.ministry) return row.ministry;
+  }
+  throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 }
 
 export async function reportChurchListing(db: Database, user: string, rawTenant: string, input: unknown) {

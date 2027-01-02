@@ -6003,7 +6003,14 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   // The public name and addresses as staff last approved them: a later change queues the listing again, shown to staff old against new.
   verifiedFacts: jsonb("verified_facts"),
-}, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
+  // Migration 0444: 'church', or the kind of another ministry. Church features read church entries only.
+  kind: text("kind").notNull().default("church"),
+  // Another ministry's own choice of what to say about where it is. Never filled in for it, and may all stay empty.
+  areaCity: text("area_city"),
+  areaRegion: text("area_region"),
+  areaCountry: text("area_country"),
+}, t => [check("church_listing_area", sql`${t.kind} in ('church','ministry_nonprofit','evangelist_missionary') and char_length(${t.areaCity}) <= 80 and char_length(${t.areaRegion}) <= 80 and ${t.areaCountry} ~ '^[A-Z]{2}$' and (${t.kind} <> 'church' or num_nonnulls(${t.areaCity}, ${t.areaRegion}, ${t.areaCountry}) = 0)`),
+  check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 
 // A signed-in person's report about one listing (migration 0288): private to them and Harvest staff.
 export const churchListingReports = pgTable("church_listing_reports", {
@@ -6015,7 +6022,7 @@ export const churchListingReports = pgTable("church_listing_reports", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 }, t => [
-  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','private_place') and char_length(${t.detail}) <= 500`),
+  check("church_listing_report", sql`${t.kind} in ('wrong_details','closed','moved','duplicate','not_a_church','not_a_ministry','private_place') and char_length(${t.detail}) <= 500`),
   uniqueIndex("church_listing_report_open").on(t.tenantId, t.reporterId).where(sql`${t.resolvedAt} is null`),
   index("church_listing_report_reporter").on(t.reporterId, t.createdAt),
 ]);
