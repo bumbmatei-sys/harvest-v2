@@ -60,7 +60,7 @@ import { IntentLink } from "@/components/intent-link";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
 import { upPath } from "@/lib/go-up";
 
-type Workspace = { tenantId: string; name: string; role: string; audience?: Audience | null; timeZone?: string; memberCount?: number; logoUrl?: string | null };
+type Workspace = { tenantId: string; name: string; role: string; /** The role with a collaborator's areas, for the menus. */ access?: string; audience?: Audience | null; timeZone?: string; memberCount?: number; logoUrl?: string | null };
 /** Optional header composition: page actions and a page-level search field. Both are empty unless a page supplies them. */
 export type AppShellHeaderSlots = { actions?: React.ReactNode; search?: React.ReactNode };
 const namedPhonePages: ReadonlySet<string> = new Set(["connectLinks", "referrals", "responses", "followUp", "waiting", "ministers", "volunteers", "volunteersTeams", "volunteersRequests", "volunteersAvailability",
@@ -395,7 +395,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [busy, setBusy] = useState(false);
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
-  const workspace = workspaces.find((item) => item.tenantId === selected);
+  // The menus need a collaborator's areas with the role; without them every area they were given stays hidden.
+  const found = workspaces.find((item) => item.tenantId === selected), workspace = found && { ...found, role: found.access ?? found.role };
   // "Requests" appears only for an owner or admin of a ministry that receives them; the number is the list's own open ones.
   const openRequests = useRequestCount(selected, serverFeatures.includes("churchRequests") && (workspace?.role === "owner" || workspace?.role === "admin"));
   const features = useMemo(() => openRequests === null ? serverFeatures.filter((feature) => feature !== "churchRequests") : serverFeatures, [serverFeatures, openRequests]);
