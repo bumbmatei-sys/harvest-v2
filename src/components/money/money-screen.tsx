@@ -172,7 +172,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
           </div>
         </div>
         <Select value={projectId} onValueChange={changeProject}>
-          <SelectTrigger id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold"><SelectValue /></SelectTrigger>
+          <SelectTrigger id="money-project" className="mt-[5px] min-h-11 w-full rounded-xl border-[var(--money-input)] bg-[var(--money-card)] px-3 text-base font-semibold *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
           <SelectContent>{projects.map((entry) => <SelectItem key={entry.id} value={entry.id} className="min-h-11">{entry.name}</SelectItem>)}</SelectContent>
         </Select>
         <div role="status" className="my-1.5 text-[13px] text-[var(--money-green)]">{state === "error" ? <span className="text-[var(--money-red)]">{t("loadFailed")} <button type="button" className="underline" onClick={() => void load(projectId)}>{t("retry")}</button></span> : message}</div>
