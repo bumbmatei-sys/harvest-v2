@@ -6,8 +6,8 @@ import { getDb } from "@/db/client";
 import { communityChatEnabled, chatState } from "@/server/community-chat";
 import { channelPreviews } from "@/server/community-phone";
 import { forumContext, listPosts } from "@/server/community-forum";
-import { listEvents, eventsEnabled } from "@/server/events";
-import { serverNow, upcomingRange } from "@/server/event-page";
+import { nextPublishedEvent, eventsEnabled } from "@/server/events";
+import { serverNow } from "@/server/event-page";
 import { communityPhoneCached } from "@/server/community-phone-cache";
 import { Empty, Ic, Row, Section } from "./ui";
 import { DateBox, Hero } from "./parts";
@@ -23,15 +23,15 @@ export async function OverviewScreen({ userId, slug }: { userId: string; slug: s
   const ctx = await forumContext(db, userId, slug), phone = await communityPhoneCached(db, userId, slug);
   if (!ctx || !phone) return null;
   const now = serverNow();
-  const [posts, events, state] = await Promise.all([
+  const [posts, event, state] = await Promise.all([
     listPosts(db, userId, slug, {}).then((result) => result.posts, () => []),
-    eventsEnabled() ? listEvents(db, userId, ctx.tenantId, upcomingRange(now)).then((list) => list as EventItem[], () => [] as EventItem[]) : Promise.resolve([] as EventItem[]),
+    eventsEnabled() ? nextPublishedEvent(db, userId, ctx.tenantId, now).then((found) => found as EventItem | null, () => null) : Promise.resolve(null),
     communityChatEnabled() && ctx.chatEnabled ? chatState(db, userId, slug).catch(() => null) : Promise.resolve(null),
   ]);
   const clocks = await clockLocale(userId);
   const channels = state && "channels" in state ? state.channels.filter((channel) => !channel.archived).slice(0, 2) : [];
   const previews = await channelPreviews(db, userId, slug, channels.map((channel) => channel.id));
-  const event = events.find((item) => item.status === "published") ?? null, post = posts[0] ?? null;
+  const post = posts[0] ?? null;
   const base = `/communities/${encodeURIComponent(slug)}`, time = (value: string, timeZone: string) => formatClock(new Date(value), clocks, timeZone);
   const category = post ? ctx.categories.find((item) => item.id === post.categoryId)?.name ?? "" : "";
   return <div className="cp cp-main" data-community-overview="">
