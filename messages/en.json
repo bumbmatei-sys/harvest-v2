@@ -14893,6 +14893,7 @@
     "otherTitle": "This invitation is for another account",
     "otherBody": "It was sent to {email}.",
     "acceptedTitle": "You joined",
+    "alreadyTitle": "You already joined",
     "placed": "{role, select, leader {You are the leader of {department}.} other {You are on the {department} team.}}",
     "joined": "You now have access to this project only.",
     "closedTitle": "This invitation can't be used",
