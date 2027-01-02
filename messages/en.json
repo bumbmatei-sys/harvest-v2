@@ -184,7 +184,7 @@
     "autoDm": "Auto-DM",
     "articles": "Articles",
     "website": "Website",
-    "linkInBio": "Your page",
+    "linkInBio": "Link in bio",
     "newsletter": "Newsletter",
     "discover": "Discover",
     "products": "Products",
@@ -265,7 +265,7 @@
     "createNewsletter": "Newsletter",
     "createAutomation": "Automation",
     "createArticle": "Article",
-    "createLinkInBio": "Your page",
+    "createLinkInBio": "Link in bio",
     "createAdCampaign": "Ad campaign",
     "createAutoDm": "Auto-DM",
     "createCourse": "Course",
@@ -440,7 +440,7 @@
       "myCommunities": "My communities",
       "settings": "Settings",
       "more": "More",
-      "page": "Your page",
+      "page": "Link in bio",
       "readingPlans": "Reading plans",
       "workspace": "Workspace",
       "finances": "Finances",
@@ -12199,11 +12199,11 @@
     "retry": "Try again"
   },
   "LinkInBio": {
-    "title": "Your page",
-    "pageTitle": "Your page",
-    "typeLabel": "Your page",
+    "title": "Link in bio",
+    "pageTitle": "Link in bio",
+    "typeLabel": "Link in bio",
     "back": "Home",
-    "stepsLabel": "Your page steps",
+    "stepsLabel": "Link in bio steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
     "details": {
@@ -12533,7 +12533,7 @@
     },
     "inbox": {
       "title": "Messages",
-      "back": "Your page",
+      "back": "Link in bio",
       "empty": "No messages yet",
       "emptyBody": "Messages sent from your page appear here for 90 days.",
       "off": "Message me is not available in this environment, so no new messages arrive.",
@@ -12750,7 +12750,7 @@
     "phone": {
       "done": "Done",
       "more": "More actions",
-      "summary": "Your page",
+      "summary": "Link in bio",
       "edit": "Edit",
       "blocks": "{count, plural, one {# block shown} other {# blocks shown}}",
       "views": "Page views",
@@ -15467,7 +15467,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Your page {ref}",
+      "pageRef": "Link in bio {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",
@@ -15497,7 +15497,7 @@
     "back": "Back",
     "drag": "Move {label}",
     "whereItShows": "Where it shows",
-    "yourPage": "Your page",
+    "yourPage": "Link in bio",
     "giveBlock": "Give block",
     "paste": "Paste your link",
     "pasteButton": "Paste",
@@ -18917,7 +18917,7 @@
     "inviteReset": "Invite link reset"
   },
   "StoreDashboard": {
-    "title": "Store",
+    "title": "Products",
     "startTitle": "Start selling",
     "startLine": "Courses, downloads and communities in one place.",
     "kindsLabel": "What you can offer",
@@ -18943,7 +18943,7 @@
       "courses": "Courses",
       "communities": "Communities",
       "newsletter": "Newsletter",
-      "linkInBio": "Your page",
+      "linkInBio": "Link in bio",
       "viewStore": "View store page"
     }
   },
@@ -20447,7 +20447,7 @@
   },
   "PublishPages": {
     "title": "Public",
-    "yourPage": "Your page",
+    "yourPage": "Link in bio",
     "churchProfile": "Church profile",
     "ministryProfile": "Ministry profile",
     "articles": "Articles",
