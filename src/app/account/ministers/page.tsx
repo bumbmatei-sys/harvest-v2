@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { DirectorySwitch } from "@/components/directory-switch";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { MinisterDirectory } from "@/components/ministers/minister-directory";
 import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
@@ -9,6 +8,7 @@ import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { getDb } from "@/db/client";
+import { directoryAdds } from "@/server/directory-adds";
 import { cn } from "@/lib/utils";
 import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import { freeCreateOptions } from "@/server/free-create";
@@ -31,7 +31,7 @@ export default async function Ministers() {
     mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div data-account-screen="ministers">
       <MinisterDirectory base="/api/account/ministers" signInHref="/sign-in?personal=1" fill="lg:min-h-[calc(100dvh-11rem)]"
-        personal={{ title: t("title"), switcher: both ? <DirectorySwitch current="ministers" /> : null }} />
+        personal={{ title: t("title"), churches: both, adds: await directoryAdds(getDb(), session.user.id) }} />
     </div>
   </DiscoverFrame>;
 }

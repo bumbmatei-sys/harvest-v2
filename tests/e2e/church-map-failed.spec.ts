@@ -81,7 +81,8 @@ test("a map that cannot be downloaded leaves the Churches screen in place and ca
   await page.goto("/account/churches");
   const failed = page.locator("[data-map-failed]");
   await expect(failed).toContainText("Couldn't load the map");
-  await expect(page.locator("[data-church-list]").getByRole("searchbox")).toBeVisible();
+  await expect(page.locator("[data-list-head]").getByRole("searchbox")).toBeVisible();
+  await expect(page.locator("[data-church-list]")).toBeVisible();
   fail = false;
   await failed.getByRole("button", { name: "Try again" }).click();
   await expect(failed).toHaveCount(0);
