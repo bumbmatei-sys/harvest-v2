@@ -27,11 +27,11 @@ const lineOf = (file: OfflineFile) => file.source === "lesson" ? messages.Librar
 
 function Offline() {
   const user = owner();
-  const [files, setFiles] = useState<OfflineFile[] | null>(null), [open, setOpen] = useState<OfflineFile | null>(null);
+  // Until the device has answered, and if it never does, the screen is the offline one with nothing saved: never a blank page.
+  const [files, setFiles] = useState<OfflineFile[]>([]), [open, setOpen] = useState<OfflineFile | null>(null);
   useEffect(() => { void (user ? listOfflineFiles(user) : Promise.resolve([])).then(setFiles, () => setFiles([])); }, [user]);
   // The phone's own Back closes the reader, as it does elsewhere in Harvest.
   useEffect(() => { const back = () => setOpen(null); window.addEventListener("popstate", back); return () => window.removeEventListener("popstate", back); }, []);
-  if (!files) return null;
   if (open && user) return <main className="mx-auto flex h-dvh w-full max-w-3xl flex-col" data-offline-reader="">
     <div className="phone-header-curve relative z-10"><PhoneDetailHeader strong title={titleOf(open)} backLabel={messages.FileViewer.back} onBack={() => { if ((window.history.state as { reading?: boolean } | null)?.reading) window.history.go(-1); else setOpen(null); }} testId="file-viewer-header" /></div>
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto"><FileView key={open.key} file={open} load={() => readOfflineFile(user, open.key)} /></div>
