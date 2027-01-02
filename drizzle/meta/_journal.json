@@ -2899,6 +2899,13 @@
       "when": 1798865275696,
       "tag": "0445_ministry_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 446,
+      "version": "7",
+      "when": 1798870463112,
+      "tag": "0448_owner_row_rules",
+      "breakpoints": true
     }
   ]
 }
