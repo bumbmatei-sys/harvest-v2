@@ -23,6 +23,10 @@ describe("debug output", () => {
   });
   it("keeps error reporting and the listed library calls", () => {
     expect(debugProblems("a.js", 'console.error("failed");console.warn(e);console.log("tiles generated:",n)')).toEqual([]);
+    // lib0's logger, whatever the minifier calls its parts; anything else that spreads into console.log is ours and is refused.
+    for (const [fn, item] of [["d", "t"], ["c", "t"], ["a$", "n"]]) expect(debugProblems("a.js", `f=(...e)=>{console.log(...${fn}(e)),p.forEach(${item}=>${item}.print(e))}`)).toEqual([]);
+    expect(debugProblems("a.js", "console.log(...d(e))")).toHaveLength(1);
+    expect(debugProblems("a.js", "console.log(...d(e)),p.forEach(t=>t.print(x))")).toHaveLength(1);
   });
 });
 
