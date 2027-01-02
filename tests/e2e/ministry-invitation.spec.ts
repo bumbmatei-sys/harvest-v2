@@ -75,6 +75,24 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
     expect(posts.filter((url) => url.includes("/api/workspace-invitations/accept"))).toEqual([]);
     await verify(invitee.page, "ready");
 
+    // On a short phone both answers are on the screen without scrolling, and nothing is lost behind them; there is one way back, not two.
+    const card = invitee.page.locator("[data-invitation]");
+    await expect(card.getByRole("button", { name: "Back", exact: true })).toHaveCount(1);
+    await expect(card.getByRole("link", { name: "Close", exact: true })).toHaveCount(0);
+    for (const height of [560, 640, 740]) {
+      await invitee.page.setViewportSize({ width: 360, height });
+      await invitee.page.evaluate(() => scrollTo(0, 0));
+      for (const name of ["Join", "No, thank you"]) {
+        const box = (await card.getByRole("button", { name, exact: true }).boundingBox())!;
+        expect(box.y + box.height, `${name} at 360x${height}`).toBeLessThanOrEqual(height);
+      }
+      await invitee.page.screenshot({ path: `${shots}/ready-360x${height}.png` });
+      await invitee.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const note = (await invitee.page.locator("[data-invitation-for]").boundingBox())!, bar = (await invitee.page.locator("[data-invitation-actions]").boundingBox())!;
+      expect(note.y + note.height, `the address line at 360x${height}`).toBeLessThanOrEqual(bar.y + 0.5);
+    }
+    await invitee.page.setViewportSize({ width: 1280, height: 900 });
+
     const answer = invitee.page.waitForResponse((response) => response.url().endsWith("/api/workspace-invitations/accept"));
     await invitee.page.getByRole("button", { name: "Join", exact: true }).click();
     expect(await (await answer).json()).toEqual({ tenantId: tenant, role: "member", joined: true });

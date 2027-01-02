@@ -2,9 +2,8 @@
  *  way on. Ministry and project invitations both draw it. Harvest-owned composition: the shared calm cover, Button and Spinner. No new kit code. */
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, X, type LucideIcon } from "lucide-react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
 
 import { CalmCover } from "@/components/cards/calm-cover";
 import { Illustration } from "@/components/illustration/illustration";
@@ -18,7 +17,7 @@ export const invitationButton = "min-h-13 flex-1 rounded-full text-base";
 export type InvitationLine = { Icon: LucideIcon; tone: string; title: string; text: string };
 
 export function InvitationScreen({ state, words, loading = false, mark, heading, from, lines, note, body, actions, footnote }: {
-  state: string; words: { back: string; close: string; loading: string }; loading?: boolean;
+  state: string; words: { back: string; loading: string }; loading?: boolean;
   /** The ministry's name, drawn as its initials once the invitation can be read. */ mark?: string; heading: string;
   from?: string; lines?: readonly InvitationLine[]; /** Under the lines: who the invitation is for. */ note?: string; /** Shown where there are no lines. */ body?: string;
   actions: React.ReactNode; footnote?: string;
@@ -29,12 +28,12 @@ export function InvitationScreen({ state, words, loading = false, mark, heading,
     <div className="relative flex min-h-dvh w-full flex-col bg-background lg:min-h-0 lg:max-w-md lg:overflow-hidden lg:rounded-3xl lg:shadow-soft" data-invitation={state}>
       <div className="relative h-52 shrink-0 overflow-hidden">
         <CalmCover seed="invitation" variant="sea" className="absolute inset-0" />
-        <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between">
+        {/* One way out (back or close, never both). */}
+        <div className="absolute start-4 top-[calc(0.75rem+env(safe-area-inset-top))]">
           <Button type="button" variant="secondary" size="icon" data-round="" className="size-11 rounded-full bg-card shadow-soft" aria-label={words.back} onClick={() => goUp(router, "/")}><ChevronLeft aria-hidden="true" /></Button>
-          <Button asChild variant="secondary" size="icon" data-round="" className="size-11 rounded-full bg-card shadow-soft"><Link href="/" prefetch={false} aria-label={words.close}><X aria-hidden="true" /></Link></Button>
         </div>
       </div>
-      <div className="relative -mt-7 flex flex-1 flex-col rounded-t-3xl bg-background px-5 pb-[calc(1rem+env(safe-area-inset-bottom))]" aria-live="polite">
+      <div className="relative -mt-7 flex flex-1 flex-col rounded-t-3xl bg-background px-5" aria-live="polite">
         {initials && <span aria-hidden="true" className="mx-auto -mt-10 flex size-24 items-center justify-center rounded-full border-4 border-background bg-primary text-3xl font-bold text-primary-foreground">{initials}</span>}
         {loading ? <div className="flex flex-1 items-center justify-center py-16" role="status" aria-label={words.loading}><Spinner className="size-6" /></div> : <>
           {state === "closed" && <div className="mt-auto flex justify-center pt-6"><Illustration name="notFound" /></div>}
@@ -47,8 +46,12 @@ export function InvitationScreen({ state, words, loading = false, mark, heading,
             </li>)}</ul>
             {note && <p className="mt-4 text-center text-sm break-words text-muted-foreground" data-invitation-for="">{note}</p>}
           </> : <p className="mt-2 text-center break-words text-muted-foreground">{body}</p>}
-          <div className="mt-auto flex flex-wrap gap-3 pt-8">{actions}</div>
-          {footnote && <p className="pt-3 text-center text-xs break-words text-muted-foreground">{footnote}</p>}
+          {/* The answers stay at the bottom of the screen on a short phone; what they answer scrolls behind them. */}
+          <div className="min-h-5 flex-1" />
+          <div className="sticky bottom-0 -mx-5 bg-background px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]" data-invitation-actions="">
+            <div className="flex flex-wrap gap-3">{actions}</div>
+            {footnote && <p className="pt-3 text-center text-xs break-words text-muted-foreground">{footnote}</p>}
+          </div>
         </>}
       </div>
     </div>
