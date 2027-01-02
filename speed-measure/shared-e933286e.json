@@ -1,0 +1,1070 @@
+{
+ "first": [
+  {
+   "name": "Sign in page (no frame)",
+   "jsKB": 293,
+   "files": 25,
+   "cssKB": 75,
+   "docKB": 101,
+   "task": 1180,
+   "script": 520,
+   "style": 84,
+   "layout": 23,
+   "fcp": 1384,
+   "last": 3201,
+   "lt": 200,
+   "path": "/sign-in",
+   "nodes": 54,
+   "page": 47,
+   "hidden": 25,
+   "scriptKB": 526
+  },
+  {
+   "name": "Legal page (no frame)",
+   "jsKB": 270,
+   "files": 21,
+   "cssKB": 75,
+   "docKB": 73,
+   "task": 1311,
+   "script": 684,
+   "style": 47,
+   "layout": 20,
+   "fcp": 3112,
+   "last": 4219,
+   "lt": 361,
+   "path": "/legal/privacy",
+   "nodes": 24,
+   "page": 17,
+   "hidden": 4,
+   "scriptKB": 511
+  },
+  {
+   "name": "Empty ministry: Products",
+   "jsKB": 903,
+   "files": 79,
+   "cssKB": 78,
+   "docKB": 125,
+   "task": 5253,
+   "script": 2528,
+   "style": 874,
+   "layout": 37,
+   "fcp": 1504,
+   "last": 7748,
+   "lt": 1213,
+   "path": "/workspaces/853234d9-dc23-4e2d-984e-03079a13a700/products",
+   "nodes": 252,
+   "page": 77,
+   "hidden": 116,
+   "scriptKB": 588
+  },
+  {
+   "name": "Empty ministry: Files",
+   "jsKB": 914,
+   "files": 80,
+   "cssKB": 78,
+   "docKB": 114,
+   "task": 5093,
+   "script": 2475,
+   "style": 895,
+   "layout": 31,
+   "fcp": 1472,
+   "last": 7384,
+   "lt": 1093,
+   "path": "/workspaces/853234d9-dc23-4e2d-984e-03079a13a700/files",
+   "nodes": 262,
+   "page": 72,
+   "hidden": 146,
+   "scriptKB": 543
+  },
+  {
+   "name": "Empty ministry: Home",
+   "jsKB": 895,
+   "files": 77,
+   "cssKB": 78,
+   "docKB": 117,
+   "task": 5087,
+   "script": 2388,
+   "style": 811,
+   "layout": 44,
+   "fcp": 1496,
+   "last": 7165,
+   "lt": 1091,
+   "path": "/workspaces/853234d9-dc23-4e2d-984e-03079a13a700/home",
+   "nodes": 371,
+   "page": 191,
+   "hidden": 150,
+   "scriptKB": 547
+  },
+  {
+   "name": "Personal app: Connect",
+   "jsKB": 842,
+   "files": 71,
+   "cssKB": 78,
+   "docKB": 137,
+   "task": 5037,
+   "script": 2300,
+   "style": 942,
+   "layout": 38,
+   "fcp": 1448,
+   "last": 7086,
+   "lt": 1102,
+   "path": "/account/connect",
+   "nodes": 260,
+   "page": 65,
+   "hidden": 138,
+   "scriptKB": 628
+  }
+ ],
+ "moves": [
+  {
+   "who": "empty",
+   "page": "products",
+   "content": 392,
+   "blocked": 36,
+   "task": 444,
+   "script": 317,
+   "style": 46,
+   "layout": 6,
+   "built": 76,
+   "frameBuilt": 24,
+   "nodes": 304,
+   "hidden": 168
+  },
+  {
+   "who": "empty",
+   "page": "files",
+   "content": 539,
+   "blocked": 52,
+   "task": 482,
+   "script": 216,
+   "style": 79,
+   "layout": 4,
+   "built": 72,
+   "frameBuilt": 23,
+   "nodes": 288,
+   "hidden": 172
+  },
+  {
+   "who": "empty",
+   "page": "browser",
+   "content": 308,
+   "blocked": 22,
+   "task": 393,
+   "script": 126,
+   "style": 60,
+   "layout": 4,
+   "built": 82,
+   "frameBuilt": 15,
+   "nodes": 297,
+   "hidden": 177
+  },
+  {
+   "who": "empty",
+   "page": "crm/people",
+   "content": 467,
+   "blocked": 110,
+   "task": 543,
+   "script": 169,
+   "style": 205,
+   "layout": 11,
+   "built": 219,
+   "frameBuilt": 19,
+   "nodes": 380,
+   "hidden": 231
+  },
+  {
+   "who": "empty",
+   "page": "docs",
+   "content": 563,
+   "blocked": 103,
+   "task": 524,
+   "script": 294,
+   "style": 89,
+   "layout": 5,
+   "built": 135,
+   "frameBuilt": 20,
+   "nodes": 353,
+   "hidden": 226
+  },
+  {
+   "who": "empty",
+   "page": "events",
+   "content": 550,
+   "blocked": 79,
+   "task": 409,
+   "script": 197,
+   "style": 95,
+   "layout": 5,
+   "built": 96,
+   "frameBuilt": 24,
+   "nodes": 318,
+   "hidden": 192
+  },
+  {
+   "who": "empty",
+   "page": "calendar",
+   "content": 556,
+   "blocked": 59,
+   "task": 396,
+   "script": 207,
+   "style": 81,
+   "layout": 5,
+   "built": 428,
+   "frameBuilt": 19,
+   "nodes": 644,
+   "hidden": 526
+  },
+  {
+   "who": "empty",
+   "page": "giving/ledger",
+   "content": 398,
+   "blocked": 69,
+   "task": 464,
+   "script": 254,
+   "style": 95,
+   "layout": 5,
+   "built": 126,
+   "frameBuilt": 19,
+   "nodes": 348,
+   "hidden": 233
+  },
+  {
+   "who": "empty",
+   "page": "campaigns",
+   "content": 448,
+   "blocked": 56,
+   "task": 430,
+   "script": 229,
+   "style": 79,
+   "layout": 5,
+   "built": 107,
+   "frameBuilt": 14,
+   "nodes": 325,
+   "hidden": 212
+  },
+  {
+   "who": "empty",
+   "page": "blog",
+   "content": 570,
+   "blocked": 19,
+   "task": 426,
+   "script": 271,
+   "style": 52,
+   "layout": 4,
+   "built": 57,
+   "frameBuilt": 24,
+   "nodes": 280,
+   "hidden": 175
+  },
+  {
+   "who": "empty",
+   "page": "newsletter/campaigns",
+   "content": 592,
+   "blocked": 137,
+   "task": 697,
+   "script": 473,
+   "style": 52,
+   "layout": 2,
+   "built": 320,
+   "frameBuilt": 17,
+   "nodes": 541,
+   "hidden": 432
+  },
+  {
+   "who": "empty",
+   "page": "crm/forms",
+   "content": 335,
+   "blocked": 71,
+   "task": 431,
+   "script": 260,
+   "style": 71,
+   "layout": 4,
+   "built": 221,
+   "frameBuilt": 19,
+   "nodes": 443,
+   "hidden": 324
+  },
+  {
+   "who": "empty",
+   "page": "crm/tasks",
+   "content": 425,
+   "blocked": 50,
+   "task": 416,
+   "script": 133,
+   "style": 156,
+   "layout": 8,
+   "built": 267,
+   "frameBuilt": 13,
+   "nodes": 434,
+   "hidden": 269
+  },
+  {
+   "who": "empty",
+   "page": "social/publish",
+   "content": 582,
+   "blocked": 4,
+   "task": 473,
+   "script": 293,
+   "style": 76,
+   "layout": 4,
+   "built": 30,
+   "frameBuilt": 12,
+   "nodes": 244,
+   "hidden": 153
+  },
+  {
+   "who": "empty",
+   "page": "pages",
+   "content": 402,
+   "blocked": 102,
+   "task": 391,
+   "script": 158,
+   "style": 134,
+   "layout": 7,
+   "built": 106,
+   "frameBuilt": 18,
+   "nodes": 327,
+   "hidden": 157
+  },
+  {
+   "who": "empty",
+   "page": "home",
+   "content": 342,
+   "blocked": 33,
+   "task": 650,
+   "script": 252,
+   "style": 147,
+   "layout": 18,
+   "built": 190,
+   "frameBuilt": 28,
+   "nodes": 421,
+   "hidden": 202
+  },
+  {
+   "who": "full",
+   "page": "products",
+   "content": 388,
+   "blocked": 39,
+   "task": 485,
+   "script": 305,
+   "style": 57,
+   "layout": 5,
+   "built": 76,
+   "frameBuilt": 24,
+   "nodes": 310,
+   "hidden": 169
+  },
+  {
+   "who": "full",
+   "page": "files",
+   "content": 411,
+   "blocked": 55,
+   "task": 461,
+   "script": 275,
+   "style": 81,
+   "layout": 5,
+   "built": 72,
+   "frameBuilt": 18,
+   "nodes": 294,
+   "hidden": 173
+  },
+  {
+   "who": "full",
+   "page": "browser",
+   "content": 333,
+   "blocked": 49,
+   "task": 398,
+   "script": 250,
+   "style": 71,
+   "layout": 6,
+   "built": 82,
+   "frameBuilt": 15,
+   "nodes": 303,
+   "hidden": 178
+  },
+  {
+   "who": "full",
+   "page": "crm/people",
+   "content": 856,
+   "blocked": 231,
+   "task": 1005,
+   "script": 357,
+   "style": 338,
+   "layout": 22,
+   "built": 1111,
+   "frameBuilt": 19,
+   "nodes": 1278,
+   "hidden": 960
+  },
+  {
+   "who": "full",
+   "page": "docs",
+   "content": 1486,
+   "blocked": 852,
+   "task": 1743,
+   "script": 840,
+   "style": 607,
+   "layout": 81,
+   "built": 4301,
+   "frameBuilt": 20,
+   "nodes": 4525,
+   "hidden": 224
+  },
+  {
+   "who": "full",
+   "page": "events",
+   "content": 1505,
+   "blocked": 978,
+   "task": 1774,
+   "script": 984,
+   "style": 437,
+   "layout": 67,
+   "built": 4904,
+   "frameBuilt": 19,
+   "nodes": 5132,
+   "hidden": 190
+  },
+  {
+   "who": "full",
+   "page": "calendar",
+   "content": 1009,
+   "blocked": 528,
+   "task": 1070,
+   "script": 631,
+   "style": 253,
+   "layout": 26,
+   "built": 2647,
+   "frameBuilt": 19,
+   "nodes": 2869,
+   "hidden": 1140
+  },
+  {
+   "who": "full",
+   "page": "giving/ledger",
+   "content": 743,
+   "blocked": 200,
+   "task": 742,
+   "script": 479,
+   "style": 166,
+   "layout": 15,
+   "built": 2290,
+   "frameBuilt": 19,
+   "nodes": 2518,
+   "hidden": 1881
+  },
+  {
+   "who": "full",
+   "page": "campaigns",
+   "content": 608,
+   "blocked": 179,
+   "task": 734,
+   "script": 435,
+   "style": 157,
+   "layout": 10,
+   "built": 2092,
+   "frameBuilt": 14,
+   "nodes": 2316,
+   "hidden": 1431
+  },
+  {
+   "who": "full",
+   "page": "blog",
+   "content": 417,
+   "blocked": 37,
+   "task": 461,
+   "script": 305,
+   "style": 49,
+   "layout": 4,
+   "built": 57,
+   "frameBuilt": 19,
+   "nodes": 286,
+   "hidden": 176
+  },
+  {
+   "who": "full",
+   "page": "newsletter/campaigns",
+   "content": 631,
+   "blocked": 149,
+   "task": 726,
+   "script": 482,
+   "style": 72,
+   "layout": 4,
+   "built": 320,
+   "frameBuilt": 17,
+   "nodes": 547,
+   "hidden": 433
+  },
+  {
+   "who": "full",
+   "page": "crm/forms",
+   "content": 420,
+   "blocked": 89,
+   "task": 475,
+   "script": 284,
+   "style": 114,
+   "layout": 6,
+   "built": 221,
+   "frameBuilt": 19,
+   "nodes": 449,
+   "hidden": 325
+  },
+  {
+   "who": "full",
+   "page": "crm/tasks",
+   "content": 458,
+   "blocked": 98,
+   "task": 568,
+   "script": 227,
+   "style": 171,
+   "layout": 12,
+   "built": 331,
+   "frameBuilt": 13,
+   "nodes": 504,
+   "hidden": 314
+  },
+  {
+   "who": "full",
+   "page": "social/publish",
+   "content": 596,
+   "blocked": 7,
+   "task": 519,
+   "script": 326,
+   "style": 68,
+   "layout": 4,
+   "built": 30,
+   "frameBuilt": 12,
+   "nodes": 250,
+   "hidden": 154
+  },
+  {
+   "who": "full",
+   "page": "pages",
+   "content": 382,
+   "blocked": 66,
+   "task": 544,
+   "script": 160,
+   "style": 111,
+   "layout": 6,
+   "built": 106,
+   "frameBuilt": 18,
+   "nodes": 333,
+   "hidden": 158
+  },
+  {
+   "who": "full",
+   "page": "home",
+   "content": 456,
+   "blocked": 115,
+   "task": 687,
+   "script": 272,
+   "style": 169,
+   "layout": 21,
+   "built": 728,
+   "frameBuilt": 28,
+   "nodes": 965,
+   "hidden": 430
+  }
+ ],
+ "profile": [
+  {
+   "who": "empty",
+   "page": "products",
+   "chunks": [
+    [
+     "(program)",
+     521
+    ],
+    [
+     "93794-203b9138ab9a1743.js",
+     69
+    ],
+    [
+     "4bd1b696-989fb15544b4f183.js",
+     52
+    ],
+    [
+     "layout-e6d9f6279ebbf549.js",
+     40
+    ],
+    [
+     "page-0754a3b0ed9eeed9.js",
+     18
+    ],
+    [
+     "76229-977fd3dbda57ac8c.js",
+     18
+    ],
+    [
+     "29271-016c4a52f65b4843.js",
+     12
+    ],
+    [
+     "15838-8e5812fb5d7c3767.js",
+     11
+    ]
+   ],
+   "functions": [
+    [
+     "(program) (program):-1:-1",
+     521
+    ],
+    [
+     "w layout-e6d9f6279ebbf549.js:0:21438",
+     36
+    ],
+    [
+     "dontForceLayout 93794-203b9138ab9a1743.js:0:105266",
+     36
+    ],
+    [
+     "anonymous page-0754a3b0ed9eeed9.js:0:1994",
+     15
+    ],
+    [
+     "querySelectorAll querySelectorAll:-1:-1",
+     10
+    ],
+    [
+     "n 93794-203b9138ab9a1743.js:50:4939",
+     6
+    ],
+    [
+     "az 4bd1b696-989fb15544b4f183.js:0:54382",
+     6
+    ],
+    [
+     "querySelector querySelector:-1:-1",
+     5
+    ],
+    [
+     "anonymous :-1:-1",
+     5
+    ],
+    [
+     "setProperty setProperty:-1:-1",
+     5
+    ],
+    [
+     "J 76229-977fd3dbda57ac8c.js:0:38965",
+     4
+    ],
+    [
+     "k 29271-016c4a52f65b4843.js:2:2730",
+     4
+    ],
+    [
+     "m 29271-016c4a52f65b4843.js:2:4415",
+     4
+    ],
+    [
+     "aI 4bd1b696-989fb15544b4f183.js:0:55587",
+     4
+    ],
+    [
+     "c 15838-8e5812fb5d7c3767.js:0:2730",
+     4
+    ]
+   ]
+  },
+  {
+   "who": "full",
+   "page": "products",
+   "chunks": [
+    [
+     "(program)",
+     638
+    ],
+    [
+     "4bd1b696-989fb15544b4f183.js",
+     96
+    ],
+    [
+     "93794-203b9138ab9a1743.js",
+     83
+    ],
+    [
+     "layout-e6d9f6279ebbf549.js",
+     54
+    ],
+    [
+     "76229-977fd3dbda57ac8c.js",
+     30
+    ],
+    [
+     "29271-016c4a52f65b4843.js",
+     27
+    ],
+    [
+     "66549-0f33a40f748dd5ea.js",
+     22
+    ],
+    [
+     "12580-ded2741b9c6612c8.js",
+     20
+    ]
+   ],
+   "functions": [
+    [
+     "(program) (program):-1:-1",
+     638
+    ],
+    [
+     "w layout-e6d9f6279ebbf549.js:0:21438",
+     48
+    ],
+    [
+     "dontForceLayout 93794-203b9138ab9a1743.js:0:105266",
+     44
+    ],
+    [
+     "k 29271-016c4a52f65b4843.js:2:2730",
+     15
+    ],
+    [
+     "op 4bd1b696-989fb15544b4f183.js:0:63344",
+     9
+    ],
+    [
+     "get 93242-eaea414e59bc37dd.js:0:25349",
+     9
+    ],
+    [
+     "anonymous 66549-0f33a40f748dd5ea.js:0:22816",
+     8
+    ],
+    [
+     "querySelectorAll querySelectorAll:-1:-1",
+     8
+    ],
+    [
+     "anonymous 66549-0f33a40f748dd5ea.js:0:5533",
+     8
+    ],
+    [
+     "az 4bd1b696-989fb15544b4f183.js:0:54382",
+     8
+    ],
+    [
+     "anonymous :-1:-1",
+     8
+    ],
+    [
+     "setAttribute setAttribute:-1:-1",
+     7
+    ],
+    [
+     "anonymous 12580-ded2741b9c6612c8.js:0:7486",
+     7
+    ],
+    [
+     "insertBefore insertBefore:-1:-1",
+     7
+    ],
+    [
+     "n 93794-203b9138ab9a1743.js:50:4939",
+     6
+    ]
+   ]
+  },
+  {
+   "who": "full",
+   "page": "events",
+   "chunks": [
+    [
+     "(program)",
+     981
+    ],
+    [
+     "1292-64c2e5da3eb6e687.js",
+     780
+    ],
+    [
+     "93794-203b9138ab9a1743.js",
+     349
+    ],
+    [
+     "46753e05.7ae5b225a2ddbd4d.js",
+     251
+    ],
+    [
+     "4bd1b696-989fb15544b4f183.js",
+     136
+    ],
+    [
+     "(garbage collector)",
+     73
+    ],
+    [
+     "querySelectorAll",
+     59
+    ],
+    [
+     "setAttribute",
+     43
+    ]
+   ],
+   "functions": [
+    [
+     "(program) (program):-1:-1",
+     981
+    ],
+    [
+     "d 1292-64c2e5da3eb6e687.js:0:32952",
+     342
+    ],
+    [
+     "a 1292-64c2e5da3eb6e687.js:0:31296",
+     322
+    ],
+    [
+     "dontForceLayout 93794-203b9138ab9a1743.js:0:105266",
+     311
+    ],
+    [
+     "O 46753e05.7ae5b225a2ddbd4d.js:0:10063",
+     244
+    ],
+    [
+     "m 1292-64c2e5da3eb6e687.js:0:33391",
+     99
+    ],
+    [
+     "(garbage collector) (garbage collector):-1:-1",
+     73
+    ],
+    [
+     "querySelectorAll querySelectorAll:-1:-1",
+     59
+    ],
+    [
+     "setAttribute setAttribute:-1:-1",
+     43
+    ],
+    [
+     "appendChild appendChild:-1:-1",
+     15
+    ],
+    [
+     "querySelector querySelector:-1:-1",
+     13
+    ],
+    [
+     "anonymous 12580-ded2741b9c6612c8.js:0:7486",
+     11
+    ],
+    [
+     "aI 4bd1b696-989fb15544b4f183.js:0:55587",
+     10
+    ],
+    [
+     "cg 4bd1b696-989fb15544b4f183.js:0:167079",
+     9
+    ],
+    [
+     "now now:-1:-1",
+     9
+    ]
+   ]
+  },
+  {
+   "who": "full",
+   "page": "calendar",
+   "chunks": [
+    [
+     "(program)",
+     525
+    ],
+    [
+     "4bd1b696-989fb15544b4f183.js",
+     178
+    ],
+    [
+     "93794-203b9138ab9a1743.js",
+     171
+    ],
+    [
+     "69934-be1e1ba77b8f9201.js",
+     133
+    ],
+    [
+     "46753e05.7ae5b225a2ddbd4d.js",
+     106
+    ],
+    [
+     "1292-64c2e5da3eb6e687.js",
+     98
+    ],
+    [
+     "page-09bc1e06b7310cdc.js",
+     77
+    ],
+    [
+     "46059-e326ff7fb09c4371.js",
+     60
+    ]
+   ],
+   "functions": [
+    [
+     "(program) (program):-1:-1",
+     525
+    ],
+    [
+     "anonymous 69934-be1e1ba77b8f9201.js:0:11434",
+     132
+    ],
+    [
+     "dontForceLayout 93794-203b9138ab9a1743.js:0:105266",
+     129
+    ],
+    [
+     "O 46753e05.7ae5b225a2ddbd4d.js:0:10063",
+     99
+    ],
+    [
+     "a 1292-64c2e5da3eb6e687.js:0:31296",
+     97
+    ],
+    [
+     "ep page-09bc1e06b7310cdc.js:0:35428",
+     50
+    ],
+    [
+     "querySelectorAll querySelectorAll:-1:-1",
+     37
+    ],
+    [
+     "r 46059-e326ff7fb09c4371.js:0:21152",
+     23
+    ],
+    [
+     "get 93242-eaea414e59bc37dd.js:0:25349",
+     22
+    ],
+    [
+     "setAttribute setAttribute:-1:-1",
+     19
+    ],
+    [
+     "a 67683-b2f4f9192736afb6.js:0:1268",
+     19
+    ],
+    [
+     "k 29271-016c4a52f65b4843.js:2:2730",
+     15
+    ],
+    [
+     "appendChild appendChild:-1:-1",
+     15
+    ],
+    [
+     "iy 4bd1b696-989fb15544b4f183.js:0:84386",
+     13
+    ],
+    [
+     "i 46059-e326ff7fb09c4371.js:0:3272",
+     13
+    ]
+   ]
+  },
+  {
+   "who": "full",
+   "page": "docs",
+   "chunks": [
+    [
+     "(program)",
+     697
+    ],
+    [
+     "93794-203b9138ab9a1743.js",
+     324
+    ],
+    [
+     "46753e05.7ae5b225a2ddbd4d.js",
+     206
+    ],
+    [
+     "4bd1b696-989fb15544b4f183.js",
+     183
+    ],
+    [
+     "29271-016c4a52f65b4843.js",
+     117
+    ],
+    [
+     "querySelectorAll",
+     52
+    ],
+    [
+     "12580-ded2741b9c6612c8.js",
+     37
+    ],
+    [
+     "93242-eaea414e59bc37dd.js",
+     30
+    ]
+   ],
+   "functions": [
+    [
+     "(program) (program):-1:-1",
+     697
+    ],
+    [
+     "dontForceLayout 93794-203b9138ab9a1743.js:0:105266",
+     278
+    ],
+    [
+     "O 46753e05.7ae5b225a2ddbd4d.js:0:10063",
+     203
+    ],
+    [
+     "k 29271-016c4a52f65b4843.js:2:2730",
+     87
+    ],
+    [
+     "querySelectorAll querySelectorAll:-1:-1",
+     52
+    ],
+    [
+     "setAttribute setAttribute:-1:-1",
+     29
+    ],
+    [
+     "anonymous 12580-ded2741b9c6612c8.js:0:7486",
+     17
+    ],
+    [
+     "get 93242-eaea414e59bc37dd.js:0:25349",
+     16
+    ],
+    [
+     "appendChild appendChild:-1:-1",
+     16
+    ],
+    [
+     "az 4bd1b696-989fb15544b4f183.js:0:54382",
+     12
+    ],
+    [
+     "m 29271-016c4a52f65b4843.js:2:4415",
+     12
+    ],
+    [
+     "op 4bd1b696-989fb15544b4f183.js:0:63344",
+     11
+    ],
+    [
+     "anonymous 4bd1b696-989fb15544b4f183.js:0:133421",
+     11
+    ],
+    [
+     "anonymous 4bd1b696-989fb15544b4f183.js:0:96486",
+     11
+    ],
+    [
+     "n 93794-203b9138ab9a1743.js:50:4939",
+     11
+    ]
+   ]
+  }
+ ]
+}
