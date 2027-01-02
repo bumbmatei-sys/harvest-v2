@@ -1,7 +1,7 @@
 "use client";
 /** The post page on phones (founder mockup): the post card with its like and comment row, then the comment cards and the bottom "Write a comment" bar with a round send button.
  *  Liking and commenting call the existing forum routes. Styles: community-phone.css. */
-import { useFailure } from "@/hooks/use-failure";
+import { useFailure, worked } from "@/hooks/use-failure";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -17,8 +17,8 @@ export function PostFooter({ slug, postId, title, likes, liked, likesOff, likeDi
     setBusy(true);
     const response = await fetch(`/api/communities/${encodeURIComponent(slug)}/likes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetType: "post", targetId: postId }) }).catch(() => null);
     setBusy(false);
-    if (response?.ok) { const result = await response.json() as { liked: boolean }; setState((s) => ({ liked: result.liked, likes: s.likes + (result.liked ? 1 : -1) })); }
-    else failure("like", () => void toggle());
+    if (response?.ok) { worked("like", postId); const result = await response.json() as { liked: boolean }; setState((s) => ({ liked: result.liked, likes: s.likes + (result.liked ? 1 : -1) })); }
+    else failure("like", () => void toggle(), postId);
   }
   return <div className="cp-postfoot">
     {!likesOff && <button type="button" className={cn("cp-btn cp-tap", state.liked && "cp-liked")} aria-pressed={state.liked} disabled={busy || likeDisabled} onClick={() => void toggle()} aria-label={t(state.liked ? "unlike" : "like", { title })}><Ic name="heart" />{state.likes}</button>}

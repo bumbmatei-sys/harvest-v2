@@ -10,5 +10,6 @@ export function firstCharacter(text: string) {
 
 /** The first character of each of a name's first `words` words, in capitals; `fallback` when the name has none. */
 export function initials(name: string, words = 2, fallback = "") {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, words).map(firstCharacter).join("").toUpperCase() || fallback;
+  // A capital can be longer than its letter ("ß" becomes "SS"): one mark stays one character.
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, words).map((word) => firstCharacter(firstCharacter(word).toUpperCase())).join("") || fallback;
 }

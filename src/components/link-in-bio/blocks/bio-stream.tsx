@@ -16,7 +16,7 @@ export function BioStreamCard({ title, handle, stream, preview, onOpen }: { titl
     {title && <h2 className="px-1 text-[15px] font-bold">{title}</h2>}
     <MediaCard seed={stream.id} title={stream.title} level={title ? 3 : 2} link={link}
       badge={stream.live ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--live-red)] px-3 py-1 text-xs font-bold text-[var(--live-red-fg)]"><span className="size-1.5 rounded-full bg-[var(--live-red-fg)] motion-safe:animate-pulse" aria-hidden="true" />{t("liveNow")}</span> : null}
-      line={<span suppressHydrationWarning>{[stream.live ? "" : day, formatTime(stream.startsAt, zone, locale)].filter(Boolean).join(" · ")}</span>}
+      line={<span className="block whitespace-normal break-words" suppressHydrationWarning>{[stream.live ? "" : day, formatTime(stream.startsAt, zone, locale, true)].filter(Boolean).join(" · ")}</span>}
       action={<Button asChild data-accent-action="" className="min-h-11 rounded-full px-5"><a {...link} tabIndex={-1} aria-hidden="true">{stream.live ? t("watch") : t("view")}</a></Button>} />
   </section>;
 }

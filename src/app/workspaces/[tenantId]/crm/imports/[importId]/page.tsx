@@ -46,6 +46,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
     const detail = row.raw.length === 0 ? t("erasedRow")
       : badge === "problem" ? t(`rowErrors.${(row.error ?? "changed_since_preview") as "missing_name"}`)
         : badge === "changed" && row.adds.length ? s("adds", { items: format.list(row.adds.map((key) => s(`addsItems.${key}`))) })
+          : badge === "skipped" && row.warning === "imported_before" ? t("rowWarnings.imported_before")
           : badge === "skipped" && row.recordName ? t("matchedWith", { name: row.recordName })
             : row.warning ? t(`rowWarnings.${row.warning as "company_not_found"}`) : contact || s(item.entity === "person" ? "noContact" : "noDomain");
     return { key: row.rowNumber, name: cell(row.raw, "name") || row.recordName || t("noName"), detail, badge,
@@ -62,7 +63,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
   const note = item.status === "rolled_back" ? t("rolledBackDescription", { removed: stats.removed ?? 0, reverted: stats.reverted ?? 0, kept: stats.kept ?? 0 })
     : item.status === "failed" ? t("failedDescription") : item.status === "running" ? t("resumeHelp") : undefined;
   return <ImportScreen key={item.id} tenantId={tenantId} outcome={outcome} diagnostics={can(workspace.role, "crm:read_diagnostics")} canRollBack={canRollBack} note={note} openColumns={query.step === "map"}
-    data={{ id: item.id, entity: item.entity, fileName: item.fileName, rowCount: item.rowCount, status: item.status, version: item.version, headers: item.headers, mapping: item.mapping, onMatch: item.onMatch,
+    data={{ id: item.id, entity: item.entity, fileName: item.fileName, rowCount: item.rowCount, status: item.status, version: item.version, headers: item.headers, mapping: item.mapping, onMatch: item.onMatch, addAgain: item.addAgain, importedBefore: stats.importedBefore ?? 0,
       samples, counts, ready: (stats.create ?? 0) + (stats.update ?? 0), remaining: item.remaining, failed: stats.failed ?? 0 }}
     rows={rows}
     pagination={<RecordPagination base={`${back}/${item.id}`} params={outcome === "all" ? {} : { outcome }} page={item.page} total={item.total} pageSize={IMPORT_PREVIEW_PAGE} label={t("rowsLabel", { file: item.fileName })} />} />;

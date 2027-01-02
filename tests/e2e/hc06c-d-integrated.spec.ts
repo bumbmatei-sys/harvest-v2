@@ -124,7 +124,9 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   // Scope to main: the router's live announcer can also hold an alert on slower runners.
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible();
   await expect(page.getByText("Synthetic Manual Person")).toHaveCount(0);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await shoot(page, "source-invalid-notice");
 
   // Channel-specific follow-up permission filters.

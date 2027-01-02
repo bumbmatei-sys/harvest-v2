@@ -4,14 +4,16 @@ import { MapBoundary } from "./map-boundary";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
+import { Church, List, LocateFixed, Search, SlidersHorizontal } from "lucide-react";
 import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DesktopListHeader } from "@/components/list-header";
+import { DirectoryAdd, type DirectoryAdds } from "./directory-add";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { request } from "@/hooks/use-request";
@@ -19,7 +21,6 @@ import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { ChipRow, chipClass } from "@/components/discover/discover-chips";
 import { useMyRequests } from "@/components/inquiries/my-requests";
 import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
@@ -120,11 +121,11 @@ function ListLogo({ ministryId }: { ministryId: string }) {
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
  * the list is the whole screen.
  */
-export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
+export function ChurchesScreen({ initial, others = [], ministers = false, adds = {} }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Ministers directory is open too: Filters offers it. */ ministers?: boolean; /** What the Plus offers this person. */ adds?: DirectoryAdds }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
-  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
-  // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
+  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), router = useRouter();
+  // What is shown is the address (`?show=`), so it can be linked to and survives a reload.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
   const [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(false), [failed, setFailed] = useState(false);
@@ -141,8 +142,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
-  // With no church listed there is nothing to put on a map: the empty screen takes the whole page.
-  const map = initial.length > 0 && streetsConfigured && !failed && (!style || hasStreets(style));
+  // Keep the map visible even when no church is listed yet; fall back to list-only only when streets are unconfigured or failed to load.
+  const map = streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -163,7 +164,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     ministryId: church.ministryId, name: church.name, following: false, denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
     places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
   }))];
-  // Every choice in Filters counts: a language and two kinds of access are three. Distance has its own chip.
+  // Every choice in Filters counts: a language and two kinds of access are three. Distance is counted beside them.
   const narrowedBy = Object.values(narrowed).reduce<number>((count, value) => count + (Array.isArray(value) ? value.length : 1), 0);
   const onList = narrowedBy + (radius === null ? 0 : 1), anyFilter = onList > 0;
   // With a filter on, or after an area search, the list holds what the database answered.
@@ -268,15 +269,21 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     else if (fromList.current) setListOpen(true);
     setFiltering(open);
   }
-  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, local: true, href: id === "all" ? "/account/churches" : `/account/churches?show=${id}` }));
-  const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, opener: true, onSelect: () => filtersOpen(true) };
+  // On a phone "Following" and "Requests" are told by the list, not the map: "Show results" opens it.
+  function showResults() {
+    if (view !== "all" && window.matchMedia("(max-width: 1023.98px)").matches) fromList.current = true;
+    filtersOpen(false);
+  }
+  // Everything that narrows or changes the list is in Filters: what is shown, how far, and the facts.
+  const chosenCount = onList + (view === "all" ? 0 : 1);
+  const filterButton = <EarlyTap><PhoneRoundButton label={chosenCount ? t("filtersActive", { count: chosenCount }) : t("filters")} data-active={chosenCount > 0} data-church-filter-button="" onClick={() => filtersOpen(true)}>
+    <SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></EarlyTap>;
+  // Only the address changes, so it answers at once, also with no connection.
+  const show = (next: string) => window.history.replaceState(null, "", next === "all" ? "/account/churches" : `/account/churches?show=${next}`);
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
-  // On a phone the same action is the last thing in the chip row, so one row stands before the first church.
-  const locateChip = <EarlyTap><Button type="button" variant="outline" size="icon" className="size-11 rounded-full" aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
-    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button></EarlyTap>;
   const locateButton = <EarlyTap><button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button></EarlyTap>;
   const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => void narrow(chosen.current, radius)}>{t("showAll")}</Button>;
@@ -303,40 +310,26 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     </ToolRows>;
   // Never a list cut short without saying so.
   const further = view !== "requests" && !!held?.next && <Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void showMore()}>{more && <Spinner />}{t("showMore")}</Button>;
-  const distanceChip = <DropdownMenu>
-    <DropdownMenuTrigger asChild><Button type="button" variant={radius === null ? "outline" : "secondary"} size="responsive" data-chip="" data-church-distance-chip="" aria-label={radius === null ? undefined : t("distanceChosen", { distance: distance(radius, locale) })}
-      className={chipClass(radius !== null)}>
-      {radius === null ? t("radiusLabel") : distance(radius, locale)}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
-    {/* A short list hanging from the chip, also on a phone: the chip may already be in a drawer, and a second drawer over it is one too many. */}
-    {/* Ends where the chip ends and keeps the page's side margin, so it never runs into the screen edge or the map. */}
-    <DropdownMenuContent align="end" collisionPadding={16} sheet={false}>
-      {[null, ...radii()].map((km) => <DropdownMenuCheckboxItem key={km ?? "any"} checked={radius === km} onCheckedChange={() => void pickDistance(km)} className="min-h-11" suppressHydrationWarning>
-        {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
-    </DropdownMenuContent>
-  </DropdownMenu>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-sm:gap-x-0.5! max-sm:[&_[data-chip]]:px-2! max-lg:[&_[data-chip]]:min-w-11 lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")}>
-      <div className="flex items-center justify-between gap-3 max-lg:sr-only">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        {switcher && <div className="max-lg:hidden">{switcher}</div>}
-      </div>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchShort") }} moreTitle={t("title")} trailing={<>{filterButton}<DirectoryAdd {...adds} /></>}>
+      <h1 className="sr-only lg:hidden">{directories("title")}</h1>
+      {/* The computer list header: title, then Search, Filters and Add in one row; the list and the map stand under it. */}
+      <DesktopListHeader className="max-lg:hidden" title={directories("title")} search={{ value: text, onChange: setText, name: t("search"), placeholder: t("searchPlaceholder") }}
+        onFilters={() => filtersOpen(true)} filtersOn={chosenCount > 0} add={<DirectoryAdd {...adds} labelled />} />
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
-        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
-          {search("max-lg:hidden shrink-0")}
-          {chipRow}
-          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
+        <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-8.125rem)] lg:overflow-y-auto")} data-church-list="">
+          {view === "all" && !position && locateButton}
           {choices}
           {problemNote}
           {rows}
           {further}
         </div>
-        {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]"} data-church-map-all="">
+        {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-8.125rem)]"} data-church-map-all="">
           {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} failed={failed} onRetry={() => { setFailed(false); setChurchesMap(() => loadMap()); }}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
@@ -345,6 +338,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
               {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button></EarlyTap>
           </div>
           {searchHere && <div className="absolute inset-x-3 top-16 z-10 flex justify-center lg:top-3">{searchHere}</div>}
+          {/* When no church is listed yet, keep the map visible with a small status note on both phone and desktop. */}
+          {all.length === 0 && !wanted && !anyFilter && !inArea && filter === "all" && !held?.next && <p role="status" data-church-none="" className="pointer-events-none absolute left-1/2 top-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-full border bg-background px-4 py-2 text-center text-sm text-foreground shadow-soft">{t("empty")}</p>}
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
           {(wanted !== "" || filter === "following" || matched !== null) && shown.length === 0 && followedShown.length === 0 && !held?.next && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
@@ -352,10 +347,24 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     </ToolScreen>
 
     <ResponsivePanel open={filtering} onOpenChange={filtersOpen} title={t("filters")} name="data-church-filters" footer={<div className="grid grid-cols-2 gap-3">
-      <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={!narrowedBy} onClick={() => pick({})}>{t("clear")}</Button>
-      <Button type="button" className="min-h-11 rounded-full" onClick={() => filtersOpen(false)}>{t("showResults")}</Button>
+      <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={!chosenCount} onClick={() => everything()}>{t("clear")}</Button>
+      <Button type="button" className="min-h-11 rounded-full" onClick={showResults}>{t("showResults")}</Button>
     </div>}>
       <div className="flex flex-col gap-4">
+        {ministers && <Field><FieldLabel htmlFor="churches-directory">{directories("label")}</FieldLabel>
+          <NativeSelect id="churches-directory" className="min-h-11" value="churches" onChange={(event) => router.push(`/account/${event.target.value}`)}>
+            <NativeSelectOption value="churches">{directories("churches")}</NativeSelectOption><NativeSelectOption value="ministers">{directories("ministers")}</NativeSelectOption>
+          </NativeSelect></Field>}
+        <Field><FieldLabel htmlFor="churches-show">{t("show")}</FieldLabel>
+          <NativeSelect id="churches-show" className="min-h-11" value={view} onChange={(event) => show(event.target.value)}>
+            {(["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => <NativeSelectOption key={id} value={id}>{id === "requests" ? requests("title") : t(`chips.${id}`)}</NativeSelectOption>)}
+          </NativeSelect></Field>
+        <Field><FieldLabel htmlFor="churches-distance">{t("radiusLabel")}</FieldLabel>
+          <NativeSelect id="churches-distance" className="min-h-11" value={radius ?? ""} onChange={(event) => void pickDistance(event.target.value === "" ? null : Number(event.target.value))}>
+            <NativeSelectOption value="">{t("anyDistance")}</NativeSelectOption>{(filtering ? radii() : []).map((km) => <NativeSelectOption key={km} value={km} suppressHydrationWarning>{distance(km, locale)}</NativeSelectOption>)}
+          </NativeSelect></Field>
+        {/* A refused location puts the choice back: say why where it was made. */}
+        {problemNote}
         <Field><FieldLabel htmlFor="churches-denomination">{t("denomination")}</FieldLabel>
           <NativeSelect id="churches-denomination" className="min-h-11" value={narrowed.denomination ?? ""} onChange={(event) => pick({ ...narrowed, denomination: event.target.value || undefined })}>
             <NativeSelectOption value="">{t("any")}</NativeSelectOption>{denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
@@ -382,9 +391,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <PhoneSheet open={map && listOpen} onOpenChange={setListOpen}>
       <PhoneSheetContent title={t("title")} closeLabel={shell("phoneBack")} className="h-[80dvh]">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
-          {search("")}
-          {chipRow}
-          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
+          <div className="flex items-center gap-1">{search("min-w-0 flex-1")}{filterButton}</div>
+          {view === "all" && !position && locateButton}
           {choices}
           {problemNote}
           {rows}

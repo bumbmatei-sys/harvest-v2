@@ -295,11 +295,13 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await page.request.post(api, { headers: { origin }, data: { name: "Injected", tenantId } })).status()).toBe(400);
   expect((await page.request.post(api, { headers: { origin: "https://untrusted.example.test" }, data: { name: "Forbidden" } })).status()).toBe(403);
   await page.getByRole("button", { name: "Add person", exact: true }).first().click();
-  await page.getByLabel("Full name").fill("Synthetic Ada Rivers");
-  await page.getByLabel("Email address").fill(`ada-${marker}@example.test`);
-  await page.getByLabel("Phone", { exact: false }).fill("+49 123 456789");
-  await page.getByLabel("Social handle", { exact: false }).fill("@synthetic-ada");
-  await page.getByLabel("Notes", { exact: false }).fill("Synthetic browser seed for the contacts workflow.");
+  // The fields are looked for in the form: the list's search behind it is named with the same words (name, email, phone, handle).
+  const adding = page.getByRole("dialog");
+  await adding.getByLabel("Full name").fill("Synthetic Ada Rivers");
+  await adding.getByLabel("Email address").fill(`ada-${marker}@example.test`);
+  await adding.getByLabel("Phone", { exact: false }).fill("+49 123 456789");
+  await adding.getByLabel("Social handle", { exact: false }).fill("@synthetic-ada");
+  await adding.getByLabel("Notes", { exact: false }).fill("Synthetic browser seed for the contacts workflow.");
   await page.route(`**${api}`, (route) => route.request().method() === "POST" ? route.abort("failed") : route.continue());
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("No answer came back, so this may already be saved.");
@@ -367,8 +369,8 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await matrix(page, "contacts-list");
   await shellMatrix(page);
 
-  await page.getByRole("searchbox", { name: "Search people" }).fill("no-such-contact");
-  await page.getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).fill("no-such-contact");
+  await page.getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(page.getByRole("heading", { name: "No matching people" })).toBeVisible();
   await capture(page, "contacts-no-results-terracotta-dark");
   await page.getByRole("link", { name: "Reset view" }).click();

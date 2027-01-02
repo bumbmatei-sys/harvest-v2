@@ -103,9 +103,10 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
             element.focus();
             element.setSelectionRange(element.value.length, element.value.length);
           }}>
-            <Command filter={(value, search) => searchIncludes(value, search) ? 1 : 0}><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
+            {/* Only the name is searched: the value tells two people of one name apart, and nobody types it. */}
+            <Command filter={(_, search, names) => searchIncludes(names?.join(" ") ?? "", search) ? 1 : 0}><CommandInput placeholder={t("findMember")} aria-label={t("findMember")} />
               <CommandList><CommandEmpty>{t("noMembers")}</CommandEmpty>
-                {members.map(person => <CommandItem className="min-h-11" value={`${person.name} ${person.id}`}
+                {members.map(person => <CommandItem className="min-h-11" value={person.id} keywords={[person.name]}
                   key={person.id} onSelect={() => mention(person)}>{person.name}</CommandItem>)}
               </CommandList>
             </Command>

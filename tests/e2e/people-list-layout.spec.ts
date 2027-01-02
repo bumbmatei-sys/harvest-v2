@@ -130,8 +130,8 @@ test("People list: a filled list with tags, saved lists, filters and the phone c
   await expect(card().getByRole("list", { name: "Active filters" })).toBeVisible();
   await card().getByRole("button", { name: "Clear filters" }).click();
   await expect(card().getByRole("list", { name: "Active filters" })).toBeHidden();
-  await card().getByRole("searchbox", { name: "Search people" }).fill("Maria");
-  await card().getByRole("searchbox", { name: "Search people" }).press("Enter");
+  await card().getByRole("searchbox", { name: /^Search by name, email/ }).fill("Maria");
+  await card().getByRole("searchbox", { name: /^Search by name, email/ }).press("Enter");
   await expect(card().locator("tbody").getByText("Maria Ionescu", { exact: true })).toBeVisible();
   await expect(card().locator("tbody").getByText("Andrei Pop", { exact: true })).toHaveCount(0);
   await card().getByRole("button", { name: "Clear filters" }).click();

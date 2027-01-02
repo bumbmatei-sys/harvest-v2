@@ -60,7 +60,7 @@ export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onB
 
 export type BuilderRow = { id: string; label: string; summary: string; hidden: boolean; problem: boolean; icon: LucideIcon; tone: PhoneTone };
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
-export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string;
+export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; /** The same in a word or two, shown on the grey tile. */ short?: string; add: () => string;
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
 export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode; /** Holds work that closing would lose: the drawer asks. */ dirty?: boolean; /** The person was asked and chose to discard it. */ onDiscard?: () => void; /** Opened from somewhere else on the screen (the header), so it has no row in the list. */ unlisted?: boolean };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
@@ -264,8 +264,8 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
               className="relative flex h-full w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
-              {/* Greyed out is enough to see; the reason is only read aloud. */}
-              {option.disabled && <span className="sr-only">{option.disabled}</span>}
+              {/* A grey tile says why in a word or two where the screen gives them; the full reason is read aloud. */}
+              {option.disabled && (option.short ? <><span aria-hidden="true" className="text-xs leading-tight font-normal">{option.short}</span><span className="sr-only">{option.disabled}</span></> : <span className="sr-only">{option.disabled}</span>)}
             </button>
           </li>)}</ul>
         </section>)}

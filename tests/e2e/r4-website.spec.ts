@@ -37,7 +37,7 @@ async function audit(page: Page, name: string) {
   await scheme(page, "light");
 }
 
-test("Website / Blog articles on phones: flat rows, search, chips, actions behind •••", async ({ page }) => {
+test("Articles on phones: flat rows, search, chips, actions behind •••", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,7 +76,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 
   await audit(page, "website-blog");
-  await expectToolScreen(page, "Website");
+  await expectToolScreen(page, "Articles");
 
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
   await filterBy("Published");
@@ -90,10 +90,10 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await expect(page.getByRole("dialog").getByRole("button", { name: "Delete" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("Autumn");
+  await main.getByRole("searchbox", { name: "Search articles…" }).fill("Autumn");
   await expect(rows).toHaveCount(1);
   await expect(list).toContainText("Autumn Welcome Guide");
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("");
+  await main.getByRole("searchbox", { name: "Search articles…" }).fill("");
   await expect(rows).toHaveCount(2);
 
   await main.locator("[data-phone-more]").click();

@@ -10,12 +10,11 @@ import { FreeAccountMenu } from "./free-account-menu";
 import { PagesSheet, type PhonePage } from "./phone-header";
 import { NotificationsBell } from "./notifications-bell";
 import { PersonalNotificationsSheet } from "@/components/notifications/personal-notifications-sheet";
-import { PhoneHeaderActions } from "./header-actions";
 
 
 /**
- * The personal app's top bar (aligned with the ministry Home): Home shows a plain "Personal" title on the left; every other screen its title with a chevron only
- * for two or more pages (`phoneTitleMenu`). The profile picture on the right opens the one "Your account" sheet (the person, their ministries and the account's rows). The bell opens the notifications screen. Signed out there is no account to switch: the title stays plain and the avatar is the sign-in link.
+ * The personal app's top bar (aligned with the ministry Home): Home shows a plain "Personal" title in the middle; every other screen its title with a chevron only
+ * for two or more pages (`phoneTitleMenu`). The profile picture on the left opens the one "Your account" sheet (the person, their ministries and the account's rows). The bell on the right opens the notifications screen. Signed out there is no account to switch: the title stays plain and the avatar is the sign-in link.
  */
 export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, returnTo, notes }: { /** The Notes screen is open here (the account menu's row). */ notes?: boolean; home: boolean; title: string; /** The open app's pages: with several, the title opens them as a sheet, as in the ministry. */ pages?: readonly PhonePage[]; name?: string; signedIn: boolean; returnTo: string }) {
   const t = useTranslations("ComponentsAppShell"), free = useTranslations("FreeApp"), pathname = usePathname();
@@ -34,17 +33,18 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
   const account = <FreeAccountMenu signedIn={signedIn} name={name} returnTo={returnTo} notes={notes} home={home} button open={open} onOpenChange={(next) => setSheet(next ? "account" : null)} />;
   const label = home ? t("phoneSwitcherPersonal") : title;
   const body = <>
-    <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{label}</span>
+    <span data-phone-destination="" className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.65px]">{label}</span>
     {menu === "pages" && <><ArrowDownIcon aria-hidden="true" className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{t("phonePages")}</span></>}
   </>;
-  return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
+  const identity = "relative col-start-2 row-start-1 flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 justify-self-center";
+  return <div data-phone-header-row="" data-top-row="" className="grid w-full items-center gap-x-2 lg:hidden">
+    <div data-phone-account="" className="col-start-1 row-start-1 flex justify-self-start">{account}</div>
     {menu
-      ? <EarlyTap><button type="button" data-phone-identity="" onClick={() => setSheet("pages")} aria-haspopup="dialog" className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button></EarlyTap>
-      : <div data-phone-identity="" className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2">{body}</div>}
-    <PhoneHeaderActions className="ms-auto">
+      ? <EarlyTap><button type="button" data-phone-identity="" onClick={() => setSheet("pages")} aria-haspopup="dialog" className={cn(identity, "rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}>{body}</button></EarlyTap>
+      : <div data-phone-identity="" className={identity}>{body}</div>}
+    <div data-top-actions="" className="col-start-3 row-start-1 flex items-center justify-self-end">
       {signedIn && <button type="button" aria-haspopup="dialog" aria-label={unread > 0 ? t("phoneNotificationsUnread", { count: unread }) : free("notifications")} data-phone-notifications="" onClick={() => setNotices(true)} className="relative grid size-11 place-items-center rounded-full text-[var(--hv-tab-active)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><NotificationsBell unread={unread > 0} /></button>}
-      <div data-phone-account="" className="flex">{account}</div>
-    </PhoneHeaderActions>
+    </div>
     {signedIn && <PersonalNotificationsSheet open={notices} onOpenChange={setNotices} onUnread={setUnread} />}
     {picker && <PagesSheet open={sheet === "pages"} onClose={() => setSheet(null)} title={title} pages={pages} />}
   </div>;

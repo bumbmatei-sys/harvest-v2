@@ -171,7 +171,7 @@ Numbers, not switches (the values are not written in this public repository). Le
 
 ## Download limit
 
-A number, not a switch, set as a secret of the Worker (the value is not written in this public repository). Left out, there is no limit. **Leave it unset until the download buttons show the refusal's words** (they are plain links today, so a refused download would fail without saying why).
+A number, not a switch, set as a secret of the Worker (the value is not written in this public repository). Left out, there is no limit. The download buttons ask first and show the refusal's words with the time to wait; a link opened without script, or in a new tab, gets the refusal as a short file. Privacy request files are counted apart, with the same number.
 
 | Setting | What it limits |
 | --- | --- |

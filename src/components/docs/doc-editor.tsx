@@ -28,6 +28,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { FilePicker } from "@/components/docs/file-picker";
 import { MoveDialog } from "@/components/docs/move-dialog";
 import type { Person } from "@/components/docs/docs-api";
+import { useRenameDoc } from "@/components/docs/use-rename-doc";
 import { NameDialog } from "@/components/docs/name-dialog";
 import { PageShareDialog } from "@/components/docs/page-share-dialog";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
@@ -62,7 +63,7 @@ import { searchIncludes } from "@/lib/search-fold";
 type PageData = { id: string; parentId: string | null; title: string; subtitle: string; icon: string | null; content: DocContent; style: PageStyle; protected: boolean; version: number; updatedAt: string; archivedAt: string | null; contributors: { userId: string; name: string }[] };
 type Save = "saved" | "unsaved" | "saving" | "error" | "conflict";
 type Panel = "comments" | "styles" | "relationships" | "templates" | "export" | "history" | null;
-type Dlg = "sharePage" | "renameDoc" | "renamePage" | "moveDoc" | "trashDoc" | "deletePage" | "share" | "attach" | "cover" | "saveTemplate" | "updateTemplate" | null;
+type Dlg = "sharePage" | "renamePage" | "moveDoc" | "trashDoc" | "deletePage" | "share" | "attach" | "cover" | "saveTemplate" | "updateTemplate" | null;
 const pageIcons = ["📄", "📝", "📖", "✝️", "🙏", "🕊️", "🎵", "📅", "✅", "💡", "📌", "⭐", "❤️", "🏠", "👥", "🎓", "📣", "💬", "📊", "🗂️"];
 const AUTOSAVE_MS = 900;
 // The Pages sidebar's collapsed state is remembered per browser; storage can be blocked, so every access is guarded and the choice also lives in memory.
@@ -88,6 +89,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   // A page share limits what the person may do to the one page: the doc-level rights are all closed, so the effective rights follow that page's role.
   const rights = pageOnly ? { read: true, manage: false, write: pageRole === "edit", comment: pageRole === "edit" || pageRole === "comment", pageOnly } : detail.rights;
   const api = `/api/workspaces/${tenantId}/docs/${doc.id}`;
+  const rename = useRenameDoc(tenantId);
   const [title, setTitle] = useState(page.title), [subtitle, setSubtitle] = useState(page.subtitle), [icon, setIcon] = useState(page.icon), [style, setStyle] = useState<PageStyle>(page.style), [locked, setLocked] = useState(page.protected);
   const [save, setSave] = useState<Save>("saved"), [updatedAt, setUpdatedAt] = useState(doc.updatedAt), [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null), [focusPage, setFocusPage] = useState(false), [focusBlock, setFocusBlock] = useState(false), [pagesOpen, setPagesOpen] = useState(false), [dialog, setDialog] = useState<Dlg>(null);
@@ -301,7 +303,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
   async function menuAction(action: MenuAction) {
     const current = pages.find((p) => p.id === page.id)!;
     switch (action) {
-      case "renameDoc": setDialog("renameDoc"); return;
+      // The title on the page may still be on its way, and it can name the document: saved first, so the dialog starts from that.
+      case "renameDoc": await flush(); await rename.open(doc.id, doc.title); return;
       case "projects": setProjectsOpen(true); return;
       case "copyDocLink": case "copyPageLink": { const ok = await copyText(`${origin}${action === "copyDocLink" ? docHref(tenantId, doc.id) : pageHref(page.id)}`); if (ok) notify.success(t("linkCopied")); else notify.error(t("linkNotCopied")); return; }
       case "favorite": { const next = !favorite; setFavorite(next); setFavoritePlacement(next ? "top" : null); const r = await call(next ? "PUT" : "DELETE", "/favorite", next ? { placement: "top" } : undefined); if (!r.ok) { setFavorite(!next); setFavoritePlacement(doc.favoritePlacement); } else router.refresh(); return; }
@@ -490,8 +493,8 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
       setInsertMode(null);
     }} />
     <SaveTemplateDialog key={`${dialog}`} open={dialog === "saveTemplate" || dialog === "updateTemplate"} onOpenChange={(o) => !o && setDialog(null)} tenantId={tenantId} docId={doc.id} pageId={page.id} mode={dialog === "updateTemplate" ? "update" : "save"} templates={templateRows} onDone={() => { notify.success(t("templateSaved")); setTemplatesTick((n) => n + 1); }} />
-    <NameDialog open={dialog === "renameDoc"} onOpenChange={(o) => !o && setDialog(null)} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={doc.title}
-      onSubmit={async (name) => { const r = await call("PATCH", "", { title: name }); if (r.ok) { router.refresh(); return undefined; } return r.error; }} />
+    <NameDialog open={rename.renaming !== null} onOpenChange={(o) => !o && rename.close()} title={t("renameDoc")} label={t("docName")} submitLabel={t("save")} maxLength={200} required={false} initial={rename.renaming?.name ?? ""}
+      onSubmit={rename.submit} />
     <NameDialog open={renameTarget !== null} onOpenChange={(o) => !o && setRenameTarget(null)} title={t("renamePage")} label={t("pageTitleField")} submitLabel={t("save")} maxLength={200} required={false} initial={renameTarget?.title ?? ""}
       onSubmit={async (name) => {
         if (!renameTarget) return undefined;

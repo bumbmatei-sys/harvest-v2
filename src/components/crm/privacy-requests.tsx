@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { useRequest } from "@/hooks/use-request";
 import { cn } from "@/lib/utils";
 import { readAgainIfReachable } from "@/hooks/use-once";
+import { exportLimitMessage } from "@/lib/download";
 
 const kinds = ["access", "erasure", "correction", "restriction", "objection", "portability"] as const;
 const refusals = ["manifestly_unfounded", "excessive", "identity_not_verified", "legal_exemption"] as const;
@@ -96,7 +97,7 @@ function One({ tenantId, request: item }: { tenantId: string; request: PrivacyRe
     setBusy(true); setError("");
     try {
       const response = await fetch(`${api}/${item.id}/export`, { method: "POST" });
-      if (!response.ok) { setError(t("downloadFailed")); return; }
+      if (!response.ok) { setError(exportLimitMessage(response) ?? t("downloadFailed")); return; }
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await response.blob());
       link.download = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "contact-data.json";

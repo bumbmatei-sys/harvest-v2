@@ -102,6 +102,14 @@ describe("notify helper", () => {
     expect(toast.error).toHaveBeenCalledWith("Failed", {});
     expect(toast.info).toHaveBeenCalledWith("Heads up", {});
   });
+  it("keeps a failure that offers an action until it is used or closed, whatever time the screen asked for", () => {
+    notify.error("Not saved", { duration: 10_000, action: { label: "Try again", onClick: () => undefined } });
+    expect(toast.error).toHaveBeenLastCalledWith("Not saved", expect.objectContaining({ duration: Infinity }));
+    notify.error("No connection", { duration: 4000 });
+    expect(toast.error).toHaveBeenLastCalledWith("No connection", expect.objectContaining({ duration: 4000 }));
+    notify.success("Removed", { duration: 8000, action: { label: "Undo", onClick: () => undefined } });
+    expect(toast.success).toHaveBeenLastCalledWith("Removed", expect.objectContaining({ duration: 8000 }));
+  });
   it("passes description, id, duration and a single action", () => {
     const onClick = vi.fn();
     notify.success("Removed", { description: "One item", id: "x", duration: 9000, action: { label: "Undo", onClick } });

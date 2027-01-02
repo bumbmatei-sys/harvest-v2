@@ -1,4 +1,4 @@
-import { throttleExport } from "@/server/export-limit";
+import { limitExport } from "@/server/export-limit";
 import { getDb } from "@/db/client";
 import { contactExportFileName, exportContactForRequest } from "@/server/crm-rights-export";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
@@ -11,12 +11,12 @@ export async function POST(request: Request, { params }: Context) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request), { tenantId, requestId } = await params, now = new Date();
-    const limited = await throttleExport(user);
-    if (limited) return limited;
-    const data = await exportContactForRequest(getDb(), user, tenantId, requestId, now);
-    return new Response(JSON.stringify(data, null, 2), { headers: {
-      "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="${contactExportFileName(now)}"`,
-      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    return await limitExport(user, async () => {
+      const data = await exportContactForRequest(getDb(), user, tenantId, requestId, now);
+      return new Response(JSON.stringify(data, null, 2), { headers: {
+        "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="${contactExportFileName(now)}"`,
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+    }, "rights");
   } catch (error) {
     const response = errorResponse(error);
     response.headers.set("Cache-Control", "private, no-store");

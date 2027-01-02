@@ -9,7 +9,6 @@ import { getWorkspace } from "@/server/workspaces";
 import { givingStandingFor, listGivingMethods } from "@/server/ways-to-give";
 import { waysToGiveEnabled } from "@/server/ways-to-give-mode";
 import { lookupPublicBio, peekBioHandle } from "@/server/link-in-bio";
-import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import type { BioView } from "@/lib/link-in-bio";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -38,5 +37,5 @@ export default async function WaysToGivePage({ params }: { params: Promise<{ ten
   const taken = await editorFacts(db, user, tenantId, published ? "published" : "draft"), live = liveSettings(taken.settings, taken.settingsLive);
   const view: BioView = published ?? { handle: handle ?? tenantId, ministryName: workspace.name, name: workspace.name, bio: "", tabs: [], layout: "single",
     showCover: true, photoAlign: "center", iconStyle: "outline", hasPhoto: false, hasCover: false, scheme: "auto", buttons: "filled", brandTheme: null, socials: [] };
-  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} page={{ view, handle: handle ?? tenantId, photoFileId: own?.photoFileId ?? null, coverFileId: own?.coverFileId ?? null, follows: churchDirectoryListingEnabled(), logo: live.logo, cover: live.cover }} />;
+  return <WaysToGiveManager tenantId={tenantId} ministryName={workspace.name} initial={methods} standing={standing} page={{ view, handle: handle ?? tenantId, photoFileId: own?.photoFileId ?? null, coverFileId: own?.coverFileId ?? null, logo: live.logo, cover: live.cover }} />;
 }
