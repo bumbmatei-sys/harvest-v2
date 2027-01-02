@@ -64,6 +64,12 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(unifiedNavOn ? `${root}/newsletter/analytics` : `${root}/newsletter/campaigns`);
   // The Newsletter Dashboard is a page of Publish's Analytics section with the unified menu, the Newsletter section's first pill before.
+  // A slow phone shows the dashboard from the first HTML, before any script has run, not the computer's screen.
+  await page.route(/\/_next\/static\/.*\.js/, (route) => route.abort());
+  await page.goto(`${root}/newsletter/dashboard`);
+  await expect(page.getByTestId("phone-newsletter-dashboard")).toBeVisible();
+  await expect(page.getByTestId("phone-newsletter-dashboard").getByTestId("stat-card")).toHaveCount(2);
+  await page.unroute(/\/_next\/static\/.*\.js/);
   await page.goto(`${root}/newsletter/dashboard`);
   const dashboard = page.getByTestId("phone-newsletter-dashboard");
   const dashboardReady = async () => { await expect(dashboard).toBeVisible(); await expect(dashboard.getByTestId("stat-card")).toHaveCount(2); };
