@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chat-footer.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { AtSign, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -54,6 +55,8 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
   const field = useRef<HTMLTextAreaElement>(null);
   // Set when a member is chosen: closing the picker then returns focus to the message field, not the @ button, so typing carries on in the message.
   const chosen = useRef(false);
+  // Before the page is ready a typed word is replaced by the empty field the server drew, so the words wait until then.
+  const hydrated = useHydrated();
   // Start at one line and grow with the text. field-sizing does this natively where supported; this covers the rest.
   useLayoutEffect(() => {
     const element = field.current;
@@ -77,7 +80,7 @@ export function ChatComposer({ draft, onChange, onSend, onCancel, busy, blocked,
     <label className="sr-only" htmlFor={id}>{label}</label>
     <Card data-cp-pill="" className="gap-0 rounded-2xl py-0">
       <CardContent className="flex items-end gap-1 p-1.5">
-        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={maxLength} disabled={blocked || busy}
+        <Textarea ref={field} id={id} value={draft.text} className="max-h-25 min-h-11 flex-1 resize-none border-transparent bg-transparent py-2.5 text-base leading-5 shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent" maxLength={maxLength} disabled={blocked || busy} readOnly={!hydrated}
           rows={1} placeholder={label} onChange={event => {
             const text = event.target.value;
             onChange({ ...draft, text });
