@@ -1,7 +1,7 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
   ActivityIcon, BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
-  ReportsIcon, SavedIcon, BrowserTileIcon, FinancesTileIcon, FormsTileIcon, ProductsTileIcon, SocialTileIcon, WorkspaceTileIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
+  ReportsIcon, SavedIcon, FinancesTileIcon, FormsTileIcon, ProductsTileIcon, SocialTileIcon, WorkspaceTileIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
 
@@ -129,7 +129,7 @@ export const ministryDrawerTiles = [
   { id: "files", tools: ["files"], pin: ["files"], icon: FilesIcon },
   { id: "public", tools: ["website"], pin: ["website"], icon: WebsiteIcon },
   { id: "reports", tools: ["reports"], pin: ["reports"], icon: ReportsIcon },
-  { id: "browser", tools: ["browser"], pin: [], icon: BrowserTileIcon },
+  { id: "browser", tools: ["browser"], pin: [], icon: DiscoverIcon },
 ] as const;
 export type DrawerTileId = typeof ministryDrawerTiles[number]["id"];
 export type DrawerTile = { id: DrawerTileId; icon: AppIcon; href: string; active: boolean; /** The favorite Edit switches; null when none of its tools can be a favorite. */ pin: string | null; tools: string[] };
@@ -144,8 +144,10 @@ export function drawerTiles(apps: readonly Pick<PhoneApp, "id" | "href" | "activ
 }
 /** The tools listed beside the open one in the header's picker: its whole tile (Workspace: Projects, Tasks, Calendar). */
 export function tileTools(tool: string | null | undefined): readonly string[] {
-  return ministryDrawerTiles.find((tile) => (tile.tools as readonly string[]).includes(tool ?? ""))?.tools ?? (tool ? [tool] : []);
+  return tileOf(tool)?.tools ?? (tool ? [tool] : []);
 }
+/** The tile a tool stands behind. */
+export const tileOf = (tool: string | null | undefined) => ministryDrawerTiles.find((tile) => (tile.tools as readonly string[]).includes(tool ?? ""));
 
 /** The app whose tile colour a create kind wears in the Create sheet (the compact model's group it belongs to). */
 export const createKindApp: Record<string, string> = {

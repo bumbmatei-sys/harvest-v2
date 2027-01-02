@@ -100,6 +100,7 @@ test("ministry dock: Home, Inbox, People, the tools button and the +; the grid, 
   await page.locator("button[data-phone-identity]").click();
   const picker = page.locator("[data-phone-page-sheet]");
   await expect(picker.getByRole("link")).toHaveText(["Projects", "Tasks", "Calendar"]);
+  await expect(picker.getByRole("heading", { name: "Workspace" })).toBeVisible();
   await checks(page, "workspace-picker");
   await picker.getByRole("link", { name: "Tasks" }).click();
   await expect(page).toHaveURL(/\/crm\/tasks/);

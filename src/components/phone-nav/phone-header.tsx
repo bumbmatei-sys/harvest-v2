@@ -57,8 +57,9 @@ export function ProfileAvatar({ name, size, online = false, image }: { name: str
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
 
-export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
+export function PhoneHeaderRow({ home, title, pageTitle, pagesTitle, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
   home: boolean; /** The open app's pages: with several, the title opens them as a sheet (the reference's "People ▾"), and no page strip is drawn. */ pages?: readonly PhonePage[]; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void; /** The open page's own name, where the header names the page rather than its app. */ pageTitle?: string;
+  /** The list's heading where it holds more than the open app (a drawer tile: "Workspace"). */ pagesTitle?: string;
 }) {
   const t = useTranslations("ComponentsAppShell");
   const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
@@ -86,7 +87,7 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
       {more && <PhoneMoreSheet title={more} className="size-11" />}
       <PhoneNotifications tenantId={tenantId} />
     </div>
-    {picker && <PagesSheet open={sheet === "pages"} onClose={close} title={title} pages={pages} />}
+    {picker && <PagesSheet open={sheet === "pages"} onClose={close} title={pagesTitle ?? title} pages={pages} />}
     <SwitcherSheet open={sheet === "switcher"} onClose={close} name={name} ministries={ministries} selected={selected} />
     <AccountSheet open={sheet === "account"} onClose={close} onSwitch={() => setSheet("switcher")} name={name} email={email} ministries={ministries} selected={selected} tenantId={tenantId} busy={busy} onSignOut={onSignOut} />
   </div>;
