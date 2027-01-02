@@ -84,7 +84,7 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
-  ministry: ["public", "branding", "locations", "general", "social", "church", "automatic"],
+  ministry: ["public", "branding", "locations", "general", "social", "church", "automatic", "listing"],
   help: ["faq", "start", "soon", "report", "idea", "sent", "reports", "news", "issues"],
   privacy: ["data", "blocked"],
   security: ["devices"],
@@ -99,6 +99,7 @@ export const screensOf = (section: SettingsSectionId): readonly string[] => (set
 /** Whether this viewer may open a screen: the Danger zone is the owner's, and each part of Connections follows its own rule (the same as the rows). */
 export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[], audience?: string | null) {
   if (key === "ministry/church") return audience === "church";
+  if (key === "ministry/listing") return audience === "ministry_nonprofit" || audience === "evangelist_missionary";
   if (key === "data/danger" || key === "data/close") return role === "owner";
   if (key === "ministry/automatic") return role === "owner" || role === "admin";
   const [section, screen] = key.split("/");

@@ -53,6 +53,9 @@ beforeAll(async () => {
   await fixture.admin.query(`create role ${role} nologin nosuperuser nobypassrls noinherit`);
   roleCreated = true;
   await fixture.admin.query(`grant usage on schema public to ${role}`);
+  // 0447: the definers read the tables with a public condition through their views.
+  await fixture.admin.query(`grant usage on schema shown to ${role}`);
+  await fixture.admin.query(`grant select, update on all tables in schema shown to ${role}`);
   await fixture.admin.query(`grant select, insert, update, delete on ${tables.join(", ")} to ${role}`);
   await fixture.admin.query(`grant select on users to ${role}`);
   const { rows: [{ owner }] } = await fixture.admin.query("select current_user as owner");

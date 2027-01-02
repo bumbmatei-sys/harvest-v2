@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { testDatabase } from "../database";
+import { describe, afterAll, beforeAll, expect, it, vi } from "vitest";
+import { testDatabase, bothOwners } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
@@ -12,8 +12,9 @@ const slug = "synthetic-sermon-notes", foreignSlug = "synthetic-foreign-notes";
 const [owner, staff, reader, outsider] = ["owner", "staff", "reader", "outsider"].map((user) => `sermon-${user}`);
 const content = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
+describe.each(bothOwners)("with %s", (_owner, ownerBypassesRowRules) => {
 beforeAll(async () => {
-  fixture = await testDatabase({ migrationOwner: true });
+  fixture = await testDatabase({ migrationOwner: true, ownerBypassesRowRules });
   await fixture.db.insert(users).values([owner, staff, reader, outsider].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(fixture.db, owner, "Synthetic notes ministry")).tenantId;
   foreignTenant = (await createWorkspace(fixture.db, outsider, "Other synthetic notes ministry")).tenantId;
@@ -85,4 +86,5 @@ it("serves a many-page snapshot one page at a time", async () => {
   expect(() => readLiveNotes(db, reader, slug, event.id, false, "0")).toThrow();
   await expect(admin.query("update community_live_notes set snapshot=jsonb_build_object('pad',repeat(md5(random()::text),5000000)) where event_id=$1", [event.id]))
     .rejects.toMatchObject({ code: "23514" });
+});
 });
