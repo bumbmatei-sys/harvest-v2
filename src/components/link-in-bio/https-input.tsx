@@ -1,7 +1,6 @@
 /** Harvest-owned composition of shadcn InputGroup: a web address field whose https:// is fixed. No kit code. */
 "use client";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { bioLimits } from "@/lib/link-in-bio";
 
 const scheme = "https://";
 /**
@@ -19,8 +18,7 @@ export function HttpsInput({ value, onChange, onDone, upgrade = false, ...props 
   return <InputGroup className="h-11">
     <InputGroupAddon><InputGroupText dir="ltr">{scheme}</InputGroupText></InputGroupAddon>
     <InputGroupInput {...props} type="text" inputMode="url" dir="ltr" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="h-11"
-      // The limit counts a pasted scheme too, so a whole address is never cut short; one typed past it is refused by the check.
-      maxLength={bioLimits.url}
+      // No maxLength: the browser would cut a long paste without a word; the check refuses one over the limit instead.
       value={value.replace(/^https:\/\//i, "")} onChange={(event) => onChange(httpsAddressOf(event.target.value, upgrade))}
       onBlur={(event) => { const address = httpsAddressOf(event.target.value, upgrade); if (address) onDone?.(address); }} />
   </InputGroup>;
