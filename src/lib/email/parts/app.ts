@@ -2,8 +2,8 @@
  *  copied into the block, so the email keeps saying what it said, and every word can still be changed. A part nobody filled in is not sent. */
 import { z } from "zod";
 import { emailColors as K } from "../email-theme-registry";
-import { rowIconFiles } from "../rows";
-import { alt, art, base, optionalUrl, picture, text } from "../schema";
+import { rowColours, rowIconFiles } from "../rows";
+import { alt, art, base, optionalUrl, picture, rowIcons, text } from "../schema";
 import type { EmailKit, Part } from "../kit";
 import { onColor } from "../colour";
 import { definePart, empty, type Field } from "./define";
@@ -167,26 +167,31 @@ export const place = definePart(z.object({ ...base, type: z.literal("place"), ti
 });
 
 /** The tiles the tasks take in turn, so that they can be told apart. */
-const serveMarks = [["bowl", K.tileOrange], ["person", K.tileBlue], ["people", K.tileGreen], ["heart", K.tileViolet]] as const;
-const task = z.object({ title: text(80), detail: text(80) }).strict();
+const serveMarks = [["bowl", "orange"], ["person", "blue"], ["people", "green"], ["heart", "violet"]] as const;
+/** What a row is drawn with when no icon was chosen for it: by its place among the rows that are sent. */
+export function serveMark(items: readonly { title: string }[], at: number) {
+  const [icon, color] = serveMarks[items.slice(0, at).filter((item) => item.title.trim()).length % serveMarks.length]!;
+  return { icon, color };
+}
+const task = z.object({ title: text(80), detail: text(80), icon: z.enum(rowIcons).optional() }).strict();
 /** Where hands are needed. The button leads to a form of the ministry's or an address it typed; without one there is no button. */
 export const serve = definePart(z.object({ ...base, type: z.literal("serve"), heading: text(120), items: z.array(task).max(4), buttonLabel: text(60), url: optionalUrl }).strict())({
   type: "serve",
   create: (id, c) => ({ id, type: "serve", heading: c("serveHeading"), items: [{ title: "", detail: "" }, { title: "", detail: "" }], buttonLabel: c("serveButton"), url: "" }),
   fields: [["heading", "text"], ["buttonLabel", "text"], ["url", "url"]],
-  rows: { fields: [["title", "text"], ["detail", "text"]], max: 4, empty: { title: "", detail: "" } },
+  rows: { fields: [["icon", { select: rowIcons }], ["title", "text"], ["detail", "text"]], max: 4, empty: { title: "", detail: "" } },
   summary: (block) => block.heading,
   links: (block) => linked(block.buttonLabel, block.url),
   render(block, kit) {
     const items = block.items.map((item, at) => ({ item, at })).filter(({ item }) => item.title.trim());
     if (!items.length) return empty;
-    const mark = (index: number) => {
-      const [icon, colour] = serveMarks[index % serveMarks.length]!, glyph = kit.asset(rowIconFiles[icon]);
+    const mark = (at: number) => {
+      const usual = serveMark(block.items, at), colour = rowColours[usual.color], glyph = kit.asset(rowIconFiles[block.items[at]!.icon ?? usual.icon]);
       return tile(kit, glyph ? `<img src="${kit.esc(glyph)}" alt="" width="24" height="24" style="display:inline-block;width:24px;height:24px;border:0">` : "", 48, 52, 14, colour);
     };
     const heading = block.heading.trim() ? `<h3 class="em-ink"${kit.edit("heading")} style="${kit.line(21, 27, 700, kit.ink, "letter-spacing:-0.025em;margin-bottom:12px")}">${kit.esc(block.heading)}</h3>` : "";
     const rule = `<tr><td></td><td style="font-size:0;line-height:0">${kit.table(`<tr><td class="em-rule" style="border-top:1px solid ${K.line};font-size:0;line-height:0;height:1px">&nbsp;</td></tr>`)}</td></tr>`;
-    const rows = items.map(({ item, at }, index) => `${index ? rule : ""}<tr><td width="62" valign="middle" style="width:62px;padding:12px 0">${mark(index)}</td><td valign="middle" style="padding:12px 0"><p class="em-ink"${kit.edit(`items.${at}.title`)} style="${kit.line(16.5, 22, 600)}">${kit.esc(item.title)}</p>${kit.p(item.detail, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.detail`)}</td></tr>`).join("");
+    const rows = items.map(({ item, at }, index) => `${index ? rule : ""}<tr><td width="62" valign="middle" style="width:62px;padding:12px 0">${mark(at)}</td><td valign="middle" style="padding:12px 0"><p class="em-ink"${kit.edit(`items.${at}.title`)} style="${kit.line(16.5, 22, 600)}">${kit.esc(item.title)}</p>${kit.p(item.detail, kit.line(14.5, 20, 400, kit.muted), "em-muted", `items.${at}.detail`)}</td></tr>`).join("");
     const button = block.url || kit.editing ? kit.button(block.buttonLabel, block.url, "buttonLabel") : empty;
     return { html: kit.card(`<div class="em-in" style="padding:24px 20px 20px">${heading}${kit.table(rows)}${button.html ? `<div style="padding-top:12px">${button.html}</div>` : ""}</div>`),
       text: lines(kit, [block.heading, ...items.map(({ item }) => [item.title, item.detail].filter((word) => word.trim()).join(": "))], block.buttonLabel, block.url) };
