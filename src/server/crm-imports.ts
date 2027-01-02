@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { message, type MessageKey } from "../i18n/messages";
 import { checkCapacity } from "./plans";
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, companies, contactCompanyLinks, contactIdentifiers, contacts, crmImportRows, crmImports, users, type CrmImportApplied, type CrmImportStats } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -33,7 +33,7 @@ const csvErrors: Record<string, MessageKey> = {
 class ChangedSincePreview extends Error {}
 type ImportRecord = typeof crmImports.$inferSelect;
 type RowRecord = typeof crmImportRows.$inferSelect;
-type Decision = { action: "create" | "update" | "skip" | "error" | "conflict"; error?: RowError; warning?: RowWarning; recordId?: string; companyId?: string | null; fill?: CrmImportApplied };
+type Decision = { action: "create" | "update" | "skip" | "error" | "conflict"; error?: RowError; warning?: RowWarning; recordId?: string; companyId?: string | null; fill?: CrmImportApplied; /** An earlier import already added this row. */ before?: boolean };
 
 async function loadImport(tx: Transaction, tenantId: string, id: string, lock = false) {
   const query = tx.select().from(crmImports).where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.id, id)));
@@ -42,7 +42,7 @@ async function loadImport(tx: Transaction, tenantId: string, id: string, lock = 
   return row;
 }
 function summary(row: ImportRecord) {
-  return { id: row.id, entity: row.entity, status: row.status, fileName: row.fileName, headers: row.headers, mapping: row.mapping, onMatch: row.onMatch, rowCount: row.rowCount,
+  return { id: row.id, entity: row.entity, status: row.status, fileName: row.fileName, headers: row.headers, mapping: row.mapping, onMatch: row.onMatch, addAgain: row.addAgain, rowCount: row.rowCount,
     stats: row.stats, version: row.version, createdBy: row.createdBy, createdAt: row.createdAt, previewedAt: row.previewedAt, completedAt: row.completedAt, rolledBackAt: row.rolledBackAt };
 }
 
@@ -131,9 +131,9 @@ export function updateImport(db: Database, userId: string, workspace: string, im
     if (current.status !== "draft" && current.status !== "preview") throw notEditable();
     if (current.version !== input.version) throw stale();
     if (input.mapping && input.mapping.length !== current.headers.length) throw badMapping();
-    const mapping = input.mapping ?? current.mapping, onMatch = input.onMatch ?? current.onMatch;
-    if (JSON.stringify(mapping) === JSON.stringify(current.mapping) && onMatch === current.onMatch) return summary(current);
-    const [row] = await tx.update(crmImports).set({ mapping, onMatch, status: "draft", stats: {}, version: sql`${crmImports.version} + 1`, updatedAt: new Date() })
+    const mapping = input.mapping ?? current.mapping, onMatch = input.onMatch ?? current.onMatch, addAgain = input.addAgain ?? current.addAgain;
+    if (JSON.stringify(mapping) === JSON.stringify(current.mapping) && onMatch === current.onMatch && addAgain === current.addAgain) return summary(current);
+    const [row] = await tx.update(crmImports).set({ mapping, onMatch, addAgain, status: "draft", stats: {}, version: sql`${crmImports.version} + 1`, updatedAt: new Date() })
       .where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.id, id))).returning();
     return summary(row);
   });
@@ -224,6 +224,7 @@ export function previewImport(db: Database, userId: string, workspace: string, i
     const rows = await tx.select({ rowNumber: crmImportRows.rowNumber, raw: crmImportRows.raw }).from(crmImportRows)
       .where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id))).orderBy(asc(crmImportRows.rowNumber));
     const decisions = await decideAll(tx, tenantId, current.entity, current.mapping, current.onMatch, rows.map((row) => row.raw), true);
+    await leaveOutImportedBefore(tx, tenantId, current, rows, decisions, new Set());
     const updates = rows.map((row, index) => ({
       row_number: row.rowNumber, action: decisions[index].action, error: decisions[index].error ?? null, warning: decisions[index].warning ?? null,
       match_keys: decisions[index].keys, status: statusFor(decisions[index].action),
@@ -235,11 +236,49 @@ export function previewImport(db: Database, userId: string, workspace: string, i
       from jsonb_to_recordset(${JSON.stringify(updates)}::jsonb) as x(row_number int, action text, error text, warning text, match_keys text[], status text, contact_id uuid, company_id uuid)
       where r.tenant_id = ${tenantId}::uuid and r.import_id = ${id}::uuid and r.row_number = x.row_number`);
     const stats: CrmImportStats = { total: rows.length };
-    for (const decision of decisions) stats[decision.action] = (stats[decision.action] ?? 0) + 1;
+    for (const decision of decisions) {
+      stats[decision.action] = (stats[decision.action] ?? 0) + 1;
+      // Counted also when they are to be added again, so the choice stays on the screen.
+      if (decision.before) stats.importedBefore = (stats.importedBefore ?? 0) + 1;
+    }
     const [row] = await tx.update(crmImports).set({ status: "preview", stats, previewedAt: new Date(), updatedAt: new Date(), version: sql`${crmImports.version} + 1` })
       .where(and(eq(crmImports.tenantId, tenantId), eq(crmImports.id, id))).returning();
     return summary(row);
   });
+}
+/**
+ * The same file again adds no name-only row a second time (rows with an email, phone, handle or domain are matched by those). A row counts as added
+ * before when an earlier import added one with the same cells and that record is still there, or when it is the same line of the very same file: a
+ * merged person's rows are emptied, so the file's fingerprint is what still knows them. Each earlier record stands for one row, so two people with one
+ * name in a file are two people. `decisions` are changed in place; with "add them again" they are only marked.
+ */
+async function leaveOutImportedBefore(tx: Transaction, tenantId: string, current: ImportRecord, rows: { rowNumber: number; raw: string[] }[],
+  decisions: (Decision & { keys: string[] })[], used: Set<string>) {
+  const open = rows.map((row, index) => ({ row, index })).filter(({ index }) => decisions[index].action === "create" && decisions[index].keys.length === 0);
+  if (!open.length) return;
+  const record = current.entity === "person" ? crmImportRows.contactId : crmImportRows.companyId;
+  const added = () => tx.select({ rowNumber: crmImportRows.rowNumber, raw: crmImportRows.raw, recordId: record }).from(crmImportRows)
+    .innerJoin(crmImports, and(eq(crmImports.tenantId, crmImportRows.tenantId), eq(crmImports.id, crmImportRows.importId)));
+  const earlier = [eq(crmImportRows.tenantId, tenantId), eq(crmImports.entity, current.entity), ne(crmImports.id, current.id), eq(crmImportRows.created, true), eq(crmImportRows.status, "done")];
+  const sameLine = new Map(current.fileHash ? (await added().where(and(...earlier, eq(crmImports.fileHash, current.fileHash), inArray(crmImportRows.rowNumber, open.map(({ row }) => row.rowNumber)))))
+    .map((row) => [row.rowNumber, row.recordId]) : []);
+  // Still there: erasing and merging empty the row, so what is read here points at a live record.
+  const same = new Map<string, Set<string>>();
+  for (const row of await added().where(and(...earlier, sql`${crmImports.headers} = ${JSON.stringify(current.headers)}::jsonb`, isNotNull(record),
+    sql`${crmImportRows.raw} in (select value from jsonb_array_elements(${JSON.stringify(open.map(({ row }) => row.raw))}::jsonb))`))
+    .orderBy(asc(crmImportRows.importId), asc(crmImportRows.rowNumber))) {
+    const cells = JSON.stringify(row.raw);
+    same.set(cells, (same.get(cells) ?? new Set()).add(row.recordId!));
+  }
+  for (const { row, index } of open) {
+    const line = sameLine.get(row.rowNumber);
+    const recordId = line ?? [...same.get(JSON.stringify(row.raw)) ?? []].find((id) => !used.has(id));
+    if (!sameLine.has(row.rowNumber) && !recordId) continue;
+    if (recordId) used.add(recordId);
+    const { companyId } = decisions[index];
+    decisions[index] = current.addAgain ? { ...decisions[index], before: true }
+      : { ...decisions[index], action: "skip", recordId: recordId ?? undefined, companyId, warning: "imported_before", before: true };
+  }
 }
 /** Shared by preview and commit: parse, mark in-file duplicates, then decide against the database. */
 async function decideAll(tx: Transaction, tenantId: string, entity: ImportEntity, mapping: (string | null)[], onMatch: "skip" | "fill", raws: string[][], checkInFile: boolean) {
@@ -284,12 +323,16 @@ export function commitImport(db: Database, userId: string, workspace: string, im
     const rows = await tx.select().from(crmImportRows).where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id), eq(crmImportRows.status, "ready")))
       .orderBy(asc(crmImportRows.rowNumber)).limit(IMPORT_CHUNK);
     const decisions = await decideAll(tx, tenantId, current.entity, current.mapping, current.onMatch, rows.map((row) => row.raw), false);
+    // A record that already stands for a left-out row of this import does not stand for a second one.
+    const used = await tx.select({ contactId: crmImportRows.contactId, companyId: crmImportRows.companyId }).from(crmImportRows)
+      .where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id), eq(crmImportRows.warning, "imported_before"), eq(crmImportRows.status, "skipped")));
+    await leaveOutImportedBefore(tx, tenantId, current, rows, decisions, new Set(used.flatMap((row) => (current.entity === "person" ? row.contactId : row.companyId) ?? [])));
     for (const [index, row] of rows.entries()) {
       const decision = decisions[index];
       const mark = (values: Partial<RowRecord>) => tx.update(crmImportRows).set(values).where(and(eq(crmImportRows.tenantId, tenantId), eq(crmImportRows.importId, id), eq(crmImportRows.rowNumber, row.rowNumber)));
       if (decision.action !== "create" && decision.action !== "update") {
         // The database changed since the preview (for example the identifier now belongs to someone).
-        await mark(decision.action === "skip" ? { status: "skipped", action: "skip" } : { status: "error", action: decision.action, error: decision.error === "matches_several_records" ? decision.error : "changed_since_preview" });
+        await mark(decision.action === "skip" ? { status: "skipped", action: "skip", ...(decision.before ? { warning: "imported_before" as const } : {}) } : { status: "error", action: decision.action, error: decision.error === "matches_several_records" ? decision.error : "changed_since_preview" });
         continue;
       }
       try {

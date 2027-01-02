@@ -558,3 +558,53 @@ describe("definers without superuser or BYPASSRLS", () => {
     }
   });
 });
+
+describe("the same rows again are not added twice", () => {
+  const run = async (rows: string[][], change: { addAgain?: boolean } = {}, entity: "person" | "company" = "person") => {
+    const created = await createImport(fixture.db, "owner-a", tenantA, { entity, clientKey: randomUUID(), fileName: "names.csv", csv: csv([["Name"], ...rows]) });
+    const version = change.addAgain === undefined ? created.version : (await updateImport(fixture.db, "owner-a", tenantA, created.id, { ...change, version: created.version })).version;
+    const preview = await previewImport(fixture.db, "owner-a", tenantA, created.id, { version });
+    let result = await commitImport(fixture.db, "owner-a", tenantA, created.id);
+    while (result.remaining > 0) result = await commitImport(fixture.db, "owner-a", tenantA, created.id);
+    return { id: created.id, stats: preview.stats, result: result.stats };
+  };
+  const named = async (name: string) => (await fixture.admin.query("select id from contacts where tenant_id = $1 and name = $2 and erased_at is null order by created_at", [tenantA, name])).rows.map((row) => row.id as string);
+
+  it("skips them by default, adds two of one name from one file, and adds again only when asked", async () => {
+    const file = [["Twin Synthetic"], ["Twin Synthetic"], ["Solo Synthetic"]];
+    expect((await run(file)).result).toMatchObject({ created: 3 });
+    const again = await run(file);
+    expect(again.stats).toMatchObject({ skip: 3, importedBefore: 3 });
+    expect(await named("Twin Synthetic")).toHaveLength(2);
+    expect((await rowsOf("owner-a", tenantA, again.id)).map((row) => row.warning)).toEqual(["imported_before", "imported_before", "imported_before"]);
+    // Another file with a new line, and one more of a name: only the new rows are added.
+    const longer = await run([...file, ["Twin Synthetic"], ["Newcomer Synthetic"]]);
+    expect(longer.result).toMatchObject({ created: 2, skipped: 3 });
+    expect(await named("Twin Synthetic")).toHaveLength(3);
+    const asked = await run(file, { addAgain: true });
+    expect(asked.stats).toMatchObject({ create: 3, importedBefore: 3 });
+    expect(await named("Solo Synthetic")).toHaveLength(2);
+  });
+
+  it("still knows the file after one of its people was merged, and adds again after the import was undone", async () => {
+    const file = [["Merged Synthetic"], ["Target Synthetic"]];
+    const first = await run(file);
+    expect(first.result).toMatchObject({ created: 2 });
+    const [source] = await named("Merged Synthetic"), [target] = await named("Target Synthetic");
+    const version = async (id: string) => (await fixture.admin.query("select version from contacts where id = $1", [id])).rows[0].version as number;
+    await mergeContacts(fixture.db, "owner-a", tenantA, target, { sourceId: source, targetVersion: await version(target), sourceVersion: await version(source) });
+    expect((await run(file)).stats).toMatchObject({ skip: 2, importedBefore: 2 });
+    expect(await named("Merged Synthetic")).toHaveLength(0);
+
+    const undone = [["Undone Synthetic"]];
+    const added = await run(undone);
+    await rollbackImport(fixture.db, "owner-a", tenantA, added.id);
+    expect((await run(undone)).result).toMatchObject({ created: 1 });
+  });
+
+  it("treats organizations without a domain the same way", async () => {
+    const file = [["Synthetic Guild"]];
+    expect((await run(file, {}, "company")).result).toMatchObject({ created: 1 });
+    expect((await run(file, {}, "company")).stats).toMatchObject({ skip: 1, importedBefore: 1 });
+  });
+});
