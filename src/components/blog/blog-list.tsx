@@ -201,7 +201,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
         : <ul className="m-0 list-none divide-y p-0">{trips.map((trip) => <li key={trip.id}><button type="button" className="flex min-h-14 w-full items-center gap-3 rounded-lg text-start font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" data-blog-trip="" onClick={() => void start(trip.id)}>
           <FolderKanban aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{trip.name}</span></button></li>)}</ul>}
     </ResponsivePanel>
-    <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone={pending?.kind === "delete" ? "destructive" : "neutral"}
+    <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive"
       title={t(pending?.kind === "unpublish" ? "unpublishTitle" : "deleteTitle")} description={t(pending?.kind === "unpublish" ? "unpublishBody" : "deleteBody")}
       confirmLabel={t(pending?.kind === "unpublish" ? "unpublishConfirm" : "deleteConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")}
       onConfirm={async () => { if (!pending) return; const ok = pending.kind === "delete" ? await remove(pending.row) : await change(pending.row, "unpublish"); if (!ok) return t("deleteFailed"); setPending(null); }} />

@@ -30,7 +30,7 @@ export function TaskLists({ tenantId, lists, archived, writable }: { tenantId: s
     </div>
     {lists.length ? <Card className={card}><ToolRows label={t("title")}>
       {lists.map((list) => <ToolRow key={list.id} compact app={tile} picture={dot(taskListShade[list.color].shade)} title={list.name} titleClassName="text-base font-semibold" subtitle={t("openCount", { count: list.open })} href={`${tasks}?project=${list.id}&assignee=any`} />)}
-    </ToolRows></Card> : <EmptyState icon={ListChecks} title={t("empty")} action={writable ? <Button className="max-lg:min-h-11" onClick={() => setSheet({})}>{t("new")}</Button> : undefined} />}
+    </ToolRows></Card> : <EmptyState icon={ListChecks} title={t("empty")} action={writable ? <Button variant="outline" className="max-lg:min-h-11" onClick={() => setSheet({})}>{t("new")}</Button> : undefined} />}
     {archived.length > 0 && <section aria-label={t("archived")} className="space-y-2">
       <h2 className="px-1 pt-2 text-sm font-medium text-muted-foreground">{t("archived")}</h2>
       <Card className={card}><ToolRows label={t("archived")}>

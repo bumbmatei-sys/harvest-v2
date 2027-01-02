@@ -37,3 +37,24 @@ describe("a choice that loses something is red", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("one main button on a screen", () => {
+  const read = (path: string) => readFileSync(path, "utf8");
+  it("keeps the empty state's button plain under a header that already has the main one", () => {
+    expect(read("src/components/crm/forms/forms-list.tsx").match(/forms\.length === 0 \? <Button asChild variant="outline"/g)).toHaveLength(2);
+    expect(read("src/components/crm/tasks/task-lists.tsx")).toContain('action={writable ? <Button variant="outline"');
+    expect(read("src/components/crm/field-settings.tsx")).toContain('<EmptyContent><Button variant="outline"');
+    expect(read("src/app/workspaces/[tenantId]/crm/imports/page.tsx")).toContain("<EmptyContent><NewImportDialog plain ");
+    expect(read("src/components/bookings/bookings-screen.tsx")).toContain('wide ? "outline" : undefined');
+    expect(read("src/components/link-in-bio/bio-editor.tsx")).toContain("<WizardLayout plainNext ");
+  });
+  it("colors the answers that keep, lose or take something back", () => {
+    const notes = read("src/components/notes/note-editor.tsx");
+    expect(notes).toContain('<ConfirmDialog tone="neutral" trigger={<Button type="button" className="h-11">{t("keepBoth")}');
+    expect(notes).toContain('<Button type="button" variant="destructive" className="h-11" onClick={() => { removed.current = true;');
+    expect(read("src/components/fundraising/fundraising-records.tsx")).toContain('tone="destructive" title={t("cancelPledge")}');
+    expect(read("src/components/crm/forms/form-editor.tsx")).toContain('variant={dialog === "unpublish" ? "destructive" : "default"}');
+    expect(read("src/components/blog/blog-list.tsx")).not.toContain('"destructive" : "neutral"');
+    expect(read("src/components/blog/publish-drawer.tsx")).toContain('onOpenChange={setUnpublish} tone="destructive"');
+  });
+});

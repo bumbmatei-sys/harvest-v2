@@ -227,8 +227,8 @@ export function NoteEditor({ note, folders, source = null }: { note: EditableNot
     {status === "stale" && <div role="alert" className="flex flex-col gap-2 px-4 pt-2" data-note-conflict="">
       <p className="text-sm">{t("conflict")}</p>
       <div className="flex flex-wrap gap-2">
-        <ConfirmDialog trigger={<Button type="button" className="h-11">{t("keepBoth")}</Button>} title={t("keepBothTitle")} description={t("keepBothDescription")} confirmLabel={t("keepBoth")} cancelLabel={t("cancel")} onConfirm={keepBoth} />
-        <Button type="button" variant="outline" className="h-11" onClick={() => { removed.current = true; setUnsaved(false); window.setTimeout(() => window.location.reload()); }}>{t("useOther")}</Button>
+        <ConfirmDialog tone="neutral" trigger={<Button type="button" className="h-11">{t("keepBoth")}</Button>} title={t("keepBothTitle")} description={t("keepBothDescription")} confirmLabel={t("keepBoth")} cancelLabel={t("cancel")} onConfirm={keepBoth} />
+        <Button type="button" variant="destructive" className="h-11" onClick={() => { removed.current = true; setUnsaved(false); window.setTimeout(() => window.location.reload()); }}>{t("useOther")}</Button>
       </div>
     </div>}
     {source && <p className="mx-auto w-full max-w-3xl px-4 sm:ps-14"><Link href={source.href} prefetch={false} data-note-source="" className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">

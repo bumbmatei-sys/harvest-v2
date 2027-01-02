@@ -333,7 +333,7 @@ export function FundraisingRecords({ row, endpoint, gifts, pledges, canRecord, c
       )}
       {correcting && <CorrectGiftDialog key={correcting.id} endpoint={endpoint} entryId={correcting.id} currency={row.currency} open
         onOpenChange={(open) => { if (!open) setCorrecting(null); }} onSaved={() => { setCorrecting(null); onChanged(); }} />}
-      <ConfirmDialog open={cancelling !== null} onOpenChange={(open) => { if (!open) setCancelling(null); }} tone="neutral" title={t("cancelPledge")} description={t("cancelPledgeConfirm")}
+      <ConfirmDialog open={cancelling !== null} onOpenChange={(open) => { if (!open) setCancelling(null); }} tone="destructive" title={t("cancelPledge")} description={t("cancelPledgeConfirm")}
         confirmLabel={t("cancelPledge")} cancelLabel={t("cancel")}
         onConfirm={async () => { if (cancelling) { const problem = await pledgeAction(cancelling, "cancel"); if (problem) return problem; setCancelling(null); } }} />
     </Card>

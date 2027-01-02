@@ -58,10 +58,10 @@ export function BookingsScreen({ tenantId, view, overview: given, coming, shareL
     await navigator.clipboard.writeText(shareLink!).then(() => notify.success(t("linkCopied")), () => undefined);
   };
   const whichName = (id: BookingTab) => id === "coming" && overview.coming ? t("which.comingCount", { count: overview.coming }) : t(`which.${id}`);
-  const newMeeting = (className: string) => <Button asChild className={className}><Link href={`${base}/meetings/new`} prefetch={false}><Plus aria-hidden="true" />{t("newMeeting")}</Link></Button>;
+  const newMeeting = (className: string, variant?: "outline") => <Button asChild variant={variant} className={className}><Link href={`${base}/meetings/new`} prefetch={false}><Plus aria-hidden="true" />{t("newMeeting")}</Link></Button>;
   const none = which === "coming"
     ? <EmptyState drawing={<Illustration name="emptyBookings" size="lg" />} title={t("empty.coming")} description={t("emptyHint")} headingLevel={2}
-      action={canShare ? <Button type="button" className={cn(mainButton, "lg:w-[200px]")} onClick={() => void copy()} data-booking-empty-copy="">{t("copyLink")}</Button> : newMeeting(cn(mainButton, "lg:w-[200px]"))} />
+      action={canShare ? <Button type="button" variant={wide ? "outline" : "default"} className={cn(mainButton, "lg:w-[200px]")} onClick={() => void copy()} data-booking-empty-copy="">{t("copyLink")}</Button> : newMeeting(cn(mainButton, "lg:w-[200px]"), wide ? "outline" : undefined)} />
     : <p className="py-10 text-center text-sm text-muted-foreground">{t(`empty.${which}`)}</p>;
   const list = <div className="space-y-4" data-booking-list="">
     {wide && <div className="flex gap-2" role="group" aria-label={t("which.label")}>{which3.map((id) => <Button key={id} type="button" variant="ghost" aria-pressed={which === id}

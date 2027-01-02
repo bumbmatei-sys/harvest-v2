@@ -64,7 +64,7 @@ export default async function ImportsPage({ params, searchParams }: { params: Pr
     {imports.length === 0
       ? <Empty className="rounded-xl border"><EmptyHeader><EmptyMedia variant="icon"><FileUp aria-hidden="true" /></EmptyMedia>
         <EmptyTitle><h2>{t("noImportsYet")}</h2></EmptyTitle><EmptyDescription>{t("noImportsYetDescription")}</EmptyDescription></EmptyHeader>
-        <EmptyContent><NewImportDialog tenantId={tenantId} entity={preset} /></EmptyContent></Empty>
+        <EmptyContent><NewImportDialog plain tenantId={tenantId} entity={preset} /></EmptyContent></Empty>
       : <Card className="gap-3 phone-list:hidden"><CardHeader><CardTitle className="text-sm"><h2>{t("history")}</h2></CardTitle></CardHeader>
         <CardContent><Table className="table-fixed w-full" aria-label={t("history")}>
           <TableHeader><TableRow>
