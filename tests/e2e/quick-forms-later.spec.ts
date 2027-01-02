@@ -47,20 +47,18 @@ test("the + menu pressed again while it slides away opens and stays", async ({ p
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/home`);
   await page.waitForLoadState("networkidle");
-  // Slow on purpose, so the second press always falls inside it; what is going away no longer covers the + (as in its last moments).
-  await page.addStyleTag({ content: '[data-slot="phone-sheet"][data-state="closed"] { animation-duration: 3s !important; pointer-events: none !important; } [data-slot="sheet-overlay"][data-state="closed"] { pointer-events: none !important; }' });
   const plus = page.locator("[data-phone-create]"), menu = page.locator('[data-slot="phone-sheet"]'), row = page.locator('[data-create-kind="reminder"]');
   await plus.click();
   await expect(row).toBeVisible();
+  // Ten times slower, all at the same rate: the press comes at the first moment the + can be reached again, as an impatient finger does.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 });
   await page.keyboard.press("Escape");
-  await expect(menu).toHaveAttribute("data-state", "closed");
-  // A real press: the browser lets React draw between the button's own handler and the page's, which is when the menu used to close itself.
-  const at = (await plus.boundingBox())!;
-  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await plus.click();
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   await expect(menu).toHaveAttribute("data-state", "open");
-  await page.waitForTimeout(500);
-  await expect(menu).toHaveAttribute("data-state", "open");
-  // A press outside that starts after it opened still closes it.
-  await page.mouse.click(195, 20);
-  await expect(menu).toHaveCount(0, { timeout: 15_000 });
+  // It is on top and answers.
+  await row.click({ timeout: 15_000 });
+  await expect(page.getByRole("dialog").getByLabel("Remind me to")).toBeVisible();
 });

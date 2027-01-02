@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
-import { DiscardGuard, keepForOpeningPress, OpenedAt, useDiscardGuard, useOpenedAt } from "@/components/ui/discard-guard"
+import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
@@ -20,8 +20,7 @@ function Sheet({
 }: React.ComponentProps<typeof SheetPrimitive.Root> & { backCloses?: boolean }) {
   const guard = React.useRef<(() => boolean) | null>(null)
   const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
-  const openedAt = useOpenedAt(layer.open)
-  return <DiscardGuard.Provider value={guard}><OpenedAt.Provider value={openedAt}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></OpenedAt.Provider></DiscardGuard.Provider>
+  return <DiscardGuard.Provider value={guard}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></DiscardGuard.Provider>
 }
 
 function SheetTrigger({
@@ -42,6 +41,10 @@ function SheetPortal({
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
 
+/**
+ * It leaves exactly as fast as the content (here and in Dialog and AlertDialog). When it was gone first, a press on the button under it reopened a window
+ * still on its way out: the new backdrop then lay over it, or the same press closed it again. A content with its own closing speed passes it here too.
+ */
 function SheetOverlay({
   className,
   ...props
@@ -50,7 +53,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className
       )}
       {...props}
@@ -107,7 +110,6 @@ function SheetContent({
   const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => awayRef.current())
   // The left sheet is the menu and the top one a notice: neither holds a form.
   const { mayLeave, escape, click, question, closerRef, keepNode } = useDiscardGuard({ on: bottom || side === "right", busy, dirty, changed })
-  const openedAt = React.useContext(OpenedAt)
   React.useEffect(() => {
     awayRef.current = () => {
       if (mayLeave()) swipe.current?.slideOut(() => closerRef.current?.click())
@@ -157,7 +159,7 @@ function SheetContent({
         {...props}
         ref={content}
         onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
-        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); keepForOpeningPress(event, openedAt); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >
         {side === "bottom" && showHandle && (

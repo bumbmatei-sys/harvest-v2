@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import * as React from "react"
 import { useBackLayer } from "@/hooks/use-back-layer"
-import { DiscardGuard, keepForOpeningPress, OpenedAt, useDiscardGuard, useOpenedAt } from "@/components/ui/discard-guard"
+import { DiscardGuard, useDiscardGuard } from "@/components/ui/discard-guard"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
@@ -22,8 +22,7 @@ function Dialog({
 }: React.ComponentProps<typeof DialogPrimitive.Root> & { backCloses?: boolean }) {
   const guard = React.useRef<(() => boolean) | null>(null)
   const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
-  const openedAt = useOpenedAt(layer.open)
-  return <DiscardGuard.Provider value={guard}><OpenedAt.Provider value={openedAt}><DialogPrimitive.Root data-slot="dialog" {...props} {...layer} /></OpenedAt.Provider></DiscardGuard.Provider>
+  return <DiscardGuard.Provider value={guard}><DialogPrimitive.Root data-slot="dialog" {...props} {...layer} /></DiscardGuard.Provider>
 }
 
 function DialogTrigger({
@@ -52,7 +51,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-overlay data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className
       )}
       {...props}
@@ -82,7 +81,6 @@ function DialogContent({
   // Only what a sheet remembers of typing: a dialog is not swiped.
   const { ref: typedRef, changed } = useSheetSwipe(false, () => {})
   const { escape, mayLeave, click, question, closerRef, keepNode } = useDiscardGuard({ on: true, busy, dirty, changed })
-  const openedAt = React.useContext(OpenedAt)
   const content = React.useCallback((element: HTMLDivElement | null) => {
     keepNode(element)
     typedRef(element)
@@ -102,7 +100,7 @@ function DialogContent({
         {...props}
         ref={content}
         onEscapeKeyDown={(event) => escape(event, onEscapeKeyDown)}
-        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); keepForOpeningPress(event, openedAt); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
+        onInteractOutside={(event) => { onInteractOutside?.(event); keepForToast(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}
         onClickCapture={(event) => { onClickCapture?.(event); click(event) }}
       >
         {children}
