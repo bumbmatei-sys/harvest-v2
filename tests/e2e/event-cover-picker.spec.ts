@@ -10,7 +10,8 @@ import { settleForAxe } from "./helpers/settle";
 // Event cover picker on the owner event form: choose and upload, progress, scan state, replace, remove, every error state, the signed picture,
 // roles, keyboard, axe (WCAG 2.2 AA) and no sideways scroll at 360, 768 and 1280 in both colour schemes. Synthetic data and the loopback storage mock only.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
+// Transfers to the file store are held or refused with page.route, which does not see a request that passes the offline service worker.
+test.use({ actionTimeout: 30000, reducedMotion: "reduce", serviceWorkers: "block" });
 const shots = process.env.COVER_SHOTS ?? "/tmp/event-cover-shots";
 
 /** A real 16:9 PNG (gradient), so the picture decodes in the browser; `seed` makes the bytes differ between files. */

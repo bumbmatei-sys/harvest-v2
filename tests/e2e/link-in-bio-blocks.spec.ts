@@ -7,7 +7,8 @@ import { settleForAxe } from "./helpers/settle";
 const expect = baseExpect.configure({ timeout: 20000 });
 // Link in bio rework PR 2: the owner adds the new block types (video, contact, location, Live now, testimonials), publishes and a visitor sees them; axe at
 // 360 and 1280 in light and dark, and 44px targets on a phone. Products, courses, PDFs and forms need seeded records and are covered by the integration test.
-test.use({ actionTimeout: 60000, reducedMotion: "reduce" });
+// Transfers to the file store are held or refused with page.route, which does not see a request that passes the offline service worker.
+test.use({ actionTimeout: 60000, reducedMotion: "reduce", serviceWorkers: "block" });
 const evidence = process.env.FOUNDER_SHOTS ?? "test-results/link-in-bio-blocks";
 const post = (page: Page, url: string, data: unknown = {}) => page.request.post(url, { headers: { origin }, data });
 const smallTargets = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-bio-block] a, [data-bio-block] button, li[data-bio-block] a")]
