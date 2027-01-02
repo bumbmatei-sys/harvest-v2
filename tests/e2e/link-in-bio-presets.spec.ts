@@ -41,7 +41,11 @@ test("a pasted address gets https://, a name and an icon by itself", async ({ pa
   const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link (https)");
   await url.fill("instagram.com/openfields");
   await url.blur();
-  await expect(url).toHaveValue("https://instagram.com/openfields");
+  // https:// stands fixed before the field; a pasted one is not doubled.
+  await expect(url).toHaveValue("instagram.com/openfields");
+  await url.fill("https://instagram.com/openfields");
+  await url.blur();
+  await expect(url).toHaveValue("instagram.com/openfields");
   await expect(row.getByLabel("Label", { exact: true })).toHaveValue("");
   await expect(row.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "Instagram");
 });
@@ -61,14 +65,31 @@ test("a label the person has tapped is never filled, and every link field adds h
   await url.pressSequentially("example.org");
   await label.click();
   await label.pressSequentially("Watch");
-  await expect(url).toHaveValue("https://example.org/");
+  await expect(url).toHaveValue("example.org/");
   await expect(label).toHaveValue("Watch");
   await page.keyboard.press("Escape");
   await page.locator("[data-builder-add]").click();
   await page.locator('[data-builder-tile="event"]').click();
-  const address = drawer.locator('input[type="url"]');
-  await address.fill("example.org/supper");
+  const address = drawer.locator('input[inputmode="url"]');
+  await address.fill("https://example.org/supper");
   await address.blur();
-  await expect(address).toHaveValue("https://example.org/supper");
+  await expect(address).toHaveValue("example.org/supper");
 });
 
+
+test("a block that shows the page's one thing is offered once", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Once Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  for (const type of ["about", "services", "locations", "contacts", "share"]) {
+    await page.locator("[data-builder-add]").click();
+    const tile = page.locator(`[data-builder-tile="${type}"]`);
+    await expect(tile).toBeEnabled();
+    await tile.click();
+    await page.keyboard.press("Escape");
+    await page.locator("[data-builder-add]").click();
+    await expect(tile).toBeDisabled();
+    await page.keyboard.press("Escape");
+  }
+});

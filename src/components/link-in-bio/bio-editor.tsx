@@ -53,6 +53,7 @@ import { OlderTextNotice } from "@/components/link-in-bio/builder/older-text-not
 import { useEditorHosted } from "@/components/editor/editor-context";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
+import { HttpsInput } from "@/components/link-in-bio/https-input";
 import { Switch } from "@/components/ui/switch";
 import { BioPageView } from "@/components/link-in-bio/bio-view";
 import { FormSection } from "@/components/form-section";
@@ -363,6 +364,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const ids = () => definition.blocks.map((b) => b.id);
   const full = definition.blocks.length >= bioLimits.blocks;
   const hasMessage = definition.blocks.some((b) => b.type === "message"), hasGiving = definition.blocks.some((b) => b.type === "giving");
+  // Blocks that show one thing the page has only once: a second copy would only repeat it.
+  const once = (type: BioBlock["type"]) => definition.blocks.some((b) => b.type === type) ? "already" as const : undefined;
   const label = (b: BioBlock) => b.type === "link" ? (b.label || pastedLink(b.url).name || t("links.untitled")) : b.type === "event" ? (b.title || t("blocks.event"))
     : (b.type === "live" || b.type === "form") && b.title ? b.title : t(`blocks.${b.type}`);
   // Forms made or gone live while the builder is open.
@@ -384,18 +387,18 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     ...(choices.pdfsOn ? [{ type: "pdfs" as const, make: (id: string): BioBlock => ({ type: "pdfs", id, hidden: false, tab: firstTab, title: t("blocks.pdfs"), mode: "latest", added: [], fileIds: [], seeAll: true }) }] : []),
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
-    { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
+    { type: "contacts", disabled: once("contacts"), make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
     { type: "text", make: (id) => ({ type: "text", id, hidden: false, tab: firstTab, title: "", body: "" }) },
-    { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
-    { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
-    { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
+    { type: "about", disabled: once("about"), make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
+    { type: "services", disabled: once("services"), make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
+    { type: "locations", disabled: once("locations"), make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
     // The ministry's own livestream takes the typed Live block's place where livestreams are on; typed blocks already on a page stay.
-    choices.liveOn ? { type: "stream", make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
+    choices.liveOn ? { type: "stream", disabled: once("stream"), make: (id) => ({ type: "stream", id, hidden: false, tab: firstTab, title: "" }) }
       : { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
-    { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
+    { type: "share", disabled: once("share"), make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
     { type: "articles", make: (id) => ({ type: "articles", id, hidden: false, tab: firstTab, title: t("blocks.articles"), mode: "latest", slugs: [], seeAll: true }) },
     { type: "events", make: (id) => ({ type: "events", id, hidden: false, tab: firstTab, title: t("blocks.events"), mode: "latest", slugs: [], seeAll: true }) },
     ...(choices.booking ? [{ type: "booking" as const, disabled: choices.booking.length ? undefined : "bookingNone" as const, make: (id: string): BioBlock => ({ type: "booking", id, hidden: false, tab: firstTab, title: "", kinds: [] }) }] : []),
@@ -469,8 +472,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`l-${block.id}`}>{t("links.label")}</FieldLabel>
           <Input id={`l-${block.id}`} className="min-h-11" maxLength={bioLimits.label} value={block.label} placeholder={pastedLink(block.url).name || undefined} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { label: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Field data-invalid={bad === "url" || undefined}><FieldLabel htmlFor={`u-${block.id}`}>{t("links.url")}</FieldLabel>
-          <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })}
-            onBlur={(e) => { const found = pastedLink(e.target.value); if (!found.url) return;
+          <HttpsInput id={`u-${block.id}`} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(url) => patchBlock(block.id, { url })}
+            onDone={(address) => { const found = pastedLink(address); if (!found.url) return;
             patchBlock(block.id, { url: found.url, icon: block.icon ?? found.icon }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
         <Field><FieldLabel htmlFor={`i-${block.id}`}>{t("links.icon")}</FieldLabel>
           <NativeSelect id={`i-${block.id}`} className="min-h-11 w-full" value={block.icon ?? ""} onChange={(e) => patchBlock(block.id, { icon: e.target.value || null })}>
@@ -496,7 +499,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`ew-${block.id}`}>{t("blocks.eventWhen")}</FieldLabel>
           <Input id={`ew-${block.id}`} className="min-h-11" maxLength={bioLimits.eventWhen} value={block.when} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { when: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
         <Field data-invalid={bad === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={`eu-${block.id}`}>{t("blocks.eventUrl")}</FieldLabel>
-          <Input id={`eu-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })} onBlur={(e) => { if (e.target.value) patchBlock(block.id, { url: withHttps(e.target.value) }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></>);
+          <HttpsInput id={`eu-${block.id}`} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(url) => patchBlock(block.id, { url })} onDone={(url) => patchBlock(block.id, { url: withHttps(url) })} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></>);
       case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return wrap(<>
         <Field><FieldLabel htmlFor={`c-${block.id}`}>{t("blocks.communityPick")}</FieldLabel>
           <NativeSelect id={`c-${block.id}`} className="min-h-11 w-full" value={block.communityId} onChange={(e) => patchBlock(block.id, { communityId: e.target.value })}>
@@ -523,8 +526,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
-        <label htmlFor="bio-give-button" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("design.giveButton")}
-          <Switch id="bio-give-button" checked={definition.giveButton} onCheckedChange={(on) => setDefinition({ giveButton: on })} /></label>
+        {/* With no way to give switched on there is no button to choose about. */}
+        {choices.givePage && <label htmlFor="bio-give-button" className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium">{t("design.giveButton")}
+          <Switch id="bio-give-button" checked={definition.giveButton} onCheckedChange={(on) => setDefinition({ giveButton: on })} /></label>}
   </>;
   const handleField = (prefix: string) => <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
