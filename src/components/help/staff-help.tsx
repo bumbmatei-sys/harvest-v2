@@ -67,7 +67,8 @@ export function StaffHelp({ publish }: { publish: boolean }) {
   async function reply(body: { text?: string; state?: HelpState }) {
     if (!report) return;
     const r = await act(`/reports/${report.id}`, "POST", body);
-    if (r.ok) { setReport(r.data as Report); if (body.text) setAnswer(""); await load(); }
+    // Only what was sent leaves the field: words written while it was on its way stay.
+    if (r.ok) { setReport(r.data as Report); if (body.text) setAnswer((now) => now.trim() === body.text ? "" : now); await load(); }
   }
   async function remove(path: string) { if (!report) return; const r = await act(path, "DELETE"); if (r.ok) { const again = await act(`/reports/${report.id}`, "GET"); if (again.ok) setReport(again.data as Report); } }
   const openCount = rows?.filter((row) => row.state !== "fixed").length ?? 0;

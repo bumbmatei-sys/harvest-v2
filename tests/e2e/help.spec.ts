@@ -158,6 +158,8 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await open.locator("[data-staff-scroll]").evaluate((el) => { el.scrollTop = 0; });
   // Another report while an answer is half written: asked first; the same report again keeps the words.
   const another = page.locator("[data-staff-report]").filter({ hasText: "Labels are hard to find" }), half = open.getByRole("textbox", { name: "Answer them" }), ask = page.getByRole("alertdialog");
+  // Empty first: the words just sent stay in the field until their answer is in.
+  await expect(half).toHaveValue("");
   await half.fill("Half a desk answer");
   await row.click();
   await expect(half).toHaveValue("Half a desk answer");
@@ -171,6 +173,20 @@ test("report a problem, hear back, and read what is new and known", async ({ pag
   await expect(open.getByRole("textbox", { name: "Answer them" })).toHaveValue("");
   await row.click();
   await expect(open).toContainText("It happens with large pictures.");
+  // Words written while a reply is on its way stay when it arrives.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/api\/platform\/help\/reports\/[^/]+$/, async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
+  await half.fill("And one more thing.");
+  await open.getByRole("button", { name: "Send answer" }).click();
+  await half.fill("Written while it was sending");
+  const answered = page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes("/api/platform/help/reports/"));
+  release();
+  await answered;
+  await expect(open.locator('[data-slot="bubble-content"]').filter({ hasText: "And one more thing." })).toBeVisible();
+  await expect(half).toHaveValue("Written while it was sending");
+  await page.unroute(/\/api\/platform\/help\/reports\/[^/]+$/);
+  await half.fill("");
   await look(page, "staff-report");
   // Narrower, the report takes the list's place.
   await page.setViewportSize({ width: 1024, height: 768 });
