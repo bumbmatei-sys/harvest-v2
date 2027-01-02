@@ -42,8 +42,8 @@ function TabRow({ tab, index, count, name, problem, onRename, onMove, onToggle, 
  * The page's tabs: tabs or a single page with no tabs, then up to six tabs to rename, show or hide, reorder (drag with mouse, touch or keyboard, or the
  * move buttons) and remove. Removing a tab moves its blocks to the first remaining tab, so nothing the owner built disappears.
  */
-export function BioTabsEditor({ definition, issues, onChange, tabName }: {
-  definition: BioDefinition; issues: Record<string, string>; onChange: (patch: Partial<BioDefinition>) => void; tabName: (tab: Tab) => string;
+export function BioTabsEditor({ definition, issues, onChange, tabName, list = true }: {
+  /** False where the tabs themselves are edited among the blocks: only the layout is chosen here. */ list?: boolean; definition: BioDefinition; issues: Record<string, string>; onChange: (patch: Partial<BioDefinition>) => void; tabName: (tab: Tab) => string;
 }) {
   const t = useTranslations("LinkInBio.tabsEditor");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -63,7 +63,7 @@ export function BioTabsEditor({ definition, issues, onChange, tabName }: {
       {bioLayouts.map((value) => <Label key={value} htmlFor={`bio-layout-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 font-normal">
         <RadioGroupItem id={`bio-layout-${value}`} value={value} className={tapArea.box} />{t(`layouts.${value}`)}</Label>)}
     </RadioGroup>
-    {definition.layout === "tabs" && <>
+    {list && definition.layout === "tabs" && <>
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
         <SortableContext items={tabs.map((x) => x.id)} strategy={verticalListSortingStrategy}>
           <ol className="space-y-2" aria-label={t("heading")}>{tabs.map((tab, index) => <TabRow key={tab.id} tab={tab} index={index} count={tabs.length} name={tabName(tab) || t("untitled", { position: index + 1 })}

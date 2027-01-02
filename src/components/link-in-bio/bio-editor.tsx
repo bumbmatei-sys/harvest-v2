@@ -23,9 +23,9 @@ import { useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { ChartColumn, Check, Circle, Copy, Ellipsis, EyeOff, ExternalLink, Inbox, Link2, Palette, Plus, Landmark, Share2, Sparkles, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, Check, Circle, Copy, Ellipsis, Eye, EyeOff, ExternalLink, Inbox, Link2, Palette, Plus, Landmark, Share2, Sparkles, Trash2, UserRound } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { BuilderChoices, builderMainButton, BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
+import { BuilderChoices, builderMainButton, BuilderPhone, type BuilderAddOption, type BuilderProblem, type BuilderRowGroup } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
 import { FormChooser } from "@/components/link-in-bio/builder/form-chooser";
@@ -62,6 +62,7 @@ import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
 import { navigationBlocked, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
+import { moveInTab, placeInTab } from "@/lib/bio-tab-order";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
@@ -179,6 +180,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const blockFacts = useMemo(() => facts && { ...facts, socials: settings.socials }, [facts, settings.socials]);
   const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
+  const [newTab, setNewTab] = useState("");
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [addedGiving, setAddedGiving] = useState<GivingPublicMethod[]>([]);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
@@ -567,10 +569,35 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
 
   // The phone builder: the page's own header, its blocks, then the parts that open in a drawer (founder, 23 Dec; docs/design/page-builder.md).
   if (phone) {
-    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)) || gone(block),
+    const grouped = definition.layout === "tabs";
+    // A block whose tab is gone stands on its own below, until it is moved to one.
+    const homeOf = (block: BioBlock) => definition.tabs.some((tab) => tab.id === block.tab) ? block.tab : "";
+    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, within: grouped ? homeOf(block) : undefined, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)) || gone(block),
       summary: gone(block) ? "" : older.some((item) => item.id === block.id) ? t("older.title") : waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
+    const onTab = (block: BioBlock, into?: string): BioBlock => into ? { ...block, tab: into } : block;
+    const setTabs = (tabs: BioDefinition["tabs"]) => setDefinition({ tabs });
+    const titleOf = (id: string) => tabOptions?.find((tab) => tab.id === id)?.name ?? "";
+    const groups: BuilderRowGroup[] | undefined = grouped ? definition.tabs.map((tab, index) => ({ id: tab.id, title: titleOf(tab.id), open: true, hidden: tab.hidden, problem: Boolean(issues[`tab:${tab.id}`]),
+      rename: { start: tab.id === newTab, value: tab.label, maxLength: bioLimits.tabLabel, placeholder: isLegacyTabId(tab.id) ? tabName(tab) : undefined, label: t("tabsEditor.name", { position: index + 1 }), apply: (label: string) => setTabs(definition.tabs.map((item) => item.id === tab.id ? { ...item, label } : item)) },
+      actions: [
+        { key: "hide", label: t(tab.hidden ? "tabsEditor.show" : "tabsEditor.hide", { tab: titleOf(tab.id) }), icon: tab.hidden ? Eye : EyeOff, run: () => setTabs(definition.tabs.map((item) => item.id === tab.id ? { ...item, hidden: !item.hidden } : item)) },
+        { key: "up", label: t("tabsEditor.moveUp", { tab: titleOf(tab.id) }), icon: ArrowUp, disabled: index === 0, run: () => setTabs(moveItem(definition.tabs, index, index - 1)) },
+        { key: "down", label: t("tabsEditor.moveDown", { tab: titleOf(tab.id) }), icon: ArrowDown, disabled: index === definition.tabs.length - 1, run: () => setTabs(moveItem(definition.tabs, index, index + 1)) },
+        { key: "remove", label: t("tabsEditor.remove", { tab: titleOf(tab.id) }), icon: Trash2, destructive: true, disabled: definition.tabs.length < 2, run: () => removeTab(tab.id) },
+      ] })) : undefined;
+    // Removing a tab moves its blocks to the first remaining one, so nothing the owner built disappears.
+    function removeTab(id: string) {
+      const at = definition.tabs.findIndex((tab) => tab.id === id), gone = definition.tabs[at], rest = definition.tabs.filter((tab) => tab.id !== id);
+      const moved = new Set(definition.blocks.filter((block) => block.tab === id).map((block) => block.id));
+      if (!rest[0]) return;
+      setDefinition({ tabs: rest, blocks: definition.blocks.map((block) => block.tab === id ? { ...block, tab: rest[0].id } : block) });
+      notify.success(t("builder.tabRemoved"), { action: { label: t("builder.undo"), // Only the tab and its blocks' place come back: what was changed since stays.
+        onClick: () => setFields((previous) => previous.definition.tabs.some((tab) => tab.id === id) ? previous : { ...previous, definition: { ...previous.definition,
+          tabs: [...previous.definition.tabs.slice(0, at), gone, ...previous.definition.tabs.slice(at)], blocks: previous.definition.blocks.map((block) => moved.has(block.id) ? { ...block, tab: id } : block) } }) } });
+    }
+    if (groups && definition.blocks.some((block) => !homeOf(block))) groups.push({ id: "", title: t("tabsEditor.noTab") });
     const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, short: disabled ? t(disabled === t("blocks.already") ? "blocks.already" : "blocks.noneYet") : undefined, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
-      add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
+      add: (into?: string) => { const id = newBlockId(ids()); addBlock(onTab(make(id), into)); return id; } });
     const addOptions: BuilderAddOption[] = [
       option("link", t("blocks.link"), (id) => ({ type: "link", id, hidden: false, tab: firstTab, label: "", url: "", icon: null })),
       option("message", t("blocks.message"), (id) => suggestedBlock("message", id), hasMessage ? t("blocks.already") : undefined),
@@ -583,18 +610,18 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     ].map((entry) => {
       if (entry.key !== "form" && entry.key !== "newsletter") return entry;
       const signup = entry.key === "newsletter";
-      return { ...entry, disabled: undefined, short: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
+      return { ...entry, disabled: undefined, short: undefined, choose: (done: (id: string) => void, into?: string) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
         canCreate={(signup ? choices.canCreateSignups : choices.canCreateForms) === true} signup={signup ? { lists: choices.lists ?? [], title: t("blocks.newsletter") } : undefined}
         onPick={(picked, created) => {
           const id = newBlockId(ids()), made = picked.formId ? { formId: picked.formId } : {};
           if (created && picked.formId) setMadeForms((list) => [{ formId: picked.formId!, title: picked.title, signup }, ...list]);
-          addBlock(signup ? { type: "newsletter", id, hidden: false, tab: secondTab, slug: picked.slug, ...made }
-            : { type: "form", id, hidden: false, tab: firstTab, title: picked.title.slice(0, bioLimits.messageTitle), slug: picked.slug, ...made });
+          addBlock(onTab(signup ? { type: "newsletter", id, hidden: false, tab: secondTab, slug: picked.slug, ...made }
+            : { type: "form", id, hidden: false, tab: firstTab, title: picked.title.slice(0, bioLimits.messageTitle), slug: picked.slug, ...made }, into));
           done(id);
         }} /> };
     });
     const waiting = suggested.map((type) => ({ key: type, group: t(`builder.groups.${builderLooks[type].group}`), name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
-      add: () => { const id = newBlockId(ids()); addBlock(suggestedBlock(type, id)); return id; } }));
+      add: (into?: string) => { const id = newBlockId(ids()); addBlock(onTab(suggestedBlock(type, id), into)); return id; } }));
     function removeBlock(id: string) {
       const index = definition.blocks.findIndex((block) => block.id === id), block = definition.blocks[index];
       setBlocks((list) => list.filter((item) => item.id !== id));
@@ -628,7 +655,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       ...(checklist.includes("empty") ? [{ key: "empty", text: t("publishing.checkBlock"), add: true }] : []),
       ...definition.blocks.filter((block) => issues[block.id]).map((block) => ({ key: block.id, text: t("builder.fix", { label: label(block) }), row: block.id })),
       ...(Object.keys(issues).some((key) => key.startsWith("social:")) ? [{ key: "socials", text: t("builder.fix", { label: t("links.socials") }), section: "profile" }] : []),
-      ...(Object.keys(issues).some((key) => key.startsWith("tab:")) ? [{ key: "tabs", text: t("builder.fix", { label: t("tabsEditor.heading") }), section: "design" }] : []),
+      ...(Object.keys(issues).some((key) => key.startsWith("tab:")) ? [{ key: "tabs", text: t("builder.fix", { label: t("tabsEditor.heading") }) }] : []),
     ];
     const liveBody = <div className="flex flex-col items-center gap-3 text-center" data-builder-live="">
       <p className="text-sm break-all" dir="ltr">{`${new URL(origin).host}${bioPath(data.handle)}`}</p>
@@ -659,7 +686,10 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           cover={{ fileId: data.coverFileId, src: coverSrc, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, src: photoSrc, failed: photo.failed, onChange: photoChanged }}
           fromProfile={{ cover: settings.cover !== null, photo: settings.logo !== null }} onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
         rows={{ reopen: returnTo,  title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
-          onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: moveItem(list, index, index + by) } }; }),
+          groups, onPlace: (id, group, before) => setBlocks((list) => placeInTab(list, id, group, before)),
+          addGroup: grouped ? { label: t("tabsEditor.add"), disabled: definition.tabs.length >= bioLimits.tabs, run: () => { const id = newBlockId(definition.tabs.map((tab) => tab.id)); setNewTab(id); setTabs([...definition.tabs, { id, label: "", hidden: false }]); } } : undefined,
+          // With one page and no tabs the list is one; with tabs a block moves among its own tab's blocks.
+          onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: previous.definition.layout === "tabs" ? moveInTab(list, id, by) : moveItem(list, index, index + by) } }; }),
           onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
           onRemove: removeBlock }}
         drawerNotice={errorNotice}
@@ -668,7 +698,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
           { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched || Object.keys(issues).some((key) => key.startsWith("social:"))} issues={issues} settings={settings}
             cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} /> },
           { id: "design", title: t("steps.design"), icon: Palette, tone: "violet", body: <>{designFields}<p className="text-sm font-medium">{t("profile.photoAlign")}</p>
-            <BuilderChoices chips id="bio-photo-align" label={t("profile.photoAlign")} value={definition.photoAlign} onChange={(value) => setDefinition({ photoAlign: value })} options={bioPhotoAligns.map((value) => ({ value, label: t(`profile.aligns.${value}`) }))} /><BioTabsEditor definition={definition} issues={touched ? issues : {}} onChange={setDefinition} tabName={tabName} /></> },
+            <BuilderChoices chips id="bio-photo-align" label={t("profile.photoAlign")} value={definition.photoAlign} onChange={(value) => setDefinition({ photoAlign: value })} options={bioPhotoAligns.map((value) => ({ value, label: t(`profile.aligns.${value}`) }))} /><BioTabsEditor list={false} definition={definition} issues={touched ? issues : {}} onChange={setDefinition} tabName={tabName} /></> },
           { id: "details", title: t("steps.details"), icon: Landmark, tone: "teal", body: <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} /> },
           { id: "numbers", title: t("builder.numbers"), meta: t("phone.last30"), icon: ChartColumn, tone: "slate", body: <PhoneStatPair format={(value) => value.toLocaleString()} periodLabel={t("phone.period")} stats={[
             { key: "views", label: t("phone.views"), reading: { value: views, availability: withheld ? "partial" : "available" }, delta: null, points: viewPoints, color: "var(--chart-1)", note: t("phone.last30") },

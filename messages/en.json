@@ -12177,6 +12177,17 @@
     "somethingElse": "Something else"
   },
   "Builder": {
+    "picked": "Picked up {name}",
+    "overTarget": "{name} is over {target}",
+    "dropped": "{name} dropped",
+    "dragCancelled": "{name} put back",
+    "addTo": "Add block to {name}",
+    "rename": "Rename {name}",
+    "renameDone": "Done",
+    "moveTo": "Move to {name}",
+    "movedTo": "Moved to {name}",
+    "emptyGroup": "No blocks",
+    "count": "{count, plural, one {# block} other {# blocks}}",
     "back": "Back",
     "moreActions": "More actions",
     "preview": "Preview",
@@ -12778,6 +12789,8 @@
       "gone": "This form was archived and visitors don’t see it. Remove the block or add another."
     },
     "builder": {
+      "tabRemoved": "Tab removed",
+      "undo": "Undo",
       "content": "Content",
       "searchBlocks": "Search blocks",
       "publishTitle": "What visitors will see",
