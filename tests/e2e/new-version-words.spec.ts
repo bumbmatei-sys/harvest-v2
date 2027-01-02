@@ -24,10 +24,12 @@ test("typed words survive a release: the refresh waits and one message offers th
   test.setTimeout(300_000);
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const fund = await (await page.request.post(`/api/workspaces/${tenant}/fundraising`, { headers: { origin, "idempotency-key": randomUUID() }, data: { title: "Christmas meals", goalCents: "500000", currency: "USD" } })).json() as { id: string };
+  // A title of its own for every run: its public address must be free.
+  const title = `Christmas meals ${Date.now().toString(36)}`;
+  const fund = await (await page.request.post(`/api/workspaces/${tenant}/fundraising`, { headers: { origin, "idempotency-key": randomUUID() }, data: { title, goalCents: "500000", currency: "USD" } })).json() as { id: string };
   const address = `/workspaces/${tenant}/giving/fundraising/${fund.id}`;
   await page.goto(address);
-  await expect(page.getByRole("heading", { name: "Christmas meals", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 
   // ---- Words typed on the page, then another action on it saves and asks for the page again ---------------------------------
   const field = page.getByRole("textbox", { name: "Description", exact: true });
@@ -81,7 +83,7 @@ test("typed words survive a release: the refresh waits and one message offers th
   await page.getByRole("button", { name: "Reload" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Reload" }).click();
   await expect.poll(() => marked(page).catch(() => true)).toBe(false);
-  await expect(page.getByRole("heading", { name: "Christmas meals", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
 
   // ---- Nothing typed: the new version is loaded without a word --------------------------------------------------------------
   await page.waitForLoadState("networkidle");
