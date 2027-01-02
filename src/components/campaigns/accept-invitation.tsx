@@ -52,7 +52,7 @@ export function AcceptInvitation({ token, email, invitation, signInHref }: { tok
     : invitation?.state === "other" ? t("otherBody", { email: invitation.email }) : t(`${state as "signedOut" | "closed"}Body`);
   const home = <Button asChild variant="outline" className={`${big} bg-card shadow-soft`}><Link href="/" prefetch={false}>{t("home")}</Link></Button>;
 
-  return <InvitationScreen state={state} words={{ back: t("back"), close: t("closePage"), loading: t("loading") }} mark={ready?.ministry} heading={heading} body={body} lines={lines}
+  return <InvitationScreen state={state} words={{ back: t("back"), loading: t("loading") }} mark={ready?.ministry} heading={heading} body={body} lines={lines}
     from={ready?.inviter ? t("from", { name: ready.inviter }) : undefined}
     note={ready ? t("forUntil", { email: ready.email, date: format.dateTime(new Date(ready.expiresAt), { day: "numeric", month: "long" }) }) : undefined}
     footnote={email ? t("signedInAs", { email }) : undefined}

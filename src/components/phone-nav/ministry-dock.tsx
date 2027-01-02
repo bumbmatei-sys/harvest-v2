@@ -23,10 +23,11 @@ const unreadEveryMs = 60_000;
  * map) over the viewer's already filtered phone navigation, so the grid only opens what this person can open. The grid's Edit mode saves the Home favorites in the
  * person's own Home layout; the last tool opened is remembered on this device.
  */
-export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav, pathname, favorites, create }: {
+export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav, pathname, favorites, tiled, create }: {
   ministryName?: string;
   tenantId: string; user: string; audience?: Audience | null; nav: PhoneNavigation; pathname: string;
-  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null; create: PhoneCreateGroup[];
+  /** The saved Home favorites (null: the ministry type's defaults). */ favorites: readonly string[] | null;
+  /** The drawer's twelve tiles. Only with the unified menu, whose header title lists what shares a tile; the earlier menu keeps one app per tool. */ tiled: boolean; create: PhoneCreateGroup[];
 }) {
   const t = useTranslations("ComponentsAppShell");
   // The Inbox dot, asked after hydration so a slow chat read never delays the page; a refused or failed read shows no dot.
@@ -76,7 +77,7 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     // `change` is new on every render and only uses the ministry's id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinned, openable, tenantId]);
-  return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
+  return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change} tiled={tiled}
     create={action ? <button type="button" data-phone-create="" aria-label={action.label} onClick={action.run} className={`${dockPlusClass} !bg-primary !text-primary-foreground`} data-testid="dock-action"><PenLine aria-hidden="true" className="size-6" /><GlassRim /></button>
       : create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
 }

@@ -79,7 +79,7 @@ export function BioBlockFields({ block, patch, onPhotos, choices, issue, endpoin
     </>;
     case "video": return <>
       <Field data-invalid={issue === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={id("vu")}>{t("videoUrl")}</FieldLabel>
-        <HttpsInput id={id("vu")} value={videoText} aria-invalid={issue === "url" || undefined}
+        <HttpsInput id={id("vu")} upgrade value={videoText} aria-invalid={issue === "url" || undefined}
           onChange={(address) => { setVideoText(address); const parsed = parseVideoLink(address); patch(parsed ? { provider: parsed.provider, videoId: parsed.id } : { videoId: "" }); }} />
         {issue === "url" && <FieldError>{t("videoProblem")}</FieldError>}</Field>
       <Field className="sm:col-span-2"><FieldLabel htmlFor={id("vt")}>{t("videoTitle")}</FieldLabel>

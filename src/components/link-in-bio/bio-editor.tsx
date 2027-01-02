@@ -521,6 +521,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   }
 
 
+  /** A grey menu line ends with a word or two; the full reason is read out. */
+  const why = (reason: string) => <><span aria-hidden="true" className="ms-auto ps-4 text-xs text-muted-foreground">{t(reason === "already" ? "blocks.already" : "blocks.noneYet")}</span><span className="sr-only"> {t(`blocks.${reason}`)}</span></>;
+
   const designFields = <>
         <Field><FieldLabel htmlFor="bio-scheme">{t("design.scheme")}</FieldLabel>
           <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
@@ -566,12 +569,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   if (phone) {
     const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)) || gone(block),
       summary: gone(block) ? "" : older.some((item) => item.id === block.id) ? t("older.title") : waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
-    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
+    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, short: disabled ? t(disabled === t("blocks.already") ? "blocks.already" : "blocks.noneYet") : undefined, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
     const addOptions: BuilderAddOption[] = [
       option("link", t("blocks.link"), (id) => ({ type: "link", id, hidden: false, tab: firstTab, label: "", url: "", icon: null })),
       option("message", t("blocks.message"), (id) => suggestedBlock("message", id), hasMessage ? t("blocks.already") : undefined),
-      option("event", t("blocks.event"), (id) => ({ type: "event", id, hidden: false, tab: firstTab, title: "", when: "", url: "https://" })),
+      // Events shows its first one large, so a second, hand-written featured block is offered only where there are no events.
+      ...(choices.eventsOn ? [] : [option("event", t("blocks.event"), (id) => ({ type: "event", id, hidden: false, tab: firstTab, title: "", when: "", url: "https://" }))]),
       option("community", t("blocks.community"), (id) => suggestedBlock("community", id), choices.communities.length ? undefined : t("blocks.noCommunities")),
       option("giving", t("blocks.giving"), (id) => suggestedBlock("giving", id), hasGiving ? t("blocks.already") : undefined),
       option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
@@ -579,7 +583,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     ].map((entry) => {
       if (entry.key !== "form" && entry.key !== "newsletter") return entry;
       const signup = entry.key === "newsletter";
-      return { ...entry, disabled: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
+      return { ...entry, disabled: undefined, short: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={signup ? choices.signups : forms} drafts={signup ? draftSignups : draftForms}
         canCreate={(signup ? choices.canCreateSignups : choices.canCreateForms) === true} signup={signup ? { lists: choices.lists ?? [], title: t("blocks.newsletter") } : undefined}
         onPick={(picked, created) => {
           const id = newBlockId(ids()), made = picked.formId ? { formId: picked.formId } : {};
@@ -723,13 +727,13 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             <Button type="button" className="min-h-11" disabled={full} onClick={() => addBlock({ type: "link", id: newBlockId(ids()), hidden: false, tab: firstTab, label: "", url: "", icon: null })}><Plus aria-hidden="true" />{t("links.add")}</Button>
             <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11" disabled={full}><Plus aria-hidden="true" />{t("blocks.addBlock")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuItem className="min-h-11" disabled={hasMessage} onSelect={() => addBlock({ type: "message", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.message") })}>{t("blocks.message")}{hasMessage && <span className="sr-only"> {t("blocks.already")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" onSelect={() => addBlock({ type: "event", id: newBlockId(ids()), hidden: false, tab: firstTab, title: "", when: "", url: "https://" })}>{t("blocks.event")}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={!choices.communities.length} onSelect={() => addBlock({ type: "community", id: newBlockId(ids()), hidden: false, tab: firstTab, communityId: choices.communities[0].id })}>{t("blocks.community")}{!choices.communities.length && <span className="sr-only"> {t("blocks.noCommunities")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={hasGiving} onSelect={() => addBlock({ type: "giving", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.giving") })}>{t("blocks.giving")}{hasGiving && <span className="sr-only"> {t("blocks.already")}</span>}</DropdownMenuItem>
-                <DropdownMenuItem className="min-h-11" disabled={!choices.signups.length} onSelect={() => addBlock({ type: "newsletter", id: newBlockId(ids()), hidden: false, tab: secondTab, slug: choices.signups[0].slug })}>{t("blocks.newsletter")}{!choices.signups.length && <span className="sr-only"> {t("blocks.noSignups")}</span>}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={hasMessage} onSelect={() => addBlock({ type: "message", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.message") })}>{t("blocks.message")}{hasMessage && why("already")}</DropdownMenuItem>
+                {!choices.eventsOn && <DropdownMenuItem className="min-h-11" onSelect={() => addBlock({ type: "event", id: newBlockId(ids()), hidden: false, tab: firstTab, title: "", when: "", url: "https://" })}>{t("blocks.event")}</DropdownMenuItem>}
+                <DropdownMenuItem className="min-h-11" disabled={!choices.communities.length} onSelect={() => addBlock({ type: "community", id: newBlockId(ids()), hidden: false, tab: firstTab, communityId: choices.communities[0].id })}>{t("blocks.community")}{!choices.communities.length && why("noCommunities")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={hasGiving} onSelect={() => addBlock({ type: "giving", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.giving") })}>{t("blocks.giving")}{hasGiving && why("already")}</DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11" disabled={!choices.signups.length} onSelect={() => addBlock({ type: "newsletter", id: newBlockId(ids()), hidden: false, tab: secondTab, slug: choices.signups[0].slug })}>{t("blocks.newsletter")}{!choices.signups.length && why("noSignups")}</DropdownMenuItem>
                 {newBlocks.map((item) => <DropdownMenuItem key={item.type} className="min-h-11" disabled={Boolean(item.disabled)} onSelect={() => addBlock(item.make(newBlockId(ids())))}>
-                  {t(`blocks.${item.type}`)}{item.disabled && <span className="sr-only">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
+                  {t(`blocks.${item.type}`)}{item.disabled && why(item.disabled)}</DropdownMenuItem>)}
               </DropdownMenuContent></DropdownMenu>
             {suggested.length > 0 && <Button type="button" variant="outline" className="min-h-11" disabled={definition.blocks.length + suggested.length > bioLimits.blocks} onClick={addSuggested} data-bio-suggested><Sparkles aria-hidden="true" />{t("blocks.suggested")}</Button>}
             {full && <span className="text-sm text-muted-foreground">{t("links.maxBlocks", { max: bioLimits.blocks })}</span>}

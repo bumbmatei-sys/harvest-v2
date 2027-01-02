@@ -237,7 +237,7 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   expect((await picker.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
 });
 
-test("a one-page app's title is plain text; Home and a many-page app keep theirs, and switching stays behind the picture", async ({ page }) => {
+test("a one-page app's title is plain text; Home, a many-page app and the tools of one drawer tile keep theirs, and switching stays behind the picture", async ({ page }) => {
   test.setTimeout(420_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -246,7 +246,7 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
   const root = `/workspaces/${tenant}`;
   const row = page.locator("[data-phone-header-row]"), identity = row.locator("[data-phone-identity]"), switcher = page.locator("[data-phone-switcher]");
   const titles: Record<string, { y: number; size: string; x: number }> = {};
-  for (const [name, path, title] of [["tasks", "crm/tasks", "Tasks"], ["projects", "campaigns", "Projects"], ["giving", "giving/fundraising", "Giving"], ["home", "home", "Grace Community Church"]] as const) {
+  for (const [name, path, title] of [["tasks", "crm/tasks", "Tasks"], ["projects", "campaigns", "Projects"], ["browser", "browser", "Browser"], ["giving", "giving/fundraising", "Giving"], ["home", "home", "Grace Community Church"]] as const) {
     await page.goto(`${root}/${path}`);
     await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     const words = row.locator("[data-phone-destination]");
@@ -255,7 +255,8 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
     const box = (await words.boundingBox())!;
     const whole = (await identity.boundingBox())!;
     titles[name] = { x: Math.round(whole.x + whole.width / 2), y: box.y + box.height / 2, size: await words.evaluate((node) => getComputedStyle(node).fontSize) };
-    const onePage = name === "tasks" || name === "projects", plain = onePage || name === "home";
+    // Tasks and Projects share the Workspace tile, so their titles list its tools; Browser stands alone.
+    const onePage = name === "browser", plain = onePage || name === "home";
     // One page: no button, no arrow, nothing for a screen reader to press, and pressing the words opens nothing.
     await expect(row.locator("button[data-phone-identity]")).toHaveCount(plain ? 0 : 1);
     await expect(identity.locator("span.sr-only")).toHaveCount(plain ? 0 : 1);
@@ -276,6 +277,7 @@ test("a one-page app's title is plain text; Home and a many-page app keep theirs
   // Same middle, height and size, button or not (the titles are centred since 31 December 2026).
   expect(titles.tasks).toEqual(titles.giving);
   expect(titles.projects).toEqual(titles.giving);
+  expect(titles.browser).toEqual(titles.giving);
 
   // Home names the ministry with no square beside it (founder, 31 Dec 2026); its picture stands in the switcher as soon as it has one.
   await page.goto(`${root}/home`);

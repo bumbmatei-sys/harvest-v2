@@ -190,7 +190,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     // Unified menu: the Planner is Publish's Calendar; the other Public pages are the tab rows of Content, Pages, Products, People and Connections.
     await expect(nav.getByRole("link", { name: "Calendar", exact: true }).last()).toHaveAttribute("aria-current", "page");
     await openSection(page, "Content");
-    for (const tab of ["Newsletter", "Blog", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
+    for (const tab of ["Newsletter", "Articles", "Sender"]) await expect(await tabItem(page, tab)).toBeVisible();
     // Ads are hidden until after launch.
     await expect(page.getByRole("link", { name: "Ads", exact: true })).toHaveCount(0);
     // Courses and products: live with the free catalogue (feature "catalog", on in tests, off in production).
@@ -200,8 +200,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(await tabItem(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
     await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
-    // Pages opens the list of pages; "Your page" is an editor that takes the sidebar over with its own steps.
-    await openSection(page, "Pages");
+    // Public opens the list of pages; "Your page" is an editor that takes the sidebar over with its own steps.
+    await openSection(page, "Public");
     await expect(page).toHaveURL(`${base}/pages`);
     await page.locator('[data-website-row="bio"] a').click();
     await expect(page).toHaveURL(`${base}/link-in-bio`);
