@@ -38,4 +38,21 @@ test("Mark all read pressed while the list is still loading leaves no unread row
   bulk.release();
   await expect(page.getByTestId("mark-all-read")).toBeDisabled();
   await expect(dots).toHaveCount(0);
+
+  // A conversation that turns unread after the press, while the answer is still on its way, stays unread: the server decides.
+  await page.unrouteAll({ behavior: "wait" });
+  const items = async () => (await (await page.request.post(`${api}/inbox`, { headers: { origin }, data: { folder: "all" } })).json()).items as { id: string; version: number }[];
+  const unread = async (item: { id: string; version: number }) => expect((await page.request.patch(`${api}/inbox/items/${item.id}`, { headers: { origin }, data: { version: item.version, change: { action: "read", value: false } } })).status()).toBeLessThan(300);
+  const [first, second] = await items();
+  await unread(first!);
+  await page.goto(`/workspaces/${tenant}/social/inbox`);
+  await expect(dots).toHaveCount(1);
+  await page.route(`**${api}/inbox/bulk`, async (route) => {
+    const response = await route.fetch();
+    await unread((await items()).find((item) => item.id === second!.id)!);
+    await route.fulfill({ response });
+  });
+  await page.getByTestId("mark-all-read").click();
+  await page.waitForTimeout(3_000);
+  await expect(dots).toHaveCount(1);
 });
