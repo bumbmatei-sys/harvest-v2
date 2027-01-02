@@ -150,8 +150,8 @@ export function Inbox({ tenantId, canLink, canProject, canTask, canSaved = false
     if (!harvestOnly) {
       try {
         marked = (await api.readAll()).ids;
-        // Every loaded row is read now, whether this press marked it or an earlier one did.
-        setRead(new Set(list.items.map((item) => item.id)), true);
+        // Every loaded row is read now, whether this press marked it or an earlier one did: also rows that arrived after the press.
+        setList((current) => ({ ...current, items: current.items.map((item) => ({ ...item, readInHarvest: true })) }));
         askAgainIfListing();
         void loadSidebar();
       } catch { failed = true; }
