@@ -57,7 +57,7 @@ describe("CRM-06 schema and RLS", () => {
   });
 });
 
-describe("the same file again (0445)", () => {
+describe("the same file again (0444)", () => {
   it("keeps a fingerprint of the file that the app cannot change, and lets the choice to add again be stored", async () => {
     const text = "Name\nSynthetic Twice", upload = () => createImport(fixture.db, "owner-a", tenantA, { entity: "person", clientKey: randomUUID(), fileName: "twice.csv", csv: text });
     const [first, second] = [await upload(), await upload()];
