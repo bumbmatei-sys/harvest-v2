@@ -2314,3 +2314,7 @@ No new kit item. `src/components/connect-admin/landing-editor.tsx` uses the shar
 The founder approved the twelve-tile ministry drawer on PR #1165 (30 December 2026; "Public" replaced "Website" in the latest amendment there). Each tile is a flat coloured rounded square (`--hv-drawer-*` theme tokens) with a white line glyph from the shell's own set (`src/lib/phone-icons.tsx`, Hugeicons free, MIT), and no card behind it. The size is the one the drawer had. `ministryDrawerTiles` (`src/lib/phone-apps.ts`) says which tools stand behind each tile.
 
 This replaces the drawn app icons of 27 December 2026 (#1166); their drawing stays under `docs/design/reference/app-icons`.
+
+### Ministry Home: Minimal metrics (founder approved, 2 Jan 2027)
+
+No new kit item. Approved source: the founder's choice among three Home mockups, written in `docs/plans/handoff-codex.md`. `src/components/home/home-metrics.tsx` (`HomeMetrics`) replaces the Home's four count cards with one flat row; it is derived from `PhoneQuickCards` (the same links and counts), which the Tasks screen keeps unchanged. Icons are lucide; the divider is `--border`; project progress is the shared shadcn `Progress`.

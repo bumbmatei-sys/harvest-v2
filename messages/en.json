@@ -17766,16 +17766,16 @@
     "couldNotUpdate": "Could not update. Try again.",
     "body": {
       "quick": {
-        "tasks": "Today",
+        "tasks": "Tasks",
         "followUps": "Follow-ups",
         "messages": "Messages",
-        "events": "Upcoming"
+        "events": "Events"
       },
       "overdueCount": "{count, plural, one {# overdue} other {# overdue}}",
       "toDo": "To do",
       "dueToday": "Due today",
       "unreadLabel": "Unread",
-      "eventsLabel": "Events",
+      "eventsLabel": "Upcoming",
       "allClear": "All clear",
       "favorites": "Favorites",
       "myWork": "My work",

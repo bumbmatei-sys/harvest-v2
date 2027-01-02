@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import type { AppIcon } from "@/lib/phone-icons";
+import { Progress } from "@/components/ui/progress";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 /**
@@ -36,14 +37,15 @@ export function HomeGroup({ id, title, open, onOpenChange, action, className, ch
 }
 
 /** One 48px Home row: a leading element, a title over a short line, and an end element (a time, a percentage, a tag, or a chevron). */
-export function HomeLine({ href, title, subtitle, left, end, chevron = true, strike }: { href: string; title: string; subtitle?: string; left?: React.ReactNode; end?: React.ReactNode;
-  chevron?: boolean; strike?: boolean }) {
+export function HomeLine({ href, title, subtitle, left, end, chevron = true, strike, progress }: { href: string; title: string; subtitle?: string; left?: React.ReactNode; end?: React.ReactNode;
+  chevron?: boolean; strike?: boolean; /** A real share done, 0 to 100, as a thin line under the words; the number is said at the end. */ progress?: number }) {
   return (
     <Link href={href} className="hover:bg-muted/40 flex min-h-12 w-full items-center gap-[11px] py-2 outline-none focus-visible:bg-muted/50">
       {left}
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-sm font-[480] leading-[1.4]", strike && "text-muted-foreground line-through")}>{title}</span>
         {subtitle && <span className="text-muted-foreground mt-[3px] block truncate text-xs leading-[1.4]">{subtitle}</span>}
+        {progress !== undefined && <Progress value={progress} aria-hidden="true" data-home-progress="" className="mt-1.5 h-1" />}
       </span>
       {(end || chevron) && <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-xs">{end}{chevron && <ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" />}</span>}
     </Link>

@@ -158,7 +158,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     weeks: home.giving.trend.map((point) => ({ week: point.week, cents: point.value })) } : null;
   const desktop = kpis.length > 0 || dash?.tasks !== undefined || dash?.upcomingEvents !== undefined || dash?.community !== undefined;
 
-  // The unified phone Home body (UI rework R2): four quick cards over collapsible Favorites, My work, Active projects, Recent and Pinned groups, with real counts.
+  // The unified phone Home body (UI rework R2): a row of counts over collapsible Favorites, My work, Active projects, Recent and Pinned groups, with real counts.
   // It replaces the earlier phone sections (and their trend charts, which live in Finance and Reports); the desktop dashboard keeps its own blocks.
   const shell = await getTranslations("ComponentsAppShell");
   let homeBody: ReactNode = null;
@@ -171,7 +171,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     const todays = (dash?.tasks ?? []).filter((task) => taskOverdue(task) || taskDay(task) === today);
     const overdueCount = todays.filter(taskOverdue).length;
     const quickCards: QuickCard[] = [];
-    if (dash?.tasks) quickCards.push({ id: "tasks", count: todays.length, sub: overdueCount > 0 ? b("overdueCount", { count: overdueCount }) : b("dueToday"), href: `${root}/crm/tasks?assignee=me` });
+    if (dash?.tasks) quickCards.push({ id: "tasks", count: todays.length, sub: overdueCount > 0 ? b("overdueCount", { count: overdueCount }) : b("dueToday"), alert: overdueCount > 0, href: `${root}/crm/tasks?assignee=me` });
     if (body.followUps !== null) quickCards.push({ id: "followUps", count: body.followUps, sub: b("toDo"), href: `${root}/connect/follow-up` });
     if (body.messages !== null) quickCards.push({ id: "messages", count: body.messages.count, sub: b("unreadLabel"), href: body.messages.source === "social" ? `${root}/social/inbox` : `${root}/communities` });
     if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });

@@ -132,8 +132,13 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await look(page, null, mode);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
     if (unifiedNavOn) {
-      // The unified Home body paints its app tiles with the shared tile tones (`--hv-tile-*`) instead of the section accents.
-      expect(await page.locator('[data-ministry-home-body] [class*="--hv-tile-"]').count(), "app tiles").toBeGreaterThan(1);
+      // The unified Home body paints its favorite app tiles with the shared tile tones instead of the section accents. The counts above them are flat
+      // neutral icons ("Minimal metrics"), so the favorites are where the tones are.
+      const favorites = page.locator("[data-ministry-home-body] [data-home-favorite] .hv-soft-tile");
+      await expect(favorites).toHaveCount(4);
+      const tones = await favorites.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+      expect(new Set(tones).size, "more than one tile tone").toBeGreaterThan(1);
+      for (const colour of tones) expect(colour, "a painted tile").not.toBe("rgba(0, 0, 0, 0)");
     } else {
       const icons = await page.locator('svg[class*="text-accent-"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("class")!.match(/text-accent-(\w+)/)![1]));
       expect(icons.slice(0, 4).length, "accent-coloured pill icons").toBeGreaterThan(1);

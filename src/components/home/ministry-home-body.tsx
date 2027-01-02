@@ -7,9 +7,8 @@ import { ArrowDown, ArrowUp, Check, Plus, SlidersHorizontal } from "lucide-react
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { homeGroupIds, maxFavorites, type HomeGroupId } from "@/lib/home-layout";
-import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
-import { CalendarIcon, ConnectIcon, PeopleIcon, TaskAddIcon } from "@/lib/phone-icons";
-import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
+import type { MinistryAppId } from "@/lib/phone-apps";
+import { HomeMetrics, type HomeMetric } from "./home-metrics";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -19,7 +18,7 @@ import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { resetMinistryHomePrefs, saveMinistryHomePrefs, type MinistryPrefs } from "./home-prefs";
 
 export type HomeApp = { id: string; label: string; href: string };
-export type QuickCard = { id: "tasks" | "followUps" | "messages" | "events"; count: number; sub: string; href: string };
+export type QuickCard = Omit<HomeMetric, "label">;
 export type WorkRow = { id: string; title: string; subtitle: string; end: string; overdue: boolean; href: string };
 export type ProjectRow = { id: string; name: string; subtitle: string; percent: number | null; href: string };
 export type LinkRow = { id: string; title: string; subtitle: string; href: string; kind?: string };
@@ -48,11 +47,8 @@ function oneAtATime() {
   return (send: () => Promise<void>) => { const next = tail.then(send); tail = next.catch(() => {}); return next; };
 }
 
-const quickIcons = { tasks: TaskAddIcon, followUps: PeopleIcon, messages: ConnectIcon, events: CalendarIcon } as const;
-const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followUps: "blue", messages: "green", events: "orange" };
-
 /**
- * The ministry Home body on phones (UI rework R2, the founder's navigation reference): four quick cards, then the collapsible Favorites, My work,
+ * The ministry Home body on phones (UI rework R2, the founder's navigation reference): a flat row of counts, then the collapsible Favorites, My work,
  * Active projects, Recent and Pinned groups and a Customize Home sheet. Every tap opens the real screen. A group a member cannot read is not passed in
  * (null) and is left out; one with nothing in it shows a short line. The favorites and which groups are folded are saved per person and ministry.
  */
@@ -61,7 +57,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   tenantId: string; quick: QuickCard[]; apps: HomeApp[]; favorites: MinistryAppId[]; collapsed: HomeGroupId[];
   /** The groups in the person's order, the ones they hid, and the favorites Reset goes back to. */ order: HomeGroupId[]; hidden: HomeGroupId[]; defaults: MinistryAppId[];
   work: WorkRow[] | null; projects: ProjectRow[] | null; recent: LinkRow[] | null; pinned: LinkRow[] | null;
-  /** One line that needs the reader (the church listing), under the quick cards. */ attention?: { title: string; subtitle: string; href: string };
+  /** One line that needs the reader (the church listing), under the counts. */ attention?: { title: string; subtitle: string; href: string };
 }) {
   const t = useTranslations("MinistryHome.body"), edit = useTranslations("MinistryHome.edit"), router = useRouter();
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed);
@@ -136,7 +132,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     </HomeGroup>,
     activeProjects: projects && <HomeGroup {...group("activeProjects")}>
       {projects.length > 0 ? <ul>{projects.map((project) => <li key={project.id} data-home-project>
-        <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile app="projects" />}
+        <HomeLine href={project.href} title={project.name} subtitle={project.subtitle} left={<HomeTile app="projects" />} progress={project.percent ?? undefined}
           end={project.percent !== null ? <span className="font-medium tabular-nums">{t("percent", { value: project.percent })}</span> : undefined} />
       </li>)}</ul> : empty(t("noProjects"))}
     </HomeGroup>,
@@ -150,8 +146,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   return (
     <div data-ministry-home-body className={cn("flex flex-col gap-1.5", columns)}>
       {first}
-      <PhoneQuickCards data-home-quick="" className="mb-3 lg:mb-0 lg:gap-4 lg:[&_[data-home-quick-card]]:shadow-soft" hero attribute="data-home-quick-card"
-        cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
+      <HomeMetrics className="mb-2 lg:mb-0" metrics={quick.map((metric) => ({ ...metric, label: t(`quick.${metric.id}`) }))} />
       {attention && <div data-home-attention="" className="mb-2"><HomeLine href={attention.href} title={attention.title} subtitle={attention.subtitle} /></div>}
       {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
 
