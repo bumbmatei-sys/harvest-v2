@@ -39,8 +39,8 @@ function subscribe(listener: () => void) {
  * the app grid inside the dock, plus a separate round + button. The grid's Edit mode pins apps to Home favorites. Ministry and personal modes draw the same
  * dock; the page passes what each can open (the compact navigation model, `resolveCompactPhone`), so nothing here knows about permissions. Phones only.
  */
-export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinnedChange, create }: {
-  mode: DockMode; user: string; pathname: string; fixed: DockApp[]; apps: DockApp[]; pinned: readonly string[]; onPinnedChange: (ids: string[]) => void; create: ReactNode;
+export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinnedChange, tiled = false, create }: {
+  mode: DockMode; user: string; pathname: string; fixed: DockApp[]; apps: DockApp[]; pinned: readonly string[]; onPinnedChange: (ids: string[]) => void; /** The ministry grid draws the twelve tiles. */ tiled?: boolean; create: ReactNode;
 }) {
   const t = useTranslations("ComponentsAppShell");
   // Scrolling down slides the dock away and scrolling up brings it back (founder, 12 Dec 2026; scroll-chrome.ts); a new page starts with it shown.
@@ -73,7 +73,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   }, [expanded]);
   const name = (app: { label: string }) => t(`phoneApps.${app.label}` as never);
   // The grid: the ministry's twelve tiles over the tools this person can open; the personal app's tools as they are.
-  const cells = mode === "ministry"
+  const cells = tiled
     ? drawerTiles(apps).map((tile) => ({ ...tile, label: tile.id as string, tone: "slate" as PhoneTone }))
     : apps.filter((app) => !app.offGrid).map((app) => ({ ...app, pin: app.pinnable ? app.id : null, tools: [app.id] }));
   const title = mode === "ministry" ? t("phoneAppsMinistry") : t("phoneAppsPersonal");
@@ -96,7 +96,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               const on = editing && cell.pin !== null && pinned.includes(cell.pin);
               const selected = !editing && current !== null && cell.tools.includes(current.id);
               // A ministry tile is the founder's flat coloured square with a white line glyph (30 Dec 2026), no card behind it.
-              const flat = mode === "ministry";
+              const flat = tiled;
               const Icon = cell.icon;
               const slot = <span className={cn("relative grid place-items-center", flat ? "size-[52px] rounded-[14px]" : "h-[56px] w-[58px] rounded-2xl bg-[var(--hv-slot)]",
                 (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]", flat && (on || selected) && "outline-[2.5px] outline-offset-2")}>
