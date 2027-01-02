@@ -3,6 +3,10 @@ import sharp from "sharp";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
+// These tests hold and refuse transfers with page.route. A request that passes the offline service worker is not seen there: in 4 of 30 runs on a production
+// build the file was stored although the test was holding it. The service worker leaves uploads alone, and it has its own tests.
+test.use({ serviceWorkers: "block" });
+
 // A download's files on the shared upload: a phone may hand a real file over without a usable type or name ending, and every failure says why and can be
 // repeated. Synthetic data and the loopback storage stand-in only.
 test("a download's file: odd type and name are accepted, a failure says why and can be tried again", async ({ page }) => {
