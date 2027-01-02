@@ -155,9 +155,10 @@ export function Inbox({ first = null, tenantId, canLink, canProject, canTask, ca
     if (!harvestOnly) {
       try {
         marked = (await api.readAll()).ids;
-        // Every loaded row is read now, whether this press marked it or an earlier one did.
-        setRead(new Set(list.items.map((item) => item.id)), true);
-        askAgainIfListing();
+        // Every loaded row is read now, whether this press marked it or an earlier one did: also rows that arrived after the press.
+        setList((current) => ({ ...current, items: current.items.map((item) => ({ ...item, readInHarvest: true })) }));
+        // Then the list is read again: a conversation may have turned unread since the press, and the server says which.
+        void loadFirstRef.current();
         void loadSidebar();
       } catch { failed = true; }
     }
