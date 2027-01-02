@@ -22527,6 +22527,14 @@
       "someone": "someone"
     }
   },
+  "NewVersion": {
+    "updated": "Harvest was updated.",
+    "reload": "Reload",
+    "discardTitle": "Discard your changes?",
+    "discardBody": "What you entered here will be lost.",
+    "cancel": "Cancel",
+    "saved": "Your last change is saved."
+  },
   "TheirVersion": {
     "load": "Load their version",
     "title": "Load their version?",
