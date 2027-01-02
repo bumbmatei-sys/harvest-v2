@@ -180,7 +180,7 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
       onChange={(event) => setDay(index, withDevotional(value, { ...devotionalOf(value), text: event.target.value }))} /></div>
   </div>;
 
-  return <div data-density="comfortable" className="mx-auto w-full max-w-2xl min-w-0 space-y-5 pb-6 lg:max-w-6xl" data-plan-editor="">
+  return <div data-density="comfortable" className="mx-auto w-full max-w-2xl min-w-0 space-y-5 max-lg:-mb-[calc(1rem+env(safe-area-inset-bottom))] lg:max-w-6xl lg:pb-6" data-plan-editor="">
     {plan && <ShellHeaderPortal><div className="ms-auto"><PhoneMoreSheet title={t("options")} label={t("options")} actions={planActions} className="flex lg:flex" /></div></ShellHeaderPortal>}
     <h1 className="max-lg:sr-only text-page-title font-semibold tracking-tight">{plan ? content.title : t("newPlan")}</h1>
     {plan && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
