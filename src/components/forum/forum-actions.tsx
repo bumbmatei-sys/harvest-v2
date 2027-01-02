@@ -4,7 +4,7 @@ import { useFailure, worked } from "@/hooks/use-failure";
 import { MemberInitials } from "@/components/communities/member-initials";
 import { LeaveGuard } from "@/components/leave-guard";
 import Link from "next/link";
-import { useOnce } from "@/hooks/use-once";
+import { readAgainIfReachable, useOnce } from "@/hooks/use-once";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -177,8 +177,8 @@ export function ReplyForm({ slug, postId, me }: { slug: string; postId: string; 
     setLost(false);
     void run(async (r) => {
       const result = await r(`/api/communities/${slug}/posts/${postId}/comments`, { method: "POST", headers: { "Idempotency-Key": once.key(commentText) }, body: { body: commentText } });
-      // Without an answer the replies are read again at once: this one may be among them.
-      if (once.answered(result)) { setLost(true); router.refresh(); }
+      // Without an answer the replies are read again, where the server answers: this one may be among them.
+      if (once.answered(result)) { setLost(true); void readAgainIfReachable(() => router.refresh()); }
       return result;
     }, () => { setBody((current) => current.trim() === commentText ? "" : current); router.refresh(); });
   };
