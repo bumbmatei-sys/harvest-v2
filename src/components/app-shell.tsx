@@ -28,7 +28,6 @@ import { PhoneNotifications } from "@/components/phone-nav/notifications-button"
 import { useRequestCount } from "@/components/inquiries/use-request-count";
 import { PhoneBackButton, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { ScrollMemory } from "@/components/scroll-memory";
-import { RouteSkeleton } from "@/components/route-skeleton";
 import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMode, subscribeMode } from "@/lib/shell-mode";
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
@@ -553,7 +552,6 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             (16px, 24px from lg) that match the breadcrumb. Focused short forms opt into
             their own narrow width; the shell never centres or caps the content column. */}
         <div data-shell-content data-density={comfortable ? "comfortable" : "compact"} className={cn("w-full max-w-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:p-6 lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))]", dock && phoneDockPadding)}>
-          <RouteSkeleton />
           {children}
         </div>
       </main>

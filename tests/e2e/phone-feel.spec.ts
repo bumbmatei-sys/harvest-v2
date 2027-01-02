@@ -6,7 +6,7 @@ import { unifiedNavOn } from "./helpers/unified-nav";
 
 // U01-07, measured, synthetic data and the disposable test database only (rewritten for the app dock and the new header, R1 B).
 //  - Phone (390): the shell stays mounted across a page change, and the tapped dock control answers at touch-down.
-//  - Desktop: a page change whose query is slow shows the shell's skeleton (drawn by the shell on in-app navigation, never a loading boundary), and a quick
+//  - Desktop: a page change whose query is slow shows the shell's skeleton (the outline is drawn on in-app navigation, never a loading boundary; within 100 ms since 2 Jan 2027), and a quick
 //    one never flashes it. The slow page is real: a lock on the table the Projects page reads holds its query.
 //  - Desktop: a tap the unsaved-changes guard stops never hides the editor behind the skeleton.
 // U01_MEASURE_ONLY=1 prints the numbers and skips the expectations.
@@ -58,6 +58,60 @@ test.describe("phone", () => {
   });
 });
 
+test.describe("phone, the outline of the next screen (founder, 2 Jan 2027)", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  /** Holds every read of one table, so the next page cannot answer until released. */
+  async function held(table: string) {
+    const lock = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8")).trim() });
+    await lock.connect();
+    await lock.query("begin");
+    await lock.query(`lock table ${table} in access exclusive mode`);
+    return async () => { await lock.query("rollback"); await lock.end(); };
+  }
+
+  test("a bottom bar tap and a change made from code draw it at once, and the real screen replaces it", async ({ page }) => {
+    test.skip(!unifiedNavOn, "measured on the unified menu");
+    test.setTimeout(240_000);
+    const tenant = await ministry(page);
+    await page.goto(`/workspaces/${tenant}/home`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    const outline = page.locator("[data-route-skeleton]");
+
+    let release = await held("office_connections");
+    try {
+      await page.locator("[data-phone-tabs] [data-phone-tab='inbox']").click();
+      await expect(outline).toHaveAttribute("data-outline", "chat", { timeout: 2_000 });
+      await expect(outline.getByRole("status")).toHaveCount(1);
+      await expect(page.locator("[data-phone-tabs]")).toBeVisible();
+    } finally { await release(); }
+    await expect(page).toHaveURL(/\/mail/);
+    await expect(outline).toHaveCount(0);
+    await expect(page.locator("main[data-pending], [data-shell-content][data-pending]")).toHaveCount(0);
+
+    release = await held("campaigns");
+    try {
+      await page.evaluate((path) => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push(path), `/workspaces/${tenant}/campaigns`);
+      await expect(outline).toHaveAttribute("data-outline", "cards", { timeout: 2_000 });
+    } finally { await release(); }
+    await expect(page).toHaveURL(/\/campaigns/);
+    await expect(outline).toHaveCount(0);
+  });
+
+  test("the personal app draws it too, outside the ministry shell", async ({ page }) => {
+    test.setTimeout(240_000);
+    await signIn(page);
+    await page.goto("/account/events");
+    await expect(page.locator("main")).toBeVisible();
+    const release = await held("personal_notes");
+    try {
+      await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/account/notes"));
+      await expect(page.locator("main [data-route-skeleton]")).toBeVisible({ timeout: 2_000 });
+    } finally { await release(); }
+    await expect(page).toHaveURL(/\/account\/notes/);
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
+  });
+});
+
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test("a slow page change shows the shell's skeleton; a quick one does not flash it", async ({ page }) => {
@@ -70,11 +124,10 @@ test.describe("desktop", () => {
       w.__skel = [];
       new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
     });
-    // A quick change first (production only: a development server compiles on the way): the skeleton never shows.
-    // "Quick" is pinned, not hoped for: the shell's links prefetch only the loading part of a dynamic page on hover, so the tap still waits for the server,
-    // and on a busy runner that can pass the 120 ms skeleton delay. The server's real Projects page data, read once by the same tap from the same page, is
+    // A quick change first (production only: a development server compiles on the way): a page that arrives before the outline is due never shows it.
+    // "Quick" is pinned, not hoped for: the shell's links prefetch only the loading part of a dynamic page on hover, so the tap still waits for the server. The server's real Projects page data, read once by the same tap from the same page, is
     // answered at once on the measured tap, so the server's speed does not decide the result. Prefetches pass through untouched.
-    let flashed: number | null = null;
+    let flashed: number | null = null, arrived = 0;
     if (production) {
       const projects = (url: URL) => url.pathname === `/workspaces/${tenant}/campaigns`;
       let captured: { status: number; headers: Record<string, string>; body: Buffer } | null = null, served = 0;
@@ -104,10 +157,13 @@ test.describe("desktop", () => {
         w.__skel = [];
         new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
         w.__tap = performance.now();
+        const seen = w as unknown as { __tap: number; __arrived: number };
+        addEventListener("pointerdown", () => { seen.__tap = performance.now(); const wait = () => { if (location.pathname.endsWith("/campaigns")) seen.__arrived = Math.round(performance.now() - seen.__tap); else requestAnimationFrame(wait); }; requestAnimationFrame(wait); }, { capture: true, once: true });
       });
       await link("Projects").click();
       await expect(page).toHaveURL(/\/campaigns/);
       await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+      arrived = await page.evaluate(() => (window as unknown as { __arrived: number }).__arrived);
       await page.waitForTimeout(300);
       expect(captured, "the Projects page data was read from the server once").not.toBeNull();
       expect(served, "the measured tap was answered with that data").toBeGreaterThanOrEqual(1);
@@ -126,7 +182,8 @@ test.describe("desktop", () => {
       const w = window as unknown as { __skel: number[]; __tap: number };
       w.__skel = [];
       new MutationObserver(() => { if (document.querySelector("[data-route-skeleton]")) w.__skel.push(Math.round(performance.now() - w.__tap)); }).observe(document.body, { childList: true, subtree: true });
-      w.__tap = performance.now();
+      // The clock starts at the press itself, not when the test asked for it.
+      addEventListener("pointerdown", () => { w.__tap = performance.now(); }, { capture: true, once: true });
     });
     await link("Projects").click();
     const skeleton = await page.locator("[data-route-skeleton]").waitFor({ timeout: 3000 }).then(() => page.evaluate(() => (window as unknown as { __skel: number[] }).__skel[0] ?? null), () => null);
@@ -134,12 +191,12 @@ test.describe("desktop", () => {
     await expect(page.getByRole("heading", { name: /Projects|Campaigns/ }).first()).toBeVisible();
     await expect(page.locator("[data-route-skeleton]")).toHaveCount(0);
     await expect(page.locator("[data-shell-content][data-pending]")).toHaveCount(0);
-    console.log("U01-07 DESKTOP METRICS " + JSON.stringify({ skeletonAfterTapMs: skeleton, skeletonOnQuickChange: flashed }));
+    console.log("U01-07 DESKTOP METRICS " + JSON.stringify({ skeletonAfterTapMs: skeleton, skeletonOnQuickChange: flashed, quickChangeMs: arrived }));
     if (measureOnly) return;
     expect(skeleton, "a skeleton while the page's query is slow").not.toBeNull();
-    expect(skeleton!).toBeGreaterThanOrEqual(100);
-    expect(skeleton!).toBeLessThan(1500);
-    if (production) expect(flashed).toBe(0);
+    if (production) expect(skeleton!).toBeLessThan(100);
+    // The outline is due 50 ms after the press: a page that is already there by then must not have shown it.
+    if (production && arrived <= 50) expect(flashed).toBe(0);
   });
 
   test("a tap the unsaved-changes guard stops never hides the editor behind the skeleton", async ({ page }) => {

@@ -456,7 +456,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sonner-toaster] [data-sonner-toast][data-styled="true"] { width: fit-content; max-width: 100%; inset-inline: 0; margin-inline: auto; } }
 
 /* While the shell's skeleton stands in for a page change (src/components/route-skeleton.tsx), the old page's content is not drawn (kept mounted, not removed). */
-[data-shell-content][data-pending] > :not([data-route-skeleton]) { display: none; }
+[data-shell-content][data-pending] > :not([data-route-skeleton]), main[data-pending] > :not([data-route-skeleton]) { display: none; }
+/* A page whose main area has no padding of its own (a community) gives the outline some. */
+#community-main > [data-route-skeleton] { padding: 1rem; }
 
 /* Unified phone: every menu is the shared bottom sheet (ui/dropdown-menu.tsx, `data-sheet-menu`), drawn like PhoneSheet (founder, 19 Dec 2026): pinned to the bottom edge
    whatever Radix computed, 49px rows with a hairline between them, the check or dot at the end. The account menu keeps its own two-line rows under the sheet header. */
