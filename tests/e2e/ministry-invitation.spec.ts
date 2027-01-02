@@ -91,6 +91,18 @@ test("an invitee opens the link, accepts and joins; an expired link says so", as
       const note = (await invitee.page.locator("[data-invitation-for]").boundingBox())!, bar = (await invitee.page.locator("[data-invitation-actions]").boundingBox())!;
       expect(note.y + note.height, `the address line at 360x${height}`).toBeLessThanOrEqual(bar.y + 0.5);
     }
+    // With text at twice the size the bar would cover most of the screen: it scrolls with the page instead, and covers nothing.
+    const large = await invitee.page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+    for (const height of [560, 640]) {
+      await invitee.page.setViewportSize({ width: 360, height });
+      await invitee.page.evaluate(() => scrollTo(0, 0));
+      const lines = (await invitee.page.locator("[data-invitation-for]").boundingBox())!, bar = (await invitee.page.locator("[data-invitation-actions]").boundingBox())!;
+      expect(bar.y, `the bar follows the invitation at 360x${height}, large text`).toBeGreaterThanOrEqual(lines.y + lines.height - 0.5);
+      await invitee.page.screenshot({ path: `${shots}/ready-360x${height}-large.png` });
+      await card.getByRole("button", { name: "Join", exact: true }).scrollIntoViewIfNeeded();
+      await expect(card.getByRole("button", { name: "Join", exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await large.evaluate((node) => (node as HTMLElement).remove());
     await invitee.page.setViewportSize({ width: 1280, height: 900 });
 
     const answer = invitee.page.waitForResponse((response) => response.url().endsWith("/api/workspace-invitations/accept"));

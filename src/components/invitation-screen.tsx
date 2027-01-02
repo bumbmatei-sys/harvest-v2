@@ -46,12 +46,13 @@ export function InvitationScreen({ state, words, loading = false, mark, heading,
             </li>)}</ul>
             {note && <p className="mt-4 text-center text-sm break-words text-muted-foreground" data-invitation-for="">{note}</p>}
           </> : <p className="mt-2 text-center break-words text-muted-foreground">{body}</p>}
-          {/* The answers stay at the bottom of the screen on a short phone; what they answer scrolls behind them. */}
+          {/* The answers stay at the bottom of the screen on a short phone; what they answer scrolls behind them. Only while the screen is at least 32 lines
+              of the person's text tall: with large text the bar would cover most of the screen, so it scrolls with the page (the huge offset unsticks it;
+              a media query would not follow the text size). */}
           <div className="min-h-5 flex-1" />
-          <div className="sticky bottom-0 -mx-5 bg-background px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]" data-invitation-actions="">
-            <div className="flex flex-wrap gap-3">{actions}</div>
-            {footnote && <p className="pt-3 text-center text-xs break-words text-muted-foreground">{footnote}</p>}
-          </div>
+          <div className="sticky bottom-[min(0px,calc((100dvh_-_32rem)*1000))] -mx-5 flex flex-wrap gap-3 bg-background px-5 py-3" data-invitation-actions="">{actions}</div>
+          {footnote && <p className="text-center text-xs break-words text-muted-foreground">{footnote}</p>}
+          <div className="h-[calc(0.25rem+env(safe-area-inset-bottom))] shrink-0" />
         </>}
       </div>
     </div>
