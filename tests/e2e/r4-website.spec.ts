@@ -76,7 +76,7 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 
   await audit(page, "website-blog");
-  await expectToolScreen(page, "Website");
+  await expectToolScreen(page, "Articles");
 
   const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
   await filterBy("Published");
