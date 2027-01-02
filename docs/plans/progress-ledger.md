@@ -1,6 +1,6 @@
 # Progress ledger
 
-The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **1 January 2027, 22:55 UTC**.
+The working memory of the build. If a conversation is lost, start here, then check live GitHub: a line here is a record, not proof. The orchestrator (O) keeps it. Last update: **2 January 2027, 01:20 UTC**.
 
 ## Read in this order
 1. `CLAUDE.md`, `CONSTITUTION.md`.
@@ -11,15 +11,15 @@ The working memory of the build. If a conversation is lost, start here, then che
 ## State
 | Item | Value |
 |---|---|
-| `main` | `5ea0b4d2` (#1306: #1284, #1290, #1295, #1296), not on the test site yet |
-| Test site | `b0f32961` (third round), deployed 1 Jan (run 53077076812). Database at `0437`. The founder looked at the second round on a phone: two bugs (Directory map, form editor buttons), the other listed fixes correct |
+| `main` | `43269a83` (#1337). Tonight: #1311 (fifth round), #1323 (#1312, #1315, #1318, #1319, #1326), #1337 (#1330 faster giving lists, #1334 offline page never blank) |
+| Test site | `064addc7`; `43269a83` is being deployed (run 53227865139). Not looked at by the founder since the second round |
 | Night work | The founder ended the pause on 1 Jan, evening: B1, B2, B4 build, B5 fixes bugs, R1 and R2 review. Not a screen: merged with MERGE-OK on the exact head and green checks. Anything people see waits for the founder, with pictures |
-| Waits for the founder (screens) | Reviewed OK and green: #1293 (only #1281 and #1270 are new in it), #1298 `95c893f3`, #1302 `c5d8b47c`, #1303 `14ff8ff4`, #1300 `7f6baf17`. Reviewed OK, full run going or owed: #1287 `63d08f60`, #1247 `e3171a40`, #1310 `06d91b11`, #1314 `49779a6c`. At review: #1301 `ea82fdf4`. Corrections at B4: #1313. #1305 `d5b82fe1` after 0440 |
-| Joint check, no screen | #1311 `460deab7`: #1299, #1304, #1309, #1307, #1308, #1294, #1292, #1297 (0439), documents #1232, #1238, #1291. Reviewed OK, database check green, all jobs green except browser 14/16: a reopened support conversation disappears at the next refresh. Same on `main`, the fix is with B5; that group is being repeated. After it: #1312 `c03d01bf`, #1315 `201f6484` (both OK), and #1316 `7431b8f5`, #1317 `6e84e52f` (at R1) |
+| Waits for the founder (screens) | All reviewed screens are joined on `claude/pb1-joint-screens-179884612323010` (#1328, do not merge before the founder's yes): #1293 (#1281, #1270), #1298, #1302, #1303, #1313 (#1300), #1310, #1314, #1316, #1317, #1321, #1322, #1324, #1325, #1327, #1329, #1331, #1332, #1333, #1335, #1338, #1301, #1287. Still to join: #1247 (message bar, new head from B1), two corrected tests for #1324, #1343 |
+| Joint check, no screen | none running. Next: #1340 (0442, corrections at B5), #1342 (0443, B4) |
 | Fresh runs | A rerun of a run started before a migration was merged fails on the journal check: start a new run instead |
-| Test site database | at `0437` (applied 1 Jan, restore point `cf-staging-pre-0437-20270101`). `0438` is in `main` and must be applied before the next deploy |
-| Next free migration | `0444`. Given: `0439` B2 old broken uploads (#1297), `0440` B5 paused communities, `0441` B4 project totals in the ministry's currency (#1305), `0442` B5 community file clean-up, `0443` B2 social uploads. O gives out numbers, ask first |
-| Current wave | PB1 (shared foundations) |
+| Test site database | at `0441` (410 records, applied 2 Jan, restore point `cf-staging-pre-0440-0441-20270102`) |
+| Next free migration | `0444`. Given: `0442` B5 paused communities part one (#1340), `0443` B4 invitation opened again (#1342). Later, number when ready: B4 project totals in the ministry's currency (#1305), B5 part two and community file clean-up, B2 Directory for ministries that are not churches. O gives out numbers, ask right before finishing |
+| Current wave | PB1 nearly done, PB2 begun (B2: Public hub #1333, then the personal Directory) |
 | Private beta | **Not ready.** Green checks do not change that; the physical-device findings of 30 Dec must pass on a device first |
 
 ## Never without a separate founder yes
