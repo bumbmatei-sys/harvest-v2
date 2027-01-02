@@ -599,7 +599,7 @@ describe("a verse of several verses", () => {
     expect(emailDocumentSchema.safeParse(doc([verse(601)])).success).toBe(false);
   });
   it("is set in smaller letters the longer it is, and a short one as before", () => {
-    const size = (length: number) => /class="em-verse(?:-long)?"[^>]*?font-size:(\d+)px/.exec(render([verse(length)]).html)![1];
+    const size = (length: number) => /class="em-verse(?:-long(?: em-verse-longest)?)?"[^>]*?font-size:(\d+)px/.exec(render([verse(length)]).html)![1];
     expect([size(200), size(201), size(401)]).toEqual(["44", "30", "24"]);
   });
 });

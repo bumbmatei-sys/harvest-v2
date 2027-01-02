@@ -16,7 +16,7 @@ export const verse = definePart(z.object({ ...base, type: z.literal("verse"), te
     // Two to four verses are set in smaller letters, on a box tall enough for Outlook, which does not let one grow. A short verse is as it always was.
     const length = block.text.length, long = length > 200, small = length > 400;
     const words = (size: number) => long
-      ? kit.p(block.text, kit.line(small ? 24 : 30, small ? 32 : 38, 600, K.white, "letter-spacing:-0.02em;max-width:520px"), "em-verse-long", "text")
+      ? kit.p(block.text, kit.line(small ? 24 : 30, small ? 32 : 38, 600, K.white, "letter-spacing:-0.02em;max-width:520px"), small ? "em-verse-long em-verse-longest" : "em-verse-long", "text")
       : kit.p(block.text, kit.line(size, Math.round(size * 1.12), 650, K.white, "letter-spacing:-0.035em;max-width:460px"), "em-verse", "text");
     const reference = kit.p(block.reference, kit.line(15.5, 22, 500, K.white), "", "reference");
     const table = (rows: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}</table>`;
