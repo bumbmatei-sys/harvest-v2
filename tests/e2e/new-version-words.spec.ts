@@ -44,12 +44,25 @@ test("typed words survive a release: the refresh waits and one message offers th
   // ---- Reload asks first while the words are there; Cancel keeps them --------------------------------------------------------
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+  // One question at a time: the message is away while it is open.
+  await expect(page.getByText("Harvest was updated.")).toHaveCount(0);
   await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
   await expect(field).toHaveValue("Half a sentence that must not");
   expect(await marked(page)).toBe(true);
-  // The page is still the old one, so the message stays.
-  await page.waitForTimeout(1_000);
+  // The page is still the old one, so the message comes back.
   await expect(page.getByText("Harvest was updated.")).toBeVisible();
+  // It never lies over the words being typed: here the field stands at the bottom of the window when the message arrives.
+  await page.getByRole("region", { name: /Notifications/ }).locator("[data-close-button]").click();
+  await expect(page.getByText("Harvest was updated.")).toHaveCount(0);
+  await field.focus();
+  await field.evaluate((element) => element.scrollIntoView({ block: "end" }));
+  await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
+  const message = page.locator("[data-sonner-toast]").filter({ hasText: "Harvest was updated." });
+  await expect(message).toBeVisible();
+  await expect.poll(async () => {
+    const [words, bar] = [(await field.boundingBox())!, (await message.boundingBox())!];
+    return words.x + words.width <= bar.x || bar.x + bar.width <= words.x || words.y + words.height <= bar.y || bar.y + bar.height <= words.y;
+  }, { message: "the message lies over the typed words" }).toBe(true);
   // The next refresh says it again, and this time the person reloads.
   await page.evaluate(() => (window as unknown as { next: { router: { refresh: () => void } } }).next.router.refresh());
   await expect(page.getByRole("alertdialog")).toHaveCount(0);

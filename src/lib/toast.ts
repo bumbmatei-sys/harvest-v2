@@ -5,7 +5,7 @@ import { toast } from "sonner";
  * Callers pass text from the message catalogue (`useTranslations`); the source guard rejects raw string literals here.
  * Use for confirmations that follow an action. An error that must stay visible beside a form field keeps its inline alert as well.
  */
-export type ToastAction = { label: string; onClick: () => void; /** The toast stays after a press: what it says is still true. */ stays?: boolean };
+export type ToastAction = { label: string; onClick: () => void };
 export type ToastOptions = {
   /** Second line, for example what was changed. */
   description?: string;
@@ -80,8 +80,8 @@ function show(kind: ToastKind, title: string, options: ToastOptions = {}): strin
     ...(kind === "error" && action ? { duration: Infinity } : {}),
     ...(id !== undefined && showing ? { id: inside(id, showing) } : {}),
     ...(showing || holds ? { onDismiss: closed, onAutoClose: closed } : {}),
-    // Closed before the action runs: the toast leaves on this press, whatever the action shows. One that stays keeps its place.
-    ...(action ? { action: { label: action.label, onClick: (event: { preventDefault: () => void }) => { if (action.stays) event.preventDefault(); else closed(); action.onClick(); } } } : {}),
+    // Closed before the action runs: the toast leaves on this press, whatever the action shows.
+    ...(action ? { action: { label: action.label, onClick: () => { closed(); action.onClick(); } } } : {}),
   });
   if (kind === "error" && action && typeof window !== "undefined") ofPage.set(shown, window.location.pathname);
   key ??= shown;

@@ -60,12 +60,21 @@ export function NewVersion() {
     };
     document.addEventListener("click", followed, true);
 
-    // The press is the person's choice; with words still typed it is asked once more before they go.
-    const reload = () => { if (hasTypedWords(typed)) setAsking(true); else window.location.reload(); };
+    // The press is the person's choice; with words still typed it is asked once more before they go. The message is away while that question is open.
+    const reload = () => { if (hasTypedWords(typed)) { notify.dismiss("new-version"); setAsking(true); } else window.location.reload(); };
+    // A message that arrives over the field being typed in moves the field to the middle of the screen.
+    const uncover = () => {
+      const field = wordsField(document.activeElement), message = document.querySelector("[data-sonner-toast] [data-action]")?.closest("[data-sonner-toast]");
+      if (!field || !message) return;
+      const words = field.getBoundingClientRect(), bar = message.getBoundingClientRect();
+      if (words.bottom > bar.top && words.top < bar.bottom && words.right > bar.left && words.left < bar.right) field.scrollIntoView({ block: "center" });
+    };
     release.maybe = () => newer && hasTypedWords(typed);
     release.held = () => {
       if (!release.maybe()) return false;
-      notify.info(t("updated"), { id: "new-version", duration: Infinity, description: savedLast ? t("saved") : undefined, action: { label: t("reload"), onClick: reload, stays: true } });
+      notify.info(t("updated"), { id: "new-version", duration: Infinity, description: savedLast ? t("saved") : undefined, action: { label: t("reload"), onClick: reload } });
+      // Once the message has slid into its place.
+      window.setTimeout(uncover, 500);
       return true;
     };
 
@@ -77,6 +86,7 @@ export function NewVersion() {
       release.maybe = release.held = () => false;
     };
   }, [t]);
-  return <ConfirmDialog open={asking} onOpenChange={setAsking} keepFirst title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("reload")} cancelLabel={t("cancel")}
+  // Cancel leaves the page as old as it was, so the message comes back.
+  return <ConfirmDialog open={asking} onOpenChange={(open) => { setAsking(open); if (!open && !agreed) release.held(); }} keepFirst title={t("discardTitle")} description={t("discardBody")} confirmLabel={t("reload")} cancelLabel={t("cancel")}
     onConfirm={() => { agreed = true; window.location.reload(); }} />;
 }
